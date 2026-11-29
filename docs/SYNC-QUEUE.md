@@ -24,6 +24,14 @@ items to *Done* with the commit hash.
 5. **Voice recitation check** (owner request 2026-11-29): a trial on the site with a Quran speech model in the
    browser (Al-Fatiha first).
 
+6. **Highlight the word, not the phrase** (2026-11-29, on the Claude pages; owner request): in the reading view only
+   the word being said is marked, for the Quran and for the Tuhfa (whose bayt is now rendered word by word). There
+   are no word timings: the time of a phrase (cue → pause before the next cue; for a bayt its start → end) is shared
+   among its words by length (letters, more for a madd sign and a shadda). «تسميع» still reveals by phrase. Port to
+   `core/stage.js` / `range-logic.js` (`phraseAt` → word) once the owner has judged the accuracy by ear.
+7. **History kept on the Claude account** (2026-11-29, Claude pages only): Chrome and Safari on iPhone forget what a
+   page inside claude.ai stores. Nothing to port: the site stores on the device (IndexedDB) as a first-party page.
+
 ## Done
 
 | Date | Item | Commit |
