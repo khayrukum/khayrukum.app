@@ -1,10 +1,10 @@
 {
   "schema": "audio-permission",
   "version": "1.1.0",
-  "note": "LIC-20 / AUD-33: one record per collection. The signed document is kept outside the repository; `ref` points to it.",
+  "note": "LIC-20 / AUD-33: one record per collection. The signed document is kept outside the repository; `ref` points to it. status `owner-decision` (LIC-23): published on the owner's decision without a recorded grant.",
   "collections": {
     "tuhfa": { "status": "pending", "granted": false, "date": null, "scope": [], "ref": null },
-    "minshawi": { "status": "pending", "granted": false, "date": null, "scope": [], "ref": null,
-      "note": "LIC-23: whether and where this recitation may be published is the owner's pending decision (OWNER-9). Local use only until then." }
+    "minshawi": { "status": "owner-decision", "granted": false, "date": "2026-11-29", "scope": ["web", "offline", "segmenting", "speed"], "ref": null,
+      "note": "LIC-23 / OWNER-9, decided by the owner on 2026-11-29: this recitation is published with the site. It is NOT a grant: no document from a rights holder is recorded, and who holds the rights to this edition (إذاعة القرآن الكريم، القاهرة) is still open. The files stay out of Git; they are fetched at build time (tools/audio/fetch-audio.mjs)." }
   }
 }

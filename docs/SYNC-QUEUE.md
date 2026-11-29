@@ -15,41 +15,14 @@ items to *Done* with the commit hash.
    Owner decision needed: merge them on the site or keep two pages.
 2. **Reviewed text of «دعاء ختم القرآن»** for the reading view (RNG-17 shows the title only).
 
-3. **التفسير الميسر under the verse** (2026-11-27, on the Claude pages): small type under the verse in the reading
-   view, a «التفسير» toggle (remembered), scrolls inside its own box (max about a third of the screen), verse fitted
-   in the space left; hidden for the basmala, Tuhfa and the dua. Text: King Fahd Complex «التفسير الميسر», taken
-   from `spa5k/tafsir_api` (`tafsir/ar-tafsir-muyassar/`, source quran.com); the sura introduction before
-   «[التفسير]» in each first verse is dropped. **Owner decision needed before porting:** the licence note, and 7
-   entries quote Quran words inside ﴿ ﴾ that are not from Tanzil (standing rule 4).
-4. **«ابدأ بآخر مدى عند الفتح»** (2026-11-27, on the Claude pages; for opening from a phone automation when the
-   car connects): the hub goes straight to the reading view on the last range with one large ▶. On the site this
-   should be a link (`/range/?resume=1`); it waits for the recitation audio to be published (OWNER-9), without
-   which there is nothing to resume.
-5. **Audio format** (2026-11-27): the Claude pages now carry the recitation parts as MP3 (48 kb/s mono, 24 kHz);
-   audio-only MP4 files could not pass claude.ai's review for public sharing and the public link stopped opening.
-   Nothing to port (the site publishes no audio yet); remember it when OWNER-9 is decided.
-
-6. **Next / previous during a pending jump** (2026-11-28, fixed on the Claude pages; reported on Android with a
-   slow connection): a second press before the audio reached the target counted from the old verse, so «التالي»
-   looked stuck and «السابق» went one verse too far. Check `pages/range.js` for the same and fix it.
-7. **End of part 07** (2026-11-28): the end of the recitation in `m07` is 1682.7 s, not 1687.38 — the old value
-   let «صدق الله العظيم» play after آل عمران 78. Fix `data/source/recitation/minshawi-timings.json` and re-import.
-8. **Slow connections** (2026-11-28, on the Claude pages): the next part file is fetched about 45 s ahead, a failed
-   load is retried up to five times from the last position, and only a refused play (NotAllowedError) stops the
-   player. Port to `core/audio.js` when the recitation is published (OWNER-9).
-
-9. **Position right after a file change** (2026-11-28, comprehensive review on the Claude pages): Safari can keep
-   reporting the old position for a moment after the source changes; the page took it for the new file, so a
-   shorter next file ended at once (Tuhfa chapters 3, 5, 8, 10 skipped when playing all chapters, the reading view
-   flashed a wrong bayt / verse). Now the position counts as the start of the segment until the new file's
-   metadata is loaded; one pending seek instead of stacked listeners; the speed is re-applied after each file
-   change (`defaultPlaybackRate`). Check `core/audio.js` and `pages/range.js` for the same and add an e2e test that
-   emulates the stale position.
-10. **Car / lock-screen ⏭ ⏮** (2026-11-28): Media Session `nexttrack` / `previoustrack` move to the next / previous
-    verse or bayt. Port with the reading-view jump logic.
-11. **Recitation files** (2026-11-28): equal loudness for every part (−18 LUFS) and «صدق الله العظيم» cut from the
-    end of each part except the last (the closing supplication follows it). Re-encode when OWNER-9 is decided;
-    part ends in `minshawi-timings.json` then move to the new file ends.
+3. **Hosting the recitation** (owner decision 2026-11-29: Cloudflare, not GitHub): everything is ready on the
+   repository side (`npm run build:site`, `hosting.json`); the owner sets up Cloudflare Pages and the storage for
+   the twelve MP3 parts, then `hosting.json` gets the folder URL. Until then the trial site has no audio.
+4. **Slow connections, the rest** (from the Claude pages): fetching the next part ~45 s ahead and retrying a failed
+   load five times. The site already warms the next file and falls back to a blob (AUD-06/11); look again once the
+   audio is hosted and can be tried on a phone.
+5. **Voice recitation check** (owner request 2026-11-29): a trial on the site with a Quran speech model in the
+   browser (Al-Fatiha first).
 
 ## Done
 
@@ -72,3 +45,9 @@ items to *Done* with the commit hash.
 | 2026-11-28 | Reading view: «تسميع» blur (STG-28) | aa387a2 |
 | 2026-11-28 | Reading view: a pause mark stays with its word (STG-29; reported on Al-Anbiya 24) | aa387a2 |
 | 2026-11-28 | The player comes into view after «إلى» or a recent range (RNG-20) | aa387a2 |
+| 2026-11-29 | «التفسير الميسر» under the verse (STG-30, TAF-01/02, LIC-24; owner: keep the 7 quoted passages as in the source) | BATCH4 |
+| 2026-11-29 | «…/range/?resume=1» opens on the last range with one large ▶ (RNG-22, STG-31) | BATCH4 |
+| 2026-11-29 | Next / previous during a pending jump (RNG-21) | BATCH4 |
+| 2026-11-29 | Stale position after a file change (AUD-38) and the slow-connection notice (AUD-39); car ⏭ ⏮ were already there (`audio.setNav`) | BATCH4 |
+| 2026-11-29 | Recitation as MP3 with equal loudness, closing formula cut, end of part 07 fixed; timings and manifest regenerated | BATCH4 |
+| 2026-11-29 | OWNER-9 decided: the recitation is published with the site, files outside Git (LIC-23, AUD-42, DEP-10) | BATCH4 |

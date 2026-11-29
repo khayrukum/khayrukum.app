@@ -13,10 +13,12 @@ const et = new EventTarget();
 export const on = (type, fn) => { const h = e => fn(e.detail); et.addEventListener(type, h); return () => et.removeEventListener(type, h); };
 const emit = (type, detail) => et.dispatchEvent(new CustomEvent(type, { detail }));
 
-let el = null;
+let el = null, slowT = null;
 const st = { item: null, seq: null, idx: 0, playing: false, rate: 1, loop: false, recovered: false, blob: null, retried: false };
 const isClip = item => !!item && item.end != null;
-const abs = () => (el ? el.currentTime : 0);
+// AUD-38: right after `src` changes some browsers (Safari) still report the old file's position; until the new
+// file's metadata is loaded the position is the one asked for, and no clip is ended on that stale value.
+const abs = () => (el ? (st.loading ? st.want || 0 : el.currentTime) : 0);
 const rel = () => (isClip(st.item) ? Math.max(0, Math.min(abs() - st.item.start, st.item.end - st.item.start)) : abs());
 export const state = () => ({ item: st.item, seq: st.seq, idx: st.idx, playing: st.playing && !!el && !el.paused, rate: st.rate, loop: st.loop, time: rel(), abs: abs(), dur: duration() });
 export const isPlaying = () => st.playing;
@@ -34,7 +36,12 @@ function media() {
   el.addEventListener('pause', () => { disarm(); st.playing = false; stopPoll(); emit('change', state()); posState(); });
   el.addEventListener('ended', onEnded);
   el.addEventListener('error', () => { if (st.item) mediaError(); });
-  el.addEventListener('loadedmetadata', () => { applyRate(); emit('change', state()); posState(); });
+  el.addEventListener('loadedmetadata', () => { st.loading = null; applyRate(); emit('change', state()); posState(); });
+  // AUD-39: tell the listener when the connection keeps the audio waiting
+  const slow = () => { if (!st.item || slowT) return; slowT = setTimeout(() => { slowT = null; if (st.item && el && !el.paused && el.readyState < 3) emit('toast', { text: navigator.onLine === false ? S.notCached : S.slowNet }); }, 1500); };
+  const quick = () => { clearTimeout(slowT); slowT = null; };
+  el.addEventListener('waiting', slow); el.addEventListener('stalled', () => { if (el.readyState < 3) slow(); });
+  for (const ev of ['playing', 'canplay', 'pause', 'emptied']) el.addEventListener(ev, quick);
   el.addEventListener('ratechange', () => { disarm(); posState(); });
   el.addEventListener('timeupdate', clipWatch);
   initSession();
@@ -60,6 +67,7 @@ function start(item, from = 0) {
   if (same) { if (Math.abs(a.currentTime - at) > 0.3) a.currentTime = at; }
   else {
     revokeBlob();
+    st.loading = item;
     a.src = itemUrl(item.it);
     if (at) { try { a.currentTime = at; } catch { /* set after metadata */ } a.addEventListener('loadedmetadata', () => { if (st.item === item && Math.abs(a.currentTime - st.want) > 0.5) a.currentTime = st.want; }, { once: true }); }
   }
@@ -83,13 +91,14 @@ async function mediaError(pos = el?.currentTime || st.want || 0) {
   try {
     const b = await blobUrl(item.it);
     if (st.item !== item) { URL.revokeObjectURL(b); return; }
-    st.blob = b; el.src = b; applyRate();
+    st.blob = b; st.loading = item; st.want = pos; el.src = b; applyRate();
     el.addEventListener('loadedmetadata', () => { try { el.currentTime = pos; } catch { /* ignore */ } }, { once: true });
     await el.play();
   } catch { fail(item); }
 }
 function fail(item) {
   if (st.item !== item) return;
+  st.loading = null;
   st.playing = false; st.item = null; st.seq = null; stopPoll();
   emit('toast', { text: navigator.onLine === false ? S.notCached : S.audioError, error: true });
   emit('change', state());
@@ -132,7 +141,7 @@ const disarm = () => { clearTimeout(clipTimer); clipTimer = null; };
  * fallback where timers are throttled (background tabs).
  */
 function clipWatch() {
-  const item = st.item; if (!isClip(item) || !el || el.paused || el.seeking) return;
+  const item = st.item; if (!isClip(item) || !el || el.paused || el.seeking || st.loading) return;
   const rem = (item.end - el.currentTime) / (el.playbackRate || 1);
   if (rem <= 0) return clipEnd();
   if (rem < 0.5 && !clipTimer) clipTimer = setTimeout(() => { clipTimer = null; if (st.item === item && !el.paused) clipEnd(); }, rem * 1000);
@@ -146,7 +155,7 @@ export function playSequence(items, opts = {}) { if (!items.length) return; st.s
 export function pause() { if (el) el.pause(); }
 export function resume() { if (el && st.item) { const p = el.play(); if (p) p.catch(() => mediaError()); } }
 export function toggle() { if (st.playing) pause(); else resume(); }
-export function stop() { if (el) { el.pause(); el.removeAttribute('src'); el.load(); } revokeBlob(); finish(); }
+export function stop() { st.loading = null; if (el) { el.pause(); el.removeAttribute('src'); el.load(); } revokeBlob(); finish(); }
 export function seek(t) {
   if (!el || !st.item) return;
   const d = duration(); t = Math.max(0, Math.min(t, Math.max(0, d - 0.1))) + (isClip(st.item) ? st.item.start : 0);

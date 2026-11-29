@@ -114,6 +114,13 @@ self.addEventListener('fetch', event => {
     const app = await caches.open(APP_CACHE);
     const clean = url.searchParams.has('__v') ? url.origin + url.pathname : req.url;
     const hit = await app.match(clean, { ignoreSearch: url.pathname.includes('/data/') });
-    return hit || fetch(req);
+    if (hit) return hit;
+    // TAF-02: the tafsir is too large for the precache (OFF-05); a sura's file is kept once it has been read
+    if (url.pathname.includes('/data/tafsir/')) {
+      const r = await fetch(req);
+      if (r.ok && r.status === 200) app.put(clean, r.clone()).catch(() => {});
+      return r;
+    }
+    return fetch(req);
   })());
 });

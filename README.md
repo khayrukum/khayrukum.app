@@ -61,5 +61,8 @@ Background audio with the screen locked in an iOS home-screen web app was not ve
 ### Licenses
 Code: MIT (`LICENSE`). Quran text (`data/source/quran-*`, `site/data/quran/`): Tanzil terms — verbatim copies only,
 attribution with a link to tanzil.net, notice kept (it is in every Quran data file and on «عن التطبيق»).
-Recitation: all rights reserved to the reciter, used with permission (not in this repository).
+Recitation of the Tuhfa: all rights reserved to the reciter, used with permission (not in this repository).
+Recitation of الشيخ محمد صديق المنشاوي: published on the owner's decision (LIC-23), files outside this repository,
+fetched at build time (`npm run build:site`, AUD-42).
+«التفسير الميسر» (`data/source/tafsir/`, `site/data/tafsir/`): مجمع الملك فهد لطباعة المصحف الشريف, verbatim, with credit (LIC-24).
 Fonts: SIL OFL. Other content: © the project, all rights reserved.

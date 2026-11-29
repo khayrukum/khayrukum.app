@@ -2,7 +2,7 @@
 // Minimal build (§9.1): copy site/ → dist/, generate sw.js with the inlined hash list (OFF-02a), config.json,
 // build.json and fonts.css; enforce budgets (OFF-05, NFR-PERF-03); apply the audio switch (AUD-40/41).
 //
-//   node tools/build.mjs [--out dist] [--audio on|off] [--audio-dir local-audio] [--version 1.0.0] [--strict]
+//   node tools/build.mjs [--out dist] [--audio on|off|auto] [--audio-dir local-audio] [--version 1.0.0] [--strict]
 //
 // --audio-dir  where the audio of each collection lives (default site/audio): tuhfa/{bayt,chapter}/*.mp3, tuhfa/full.mp3,
 //              minshawi/*.mp4. Never committed. A collection whose files are absent is left out of the build.
@@ -19,8 +19,10 @@ const STRICT = argv.includes('--strict');
 const cfg = readJson(path.join(SITE, 'config.json'));
 const local = tryJson(path.join(SITE, 'config.local.json')) || {};
 const audioFlag = opt('--audio', null);
-const audioOn = audioFlag ? audioFlag === 'on' : (local.audio?.enabled ?? cfg.audio.enabled);
 const audioDir = path.resolve(ROOT, opt('--audio-dir', local.audioDir || 'site/audio'));
+// --audio auto (hosted builds): on when the files of at least one collection were fetched into the audio folder, else off
+const anyAudio = () => readJson(path.join(SITE, 'data/audio/index.json')).collections.some(c => readJson(path.join(SITE, 'data/audio', c.manifest)).items.some(it => fs.existsSync(path.join(audioDir, it.src.replace(/^audio\//, '')))));
+const audioOn = audioFlag === 'auto' ? anyAudio() : audioFlag ? audioFlag === 'on' : (local.audio?.enabled ?? cfg.audio.enabled);
 const version = opt('--version', process.env.APP_VERSION || cfg.appVersion);
 const MB = 1048576;
 let problems = 0;
@@ -93,7 +95,8 @@ if (audioOn) {
   const kept = [];
   for (const c of aidx.collections) {
     const man = readJson(path.join(SITE, 'data/audio', c.manifest));
-    const granted = perm.collections?.[c.id]?.status === 'granted' && perm.collections[c.id].granted && c.permission.granted;
+    const byOwner = perm.collections?.[c.id]?.status === 'owner-decision'; // LIC-23: published on the owner's decision, no recorded grant
+    const granted = byOwner || (perm.collections?.[c.id]?.status === 'granted' && perm.collections[c.id].granted && c.permission.granted);
     const local = it => path.join(audioDir, it.src.replace(/^audio\//, ''));
     const have = man.items.filter(it => fs.existsSync(local(it)));
     const drop = why => { warn(`audio collection «${c.id}» is left out of this build: ${why}`); fs.rmSync(path.join(OUT, 'data/audio', c.manifest), { force: true }); };
@@ -106,7 +109,7 @@ if (audioOn) {
       const dst = path.join(OUT, it.src); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.writeFileSync(dst, buf);
     }
     if (!granted) warn(`audio collection «${c.id}» is in this build but permission.json does not record a grant: this build must not be deployed (LIC-20, LIC-23). release-check.mjs will fail.`);
-    ok(`audio collection «${c.id}»: ${man.items.length} files copied from ${path.relative(ROOT, audioDir)}`);
+    ok(`audio collection «${c.id}»: ${man.items.length} files copied from ${path.relative(ROOT, audioDir)}${byOwner ? ' (owner decision, LIC-23)' : ''}`);
     kept.push(c);
   }
   if (!kept.length) { fail(`audio enabled but no collection could be included (files under ${path.relative(ROOT, audioDir)}, grants in permission.json)`); process.exit(1); }
@@ -115,7 +118,7 @@ if (audioOn) {
 fs.writeFileSync(path.join(OUT, 'config.json'), JSON.stringify(outCfg, null, 2) + '\n');
 
 // ---------- precache list ----------
-const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !rel.startsWith('audio/') && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
+const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
 // SOURCE_DATE_EPOCH (set by the deploy workflows to the commit time) makes a re-deploy of the same commit byte-identical (OFF-10).
 const date = (process.env.SOURCE_DATE_EPOCH ? new Date(+process.env.SOURCE_DATE_EPOCH * 1000) : new Date()).toISOString();
 const files0 = walk(OUT).filter(PRE);

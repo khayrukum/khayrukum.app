@@ -14,8 +14,9 @@ import * as store from './store.js';
 const T = S.stage;
 const MIN = { q: 1.375, t: 1.1, x: 1.1 }; // rem — Quran never below NFR-TYP-02
 const MAX = 10, STEP = 0.93, IDLE_MS = 3000; // STG-23: as large as the screen allows
-let memo = false, hold = 0, down = null, swiped = false;
-const ready = store.get('stage:prefs').then(v => { memo = !!v?.memo; }).catch(() => {});
+let memo = false, taf = false, hold = 0, down = null, swiped = false;
+const ready = store.get('stage:prefs').then(v => { memo = !!v?.memo; taf = !!v?.taf; }).catch(() => {});
+const savePrefs = () => store.set('stage:prefs', { memo, taf, updatedAt: Date.now() }).catch(() => {});
 let root = null, cb = null, view = null, phrase = -1, playing = false, idleTimer = null, wasIdle = false, wasFull = false, pushed = false, ro = null;
 const $ = sel => root.querySelector(sel);
 export const isOpen = () => !!root;
@@ -24,8 +25,10 @@ function build() {
   const el = document.createElement('div');
   el.className = 'stage'; el.id = 'stage'; el.tabIndex = -1;
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', T.title);
-  el.innerHTML = `<div class="st-top"><span class="st-ctx" id="stCtx"></span><button type="button" class="st-memo fade" data-st="memo" aria-pressed="false" hidden>${esc(T.memo)}</button><button type="button" class="st-b fade" data-st="close" aria-label="${esc(T.close)}">✕</button></div>
+  el.innerHTML = `<div class="st-top"><span class="st-ctx" id="stCtx"></span><span class="st-tools fade"><button type="button" class="st-memo" data-st="memo" aria-pressed="false" hidden>${esc(T.memo)}</button><button type="button" class="st-memo" data-st="taf" aria-pressed="false" hidden>${esc(T.tafsir)}</button></span><button type="button" class="st-b fade" data-st="close" aria-label="${esc(T.close)}">✕</button></div>
+  <button type="button" class="st-big" data-st="big" aria-label="${esc(T.play)}">▶</button>
   <div class="st-body" id="stBody"><div class="st-text" id="stText" lang="ar"></div></div>
+  <div class="st-taf" id="stTaf" lang="ar" hidden><small>${esc(T.tafsirBy)}</small><span></span></div>
   <div class="st-bot"><div class="st-sub"><span id="stNum"></span></div>
     <div class="st-bar" aria-hidden="true"><i></i></div>
     <div class="st-ctl fade"><button type="button" class="st-b" data-st="prev" aria-label="${esc(T.prev)}">→</button><button type="button" class="st-b pp" data-st="toggle" aria-label="${esc(T.play)}">▶</button><button type="button" class="st-b" data-st="next" aria-label="${esc(T.next)}">←</button><button type="button" class="st-b" data-st="loop" aria-pressed="false" aria-label="${esc(T.loop)}">↻</button></div></div>`;
@@ -33,10 +36,11 @@ function build() {
 }
 
 /** Open the view. Must run inside the tap that asked for it (full screen needs a user gesture). */
-export function open(handlers) {
+export function open(handlers, opts = {}) {
   if (root) return;
   cb = handlers; view = null; phrase = -1; playing = false; hold = 0; down = null; swiped = false;
   root = build(); document.body.appendChild(root);
+  root.classList.toggle('ready', !!opts.ready); // STG-31: opened by the «resume» link, one large ▶ starts the range
   const app = document.getElementById('app'); if (app) app.inert = true;
   root.addEventListener('pointerdown', e => { wasIdle = root.classList.contains('idle'); down = e.isPrimary ? { x: e.clientX, y: e.clientY, t: Date.now() } : null; }, true);
   root.addEventListener('pointerup', onUp, true);
@@ -51,9 +55,9 @@ export function open(handlers) {
   ro = new ResizeObserver(() => { if (view) relayout(); }); ro.observe($('#stBody'));
   document.fonts?.ready.then(() => { if (root && view) relayout(); });
   try { history.pushState({ ...(history.state || {}), stage: 1 }, ''); pushed = true; } catch { pushed = false; }
-  wasFull = false; platform.enterFullscreen(root).then(ok => { wasFull = ok; });
+  wasFull = false; if (!opts.ready) platform.enterFullscreen(root).then(ok => { wasFull = ok; });
   root.focus({ preventScroll: true });
-  ready.then(() => { if (!root || !memo) return; $('[data-st=memo]').setAttribute('aria-pressed', 'true'); const k = phrase; phrase = -1; mark(Math.max(0, k)); });
+  ready.then(() => { if (!root) return; if (taf) paintTaf(); if (!memo) return; $('[data-st=memo]').setAttribute('aria-pressed', 'true'); const k = phrase; phrase = -1; mark(Math.max(0, k)); });
   wake();
 }
 
@@ -93,7 +97,10 @@ function onClick(e) {
   if (!b) { if (wasIdle) wake(); else sleep(); return; } // STG-25: a tap on the text shows the controls, or hides them at once
   wake();
   const a = b.dataset.st;
-  if (a === 'memo') { memo = !memo; store.set('stage:prefs', { memo, updatedAt: Date.now() }).catch(() => {}); b.setAttribute('aria-pressed', String(memo)); const k = phrase; phrase = -1; mark(Math.max(0, k)); return; }
+  if (a === 'memo') { memo = !memo; savePrefs(); b.setAttribute('aria-pressed', String(memo)); const k = phrase; phrase = -1; mark(Math.max(0, k)); return; }
+  if (a === 'taf') { taf = !taf; savePrefs(); paintTaf(); relayout(); return; }
+  if (a === 'big' || a === 'toggle') root.classList.remove('ready');
+  if (a === 'big') { cb.onToggle(); return; }
   if (a === 'close') close(); else if (a === 'toggle') cb.onToggle(); else if (a === 'prev') cb.onPrev(); else if (a === 'next') cb.onNext(); else if (a === 'loop') cb.onLoop();
 }
 function onKey(e) {
@@ -116,6 +123,7 @@ export function show(v) {
   if (!root || (view && view.id === v.id)) return;
   view = v; phrase = -1; hold = 0;
   const mb = $('[data-st=memo]'); mb.hidden = v.kind !== 'q'; mb.setAttribute('aria-pressed', String(memo));
+  paintTaf();
   root.dataset.kind = v.kind;
   $('#stCtx').textContent = v.ctx || ''; $('#stNum').textContent = v.num || '';
   const tx = $('#stText');
@@ -126,6 +134,16 @@ export function show(v) {
   tx.classList.remove('in'); void tx.offsetWidth; tx.classList.add('in'); // short fade; off under reduced motion
 }
 
+/** STG-30: «التفسير الميسر» under the verse, in small type, in its own scrolling box; the verse is fitted in what is left. */
+function paintTaf() {
+  const el = $('#stTaf'), b = $('[data-st=taf]'); const t = view?.kind === 'q' ? view.taf : '';
+  b.hidden = !t; b.setAttribute('aria-pressed', String(taf));
+  const showIt = !!(taf && t);
+  if (showIt) { const sp = el.lastElementChild; if (sp.textContent !== t) { sp.textContent = t; el.scrollTop = 0; } }
+  el.hidden = !showIt;
+}
+/** A view's tafsir arrived after it was shown (the file was still loading). */
+export function setTafsir(id, t) { if (root && view && view.id === id && !view.taf) { view.taf = t; paintTaf(); relayout(); } }
 const setSize = f => $('#stText').style.setProperty('--fs', f.toFixed(3) + 'rem');
 function fits() {
   const b = $('#stBody'), t = $('#stText');

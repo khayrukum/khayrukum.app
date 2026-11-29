@@ -402,11 +402,19 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
   padding-block: max(0.5rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-bottom, 0px));
   padding-inline: max(1rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); }
 .st-top, .st-sub { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; color: var(--muted); font-size: 0.95rem; min-block-size: 2rem; }
-.st-top { min-block-size: 2rem; padding-inline-end: 8.75rem; }
+.st-top { min-block-size: 2rem; padding-inline-end: 13.5rem; }
 .st-top .st-ctx { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.st-memo { position: absolute; inset-block-start: max(0.25rem, env(safe-area-inset-top, 0px)); inset-inline-end: 3.9rem; z-index: 2; min-block-size: 3rem; min-inline-size: 3rem; padding-inline: 0.9rem; border-radius: 1.5rem; border: 1px solid var(--line); background: var(--surface); font-size: 0.9rem; }
+.st-tools { position: absolute; inset-block-start: max(0.25rem, env(safe-area-inset-top, 0px)); inset-inline-end: 3.9rem; z-index: 2; display: flex; gap: 0.4rem; }
+.st-memo { min-block-size: 3rem; min-inline-size: 3rem; padding-inline: 0.8rem; border-radius: 1.5rem; border: 1px solid var(--line); background: var(--surface); font-size: 0.9rem; }
 .st-memo[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-ink); background: var(--accent); }
 .st-memo[hidden] { display: none; }
+.st-taf { flex: none; max-block-size: 36vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; inline-size: 100%; max-inline-size: 46rem; margin: 0.25rem auto 0.5rem; padding: 0.5rem 0.25rem 0; border-block-start: 1px solid var(--line); font: 400 clamp(0.95rem, 2.7vw, 1.1rem) / 1.8 var(--f-body); text-align: center; color: var(--ink); }
+.st-taf[hidden] { display: none; }
+.st-taf small { display: block; color: var(--muted); font-size: 0.72rem; line-height: 1.4; }
+@media (max-height: 30rem) { .st-taf { max-block-size: 32vh; line-height: 1.6; } }
+.st-big { display: none; position: absolute; inset: 0; margin: auto; z-index: 3; inline-size: 8.25rem; block-size: 8.25rem; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 3.2rem; box-shadow: 0 0.4rem 2rem rgb(0 0 0 / 0.25); }
+.stage.ready .st-big { display: block; }
+.stage.ready .st-body { opacity: 0.35; }
 /* STG-24: the controls float over the text, so the text has the whole screen while they are hidden */
 .st-top .st-b { position: absolute; inset-block-start: max(0.25rem, env(safe-area-inset-top, 0px)); inset-inline-end: 0.5rem; z-index: 2; }
 .st-ctx { font-family: var(--f-display); color: var(--ink); }

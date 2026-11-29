@@ -114,8 +114,9 @@ test('offline after the first visit: every page, reloads and URL variants work; 
   const sw = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8');
   const list = JSON.parse(/const PRECACHE = (\[.*?\]);/s.exec(sw)[1]).map(e => e.url);
   const walk = (d, a = []) => { for (const f of fs.readdirSync(d)) { const x = path.join(d, f); fs.statSync(x).isDirectory() ? walk(x, a) : a.push(path.relative(DIST, x)); } return a; };
-  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/')); // licence texts are documents, not page resources
+  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/') && !f.startsWith('data/tafsir/')); // licence texts are documents; the tafsir is kept on first use (TAF-02)
   assert.deepEqual(notPre.sort(), ['CNAME', 'robots.txt', 'sw.js'], 'everything a page can request is precached');
+  assert.ok(fs.existsSync(path.join(DIST, 'data/tafsir/muyassar/001.json')), 'the tafsir is in the build');
   assert.equal(walk(DIST).filter(f => /\.(mp3|mp4|m4a|ogg|wav|opus|aac|flac)$/i.test(f)).length, 0, 'no audio file in dist (AUD-40)');
 
   const { ctx, p } = await launch(profile());

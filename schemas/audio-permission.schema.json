@@ -30,7 +30,8 @@
             "enum": [
               "pending",
               "granted",
-              "refused"
+              "refused",
+              "owner-decision"
             ]
           },
           "granted": {

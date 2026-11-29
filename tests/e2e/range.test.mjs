@@ -251,11 +251,12 @@ test('STG (Quran): opens over the page, shows the verse being recited from the s
   await p.waitForFunction(() => document.querySelector('[data-st="toggle"]').textContent === '▶', null, { timeout: 5000 });
   await p.waitForFunction(() => window.__wake.includes('off'), null, { timeout: 5000 });
   if (axeSource) {
+    await p.waitForFunction(() => getComputedStyle(document.querySelector('#stText')).opacity === '1', null, { timeout: 5000 }); // a verse that has just changed is still fading in
     await p.evaluate(axeSource);
     const v = await p.evaluate(async () => (await window.axe.run(document.getElementById('stage'), { resultTypes: ['violations'] })).violations.filter(x => x.impact === 'serious' || x.impact === 'critical').map(x => x.id + ' ' + x.nodes[0].target));
     assert.deepEqual(v, [], 'axe: no serious violations in the view');
   }
-  const small = await p.$$eval('#stage button', b => b.map(x => x.getBoundingClientRect()).filter(r => r.width < 44 || r.height < 44).length);
+  const small = await p.$$eval('#stage button', b => b.map(x => x.getBoundingClientRect()).filter(r => r.width > 0 && (r.width < 44 || r.height < 44)).length);
   assert.equal(small, 0, 'targets ≥ 44 px');
   // Escape closes; focus and scroll position are where they were
   const shown = (await p.textContent('#stNum')).split(' · ')[0]; // «آية N» (it kept playing while the controls faded)
@@ -341,9 +342,75 @@ test('STG-25/26/28, RNG-20: a tap hides the controls at once (also when paused);
   await p.keyboard.press('Escape'); await p.waitForSelector('#stage', { state: 'detached' });
   await p.reload(); await settle(p); await p.click('#stageBtn'); await p.waitForSelector('#stText.in');
   assert.equal(await p.getAttribute('[data-st="memo"]', 'aria-pressed'), 'true', 'remembered on the device');
-  const small = await p.$$eval('#stage button', b => b.map(x => x.getBoundingClientRect()).filter(r => r.width < 44 || r.height < 44).length);
+  const small = await p.$$eval('#stage button', b => b.map(x => x.getBoundingClientRect()).filter(r => r.width > 0 && (r.width < 44 || r.height < 44)).length);
   assert.equal(small, 0, 'targets ≥ 44 px');
   assert.deepEqual(await p.evaluate(() => window.__csp), []); assert.deepEqual(p.errors, []);
+});
+
+test('AUD-38, RNG-21: a browser that still reports the old file\'s position after the source changes does not make the next clip end at once; two quick «التالي» move two verses', async () => {
+  const { p } = await page();
+  // Safari-like: after `src` changes, currentTime keeps the old value until the new file's metadata is loaded
+  await p.addInitScript(() => {
+    const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime'), s = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src'); const stale = new WeakMap();
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', { configurable: true, get() { return s.get.call(this); }, set(v) { const old = d.get.call(this); if (old > 0) { stale.set(this, old); this.addEventListener('loadedmetadata', () => stale.delete(this), { once: true }); } s.set.call(this, v); } });
+    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get() { return stale.has(this) ? stale.get(this) : d.get.call(this); }, set(v) { d.set.call(this, v); } });
+  });
+  await p.route('**/audio/minshawi/f2.wav', async r => { await new Promise(z => setTimeout(z, 600)); r.continue(); }); // the next file takes a moment
+  await p.goto(BASE + 'range/'); await settle(p);
+  await p.selectOption('#rFrom', '1'); await p.selectOption('#rTo', '2'); // pages 2–3: the clip in f2 ends earlier in its file than the clip in f1
+  await p.click('#pp'); await playing(p);
+  await au(p, (a, t) => { a.currentTime = t; }, start(13) - 1.2);
+  await p.waitForFunction(() => /f2\.wav$/.test(document.querySelector('audio').currentSrc), null, { timeout: 15000 });
+  await p.waitForTimeout(2500);
+  assert.match(await au(p, a => a.currentSrc), /f2\.wav$/, 'still in the second file: its clip was not skipped');
+  const t = await au(p, a => a.currentTime); assert.ok(t > 0.3 && t < start(0) + 4, `playing from the start of the clip (${t})`);
+  await nowT(p, /آية ٦$/);
+  // RNG-21
+  await p.click('#nextV'); await p.click('#nextV');
+  await nowT(p, /آية ٨$/);
+  await p.click('#prevV'); await p.click('#prevV');
+  await nowT(p, /آية ٦$/);
+  assert.deepEqual(p.errors, []);
+});
+
+test('STG-30/31, RNG-22, TAF-01/02: «التفسير الميسر» under the verse with its toggle, remembered; the tafsir is not in the precache; «?resume=1» opens on the last range with one large ▶', async () => {
+  const taf = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/tafsir/muyassar/001.json'), 'utf8')).ayat;
+  assert.equal(taf.length, Q1.ayat.length);
+  const { p } = await page({ viewport: { width: 390, height: 700 } });
+  await p.goto(BASE + 'range/'); await settle(p);
+  await p.click('#stageBtn'); await p.waitForSelector('#stText.in');
+  const tb = p.locator('[data-st="taf"]');
+  await p.waitForFunction(() => !document.querySelector('[data-st="taf"]').hidden, null, { timeout: 5000 });
+  assert.deepEqual([await tb.innerText(), await tb.getAttribute('aria-pressed')], ['التفسير', 'false']);
+  assert.equal(await p.locator('#stTaf').isHidden(), true);
+  const px0 = await p.$eval('#stText', e => parseFloat(getComputedStyle(e).fontSize));
+  await tb.click();
+  assert.equal(await tb.getAttribute('aria-pressed'), 'true');
+  assert.equal(await p.textContent('#stTaf span'), taf[0]);
+  assert.match(await p.textContent('#stTaf small'), /^التفسير الميسر/);
+  const lay = await p.evaluate(() => { const b = document.querySelector('#stBody'), t = document.querySelector('#stText'), f = document.querySelector('#stTaf').getBoundingClientRect(), r = b.getBoundingClientRect(); return { fits: b.classList.contains('scroll') || t.scrollHeight <= b.clientHeight + 1, below: f.top >= r.bottom - 1, h: f.height, vh: innerHeight, px: parseFloat(getComputedStyle(t).fontSize), tpx: parseFloat(getComputedStyle(document.querySelector('#stTaf')).fontSize) }; });
+  assert.ok(lay.fits && lay.below, 'the verse is fitted in the space left, the tafsir is under it');
+  assert.ok(lay.h <= lay.vh * 0.36 + 2 && lay.tpx >= 15 && lay.px >= 22 && lay.px <= px0 + 0.01, JSON.stringify(lay));
+  await p.click('[data-st="next"]'); await p.waitForFunction(() => document.querySelector('#stNum').textContent.startsWith('آية ٢'), null, { timeout: 5000 });
+  assert.equal(await p.textContent('#stTaf span'), taf[1]);
+  await tb.click(); assert.equal(await p.locator('#stTaf').isHidden(), true);
+  await tb.click();
+  await p.keyboard.press('Escape'); await p.waitForSelector('#stage', { state: 'detached' });
+  await p.waitForFunction(() => new Promise(res => { const r = indexedDB.open('khayrukum'); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('stage:prefs'); g.onsuccess = () => { r.result.close(); res(!!g.result?.taf); }; }; }), null, { timeout: 5000 }); // the choice has reached the device store
+  // RNG-22 / STG-31
+  await p.goto(BASE + 'range/?resume=1'); await settle(p);
+  await p.waitForSelector('#stage.ready');
+  assert.equal(new URL(p.url()).search, '', 'the mark is taken out of the address');
+  assert.equal(await au(p, a => !a || a.paused), true, 'nothing plays before the tap');
+  await p.waitForFunction(() => document.querySelector('[data-st="taf"]').getAttribute('aria-pressed') === 'true', null, { timeout: 5000 }); // the tafsir choice was remembered (read from the device store)
+  const big = await p.locator('.st-big').boundingBox(); assert.ok(big.width >= 120 && Math.abs(big.x + big.width / 2 - 195) < 2, 'one large ▶ in the middle');
+  await p.click('.st-big'); await playing(p);
+  assert.equal(await p.locator('#stage').evaluate(e => e.classList.contains('ready')), false);
+  assert.equal(await p.locator('.st-big').isVisible(), false);
+  assert.deepEqual(await p.evaluate(() => window.__csp), []); assert.deepEqual(p.errors, []);
+  // TAF-02: not precached by the build
+  const pre = fs.readFileSync(path.join(ROOT, 'dist/sw.js'), 'utf8');
+  assert.equal(/data\/tafsir\//.test(pre.slice(0, pre.indexOf('self.addEventListener'))), false, 'no tafsir file in the precache list');
 });
 
 test('STG (Tuhfa): the listening page opens the same view on the bayt being heard — two hemistichs, bayt and chapter, previous / next bayt, close returns', async () => {

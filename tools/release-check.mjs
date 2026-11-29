@@ -15,6 +15,7 @@ const aidx = readJson(path.join(SITE, 'data/audio/index.json'));
 // LIC-20 / AUD-33: audio only with a recorded grant, per collection
 for (const c of aidx.collections) {
   const p = perm.collections[c.id];
+  if (p && p.status === 'owner-decision') { warn(`collection «${c.id}» is published on the owner's decision, without a recorded grant (LIC-23, OWNER-9)`); continue; }
   if (cfg.audio.enabled && !(p && p.status === 'granted' && p.granted && c.permission.granted)) E(`audio is enabled but collection «${c.id}» has no recorded grant (LIC-20/AUD-33)`);
 }
 if (!cfg.audio.enabled) ok('audio disabled (LIC-20 fallback)');

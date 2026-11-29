@@ -7,7 +7,7 @@ import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as audio from '../core/audio.js';
 import { collection, cachedCount, totalBytes, downloadAll } from '../core/audio-cache.js';
-import { loadMeta, loadQuran } from '../core/content.js';
+import { loadMeta, loadQuran, loadTafsir } from '../core/content.js';
 import { pageOf } from '../core/pages.js';
 import { tokens, isMarkToken } from '../core/refs.js';
 import * as R from '../core/range-logic.js';
@@ -16,10 +16,11 @@ import * as stage from '../core/stage.js';
 
 const L = S.range;
 const COLLECTION = 'minshawi';
+const RESUME = new URLSearchParams(location.search).get('resume') === '1'; // read before the address is made canonical (IA-01)
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const main = ui.$('#main');
-let meta, col, idx, prefs, lists, clips = [], items = [], flat = [], total = 0, resume = 0, bar = null, lastSave = 0, busy = false;
-const texts = new Map(), views = new Map();
+let meta, col, idx, prefs, lists, clips = [], items = [], flat = [], total = 0, resume = 0, bar = null, lastSave = 0, busy = false, jump = null;
+const texts = new Map(), views = new Map(), tafs = new Map();
 
 const savePrefs = () => { prefs.updatedAt = Date.now(); return store.set('range:prefs', prefs); };
 const suraName = s => meta.suras[s - 1].name;
@@ -46,7 +47,10 @@ function rebuild() {
   clips = R.buildRange(meta, idx, l, a, b, prefs.tune);
   items = clips.map((c, i) => ({ key: 'range:' + i, it: c.part.it, start: c.start, end: c.end, title: label(c.first), artist: L.artist, album: L.album }));
   flat = R.flatEntries(clips); total = R.totalDur(clips); views.clear();
-  for (const s of new Set(flat.map(x => x.e.sura || x.e.bas).filter(Boolean))) if (!texts.has(s)) loadQuran(s).then(q => { texts.set(s, q); views.clear(); sync(audio.state()); }).catch(() => {});
+  for (const s of new Set(flat.map(x => x.e.sura || x.e.bas).filter(Boolean))) {
+    if (!texts.has(s)) loadQuran(s).then(q => { texts.set(s, q); views.clear(); sync(audio.state()); }).catch(() => {});
+    if (!tafs.has(s)) { tafs.set(s, null); loadTafsir(s).then(t => { tafs.set(s, t); for (const v of views.values()) if (v.sura === s && v.aya && !v.taf) stage.setTafsir(v.id, v.taf = t.ayat[v.aya - 1] || ''); }).catch(() => {}); } // STG-30
+  }
 }
 
 // ---------- playback ----------
@@ -75,11 +79,14 @@ function seekTo(p) {
 function step(dir) {
   const s = audio.state(); const c = current(s); if (!c) return;
   let k = flat.findIndex(x => x.i === c.i && x.e === c.e);
-  if (dir < 0 && c.t - c.e.s > 2) { /* restart this verse */ } else k += dir;
+  // RNG-21: a jump still under way counts from its target — the audio may not have reached it yet (slow connection)
+  if (jump && jump.key === rangeKey() && Date.now() < jump.until && Math.abs(pos(s) - jump.p) < 1.5) k = jump.k; else jump = null;
+  if (dir < 0 && !jump && c.t - c.e.s > 2) { /* restart this verse */ } else k += dir;
   if (k >= flat.length) { if (!prefs.loop) return; k = 0; }
   k = Math.max(0, k);
-  const x = flat[k];
-  seekTo(k === 0 ? 0 : R.rangePos(clips, x.i, Math.max(clips[x.i].start, x.e.s - 0.1))); // just before its first sound
+  const x = flat[k]; const p = k === 0 ? 0 : R.rangePos(clips, x.i, Math.max(clips[x.i].start, x.e.s - 0.1)); // just before its first sound
+  jump = { k, p, key: rangeKey(), until: Date.now() + 8000 };
+  seekTo(p);
 }
 function setLoop(on) { prefs.loop = on; audio.setLoop(on); savePrefs(); audio.refreshMeta(); const b = ui.$('#loop'); if (b) b.setAttribute('aria-pressed', String(on)); sync(audio.state()); }
 /** The range changed (selection or fine-tune): keep playing if it was playing, from `p`. */
@@ -102,12 +109,12 @@ function viewOf(e) {
     let w = 0; const words = tokens(e.bas ? q.basmala : q.ayat[e.aya - 1]).map(t => (isMarkToken(t) ? { t, w: 0 } : { t, w: ++w }));
     const ph = R.phraseSpans(idx.parts[e.part].cues.get(e.key), w);
     v = e.bas ? { id: e.key, kind: 'q', words, spans: ph.spans, times: ph.times, ctx: L.suraName(suraName(e.bas)), num: L.basmala(suraName(e.bas)) }
-      : { id: e.key, kind: 'q', words, spans: ph.spans, times: ph.times, vnum: `﴿${n(e.aya)}﴾`, ctx: L.suraName(suraName(e.sura)), num: `${L.ayah(n(e.aya))} · ${L.page(n(pageOf(meta, e.sura, e.aya).page))}` };
+      : { id: e.key, kind: 'q', sura: e.sura, aya: e.aya, taf: tafs.get(e.sura)?.ayat[e.aya - 1] || '', words, spans: ph.spans, times: ph.times, vnum: `﴿${n(e.aya)}﴾`, ctx: L.suraName(suraName(e.sura)), num: `${L.ayah(n(e.aya))} · ${L.page(n(pageOf(meta, e.sura, e.aya).page))}` };
   }
   views.set(e.key, v); return v;
 }
-function openStage(opener) {
-  stage.open({ opener, onToggle: toggle, onPrev: () => step(-1), onNext: () => step(1), onLoop: () => setLoop(!prefs.loop) });
+function openStage(opener, opts) {
+  stage.open({ opener, onToggle: toggle, onPrev: () => step(-1), onNext: () => step(1), onLoop: () => setLoop(!prefs.loop) }, opts);
   sync(audio.state());
 }
 
@@ -328,5 +335,7 @@ function bind() {
     audio.on('change', sync); audio.on('time', sync);
     audio.on('ended', () => { resume = 0; keep(); sync(audio.state()); });
     addEventListener('pagehide', () => { if (mine(audio.state())) keep(); });
+    // RNG-22: «…/range/?resume=1» (a phone automation, a home-screen shortcut) opens straight on the last range with one large ▶
+    if (RESUME && clips.length) openStage(ui.$('#stageBtn'), { ready: true });
   } catch (e) { console.error(e); main.innerHTML = `<p class="banner warn">${esc(S.loadError)}</p>`; }
 })();

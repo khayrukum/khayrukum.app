@@ -216,9 +216,14 @@ Counted per requirement ID (ranges expanded); TST rows are listed separately at 
 | STG-23/24 | `core/stage.js` (MAX), `app.css` (floating controls) | e2e TST-71 (STG-05 on a smaller screen) | done |
 | STG-25…29 | `core/stage.js` (`onClick`, `onUp`, `relayout`, `follow`, `mark`, «تسميع» through `store.js`), `app.css` (`.st-body.scroll`, `.w.hid`, `.st-memo`) | e2e TST-73 | done (v2.4; STG-05 paging removed) |
 | RNG-20 | `pages/range.js` (`toPlayer`) | e2e TST-73 | done |
+| RNG-21/22 | `pages/range.js` (`step`, `jump`, `RESUME`) | e2e TST-74 | done |
+| STG-30/31 | `core/stage.js` (`paintTaf`, `setTafsir`, `open(…, { ready })`), `app.css` (`.st-taf`, `.st-big`) | e2e TST-74 | done |
+| AUD-38/39 | `core/audio.js` (`st.loading`, `abs`, `clipWatch`, slow notice) | e2e TST-74 (AUD-38); AUD-39 by reading | done |
+| AUD-42, DEP-10 | `tools/audio/fetch-audio.mjs`, `hosting.json`, `build.mjs --audio auto`, script `build:site` | local build with the files | waiting for the owner's Cloudflare set-up |
+| TAF-01/02, LIC-24 | `tools/import-tafsir.mjs`, `data/tafsir/`, `sw.template.js`, `content.js` (`loadTafsir`) | validate (`--check`), e2e TST-74 | done |
 | RNG-01…14 | `pages/range.js`, `core/range-logic.js`, `core/seekbar.js`, `site/range/` | unit/range (TST-70), e2e range (TST-71) | done; audio not published (LIC-23, OWNER-9) |
 | STG-01…22, LIS-13 | `core/stage.js`, `pages/range.js`, `pages/listen.js` | e2e range (TST-71) | done; iPhone fallback and wake lock need real devices |
-| LIC-23 | `.gitignore`, `permission.json`, `build.mjs --strict` | release-check | owner (OWNER-9) |
+| LIC-23 | `.gitignore`, `permission.json` (`owner-decision`), `build.mjs`, `release-check.mjs` | release-check | decided 2026-11-29 (OWNER-9); rights question open |
 | AUD-40 | `config.json audio.enabled=false`, build drops audio | e2e TST-36 | done |
 | AUD-41 | `.gitignore *.mp3`, release-check | release-check | done |
 
