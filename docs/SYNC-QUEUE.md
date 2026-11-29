@@ -45,9 +45,9 @@ items to *Done* with the commit hash.
 | 2026-11-28 | Reading view: «تسميع» blur (STG-28) | aa387a2 |
 | 2026-11-28 | Reading view: a pause mark stays with its word (STG-29; reported on Al-Anbiya 24) | aa387a2 |
 | 2026-11-28 | The player comes into view after «إلى» or a recent range (RNG-20) | aa387a2 |
-| 2026-11-29 | «التفسير الميسر» under the verse (STG-30, TAF-01/02, LIC-24; owner: keep the 7 quoted passages as in the source) | BATCH4 |
-| 2026-11-29 | «…/range/?resume=1» opens on the last range with one large ▶ (RNG-22, STG-31) | BATCH4 |
-| 2026-11-29 | Next / previous during a pending jump (RNG-21) | BATCH4 |
-| 2026-11-29 | Stale position after a file change (AUD-38) and the slow-connection notice (AUD-39); car ⏭ ⏮ were already there (`audio.setNav`) | BATCH4 |
-| 2026-11-29 | Recitation as MP3 with equal loudness, closing formula cut, end of part 07 fixed; timings and manifest regenerated | BATCH4 |
-| 2026-11-29 | OWNER-9 decided: the recitation is published with the site, files outside Git (LIC-23, AUD-42, DEP-10) | BATCH4 |
+| 2026-11-29 | «التفسير الميسر» under the verse (STG-30, TAF-01/02, LIC-24; owner: keep the 7 quoted passages as in the source) | 56506b4 |
+| 2026-11-29 | «…/range/?resume=1» opens on the last range with one large ▶ (RNG-22, STG-31) | 56506b4 |
+| 2026-11-29 | Next / previous during a pending jump (RNG-21) | 56506b4 |
+| 2026-11-29 | Stale position after a file change (AUD-38) and the slow-connection notice (AUD-39); car ⏭ ⏮ were already there (`audio.setNav`) | 56506b4 |
+| 2026-11-29 | Recitation as MP3 with equal loudness, closing formula cut, end of part 07 fixed; timings and manifest regenerated | 56506b4 |
+| 2026-11-29 | OWNER-9 decided: the recitation is published with the site, files outside Git (LIC-23, AUD-42, DEP-10) | 56506b4 |
