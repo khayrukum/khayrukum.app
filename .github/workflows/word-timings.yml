@@ -1,6 +1,6 @@
 # Word timing of the recitation (STG-32): where every word starts, measured by forced alignment against the site's own
 # text (tools/audio/align/wordalign.py). Started by a push to the branch «word-timings» (git push origin v1:word-timings).
-# Parts: the ids in .github/word-timings-parts (comma separated; empty = every part of the manifest).
+# Parts: the ids in .github/word-timings-parts (comma separated; empty = every part of the manifest, and «tuhfa»).
 # The result is pushed as the branch «words-result» (data/source/recitation/words/<id>.json, each with a report of how
 # far the model is from the verse and phrase starts already checked by ear). Nothing is published by this workflow.
 # Needs the secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and CLOUDFLARE_ACCOUNT_ID.
@@ -24,6 +24,7 @@ jobs:
           import json, os
           want = [x.strip() for x in open('.github/word-timings-parts').read().replace('\n', ',').split(',') if x.strip()] if os.path.exists('.github/word-timings-parts') else []
           ids = [it['id'].split(':', 1)[1] for it in json.load(open('site/data/audio/minshawi.json'))['items']]
+          ids += ['tuhfa']  # the poem: tools/audio/align/poemalign.py
           print('parts=' + json.dumps([i for i in ids if not want or i in want]))
           PY
   part:
@@ -53,10 +54,20 @@ jobs:
           AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-        run: aws s3 cp "s3://khayrukum-audio/minshawi/${{ matrix.id }}.mp3" part.mp3 --only-show-errors
+        run: |
+          if [ "${{ matrix.id }}" = tuhfa ]; then
+            ZIP=$(aws s3 ls s3://khayrukum-audio --recursive | awk '{ $1=$2=$3=""; sub(/^ +/, ""); print }' | grep -i 'tuhfa.*\.zip$' | head -1)
+            aws s3 cp "s3://khayrukum-audio/$ZIP" tuhfa.zip --only-show-errors && unzip -q -o tuhfa.zip -d local-audio
+          else
+            aws s3 cp "s3://khayrukum-audio/minshawi/${{ matrix.id }}.mp3" part.mp3 --only-show-errors
+          fi
       - name: Align
         run: |
-          python3 tools/audio/align/wordalign.py --id "${{ matrix.id }}" --mp3 part.mp3 --manifest site/data/audio/minshawi.json --quran site/data/quran --out "${{ matrix.id }}.json" | tee report.json
+          if [ "${{ matrix.id }}" = tuhfa ]; then
+            python3 tools/audio/align/poemalign.py --dir local-audio/tuhfa --manifest site/data/audio/tuhfa.json --text site/data/tuhfa/abyat.json --out tuhfa.json | tee report.json
+          else
+            python3 tools/audio/align/wordalign.py --id "${{ matrix.id }}" --mp3 part.mp3 --manifest site/data/audio/minshawi.json --quran site/data/quran --out "${{ matrix.id }}.json" | tee report.json
+          fi
           echo '```json' >> "$GITHUB_STEP_SUMMARY"; cat report.json >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: 'words-${{ matrix.id }}', path: '${{ matrix.id }}.json' }

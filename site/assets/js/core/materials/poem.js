@@ -3,7 +3,8 @@
 // that chapter's clip. See ../materials.js for the contract.
 import { S } from '../strings.ar.js';
 import { esc, n } from '../fmt.js';
-import { loadTuhfa } from '../content.js';
+import { loadTuhfa, loadWordParts, loadWords } from '../content.js';
+import * as stage from '../stage.js';
 import * as R from '../range-logic.js';
 
 // the text of each poem collection; a new poem adds its loader here
@@ -37,6 +38,8 @@ export async function create(info, col, reciter) {
   }
   if (!parts.length) return null;
   const all = parts.flatMap(p => p.entries);
+  // STG-34: measured word times of the abyat, when there are some (fetched on first use)
+  let wd = null, wdAsked = false; const timed = (await loadWordParts()).includes(info.id);
   const lists = { C: parts.map(p => ({ n: p.ch.n, run: 1, from: p.entries[0].bayt, to: p.entries[p.entries.length - 1].bayt, part: p })), B: all.map(e => ({ n: e.bayt, run: 1, from: e.bayt, to: e.bayt })) };
   const chapterOf = b => T.chapters.find(c => b >= c.from && b <= c.to);
   let sel = null;
@@ -86,8 +89,8 @@ export async function create(info, col, reciter) {
     build(tune) { const { l, a, b } = picked(); return R.selection(l, a, b).flatMap(([i, j]) => clipsOf(l[i].from, l[j].to, sel.unit === 'C', tune)); },
     label: e => P.label(chapterOf(e.bayt).name, n(e.bayt)),
     sub: (e, loop) => P.sub(T.abyat[e.bayt][0], loop),
-    prepare() {},
-    view(e) { const c = chapterOf(e.bayt); return { id: e.key, kind: 't', hems: T.abyat[e.bayt], note: T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? S.reviewNote : '', ctx: S.listen.stageCtx(n(c.n), c.name), num: S.listen.stageNum(n(e.bayt)), times: [0], t0: e.s, t1: e.end }; },
+    prepare() { if (!timed || wdAsked) return; wdAsked = true; loadWords(info.id).then(w => { wd = w; for (const e of all) if (w['b' + e.bayt]) stage.setWords(e.key, w['b' + e.bayt]); }).catch(() => {}); },
+    view(e) { const c = chapterOf(e.bayt); return { id: e.key, kind: 't', hems: T.abyat[e.bayt], note: T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? S.reviewNote : '', ctx: S.listen.stageCtx(n(c.n), c.name), num: S.listen.stageNum(n(e.bayt)), times: [0], t0: e.s, t1: e.end, ev: wd?.['b' + e.bayt] || null }; },
     text: e => rowOf(T, e.bayt),
     coverage: () => P.kicker
   };
