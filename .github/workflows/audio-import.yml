@@ -89,6 +89,7 @@ jobs:
         env:
           KNOWN: ${{ matrix.part.known }}
         run: |
+          set -o pipefail
           args=(); [ "$KNOWN" = "true" ] && args+=(--rebase data/source/recitation/minshawi-timings.json)
           python3 tools/audio/align/autoalign.py part --id "$ID" --mp3 "$ID.mp3" --from "$FROM" --to "$TO" --name "$NAME" \
             --whisper whisper/whisper-cli --model whisper/ggml-tiny.bin --threads 4 --out "$ID.json" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -109,6 +110,7 @@ jobs:
       - run: command -v ffprobe >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - name: Merge the timings and write the manifest
         run: |
+          set -o pipefail
           mkdir -p local-audio/minshawi new-timings
           aws s3 sync "s3://$BUCKET/minshawi" local-audio/minshawi --only-show-errors
           aws s3 sync "s3://$BUCKET/timings" new-timings --only-show-errors
