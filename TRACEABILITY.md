@@ -214,7 +214,7 @@ LIS-01…13 were merged into the one listening page; the table in REQUIREMENTS 3
 | RNG-20 | `pages/range.js` (`toPlayer`) | e2e TST-73 | done |
 | RNG-21/22 | `pages/range.js` (`step`, `jump`, `RESUME`) | e2e TST-74 | done |
 | STG-32/33, NFR-TYP-07 | `core/stage.js` (`wordAt`, `wLen`, `mark`), `materials/quran.js`, `materials/poem.js` (`t0`, `t1`), `app.css` (`--lh-q`); `tests/render/` + `render-check.yml` (Core Text screenshots) | e2e TST-71 (one word, it moves), TST-75 (bayt); mark placement by eye on an iPhone | done |
-| STG-34 | `core/stage.js` (`wordAt`, `setWords`), `materials/quran.js` (`wds`), `content.js` (`loadWords`), `tools/audio/import-words.mjs`, `sw.template.js` | e2e «STG-34», validate (`import-words --check`) | done for the 16 parts (78–91 % of later phrase starts within 0.3 s of the checked cue, median 0.02–0.07 s); the Tuhfa being measured |
+| STG-34 | `core/stage.js` (`wordAt`, `setWords`), `materials/quran.js` (`wds`), `content.js` (`loadWords`), `tools/audio/import-words.mjs`, `sw.template.js` | e2e «STG-34», validate (`import-words --check`) | done for the 16 parts (78–91 % of later phrase starts within 0.3 s of the checked cue, median 0.02–0.07 s); the Tuhfa: 61 abyat, first word within 0.3 s of every measured bayt start (median 0.15 s) |
 | DEP-11 | `.github/workflows/trial-cloudflare.yml` | first run | done |
 | STG-30/31 | `core/stage.js` (`paintTaf`, `setTafsir`, `open(…, { ready })`), `app.css` (`.st-taf`, `.st-big`) | e2e TST-74 | done |
 | AUD-38/39 | `core/audio.js` (`st.loading`, `abs`, `clipWatch`, slow notice) | e2e TST-74 (AUD-38); AUD-39 by reading | done |
