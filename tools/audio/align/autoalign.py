@@ -79,7 +79,7 @@ def cmd_plan(o):
             if not r: bad.append(fn); continue
             e = {'id': 'm%02d' % n, 'original': fn, 'from': key(r[1]), 'to': key(r[2]), 'name': part_name(n, r[1], r[2]), 'known': False}
         if o.only and e['id'] not in o.only.split(','): continue
-        if e['id'] + '.mp3' in done and e['id'] + '.json' in done and not o.force: continue
+        if e['known'] and e['id'] + '.mp3' in done and e['id'] + '.json' in done and not o.force: continue   # a new part is processed until its timings are merged
         out.append(e)
     # the ranges of the parts must not overlap
     allp = sorted([(pkey(p['from']), pkey(p['to']), p['id']) for p in T['parts']] + [(pkey(e['from']), pkey(e['to']), e['id']) for e in out if not e['known']])
@@ -238,6 +238,8 @@ def compare(prev, auto):
             'odd': [k for _, x, k in ds if abs(x - d) > 0.3]}
     why = ('the file starts %.2f s away from the copy the timings were made on' % d if abs(d) > 0.3 else
            'the automatic alignment disagrees with the kept timings over a stretch of verses' if (mad > 0.25 or abs(drift) > 0.4 or run5 > 0.3 or far > max(2, len(ds) // 20)) else None)
+    tail = [k for k in list(prev['verses'])[-2:] if k in info['odd']]
+    if why is None and tail: why = 'the last verses (%s) are not where the kept timings say: the file would be cut in the wrong place' % ', '.join(tail)
     return dict(info, fits=why is None, **({'why': why} if why else {}))
 
 def cmd_part(o):
@@ -267,8 +269,8 @@ def cmd_part(o):
             if not prev:
                 part['duration'] = round(dur, 2); floor2 = int(dur * 100) / 100; part['end'] = min(part['end'], floor2)
             elif abs(dur - prev['duration']) > 0.5 or part['end'] > dur: print('%s: the cut file is %.2f s, the timings say %.2f s' % (o.id, dur, prev['duration']), file=sys.stderr); sys.exit(3)
-        elif prev: print('%s: the file (%.2f s) ends before the kept end of the recitation' % (o.id, dur), file=sys.stderr); sys.exit(3)
-        else: report['uncut'] = 'the end of the recitation is not certain: the file was not cut'
+        elif prev and (dur < part['end'] or abs(dur - prev['duration']) > 0.5): print('%s: the file is %.2f s, the timings say %.2f s' % (o.id, dur, prev['duration']), file=sys.stderr); sys.exit(3)
+        elif not prev and not sure: report['uncut'] = 'the end of the recitation is not certain: the file was not cut'
     print('%s: %d verses, words matched %.0f%%, unplaced %d, uncertain %d, pace outliers %d, file %.2f s%s' % (o.id, len(part['verses']), report['matched'] * 100, len(set(report['unplaced'])), len(report['uncertain']), len(report['pace']), dur, '' if report['cut'] or o.chunks or not o.original else ' (NOT cut)'))
     json.dump({'part': part, 'report': report}, open(o.out, 'w', encoding='utf8'), ensure_ascii=False)
 
