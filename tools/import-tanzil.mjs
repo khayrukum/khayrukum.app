@@ -68,8 +68,14 @@ if (!U.notice) { fail('The Uthmani file has no Tanzil notice block (# comment li
 
 const basmala = U.suras.get(1)[0];
 // Suras shipped as text: Al-Baqarah (exams, plan) and the suras the Quran recitation collections cover
-// («مشغّل المدى» and «وضع العرض», RNG-01/STG-10). Add a number here and run the tool; nothing is typed by hand.
-const SURAS = [1, 2, 3, 4, 20, 21, ...Array.from({ length: 36 }, (_, i) => 79 + i)];
+// («مشغّل المدى» and «وضع العرض», RNG-01/STG-10): read from the parts in data/source/recitation/*-timings.json.
+const SURAS = (() => {
+  const set = new Set([1, 2]);
+  const dir = path.join(ROOT, 'data/source/recitation');
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).filter(x => x.endsWith('-timings.json')) : [])
+    for (const p of readJson(path.join(dir, f)).parts) for (let n = +p.from.split(':')[0]; n <= +p.to.split(':')[0]; n++) set.add(n);
+  return [...set].sort((a, b) => a - b);
+})();
 const COUNTS = { 1: 7, 2: 286, 3: 200, 4: 176, 20: 135, 21: 112 };
 /** One sura as stored: the basmala Tanzil prefixes to verse 1 is kept apart (never for Al-Fatiha, whose verse 1 it is). */
 function suraText(n) {

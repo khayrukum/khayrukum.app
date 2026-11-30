@@ -125,7 +125,8 @@ def chunks_and_asr(mp3, d, noise, whisper, model, threads):
     for k in range(0, len(files), 200):                  # the recogniser writes NNNN.wav.json beside each file
         args = [whisper, '-m', model, '-l', 'ar', '-t', str(threads), '-np', '-nt', '-oj', '-mc', '0']
         for f in files[k:k + 200]: args += ['-f', f]
-        run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        r = subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        if r.returncode: raise SystemExit('the recogniser stopped with code %d: %s' % (r.returncode, r.stderr.decode('utf8', 'replace')[-600:]))
     for f in files: os.remove(f)
     return ch, dur
 
