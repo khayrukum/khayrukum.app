@@ -184,7 +184,7 @@ def main():
     for t, key, w in seg.get('cues') or []:
         cues.setdefault(key, []).append((t, w))
     verses = seg['verses']
-    words, cue_err, low, done, skipped = {}, [], [], 0, []
+    words, cue_err, low, done, skipped, lead, cue_detail = {}, [], [], 0, [], [], []
     for vi, (key, _boundary, start, *_rest) in enumerate(verses):
         text = text_of(key)
         if text is None:
@@ -204,6 +204,10 @@ def main():
                 times[w0 - 1 + j] = g[0]
                 if g[1] < 0.35:
                     low.append([key, w0 + j, round(g[1], 2)])
+            # where the model itself hears the first word, against the cue (a late first word = sound before it that is not
+            # in this phrase's text, e.g. words repeated after a breath)
+            if got[0] is not None:
+                lead.append([key, w0, round(got[0][0] - t, 2)])
             times[w0 - 1] = t  # the first word of a phrase starts at its cue: that was heard and checked
         # words the model gave no time (nothing to say, or a failed phrase): spread between their neighbours
         known = [i for i, x in enumerate(times) if x is not None]
@@ -226,7 +230,7 @@ def main():
             if whole:
                 for (w0, _w1, t) in spans[1:]:
                     if whole[w0 - 1] is not None:
-                        cue_err.append(round(whole[w0 - 1][0] - t, 2))
+                        cue_err.append(round(whole[w0 - 1][0] - t, 2)); cue_detail.append([key, w0, round(t, 2), round(whole[w0 - 1][0] - t, 2)])
         if vi % 10 == 0:
             print(f'  {a.id}: {key} ({vi + 1}/{len(verses)})', file=sys.stderr, flush=True)
 
@@ -234,11 +238,12 @@ def main():
     pct = lambda p: ab[min(len(ab) - 1, int(p * len(ab)))] if ab else None
     report = {
         'words': done, 'verses': len(words), 'skipped': skipped, 'low': low[:200], 'lowCount': len(low),
+        'cueDetail': cue_detail, 'lead': {'n': len(lead), 'over0.5': [x for x in lead if abs(x[2]) > 0.5], 'median': round(statistics.median([x[2] for x in lead]), 2) if lead else None},
         'cue': {'n': len(ab), 'median': pct(0.5), 'p90': pct(0.9), 'max': ab[-1] if ab else None, 'within0.3': round(sum(1 for x in ab if x <= 0.3) / len(ab), 3) if ab else None,
                 'bias': round(statistics.mean(cue_err), 3) if cue_err else None},
     }
     json.dump({'schema': 'recitation-words', 'version': '1', 'id': a.id, 'model': 'torchaudio MMS_FA', 'words': words, 'report': report}, open(a.out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-    print(json.dumps({'id': a.id, **report, 'low': report['low'][:10], 'skipped': skipped[:10]}, ensure_ascii=False))
+    print(json.dumps({'id': a.id, **report, 'low': report['low'][:10], 'skipped': skipped[:10], 'cueDetail': len(cue_detail)}, ensure_ascii=False))
 
 
 if __name__ == '__main__':
