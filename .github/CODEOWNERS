@@ -1,0 +1,3 @@
+# The owner of the repository is asked to review every pull request (GitHub requests the review automatically).
+# This file is read from the base branch of a pull request, so it exists on main and on v1.
+* @khayrukum
