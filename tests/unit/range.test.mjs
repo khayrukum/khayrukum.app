@@ -20,48 +20,48 @@ const E = k => idx.byKey.get(k);
 // verses of An-Nazi'at … An-Nas (parts 60 and 61)
 const JUZ30 = meta.suras.filter(s => s.n >= 79).reduce((a, s) => a + s.ayas, 0);
 
-test('index: 12 parts, every covered verse once; basmala and isti\'adha entries are not verses', () => {
-  assert.equal(idx.parts.length, 12);
-  assert.equal(idx.byKey.size, 7 + 286 + 200 + 6 + 7 + 112 + JUZ30);
-  assert.ok(idx.has(4, 6) && !idx.has(4, 7) && idx.has(20, 129) && !idx.has(20, 128));
+test('index: 16 parts, every covered verse once; basmala and isti\'adha entries are not verses', () => {
+  assert.equal(idx.parts.length, 16);
+  assert.equal(idx.byKey.size, 7 + 286 + 200 + 176 + 53 + 7 + 112 + JUZ30);
+  assert.ok(idx.has(5, 53) && !idx.has(5, 54) && idx.has(20, 129) && !idx.has(20, 128));
   assert.equal(idx.parts[0].entries[0].pre, true);
   assert.equal(idx.parts[5].entries.find(e => e.bas).bas, 3);
 });
 
 test('pages: only pages the parts cover completely are offered (RNG-03)', () => {
   const P = R.coveredUnits(meta, idx, 'P');
-  assert.deepEqual(P.map(p => p.n), [...Array.from({ length: 77 }, (_, i) => i + 1), ...Array.from({ length: 10 }, (_, i) => 322 + i), ...Array.from({ length: 21 }, (_, i) => 584 + i)]);
+  assert.deepEqual(P.map(p => p.n), [...Array.from({ length: 116 }, (_, i) => i + 1), ...Array.from({ length: 10 }, (_, i) => 322 + i), ...Array.from({ length: 21 }, (_, i) => 584 + i)]);
   assert.deepEqual([P[0].from, P[0].to], [[1, 1], [1, 7]]);
-  assert.deepEqual([P[76].from, P[76].to], [[4, 1], [4, 6]], 'page 77 is An-Nisa 1–6, the last covered page of the first run');
+  assert.deepEqual([P[115].from, P[115].to], [[5, 46], [5, 50]], 'page 116 is Al-Ma\'ida 46–50, the last covered page of the first run (51–53 are on page 117, not complete)');
   assert.ok(!P.some(p => p.n === 321), 'page 321 starts at Ta-Ha 126, which is not covered');
-  assert.equal(new Set(P.slice(0, 77).map(p => p.run)).size, 1); assert.notEqual(P[76].run, P[77].run, 'a gap starts a new run');
-  assert.equal(P.reduce((a, p) => a + p.count, 0), 7 + 286 + 200 + 6 + 112 + JUZ30 - 15, 'An-Nazi\'at 1–15 is on page 583, which starts in An-Naba');
+  assert.equal(new Set(P.slice(0, 116).map(p => p.run)).size, 1); assert.notEqual(P[115].run, P[116].run, 'a gap starts a new run');
+  assert.equal(P.reduce((a, p) => a + p.count, 0), 7 + 286 + 200 + 176 + 50 + 112 + JUZ30 - 15, 'An-Nazi\'at 1–15 is on page 583, which starts in An-Naba');
   assert.deepEqual([P[P.length - 1].n, P[P.length - 1].to], [604, [114, 6]], 'the last page ends with An-Nas');
 });
 
 test('rub\'s and verses (RNG-03)', () => {
   const Q = R.coveredUnits(meta, idx, 'Q');
-  assert.deepEqual(Q.map(q => q.n), [...Array.from({ length: 30 }, (_, i) => i + 1), 129, 130, 131, 132, 234, 235, 236, 237, 238, 239, 240]);
+  assert.deepEqual(Q.map(q => q.n), [...Array.from({ length: 46 }, (_, i) => i + 1), 129, 130, 131, 132, 234, 235, 236, 237, 238, 239, 240]);
   assert.deepEqual([Q[1].from, Q[1].to], [[2, 26], [2, 43]]);
   assert.deepEqual(Q[29].to, [3, 200], 'rub\' 30 ends with Al Imran');
   const A = R.coveredSuras(meta, idx);
-  assert.deepEqual(A.map(s => [s.sura, s.ayas[0].n, s.ayas[s.ayas.length - 1].n]), [[1, 1, 7], [2, 1, 286], [3, 1, 200], [4, 1, 6], [20, 129, 135], [21, 1, 112], ...meta.suras.filter(s => s.n >= 79).map(s => [s.n, 1, s.ayas])]);
+  assert.deepEqual(A.map(s => [s.sura, s.ayas[0].n, s.ayas[s.ayas.length - 1].n]), [[1, 1, 7], [2, 1, 286], [3, 1, 200], [4, 1, 176], [5, 1, 53], [20, 129, 135], [21, 1, 112], ...meta.suras.filter(s => s.n >= 79).map(s => [s.n, 1, s.ayas])]);
 });
 
 test('«من … إلى» stays ordered and inside one unbroken run (RNG-04)', () => {
   const P = R.coveredUnits(meta, idx, 'P');
   assert.deepEqual(R.linkEnds(P, 5, 2, 'from'), [5, 5], 'from moved past to: to follows');
   assert.deepEqual(R.linkEnds(P, 5, 2, 'to'), [5, 2], '«إلى» chosen before «من» makes a closed loop (RNG-16)');
-  assert.deepEqual(R.linkEnds(P, 70, 80, 'from'), [70, 76], 'to is pulled back to the end of the run of «from»');
-  assert.deepEqual(R.linkEnds(P, 70, 80, 'to'), [77, 80], 'from is pushed to the start of the run of «to»');
+  assert.deepEqual(R.linkEnds(P, 110, 120, 'from'), [110, 115], 'to is pulled back to the end of the run of «from»');
+  assert.deepEqual(R.linkEnds(P, 110, 120, 'to'), [116, 120], 'from is pushed to the start of the run of «to»');
   assert.deepEqual(R.linkEnds(P, 3, 9, 'to'), [3, 9]);
 });
 
 test('whole suras, the closed loop and the closing supplication (RNG-15…17, AUD-37)', () => {
   const S = R.coveredWholeSuras(meta, idx);
-  assert.deepEqual(S.map(x => x.n), [1, 2, 3, 21, ...Array.from({ length: 36 }, (_, i) => 79 + i)], 'An-Nisa and Ta-Ha are only partly covered');
+  assert.deepEqual(S.map(x => x.n), [1, 2, 3, 4, 21, ...Array.from({ length: 36 }, (_, i) => 79 + i)], 'Al-Ma\'ida and Ta-Ha are only partly covered');
   assert.deepEqual([S[0].from, S[0].to, S[1].to], [[1, 1], [1, 7], [2, 286]]);
-  assert.deepEqual([S[0].run, S[2].run, S[3].run, S[4].run, S[S.length - 1].run], [1, 1, 2, 3, 3], 'runs break where a sura is missing');
+  assert.deepEqual([S[0].run, S[3].run, S[4].run, S[5].run, S[S.length - 1].run], [1, 1, 2, 3, 3], 'runs break where a sura is missing');
   // the supplication follows An-Nas in the same part file: it continues the run of the last sura and of page 604
   const X = R.extraUnits(idx, S); const P = R.coveredUnits(meta, idx, 'P');
   assert.deepEqual(X.map(x => [x.n, x.extra.id, x.run]), [['x:dua-khatm', 'dua-khatm', 3]]);
@@ -70,21 +70,21 @@ test('whole suras, the closed loop and the closing supplication (RNG-15…17, AU
   const L = [...S, ...X];
   // selections: forward = one stretch; an extra is always its own stretch; b < a goes round the end of the list
   assert.deepEqual(R.selection(L, 0, 2), [[0, 2]]);
-  assert.deepEqual(R.selection(L, 38, 40), [[38, 39], [40, 40]]);
-  assert.deepEqual(R.selection(L, 39, 0), [[39, 39], [0, 0]], 'a loop passes over the supplication');
-  assert.deepEqual(R.selection(L, 40, 0), [[40, 40], [0, 0]], 'unless it starts on it');
-  assert.deepEqual([R.selCount(L, 0, 2), R.selCount(L, 39, 0), R.selCount(L, 3, 3), R.selCount(L, 38, 1)], [3, 2, 1, 4]);
-  assert.deepEqual(R.selection(L, 2, 4), [[2, 2], [3, 3], [4, 4]], 'never joined across a gap in the coverage');
+  assert.deepEqual(R.selection(L, 39, 41), [[39, 40], [41, 41]]);
+  assert.deepEqual(R.selection(L, 40, 0), [[40, 40], [0, 0]], 'a loop passes over the supplication');
+  assert.deepEqual(R.selection(L, 41, 0), [[41, 41], [0, 0]], 'unless it starts on it');
+  assert.deepEqual([R.selCount(L, 0, 2), R.selCount(L, 40, 0), R.selCount(L, 3, 3), R.selCount(L, 39, 1)], [3, 2, 1, 4]);
+  assert.deepEqual(R.selection(L, 2, 6), [[2, 3], [4, 4], [5, 6]], 'never joined across a gap in the coverage');
   // An-Nas → Al-Fatiha without the supplication: the last sura, then the first
   const loop = R.buildRange(meta, idx, S, S.length - 1, 0);
   assert.deepEqual(loop.map(c => [c.part.id, c.first.key, c.last.key]), [['m61', '114:1', '114:6'], ['m01', '1:1', '1:7']]);
   assert.equal(loop[0].entries[0].bas, 114, 'a sura starts with its basmala');
-  near(loop[0].end, idx.parts[11].end, 0.01); assert.ok(loop[0].end < 1843.5, 'the recitation stops before the supplication');
+  near(loop[0].end, idx.parts[15].end, 0.01); assert.ok(loop[0].end < 1843.5, 'the recitation stops before the supplication');
   // the supplication on its own, with fine-tune and inside the file
-  const [d] = R.buildRange(meta, idx, L, 40, 40);
+  const [d] = R.buildRange(meta, idx, L, 41, 41);
   assert.deepEqual([d.part.id, d.start, d.end, d.entries.length, d.first.extra], ['m61', 1843.5, 2018.6, 1, true]);
-  const [d2] = R.buildRange(meta, idx, L, 40, 40, { [d.startKey]: 2, [d.endKey]: 9 });
-  assert.equal(d2.start, 1845.5); assert.ok(d2.end <= idx.parts[11].it.dur);
+  const [d2] = R.buildRange(meta, idx, L, 41, 41, { [d.startKey]: 2, [d.endKey]: 9 });
+  assert.equal(d2.start, 1845.5); assert.ok(d2.end <= idx.parts[15].it.dur);
   assert.equal(R.entryAt(d, 1900), d.first);
   // Al-Baqarah whole: six part files in order, nothing skipped
   assert.deepEqual(R.buildRange(meta, idx, S, 1, 1).map(c => c.part.id), ['m01', 'm02', 'm03a', 'm04', 'm05', 'm06']);
@@ -131,10 +131,10 @@ test('a range that crosses part files gives one clip per file; the next file\'s 
   assert.equal(c[0].endKey, 'm01/end/e');
   near(c[1].start, R.cutStart(E('2:62'))); assert.equal(c[1].entries[0].key, '2:62');
   near(c[1].end, R.cutEnd(E('2:65')));
-  const whole = R.buildClips(meta, idx, [1, 1], [4, 6]);
-  assert.deepEqual(whole.map(x => x.part.id), ['m01', 'm02', 'm03a', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09']);
-  assert.equal(whole.reduce((a, x) => a + x.entries.filter(e => e.sura).length, 0), 499);
-  assert.deepEqual(R.buildClips(meta, idx, [4, 1], [4, 9]), [], 'a verse that is not covered gives no range');
+  const whole = R.buildClips(meta, idx, [1, 1], [5, 53]);
+  assert.deepEqual(whole.map(x => x.part.id), ['m01', 'm02', 'm03a', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09', 'm10', 'm11', 'm12', 'm13']);
+  assert.equal(whole.reduce((a, x) => a + x.entries.filter(e => e.sura).length, 0), 7 + 286 + 200 + 176 + 53);
+  assert.deepEqual(R.buildClips(meta, idx, [5, 50], [5, 60]), [], 'a verse that is not covered gives no range');
 });
 
 test('fine-tune moves the start or the end of a range by whole seconds and never inverts it (RNG-09)', () => {
