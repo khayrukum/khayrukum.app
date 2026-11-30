@@ -12,3 +12,4 @@ test-results/
 playwright-report/
 site/config.local.json
 .DS_Store
+__pycache__/

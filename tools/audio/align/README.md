@@ -29,3 +29,15 @@ For each part file `pNN.mp3`:
    Only «الم» of Al-Baqarah and Al Imran are outliers (long madd).
 
 The owner checked 15 verse starts of parts 06 and 35 by ear; 14 agreed within a second and one was his slip.
+
+## Unattended run (CI)
+
+`autoalign.py` does steps 1–3 and 5–6 in one command, with no manual corrections, and is what the `audio-import`
+workflow (on `main`) runs for every original file in the R2 bucket `khayrukum-audio` that has no timings yet:
+
+    autoalign.py plan  --timings data/source/recitation/minshawi-timings.json --originals names.json
+    autoalign.py part  --id m10 --mp3 m10.mp3 --from 4:7 --to 4:63 --name … --whisper whisper-cli --model ggml-tiny.bin --out m10.json
+    autoalign.py merge --timings data/source/recitation/minshawi-timings.json m10.json
+
+The verse range of a new part is read from the name of its original file (`10-سورة النساء 7_63.mp3`). Each part
+comes with a report of the verses to check by ear (not placed, uncertain, or with an unusual pace).
