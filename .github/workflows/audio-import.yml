@@ -1,5 +1,5 @@
 # Recitation import (AUD-34/42): for every original MP3 in the private R2 bucket khayrukum-audio that is not processed
-# yet: encode it to the site's format (minshawi/mNN.mp3), time its verses (tools/audio/align/autoalign.py, on v1) and
+# yet: encode it to the site's format (minshawi/mNN.mp3: equal loudness, closing formula cut), time its verses (tools/audio/align/autoalign.py, on v1) and
 # push the new timings as the branch audio-timings for review. Lives on main so that it can be started by hand.
 # Needs the secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and CLOUDFLARE_ACCOUNT_ID.
 name: audio-import
@@ -68,11 +68,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: v1 }
       - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-      - name: Encode to the site's format (MP3, mono, 24 kHz, 48 kb/s)
-        run: |
-          aws s3 cp "s3://$BUCKET/$ORIGINAL" original.mp3 --only-show-errors
-          ffmpeg -hide_banner -loglevel error -y -i original.mp3 -vn -map_metadata -1 -ac 1 -ar 24000 -c:a libmp3lame -b:a 48k -fflags +bitexact "$ID.mp3"
-          ls -la "$ID.mp3"
+      - run: aws s3 cp "s3://$BUCKET/$ORIGINAL" original.mp3 --only-show-errors
       - uses: actions/cache@v4
         id: wcache
         with: { path: whisper, key: 'whisper-${{ env.WHISPER_REF }}-tiny-${{ runner.os }}' }
@@ -84,14 +80,15 @@ jobs:
           cmake --build wsrc/build -j4 --target whisper-cli > /dev/null
           bash wsrc/models/download-ggml-model.sh tiny
           mkdir -p whisper && cp wsrc/build/bin/whisper-cli wsrc/models/ggml-tiny.bin whisper/
-      # A part that already has timings keeps them, moved to fit this copy of the file (--rebase).
-      - name: Time the verses
+      # Writes the published file (equal loudness, cut after the recitation) and the timings of the part.
+      # A part that already has timings keeps them (--rebase).
+      - name: Encode and time the verses
         env:
           KNOWN: ${{ matrix.part.known }}
         run: |
           set -o pipefail
           args=(); [ "$KNOWN" = "true" ] && args+=(--rebase data/source/recitation/minshawi-timings.json)
-          python3 tools/audio/align/autoalign.py part --id "$ID" --mp3 "$ID.mp3" --from "$FROM" --to "$TO" --name "$NAME" \
+          python3 tools/audio/align/autoalign.py part --id "$ID" --original original.mp3 --mp3 "$ID.mp3" --from "$FROM" --to "$TO" --name "$NAME" \
             --whisper whisper/whisper-cli --model whisper/ggml-tiny.bin --threads 4 --out "$ID.json" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
           aws s3 cp "$ID.json" "s3://$BUCKET/timings/$ID.json" --only-show-errors
       - run: aws s3 cp "$ID.mp3" "s3://$BUCKET/minshawi/$ID.mp3" --only-show-errors
