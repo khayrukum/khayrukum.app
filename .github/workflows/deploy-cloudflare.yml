@@ -42,9 +42,12 @@ jobs:
           mkdir -p local-audio/minshawi
           if [ -n "$AWS_ACCESS_KEY_ID" ]; then aws s3 sync s3://khayrukum-audio/minshawi local-audio/minshawi --only-show-errors; fi
           ls -la local-audio/minshawi
-      - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --strict --audio auto --audio-dir local-audio --version "${GITHUB_REF_NAME#v}"
+      # The end-to-end tests run on dist/ built WITHOUT audio (TST-36 checks exactly that; they make their own audio
+      # build). What is published is a second build, with the recitation, in dist-cf/.
+      - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --strict --version "${GITHUB_REF_NAME#v}"
       - run: node --test --test-concurrency=1 tests/e2e/*.test.mjs
-      - run: rm -f dist/CNAME
+      - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --strict --audio auto --audio-dir local-audio --out dist-cf --version "${GITHUB_REF_NAME#v}"
+      - run: rm -f dist-cf/CNAME
       - name: Create the Pages project (no-op if it exists)
         uses: cloudflare/wrangler-action@v3
         continue-on-error: true
@@ -57,4 +60,4 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=khayrukum --branch=main
+          command: pages deploy dist-cf --project-name=khayrukum --branch=main
