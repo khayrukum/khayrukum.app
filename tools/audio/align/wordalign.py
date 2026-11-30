@@ -213,12 +213,13 @@ def main():
             # the sound clearly better.
             best, s0, e0 = base, w0, w1
 
-            def reach(cands):
+            def reach(cands, least=2):
                 """cands: [(words added, fit)] in order of growing text, the first being the plain reading. How many added words
                 are really in the sound. An unsaid word costs 25–90 at once; said words cost about nothing (the model is
                 peaky: a word left out loses only a few frames), so the likelihood stays level and then falls off a cliff.
                 Allow 15 once and 6 per word below the best so far; then drop last words that each cost more than 10; a
-                single added word is not believed (a cue may sit one word off)."""
+                single added word is not believed at the end (a cue may sit one word off); at the start it is, because the
+                model has already heard the cue's word late."""
                 top_k, top = 0, cands[0][1][1]; ok_k = 0
                 for k, c in cands[1:]:
                     if c[1] >= top - 15 - 6 * (k - top_k):
@@ -230,7 +231,7 @@ def main():
                 by = dict(cands)
                 while ok_k > 0 and by[ok_k][1] - by[ok_k - 1][1] < -10:
                     ok_k -= 1
-                return ok_k if ok_k >= 2 else 0
+                return ok_k if ok_k >= least else 0
 
             if not last:
                 cands = [(0, base)]
@@ -252,7 +253,7 @@ def main():
                     if not c:
                         break
                     cands.append((w0 - s_, c))
-                k = reach(cands)
+                k = reach(cands, least=1)
                 if k:
                     best, s0 = dict(cands)[k], w0 - k
                 probe.append([key, pi + 1, 'start', w0, w1, [round(c[1], 1) for _k, c in cands], k])
