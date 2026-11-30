@@ -11,7 +11,7 @@
     "import:tuhfa": "node tools/import-tuhfa.mjs",
     "import:tafsir": "node tools/import-tafsir.mjs",
     "port": "node tools/port/align.mjs",
-    "validate": "node tools/validate-data.mjs && node tools/import-tafsir.mjs --check",
+    "validate": "node tools/validate-data.mjs && node tools/import-tafsir.mjs --check && node tools/audio/import-words.mjs --check",
     "lint": "node tools/content-lint.mjs",
     "check:audio": "node tools/check-audio.mjs",
     "build": "node tools/build.mjs",

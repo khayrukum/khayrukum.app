@@ -160,6 +160,8 @@ function paintTaf() {
   el.hidden = !showIt;
 }
 /** A view's tafsir arrived after it was shown (the file was still loading). */
+/** Measured word times of a view arrived after it was shown. */
+export function setWords(id, ev) { if (root && view && view.id === id) { view.ev = ev; word = -1; } }
 export function setTafsir(id, t) { if (root && view && view.id === id && !view.taf) { view.taf = t; paintTaf(); relayout(); } }
 const setSize = f => $('#stText').style.setProperty('--fs', f.toFixed(3) + 'rem');
 function fits() {
@@ -202,6 +204,8 @@ function follow() {
 // length (letters, longer for a madd or a shadda), which follows the recitation closely enough to read along.
 const wLen = w => 1 + w.replace(/[^\u0621-\u064A\u0671]/g, '').length + 1.5 * (w.split('\u0653').length - 1) + 0.5 * (w.split('\u0651').length - 1);
 function wordAt(k, t) {
+  // STG-34: measured word times win over the estimate; a word number may go back (words repeated after a breath)
+  if (view.ev && t != null) { let w = view.ev[1]; for (let i = 0; i < view.ev.length && view.ev[i] - 0.05 <= t; i += 2) w = view.ev[i + 1]; return w; }
   const [a, b] = view.spans[k]; const p0 = (k && view.times?.[k]) || view.t0, p1 = view.times?.[k + 1] ?? view.t1;
   if (t == null || !(p1 > p0)) return a;
   const ws = view.words.filter(x => x.w >= a && x.w <= b);

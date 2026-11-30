@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createServer } from '../../tools/serve.mjs';
-import { makeSite, ROOT, VERSE, LEAD, PAUSE, BAYT } from '../lib/media-fixture.mjs';
+import { makeSite, ROOT, VERSE, LEAD, PAUSE, BAYT, WORDS_1_2 } from '../lib/media-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -519,6 +519,26 @@ test('MAT-01, MAT-06: a material whose audio is not in the build (as tools/build
   await p.click('#textBox > summary'); await p.waitForSelector('#text .tx');
   assert.deepEqual(await p.$$eval('#text .tx-h', x => x.map(e => e.textContent)), ['سورة البقرة']); assert.deepEqual(await p.$$eval('#text .tx .n', x => x.map(e => e.textContent)), ['٣', '٤', '٥']);
   assert.deepEqual(asked, [], 'the manifest that is not in the build is never asked for');
+  assert.deepEqual(p.errors, []);
+});
+
+test('STG-34: where word times were measured the marked word follows them, also back when the reciter repeats; the file is fetched only for a part that has one', async () => {
+  const { p } = await page(); const asked = [];
+  p.on('request', r => { if (/data\/audio\/words\//.test(r.url())) asked.push(r.url().split('/').pop()); });
+  await p.goto(BASE + 'range/'); await settle(p);
+  await p.click('#stageBtn'); await p.waitForSelector('#stText.in');
+  await p.click('[data-st="toggle"]'); await playing(p);
+  const words = Q1.ayat[1].split(' ');
+  const on = () => p.$$eval('#stText .w.on', w => w.map(x => x.textContent));
+  for (const [d, w] of WORDS_1_2) {
+    await au(p, (a, t) => { a.currentTime = t; }, start(1) + d + 0.15);
+    await p.waitForFunction(x => { const o = [...document.querySelectorAll('#stText .w.on')]; return document.querySelector('#stNum').textContent.startsWith('آية ٢') && o.length === 1 && o[0].textContent === x; }, words[w - 1], { timeout: 5000 });
+  }
+  assert.deepEqual(await on(), [words[3]]);
+  // a verse without measured times keeps the estimate (STG-32)
+  await au(p, (a, t) => { a.currentTime = t; }, start(3) + 0.1);
+  await p.waitForFunction(() => document.querySelector('#stNum').textContent.startsWith('آية ٤') && document.querySelectorAll('#stText .w.on').length === 1, null, { timeout: 5000 });
+  assert.deepEqual(asked, ['f1.json'], 'only the part that has word times');
   assert.deepEqual(p.errors, []);
 });
 

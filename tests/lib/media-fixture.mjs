@@ -34,6 +34,8 @@ function part(id, keys, quran, freq) {
   const vs = keys.filter(k => k.includes(':'));
   return { id, dur, tone: wav(dur, freq), segments: { verses, cues }, item: { id: 'part:' + id, kind: 'part', n: 1, name: id, src: `audio/minshawi/${id}.wav`, bytes: null, dur, sha256: null, from: vs[0], to: vs[vs.length - 1], end } };
 }
+/** Fixture word times of verse 1:2: [seconds after its start, word number]. */
+export const WORDS_1_2 = [[0, 1], [0.4, 2], [0.8, 3], [1.2, 2], [1.6, 3], [2.0, 4]];
 export const BAYT = 2; // seconds per bayt in the poem fixture
 const seq = (s, a, b) => Array.from({ length: b - a + 1 }, (_, i) => `${s}:${a + i}`);
 
@@ -49,6 +51,9 @@ export function makeSite() {
   const man = rd('data/audio/minshawi.json');
   man.items = parts.map((p, i) => ({ ...p.item, n: i + 1, bytes: p.tone.length })); man.segments = Object.fromEntries(parts.map(p => [p.id, p.segments])); delete man.source;
   wr('data/audio/minshawi.json', man);
+  // STG-34: measured word times for one verse of the first part (1:2, four words), with a step back as after a breath
+  fs.mkdirSync(path.join(dir, 'data/audio/words'), { recursive: true });
+  wr('data/audio/words.json', { parts: ['f1'] }); wr('data/audio/words/f1.json', { id: 'f1', words: { '1:2': WORDS_1_2.flatMap(([d, w]) => [LEAD + VERSE + d, w]) } });
   fs.mkdirSync(path.join(dir, 'audio/minshawi'), { recursive: true });
   for (const p of parts) fs.writeFileSync(path.join(dir, 'audio/minshawi', p.id + '.wav'), p.tone);
   const tone = wav(20, 262); fs.writeFileSync(path.join(dir, 'audio/tone.wav'), tone);

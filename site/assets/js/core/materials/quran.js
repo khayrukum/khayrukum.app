@@ -2,7 +2,7 @@
 // rub', sura or verse. See ../materials.js for the contract.
 import { S } from '../strings.ar.js';
 import { esc, n } from '../fmt.js';
-import { loadMeta, loadQuran, loadTafsir } from '../content.js';
+import { loadMeta, loadQuran, loadTafsir, loadWordParts, loadWords } from '../content.js';
 import { pageOf } from '../pages.js';
 import { tokens, isMarkToken } from '../refs.js';
 import * as R from '../range-logic.js';
@@ -15,7 +15,8 @@ export async function create(info, col, reciter) {
   // RNG-17
   for (const u of ['P', 'S']) if (lists[u].length) lists[u] = [...lists[u], ...R.extraUnits(idx, lists[u])];
   if (!lists.A.length) return null;
-  const texts = new Map(), views = new Map(), tafs = new Map();
+  const texts = new Map(), views = new Map(), tafs = new Map(), wds = new Map();
+  const timed = new Set(await loadWordParts());
   const suraName = s => meta.suras[s - 1].name;
   let sel = null;
 
@@ -54,6 +55,9 @@ export async function create(info, col, reciter) {
     }
     // STG-32: where its sound starts and ends in the part file
     const nx = idx.parts[e.part].entries[e.i + 1]; v.t0 = e.s; v.t1 = nx ? nx.s : idx.parts[e.part].end;
+    // STG-34: [time, word, time, word, …] as measured, when this part has been measured
+    v.ev = wds.get(e.part)?.[e.key] || null;
+    v.part = e.part; v.key = e.key;
     views.set(e.key, v); return v;
   }
 
@@ -87,6 +91,11 @@ export async function create(info, col, reciter) {
     sub: (e, loop) => (e.sura ? L.sub(n(pageOf(meta, e.sura, e.aya).page), loop) : ''),
     prepare(flat, refresh) {
       views.clear();
+      for (const k of new Set(flat.map(x => x.e.part))) {
+        const id = idx.parts[k].id; if (!timed.has(id) || wds.has(k)) continue;
+        wds.set(k, null);
+        loadWords(id).then(w => { wds.set(k, w); for (const v of views.values()) if (v.part === k && w[v.key]) stage.setWords(v.id, v.ev = w[v.key]); }).catch(() => {});
+      }
       for (const s of new Set(flat.map(x => x.e.sura || x.e.bas).filter(Boolean))) {
         if (!texts.has(s)) loadQuran(s).then(q => { texts.set(s, q); views.clear(); refresh(); }).catch(() => {});
         // STG-30
