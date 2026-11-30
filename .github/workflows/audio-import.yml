@@ -72,12 +72,13 @@ jobs:
       - run: aws s3 cp "s3://$BUCKET/$ORIGINAL" original.mp3 --only-show-errors
       - uses: actions/cache@v4
         id: wcache
-        with: { path: whisper, key: 'whisper-${{ env.WHISPER_REF }}-tiny-${{ runner.os }}' }
+        with: { path: whisper, key: 'whisper-${{ env.WHISPER_REF }}-tiny-portable-${{ runner.os }}' }
       - name: Build the recogniser (whisper.cpp, multilingual tiny model)
         if: ${{ steps.wcache.outputs.cache-hit != 'true' }}
         run: |
           git clone -q --depth 1 --branch "$WHISPER_REF" https://github.com/ggml-org/whisper.cpp wsrc
-          cmake -S wsrc -B wsrc/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF > /dev/null
+          # GGML_NATIVE=OFF: the cached binary must run on every runner CPU (a native build crashed on other machines)
+          cmake -S wsrc -B wsrc/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF > /dev/null
           cmake --build wsrc/build -j4 --target whisper-cli > /dev/null
           bash wsrc/models/download-ggml-model.sh tiny
           mkdir -p whisper && cp wsrc/build/bin/whisper-cli wsrc/models/ggml-tiny.bin whisper/
@@ -130,6 +131,7 @@ jobs:
             python3 tools/audio/align/autoalign.py merge --timings data/source/recitation/minshawi-timings.json "${files[@]}" | tee -a report.md
           fi
           cat report.md >> "$GITHUB_STEP_SUMMARY"
+          node tools/import-tanzil.mjs                     # the text of a sura that a new part covers (STG-10)
           node tools/audio/import-recitation.mjs --id minshawi --audio-dir local-audio
           npm install --no-audit --no-fund
           node tools/validate-data.mjs
@@ -137,11 +139,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          git add -N site/data/quran
           if git diff --quiet; then echo 'Nothing changed.' | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -B audio-timings
-          git add data/source/recitation/minshawi-timings.json site/data/audio/minshawi.json
+          git add data/source/recitation/minshawi-timings.json site/data/audio/minshawi.json site/data/quran
           git commit -q -m "Recitation: timings and manifest from the audio-import run ${GITHUB_RUN_NUMBER}"
           git push -f origin audio-timings
           gh pr create --base v1 --head audio-timings --title 'Recitation: new parts (audio-import)' --body-file report.md || gh pr edit audio-timings --body-file report.md || echo 'Open the pull request by hand: audio-timings → v1' | tee -a "$GITHUB_STEP_SUMMARY"
