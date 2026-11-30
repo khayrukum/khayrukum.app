@@ -36,8 +36,16 @@ The owner checked 15 verse starts of parts 06 and 35 by ear; 14 agreed within a 
 workflow (on `main`) runs for every original file in the R2 bucket `khayrukum-audio` that has no timings yet:
 
     autoalign.py plan  --timings data/source/recitation/minshawi-timings.json --originals names.json
-    autoalign.py part  --id m10 --mp3 m10.mp3 --from 4:7 --to 4:63 --name … --whisper whisper-cli --model ggml-tiny.bin --out m10.json
+    autoalign.py part  --id m10 --original in.mp3 --mp3 m10.mp3 --from 4:7 --to 4:63 --name … --whisper whisper-cli --model ggml-tiny.bin --out m10.json
     autoalign.py merge --timings data/source/recitation/minshawi-timings.json m10.json
 
 The verse range of a new part is read from the name of its original file (`10-سورة النساء 7_63.mp3`). Each part
 comes with a report of the verses to check by ear (not placed, uncertain, or with an unusual pace).
+
+`part --original` also writes the published file (AUD-34 note): MP3, mono, 24 kHz, 48 kb/s, one gain for the whole
+file to −18 LUFS integrated with a limiter at −1 dB, cut 0.3 s after `end` (`end` = 0.3 s into the pause after the last
+verse) so that the closing formula «صدق الله العظيم» is
+left out (0.5 s after an extra such as the closing supplication). The twelve parts timed by hand were made that way,
+which is why an uncut encode of the same original is 4–6 s longer than their timings say. `--rebase` never changes
+the timings a part already has: it compares them with a fresh automatic alignment and stops the job when they do
+not fit the file. A new part is cut only when its last verse was placed with certainty.
