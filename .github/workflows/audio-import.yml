@@ -74,22 +74,24 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -i original.mp3 -vn -map_metadata -1 -ac 1 -ar 24000 -c:a libmp3lame -b:a 48k -fflags +bitexact "$ID.mp3"
           ls -la "$ID.mp3"
       - uses: actions/cache@v4
-        if: ${{ !matrix.part.known }}
         id: wcache
         with: { path: whisper, key: 'whisper-${{ env.WHISPER_REF }}-tiny-${{ runner.os }}' }
       - name: Build the recogniser (whisper.cpp, multilingual tiny model)
-        if: ${{ !matrix.part.known && steps.wcache.outputs.cache-hit != 'true' }}
+        if: ${{ steps.wcache.outputs.cache-hit != 'true' }}
         run: |
           git clone -q --depth 1 --branch "$WHISPER_REF" https://github.com/ggml-org/whisper.cpp wsrc
           cmake -S wsrc -B wsrc/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF > /dev/null
           cmake --build wsrc/build -j4 --target whisper-cli > /dev/null
           bash wsrc/models/download-ggml-model.sh tiny
           mkdir -p whisper && cp wsrc/build/bin/whisper-cli wsrc/models/ggml-tiny.bin whisper/
+      # A part that already has timings keeps them, moved to fit this copy of the file (--rebase).
       - name: Time the verses
-        if: ${{ !matrix.part.known }}
+        env:
+          KNOWN: ${{ matrix.part.known }}
         run: |
+          args=(); [ "$KNOWN" = "true" ] && args+=(--rebase data/source/recitation/minshawi-timings.json)
           python3 tools/audio/align/autoalign.py part --id "$ID" --mp3 "$ID.mp3" --from "$FROM" --to "$TO" --name "$NAME" \
-            --whisper whisper/whisper-cli --model whisper/ggml-tiny.bin --threads 4 --out "$ID.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            --whisper whisper/whisper-cli --model whisper/ggml-tiny.bin --threads 4 --out "$ID.json" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
           aws s3 cp "$ID.json" "s3://$BUCKET/timings/$ID.json" --only-show-errors
       - run: aws s3 cp "$ID.mp3" "s3://$BUCKET/minshawi/$ID.mp3" --only-show-errors
   collect:
