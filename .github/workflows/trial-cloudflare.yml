@@ -24,7 +24,7 @@ jobs:
       - run: node tools/content-lint.mjs
       - run: node --test tests/unit/*.test.mjs
       # The bucket holds minshawi/mNN.mp3 (written by audio-import) and, for the Tuhfa, either the folder tuhfa/ (bayt/NN.mp3,
-      # chapter/NN.mp3, full.mp3) or one file tuhfa-audio.zip with that folder inside. What is not there is left out.
+      # chapter/NN.mp3, full.mp3) or one zip file named «…tuhfa….zip» with that folder inside. What is not there is left out.
       - name: Fetch the recitations from R2
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -38,8 +38,14 @@ jobs:
           if [ -n "$AWS_ACCESS_KEY_ID" ]; then
             aws s3 sync s3://khayrukum-audio/minshawi local-audio/minshawi --only-show-errors
             aws s3 sync s3://khayrukum-audio/tuhfa local-audio/tuhfa --only-show-errors
-            if [ ! -f local-audio/tuhfa/full.mp3 ] && aws s3 cp s3://khayrukum-audio/tuhfa-audio.zip tuhfa-audio.zip --only-show-errors; then
-              unzip -q -o tuhfa-audio.zip -d local-audio && rm tuhfa-audio.zip
+            if [ ! -f local-audio/tuhfa/full.mp3 ]; then
+              # the zip, wherever it was put and whatever the upload renamed it to («tuhfa-audio (1).zip», inside a folder…)
+              aws s3 ls s3://khayrukum-audio --recursive | awk '{ $1=$2=$3=""; sub(/^ +/, ""); print }' > keys.txt
+              echo "objects in the bucket outside minshawi/ and originals/:"; grep -v -e '^minshawi/' -e '^originals/' -e '^timings/' keys.txt | head -40 || true
+              ZIP=$(grep -i 'tuhfa.*\.zip$' keys.txt | head -1 || true)
+              if [ -n "$ZIP" ] && aws s3 cp "s3://khayrukum-audio/$ZIP" tuhfa-audio.zip --only-show-errors; then
+                unzip -q -o tuhfa-audio.zip -d local-audio && rm tuhfa-audio.zip
+              fi
             fi
           fi
           ls local-audio/minshawi | wc -l; find local-audio/tuhfa -type f | wc -l
