@@ -140,7 +140,8 @@ export const S = {
     restartReview: 'راجع الأسئلة من البداية', historyLink: 'سجلي ←', progress: 'تقدّمك في الاختبار'
   },
 
-  listen: { // shared player words (the page of this name merged into «الاستماع والتكرار», MAT-01)
+  // shared player words (the page of this name merged into «الاستماع والتكرار», MAT-01)
+  listen: {
     back5: 'ارجع ٥ ثوانٍ', fwd5: 'تقدّم ٥ ثوانٍ', seek: 'مكان التشغيل', back5t: '↺ ٥', fwd5t: '٥ ↻',
     loop: '↻ كرّر', speed: 'السرعة:', speedBtn: 'سرعة التشغيل', looping: ' · يتكرر',
     tBayt: (n, h) => `بيت ${n} · ${h}`, tChapter: (n, name) => `الباب ${n} · ${name}`,

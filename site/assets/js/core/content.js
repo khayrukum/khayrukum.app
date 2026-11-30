@@ -11,7 +11,8 @@ export const loadIndex = () => once('index', () => getJson('data/exams/index.jso
 export const loadRoundTypes = () => once('rt', () => getJson('data/round-types.json'));
 export const loadTuhfa = () => once('tuhfa', () => getJson('data/tuhfa/abyat.json'));
 export const loadQuran = (sura = 2) => once('q' + sura, () => getJson(`data/quran/${String(sura).padStart(3, '0')}.json`));
-export const loadTafsir = sura => once('taf' + sura, () => getJson(`data/tafsir/muyassar/${String(sura).padStart(3, '0')}.json`)); // TAF-01; absent for a sura not imported yet
+// TAF-01; absent for a sura not imported yet
+export const loadTafsir = sura => once('taf' + sura, () => getJson(`data/tafsir/muyassar/${String(sura).padStart(3, '0')}.json`));
 export const loadMeta = () => once('meta', () => getJson('data/quran/meta.json'));
 export const loadRubOpenings = () => once('rubo', () => getJson('data/quran/rub-openings.json'));
 export const loadPlan = () => once('plan', () => getJson('data/plan/baqarah.json'));

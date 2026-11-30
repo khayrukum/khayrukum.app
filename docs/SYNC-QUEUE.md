@@ -24,12 +24,7 @@ items to *Done* with the commit hash.
 5. **Voice recitation check** (owner request 2026-11-29): a trial on the site with a Quran speech model in the
    browser (Al-Fatiha first).
 
-6. **Highlight the word, not the phrase** (2026-11-29, on the Claude pages; owner request): in the reading view only
-   the word being said is marked, for the Quran and for the Tuhfa (whose bayt is now rendered word by word). There
-   are no word timings: the time of a phrase (cue → pause before the next cue; for a bayt its start → end) is shared
-   among its words by length (letters, more for a madd sign and a shadda). «تسميع» still reveals by phrase. Port to
-   `core/stage.js` / `range-logic.js` (`phraseAt` → word) once the owner has judged the accuracy by ear.
-7. **History kept on the Claude account** (2026-11-29, Claude pages only): Chrome and Safari on iPhone forget what a
+6. **History kept on the Claude account** (2026-11-29, Claude pages only): Chrome and Safari on iPhone forget what a
    page inside claude.ai stores. Nothing to port: the site stores on the device (IndexedDB) as a first-party page.
 
 ## Done
@@ -61,3 +56,4 @@ items to *Done* with the commit hash.
 | 2026-11-29 | OWNER-9 decided: the recitation is published with the site, files outside Git (LIC-23, AUD-42, DEP-10) | 56506b4 |
 | 2026-11-30 | One listening page for every material: Quran and Tuhfa share «الاستماع والتكرار», `/listen/` redirects, «نص المدى» (MAT-01…05; owner: «تتدمج وتختفي») | f12c3bd |
 | 2026-11-30 | Review of the one listening page on the released build: the Tuhfa is listed and its text readable without audio (MAT-06), headings in «نص المدى», tafsir of Al-Ma'ida | bfe7cb8 |
+| 2026-11-30 | Word highlight in the reading view (STG-32), pause marks beside their word (STG-33), trial deployment with every recitation (DEP-11) | HASH |

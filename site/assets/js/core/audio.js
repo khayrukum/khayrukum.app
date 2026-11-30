@@ -22,7 +22,8 @@ const abs = () => (el ? (st.loading ? st.want || 0 : el.currentTime) : 0);
 const rel = () => (isClip(st.item) ? Math.max(0, Math.min(abs() - st.item.start, st.item.end - st.item.start)) : abs());
 export const state = () => ({ item: st.item, seq: st.seq, idx: st.idx, playing: st.playing && !!el && !el.paused, rate: st.rate, loop: st.loop, time: rel(), abs: abs(), dur: duration() });
 export const isPlaying = () => st.playing;
-let lastEnded = 0; export const gaps = []; // TST-21: ended → playing gaps (ms)
+// TST-21: ended → playing gaps (ms)
+let lastEnded = 0; export const gaps = [];
 let artwork = null; export const setArtwork = a => { artwork = a; };
 
 function media() {
@@ -52,14 +53,16 @@ function duration() { if (isClip(st.item)) return st.item.end - st.item.start; c
 function applyRate() {
   const a = el; if (!a) return;
   a.defaultPlaybackRate = st.rate; a.playbackRate = st.rate;
-  a.preservesPitch = true; a.webkitPreservesPitch = true; a.mozPreservesPitch = true; // AUD-09
+  // AUD-09
+  a.preservesPitch = true; a.webkitPreservesPitch = true; a.mozPreservesPitch = true;
 }
 function revokeBlob() { if (st.blob) { URL.revokeObjectURL(st.blob); st.blob = null; } }
 
 /** AUD-05: src + play() run synchronously inside the caller's tap handler. `from` is relative to a clip's start. */
 function start(item, from = 0) {
   const a = media();
-  const same = !!st.item && st.item.it === item.it && isClip(item) && !!a.currentSrc && !a.error; // the file is already loaded (AUD-35)
+  // the file is already loaded (AUD-35)
+  const same = !!st.item && st.item.it === item.it && isClip(item) && !!a.currentSrc && !a.error;
   const at = (item.start || 0) + from;
   disarm();
   st.item = item; st.recovered = false; st.retried = false; st.want = at;
@@ -75,12 +78,14 @@ function start(item, from = 0) {
   const p = same && !a.paused ? null : a.play();
   emit('item', item); emit('change', state()); meta();
   if (p && p.catch) p.catch(err => {
-    if (a.error) return; // handled by the error event
+    // handled by the error event
+    if (a.error) return;
     if (err && err.name === 'AbortError') return;
     if (!st.retried) { st.retried = true; a.addEventListener('canplay', () => { if (st.item === item) a.play().catch(() => fail(item)); }, { once: true }); }
   });
   if (same) return;
-  warm(item.it); // OFF-06
+  // OFF-06
+  warm(item.it);
   if (navigator.onLine === false) isCached(item.it).then(c => { if (!c && st.item === item) emit('toast', { text: S.notCached }); });
 }
 
@@ -147,7 +152,8 @@ function clipWatch() {
   if (rem < 0.5 && !clipTimer) clipTimer = setTimeout(() => { clipTimer = null; if (st.item === item && !el.paused) clipEnd(); }, rem * 1000);
 }
 function finish() { st.playing = false; st.item = null; st.seq = null; stopPoll(); emit('change', state()); emit('ended'); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none'; }
-function prefetchNext() { if (!st.seq) return; for (let k = 1; k <= (isClip(st.item) ? 1 : 3); k++) { const x = st.seq[(st.idx + k) % st.seq.length]; if (x && (st.idx + k < st.seq.length || st.loop)) warm(x.it); } } // AUD-11
+// AUD-11
+function prefetchNext() { if (!st.seq) return; for (let k = 1; k <= (isClip(st.item) ? 1 : 3); k++) { const x = st.seq[(st.idx + k) % st.seq.length]; if (x && (st.idx + k < st.seq.length || st.loop)) warm(x.it); } }
 
 // ---------- public API ----------
 export function play(item, opts = {}) { st.seq = null; st.idx = 0; start(item, opts.from || 0); }
@@ -162,7 +168,8 @@ export function seek(t) {
   disarm();
   const s = el.seekable; let ok = !s || s.length === 0;
   for (let i = 0; s && i < s.length; i++) if (t >= s.start(i) && t <= s.end(i)) ok = true;
-  if (!ok && !st.blob) { mediaError(t); return; } // AUD-10
+  // AUD-10
+  if (!ok && !st.blob) { mediaError(t); return; }
   st.want = t; el.currentTime = t; emit('change', state()); posState();
 }
 export const skip = d => seek(rel() + d);

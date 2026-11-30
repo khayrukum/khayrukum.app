@@ -49,7 +49,8 @@ if (excluded.length) {
 
 // ---------- copy ----------
 // Shipped JS drops whole-line comments (`// …` lines and `/** … */` blocks that start and end on their own lines).
-// Nothing else changes: code, strings and line structure stay as written, so errors still point at readable code.
+// So is the indentation of a line of code (v2.6.2: the listening page grew to its budget). Nothing else changes: code,
+// strings and line structure stay as written, so errors still point at readable code.
 // Lines inside a template literal are never touched (a running count of backticks tells where we are).
 function stripComments(src) {
   const out = []; let inDoc = false, inTpl = false;
@@ -57,7 +58,8 @@ function stripComments(src) {
     if (inDoc) { if (/\*\/\s*$/.test(line)) inDoc = false; continue; }
     if (!inTpl && /^\s*\/\//.test(line)) continue;
     if (!inTpl && /^\s*\/\*/.test(line)) { if (!/\*\/\s*$/.test(line)) inDoc = true; continue; }
-    out.push(line);
+    // indentation before code means nothing to the browser; inside a template literal a line is left as written
+    out.push(inTpl ? line : line.replace(/^[ \t]+/, ''));
     const ticks = (line.replace(/\\./g, '').match(/`/g) || []).length;
     if (ticks % 2) inTpl = !inTpl;
   }

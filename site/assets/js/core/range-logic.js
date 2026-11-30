@@ -85,7 +85,8 @@ export function coveredSuras(meta, idx) {
 export function linkEnds(list, a, b, moved) {
   const n = list.length; if (!n) return [0, 0];
   a = Math.max(0, Math.min(n - 1, a)); b = Math.max(0, Math.min(n - 1, b));
-  if (moved === 'to') { if (b < a) return [a, b]; while (list[a].run !== list[b].run) a++; } // RNG-16: «إلى» before «من» is a closed loop
+  // RNG-16: «إلى» before «من» is a closed loop
+  if (moved === 'to') { if (b < a) return [a, b]; while (list[a].run !== list[b].run) a++; }
   else { if (b < a) b = a; while (list[b].run !== list[a].run) b--; }
   return [a, b];
 }

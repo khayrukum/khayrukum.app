@@ -227,10 +227,13 @@ test('STG (Quran): opens over the page, shows the verse being recited from the s
   await p.waitForFunction(() => document.querySelector('#stNum').textContent === 'آية ٥ · ص ١', null, { timeout: 5000 });
   assert.equal(await stageText(p), Q1.ayat[4]);
   const words = Q1.ayat[4].split(' ');
-  assert.deepEqual(await p.$$eval('#stText .w.on', w => w.map(x => x.textContent)), words.slice(0, Math.floor(words.length / 2)), 'the first phrase is marked');
-  await au(p, (a, t) => { a.currentTime = t; }, start(4) + VERSE / 2 + 0.2);
-  await p.waitForFunction(n => document.querySelectorAll('#stText .w.on').length === n, words.length - Math.floor(words.length / 2), { timeout: 5000 });
-  assert.deepEqual(await p.$$eval('#stText .w.on', w => w.map(x => x.textContent)), words.slice(Math.floor(words.length / 2)), 'then the second');
+  // STG-32: one word is marked, the one being heard: the first word of the first phrase, then a word of the second phrase, then its last word
+  const half = Math.floor(words.length / 2); const onW = () => p.$$eval('#stText .w.on', w => w.map(x => x.textContent));
+  assert.deepEqual(await onW(), [words[0]], 'the first word at the start of the verse');
+  await au(p, (a, t) => { a.currentTime = t; }, start(4) + VERSE / 2 + 0.05);
+  await p.waitForFunction(w => { const on = [...document.querySelectorAll('#stText .w.on')]; return on.length === 1 && on[0].textContent === w; }, words[half], { timeout: 5000 });
+  await au(p, (a, t) => { a.currentTime = t; }, start(4) + VERSE - PAUSE - 0.05);
+  await p.waitForFunction(w => { const on = [...document.querySelectorAll('#stText .w.on')]; return on.length === 1 && on[0].textContent === w; }, words[words.length - 1], { timeout: 5000 });
   // the text fits: no clipping, no scrolling, large type
   const fit = await p.evaluate(() => { const b = document.querySelector('#stBody'), t = document.querySelector('#stText'); return { ok: t.scrollHeight <= b.clientHeight + 1 && t.scrollWidth <= b.clientWidth + 1, px: parseFloat(getComputedStyle(t).fontSize), family: getComputedStyle(t).fontFamily }; });
   assert.ok(fit.ok && fit.px >= 40, `fits at ${fit.px}px`); assert.match(fit.family, /Amiri Quran/);
@@ -456,6 +459,7 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   await p.click('#stageBtn'); await p.waitForSelector('#stText.in');
   assert.deepEqual(await p.$$eval('#stText .bayt.both .h', h => h.map(x => x.textContent)), abyat[4]);
   assert.equal(await p.textContent('#stNum'), 'البيت ٤'); assert.match(await p.textContent('#stCtx'), /^تحفة الأطفال · الباب ١ · /);
+  assert.equal(await p.locator('#stText .w.on').count(), 1, 'the word of the bayt being heard is marked (STG-32)');
   const fit = await p.evaluate(() => { const b = document.querySelector('#stBody'), t = document.querySelector('#stText'); return { ok: t.scrollHeight <= b.clientHeight + 1 && [...t.querySelectorAll('.h')].every(h => h.scrollWidth <= h.clientWidth + 1), px: parseFloat(getComputedStyle(t).fontSize), family: getComputedStyle(t).fontFamily }; });
   assert.ok(fit.ok && fit.px >= 24, `the bayt fits at ${fit.px}px`); assert.match(fit.family, /Amiri/);
   assert.equal(await p.locator('[data-st="memo"]').isHidden(), true); assert.equal(await p.locator('[data-st="taf"]').isHidden(), true);

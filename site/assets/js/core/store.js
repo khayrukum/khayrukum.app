@@ -3,11 +3,13 @@
 // (private mode, blocked), everything works in memory and `persistent` is false (GEN-05).
 const DB = 'khayrukum';
 const THEME_KEY = 'khayrukum.theme';
-const MAX_LIVE = 20000; // DATA-43
+// DATA-43
+const MAX_LIVE = 20000;
 const TOMB_TTL = 90 * 86400000;
 
 let dbP = null;
-let mem = null; // in-memory fallback: { kv: Map, events: Map }
+// in-memory fallback: { kv: Map, events: Map }
+let mem = null;
 export let persistent = true;
 
 function req2p(r) { return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }

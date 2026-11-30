@@ -7,7 +7,8 @@ export async function loadAnalytics() {
     const token = (await config()).analytics?.cloudflareToken;
     if (!token) return;
     if (navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
-    if (/^(capacitor|ionic):/.test(location.protocol) || location.hostname === 'localhost' && location.protocol === 'https:') return; // phase-2 apps
+    // phase-2 apps
+    if (/^(capacitor|ionic):/.test(location.protocol) || location.hostname === 'localhost' && location.protocol === 'https:') return;
     const s = document.createElement('script');
     s.defer = true; s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
     s.dataset.cfBeacon = JSON.stringify({ token, spa: false });

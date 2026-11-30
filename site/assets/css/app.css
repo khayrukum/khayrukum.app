@@ -421,6 +421,9 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
 /* the phrase being recited: colour only — a background would spill over the lines above and below (tall Quran font) */
 .st-text .w { transition: color 0.2s; }
 .st-text .w.on { color: var(--accent); }
+/* STG-33: the Quran font draws a pause mark 1.3–1.75em above the baseline, for lines 2.45em apart; on the closer lines of
+   this view that is among the letters of the line above. It is brought down beside the end of its own word. */
+.st-text .mk { position: relative; inset-block-start: 0.45em; inset-inline-start: 0.18em; }
 .st-text .w.hid { color: transparent; text-shadow: 0 0 0.38em color-mix(in srgb, var(--ink) 75%, transparent); }
 .st-text .w.on.hid { text-shadow: 0 0 0.38em var(--accent); }
 .st-body.scroll { display: block; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); }

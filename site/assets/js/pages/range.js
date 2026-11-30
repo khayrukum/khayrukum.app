@@ -261,7 +261,7 @@ function sync(s) {
   if (on && c && s.item.title !== text) { s.item.title = text; audio.refreshMeta(); }
   if (c?.e.bayt) ui.setTuhfaContext(c.e.bayt);
   markText(c);
-  if (stage.isOpen() && c) { const v = M.view(c.e); stage.show(v); stage.tick({ playing, loop: prefs.loop, frac: total ? p / total : 0, phrase: R.phraseAt(v.times, c.t) }); }
+  if (stage.isOpen() && c) { const v = M.view(c.e); stage.show(v); stage.tick({ playing, loop: prefs.loop, frac: total ? p / total : 0, phrase: R.phraseAt(v.times, c.t), t: c.t }); }
   if (on) { resume = p; if (!s.playing || Date.now() - lastSave > 5000) keep(); }
 }
 /** Remember where the reader is in this range (NFR-FEEL-04). */

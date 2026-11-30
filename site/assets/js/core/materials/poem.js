@@ -87,7 +87,7 @@ export async function create(info, col, reciter) {
     label: e => P.label(chapterOf(e.bayt).name, n(e.bayt)),
     sub: (e, loop) => P.sub(T.abyat[e.bayt][0], loop),
     prepare() {},
-    view(e) { const c = chapterOf(e.bayt); return { id: e.key, kind: 't', hems: T.abyat[e.bayt], note: T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? S.reviewNote : '', ctx: S.listen.stageCtx(n(c.n), c.name), num: S.listen.stageNum(n(e.bayt)), times: [0] }; },
+    view(e) { const c = chapterOf(e.bayt); return { id: e.key, kind: 't', hems: T.abyat[e.bayt], note: T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? S.reviewNote : '', ctx: S.listen.stageCtx(n(c.n), c.name), num: S.listen.stageNum(n(e.bayt)), times: [0], t0: e.s, t1: e.end }; },
     text: e => rowOf(T, e.bayt),
     coverage: () => P.kicker
   };

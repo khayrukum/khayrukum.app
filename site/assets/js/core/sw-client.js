@@ -14,7 +14,8 @@ export const hasUpdate = () => !!waiting;
 export function applyUpdate() { if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' }); }
 
 export function register({ toast } = {}) {
-  if (!('serviceWorker' in navigator)) return; // ARCH-05
+  // ARCH-05
+  if (!('serviceWorker' in navigator)) return;
   const sw = navigator.serviceWorker;
   // OFF-10: reload exactly once per new controller, and only if there was a previous controller.
   let hadController = !!sw.controller;

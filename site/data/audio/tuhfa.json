@@ -13,9 +13,9 @@
       "kind": "bayt",
       "n": 1,
       "src": "audio/tuhfa/bayt/01.mp3",
-      "bytes": 157987,
+      "bytes": 158032,
       "dur": 9.848,
-      "sha256": "a7d0bf2c370376f31b715b443e29744df968c3c515171a3af84098a41dc81691",
+      "sha256": "49c995b050126855cfc00b99792e7cb3dec4d943f0ba51fe3decb67eccaad7fb",
       "chapter": 1
     },
     {
@@ -23,9 +23,9 @@
       "kind": "bayt",
       "n": 2,
       "src": "audio/tuhfa/bayt/02.mp3",
-      "bytes": 163421,
+      "bytes": 163466,
       "dur": 10.188,
-      "sha256": "bd5fc98de257098e143a01cc41e0c87187b420b415f63e6f6f25b36d316aedf4",
+      "sha256": "03d6b6b46145922154fa6257023a3d151aac774f58ee888c8554c983634fecdb",
       "chapter": 1
     },
     {
@@ -33,9 +33,9 @@
       "kind": "bayt",
       "n": 3,
       "src": "audio/tuhfa/bayt/03.mp3",
-      "bytes": 167600,
+      "bytes": 167645,
       "dur": 10.449,
-      "sha256": "36915e2e3fb842cf0c229a4860e93f674ef504b54ea9d75d740df67f8065ea02",
+      "sha256": "7de9bcb7a777a4976d1fc15845f64f7ad9c8b85cdf2bc5fe2bc06977d9991e2f",
       "chapter": 1
     },
     {
@@ -43,9 +43,9 @@
       "kind": "bayt",
       "n": 4,
       "src": "audio/tuhfa/bayt/04.mp3",
-      "bytes": 179303,
+      "bytes": 179348,
       "dur": 11.18,
-      "sha256": "e55dde9242f5be531c25de5a06493210bf756b0cdd1dbdd9d92ca5f3ff2e6fe9",
+      "sha256": "998d7bccdfd67ced7da82243a59cdc41486e2840cf1164cd0af736a846a77b25",
       "chapter": 1
     },
     {
@@ -53,9 +53,9 @@
       "kind": "bayt",
       "n": 5,
       "src": "audio/tuhfa/bayt/05.mp3",
-      "bytes": 189752,
+      "bytes": 189797,
       "dur": 11.833,
-      "sha256": "74e413ca1cd739a21b09caf934863e4db068b070e2e513f4fc97c940b8cfea8e",
+      "sha256": "d64b045e533b2c9319fcb6f9fccc7864c248523ddee685805dfba2ce982060c8",
       "chapter": 1
     },
     {
@@ -63,9 +63,9 @@
       "kind": "bayt",
       "n": 6,
       "src": "audio/tuhfa/bayt/06.mp3",
-      "bytes": 160913,
+      "bytes": 160958,
       "dur": 10.031,
-      "sha256": "8868e1541ce33aa803d0c06a1d880003527b07e79ab56485e78a406125da0684",
+      "sha256": "08605de796f4c9c980ff9d4ee6875bc26c750eaec1d48f57e6f40706b0c1ca25",
       "chapter": 2
     },
     {
@@ -73,9 +73,9 @@
       "kind": "bayt",
       "n": 7,
       "src": "audio/tuhfa/bayt/07.mp3",
-      "bytes": 169690,
+      "bytes": 169735,
       "dur": 10.58,
-      "sha256": "2a14978dd9aab0f4160d967f477d59b7b5eda7c817ca7dc9794d3d1b512c5b2d",
+      "sha256": "a2eeee9555963f2077d111506cc0ea6a68ae82cac52caf1f9bbf13432d54706f",
       "chapter": 2
     },
     {
@@ -83,9 +83,9 @@
       "kind": "bayt",
       "n": 8,
       "src": "audio/tuhfa/bayt/08.mp3",
-      "bytes": 179303,
+      "bytes": 179348,
       "dur": 11.18,
-      "sha256": "641a456b013a9eb75c2f7459ff860402945bf85bfc52506e51e38c236e84ac8b",
+      "sha256": "fc7a56a95d1152ebe32c3d64b4844766fafbbc798df7d2bb9309f8165db41dde",
       "chapter": 2
     },
     {
@@ -93,9 +93,9 @@
       "kind": "bayt",
       "n": 9,
       "src": "audio/tuhfa/bayt/09.mp3",
-      "bytes": 170526,
+      "bytes": 170571,
       "dur": 10.632,
-      "sha256": "81cc4e3a4a0c49440197591ca5248450ee249884deef71b23482b41edec92726",
+      "sha256": "f69cbfabcd889182f60f14a448c15499f3597df549244fe93c92eb38bccc6750",
       "chapter": 2
     },
     {
@@ -103,9 +103,9 @@
       "kind": "bayt",
       "n": 10,
       "src": "audio/tuhfa/bayt/10.mp3",
-      "bytes": 181811,
+      "bytes": 181856,
       "dur": 11.337,
-      "sha256": "21ab5506933196eb4c59efdd69e3f6fb2b55050fe9e4a7927574e28776424948",
+      "sha256": "4121b27bfa0bfee8ba62db02f7b23a99f1a96e8a456b8cbb0da2943cedf544b0",
       "chapter": 2
     },
     {
@@ -113,9 +113,9 @@
       "kind": "bayt",
       "n": 11,
       "src": "audio/tuhfa/bayt/11.mp3",
-      "bytes": 182647,
+      "bytes": 182692,
       "dur": 11.389,
-      "sha256": "464c30fa1f6457bd26e1c513d5b157d7c7af8798b771bb0e22b16c88597d84f1",
+      "sha256": "1b0ce7df1608ad4b26d05fb6443309d46338cfc36540809f364757b3b1c2f1f0",
       "chapter": 2
     },
     {
@@ -123,9 +123,9 @@
       "kind": "bayt",
       "n": 12,
       "src": "audio/tuhfa/bayt/12.mp3",
-      "bytes": 178049,
+      "bytes": 178094,
       "dur": 11.102,
-      "sha256": "c44bc8b517df4044cf799b1a59ad600f08b002840e5fa1d22d3aa1341b6d982d",
+      "sha256": "723f61f9bc631a9d44f3af3656cfb66591ba2772cd9f42bef634109ba574ed9c",
       "chapter": 2
     },
     {
@@ -133,9 +133,9 @@
       "kind": "bayt",
       "n": 13,
       "src": "audio/tuhfa/bayt/13.mp3",
-      "bytes": 185990,
+      "bytes": 186035,
       "dur": 11.598,
-      "sha256": "ae02ae5ddb153ac7efca17569d3dcf170819738f3b47b4b088e84222b2c1cec4",
+      "sha256": "161fe4226cf8bbf76664b6e73f4bea18237e5333651b46453e448eadc639a543",
       "chapter": 2
     },
     {
@@ -143,9 +143,9 @@
       "kind": "bayt",
       "n": 14,
       "src": "audio/tuhfa/bayt/14.mp3",
-      "bytes": 185990,
+      "bytes": 186035,
       "dur": 11.598,
-      "sha256": "df78a284afe38a78d3c1af15b694e75857a78b0fd19f7f2a39e70a39b7aa0792",
+      "sha256": "cc56e9a1300d7eb2a85c5dee707a64e78b1b404d8b995c245251811eaeeaf14d",
       "chapter": 2
     },
     {
@@ -153,9 +153,9 @@
       "kind": "bayt",
       "n": 15,
       "src": "audio/tuhfa/bayt/15.mp3",
-      "bytes": 189752,
+      "bytes": 189797,
       "dur": 11.833,
-      "sha256": "c39f3ceb8ca5836ca370a6ee5277019658f251c505842276221b241c6946bca1",
+      "sha256": "65a669868242182c3ba3d7801f70bdfaeae229e5acd3aa53e81a865c31036352",
       "chapter": 2
     },
     {
@@ -163,9 +163,9 @@
       "kind": "bayt",
       "n": 16,
       "src": "audio/tuhfa/bayt/16.mp3",
-      "bytes": 200201,
+      "bytes": 200246,
       "dur": 12.487,
-      "sha256": "8918bf8b6f8af61dd89136b1878cfaf1e1cb419cffce266df5684af48032fa0c",
+      "sha256": "5ca05c2cc249abf73ee9bfd40334201b66b02ac24cc9173601930e8528ac93dd",
       "chapter": 2
     },
     {
@@ -173,9 +173,9 @@
       "kind": "bayt",
       "n": 17,
       "src": "audio/tuhfa/bayt/17.mp3",
-      "bytes": 170526,
+      "bytes": 170571,
       "dur": 10.632,
-      "sha256": "964389842655e1d5c83c879d802ddfe9a85e36c3694856324b623852c07e49d6",
+      "sha256": "5188efd919b308f57acaffc32df6cade7659b9d4178dff2762f06a85454058a8",
       "chapter": 3
     },
     {
@@ -183,9 +183,9 @@
       "kind": "bayt",
       "n": 18,
       "src": "audio/tuhfa/bayt/18.mp3",
-      "bytes": 173870,
+      "bytes": 173915,
       "dur": 10.841,
-      "sha256": "fc547ada9d90c7065e4df2ec4ed90f5ea11398364dfe79f5d0890820c6d2a01e",
+      "sha256": "60135c7fee5564aedd182ec8b23098c73e9fde8354e3ba274cf723bb60f045e0",
       "chapter": 4
     },
     {
@@ -193,9 +193,9 @@
       "kind": "bayt",
       "n": 19,
       "src": "audio/tuhfa/bayt/19.mp3",
-      "bytes": 170526,
+      "bytes": 170571,
       "dur": 10.632,
-      "sha256": "8b60530aea042762938f8ee30894f1a404844b452fc9162057c0a40e0bb25b92",
+      "sha256": "8d6fdacd0d5cfa46b863873a936b66ec0cbe5f7557dc1645e93a704bfaf3e528",
       "chapter": 4
     },
     {
@@ -203,9 +203,9 @@
       "kind": "bayt",
       "n": 20,
       "src": "audio/tuhfa/bayt/20.mp3",
-      "bytes": 174706,
+      "bytes": 174751,
       "dur": 10.893,
-      "sha256": "6e198b4a746c78c0e28eb4e9b6a0e1bee723797da15a7e67ce2a9fec80ebb28e",
+      "sha256": "03e76a874c9e5be194ff8be8eec8ad769c78d9382c3c4ecbf22ce84ed2dfecb6",
       "chapter": 4
     },
     {
@@ -213,9 +213,9 @@
       "kind": "bayt",
       "n": 21,
       "src": "audio/tuhfa/bayt/21.mp3",
-      "bytes": 182647,
+      "bytes": 182692,
       "dur": 11.389,
-      "sha256": "eed73d2a0c838fa1f97c660ff18a64f08e334e101d96e624abed27ddcf979357",
+      "sha256": "bd9475baa14a0f19ffa97d12fd1125599d64e93ea0f98ea69dd18a75dab7a3c2",
       "chapter": 4
     },
     {
@@ -223,9 +223,9 @@
       "kind": "bayt",
       "n": 22,
       "src": "audio/tuhfa/bayt/22.mp3",
-      "bytes": 173034,
+      "bytes": 173079,
       "dur": 10.789,
-      "sha256": "0b5c740a03dfc2deceb92700c5e694f9744f8c9290c832cd94ee95d164b90449",
+      "sha256": "0b5f893ea01e1cfe148fb7ac7b00c5b1a3be4b2e765274f9d49d17b15af57300",
       "chapter": 4
     },
     {
@@ -233,9 +233,9 @@
       "kind": "bayt",
       "n": 23,
       "src": "audio/tuhfa/bayt/23.mp3",
-      "bytes": 178049,
+      "bytes": 178094,
       "dur": 11.102,
-      "sha256": "3181859d24cc76a753fdb7d1a7b424afc43000c307920f2637c1ed922058955b",
+      "sha256": "cf3cb37cc81785fd91351967ef466bf9f73addcb799280fccb57fca6569a22c8",
       "chapter": 4
     },
     {
@@ -243,9 +243,9 @@
       "kind": "bayt",
       "n": 24,
       "src": "audio/tuhfa/bayt/24.mp3",
-      "bytes": 154643,
+      "bytes": 154688,
       "dur": 9.639,
-      "sha256": "5b8a18eacd95bdb08f45dada232f948f74eba9508dbbc68506604dfc5c4301fc",
+      "sha256": "b6449b58ada9e2e1d316e809df35cb8aa6116744ca65ed8e463cd417e21a1bff",
       "chapter": 5
     },
     {
@@ -253,9 +253,9 @@
       "kind": "bayt",
       "n": 25,
       "src": "audio/tuhfa/bayt/25.mp3",
-      "bytes": 164257,
+      "bytes": 164302,
       "dur": 10.24,
-      "sha256": "b5f5e2667fe8b25007285ef4c5f9bfa711931829cc488ce6860b00c3ea02e648",
+      "sha256": "0daa083e89a9594e3eddb017698e61f46fbb9ad7e63ef52bb05d6454e0e620e5",
       "chapter": 5
     },
     {
@@ -263,9 +263,9 @@
       "kind": "bayt",
       "n": 26,
       "src": "audio/tuhfa/bayt/26.mp3",
-      "bytes": 170526,
+      "bytes": 170571,
       "dur": 10.632,
-      "sha256": "aaa2ee7b7f71f698ca24a894a21bfda1d153e3a8754de44d4b00676f1434b814",
+      "sha256": "33931d0da755bf3365c99701bd3c8d30874fe9dae97daa8d6f827cfcbe4c0e3e",
       "chapter": 5
     },
     {
@@ -273,9 +273,9 @@
       "kind": "bayt",
       "n": 27,
       "src": "audio/tuhfa/bayt/27.mp3",
-      "bytes": 177213,
+      "bytes": 177258,
       "dur": 11.05,
-      "sha256": "290ef0d8ad4d7bc1e2a8759d5e62f4fc1a0337a57d58af07aa0b64cd03ccb34b",
+      "sha256": "512542a94d925c245e75bce2f7b7ede66840abd232d87821f479ee6ef7188de5",
       "chapter": 5
     },
     {
@@ -283,9 +283,9 @@
       "kind": "bayt",
       "n": 28,
       "src": "audio/tuhfa/bayt/28.mp3",
-      "bytes": 166764,
+      "bytes": 166809,
       "dur": 10.397,
-      "sha256": "e8851ad36104b4386c25572f81c194a2d468d34ba3cd121f341aef6070e2383c",
+      "sha256": "0b9a29d269297ff16b5310358fece3771f83cb139bca1511152f1fcb3d976b20",
       "chapter": 5
     },
     {
@@ -293,9 +293,9 @@
       "kind": "bayt",
       "n": 29,
       "src": "audio/tuhfa/bayt/29.mp3",
-      "bytes": 179303,
+      "bytes": 179348,
       "dur": 11.18,
-      "sha256": "574d3a38e519eba0966c3ad333b26870311dab4886cab8a69d1008177b0cf94b",
+      "sha256": "4f0079f058db3a79f90bf7123210e52ae9852b831de6a38763c81b69ce2f866f",
       "chapter": 5
     },
     {
@@ -303,9 +303,9 @@
       "kind": "bayt",
       "n": 30,
       "src": "audio/tuhfa/bayt/30.mp3",
-      "bytes": 140433,
+      "bytes": 140478,
       "dur": 8.751,
-      "sha256": "6100f07d25dc79abaef84cc023be4f9dc8deb2bd42cdbf5ff803441402425f5c",
+      "sha256": "01040e83fb42b4c8cf3eb38dbd8d555a95f4a2c5f5b682452c98bfb249c9d323",
       "chapter": 6
     },
     {
@@ -313,9 +313,9 @@
       "kind": "bayt",
       "n": 31,
       "src": "audio/tuhfa/bayt/31.mp3",
-      "bytes": 145866,
+      "bytes": 145911,
       "dur": 9.091,
-      "sha256": "ae7f77d5c749028f05902e30ffb4dc154361e29ee42fdaadbd5d1d3bb860db26",
+      "sha256": "abe10920692ac67cdce31c586bf071da6a842dbb7e71542b6860a43db145fe60",
       "chapter": 6
     },
     {
@@ -323,9 +323,9 @@
       "kind": "bayt",
       "n": 32,
       "src": "audio/tuhfa/bayt/32.mp3",
-      "bytes": 160077,
+      "bytes": 160122,
       "dur": 9.979,
-      "sha256": "f524115b097a16ecc10b31cad45d547de272952c82220bb17ea29f313b8aa087",
+      "sha256": "1fd7008ab3e115bcf67ec5d7dbb8cf2d39dcecedca722746e2794ac51cc88204",
       "chapter": 6
     },
     {
@@ -333,9 +333,9 @@
       "kind": "bayt",
       "n": 33,
       "src": "audio/tuhfa/bayt/33.mp3",
-      "bytes": 164257,
+      "bytes": 164302,
       "dur": 10.24,
-      "sha256": "317651e60b28bc8e0934b7f61720cf06a15b6c412cc8c6c16d92d1b8dbcfe850",
+      "sha256": "206cc89d211fad29c08b0531838935d5410d20b35c0c7be87087af3f2785b855",
       "chapter": 6
     },
     {
@@ -343,9 +343,9 @@
       "kind": "bayt",
       "n": 34,
       "src": "audio/tuhfa/bayt/34.mp3",
-      "bytes": 169690,
+      "bytes": 169735,
       "dur": 10.58,
-      "sha256": "0baf382fb2b635059f71ab029c9df245df730657f86eae1af10f8d4ae9869e4c",
+      "sha256": "84e9554337d09eb069b50010d415f2b5e364d32d7b20b8a5b56cc58241d0c9bd",
       "chapter": 6
     },
     {
@@ -353,9 +353,9 @@
       "kind": "bayt",
       "n": 35,
       "src": "audio/tuhfa/bayt/35.mp3",
-      "bytes": 149210,
+      "bytes": 149255,
       "dur": 9.3,
-      "sha256": "2dbd108b93d625c8dbb2e6107fdce16d70e70f73d103d834aae883cbe90c4970",
+      "sha256": "79f142a342241f573d254865b6e439b5e09131105d914238ed630012d9b6abe9",
       "chapter": 7
     },
     {
@@ -363,9 +363,9 @@
       "kind": "bayt",
       "n": 36,
       "src": "audio/tuhfa/bayt/36.mp3",
-      "bytes": 148374,
+      "bytes": 148419,
       "dur": 9.247,
-      "sha256": "9d70c10fe032cea1a4ab79c3db39cd02b620ac77e12ff4eeac6fcd6eaee3e34a",
+      "sha256": "135cbc78789a3dc8f8d236c1ca029b8b6878a652f9db9872866e204642ce0d3c",
       "chapter": 7
     },
     {
@@ -373,9 +373,9 @@
       "kind": "bayt",
       "n": 37,
       "src": "audio/tuhfa/bayt/37.mp3",
-      "bytes": 165092,
+      "bytes": 165137,
       "dur": 10.292,
-      "sha256": "ba1601c7d747981a6ce1300de3ee0c3f55e19fbc99871f7e898db2e0528ae5d1",
+      "sha256": "2c739466b90a1a05fe8e1b3dacf3ab907097cd3fd90d0cc711fccb5bf8262c10",
       "chapter": 7
     },
     {
@@ -383,9 +383,9 @@
       "kind": "bayt",
       "n": 38,
       "src": "audio/tuhfa/bayt/38.mp3",
-      "bytes": 158823,
+      "bytes": 158868,
       "dur": 9.9,
-      "sha256": "32b0546970a41570efc54df7f6f2cc3f251e4bf281dd9a9cbf9cb6636c762058",
+      "sha256": "6f01b17d7514829cb467c6be8ed184ffe27daa4978bf47639c5fa7ae9effc42e",
       "chapter": 7
     },
     {
@@ -393,9 +393,9 @@
       "kind": "bayt",
       "n": 39,
       "src": "audio/tuhfa/bayt/39.mp3",
-      "bytes": 156315,
+      "bytes": 156360,
       "dur": 9.744,
-      "sha256": "ad1e4c6a2b936f08c513c83f50da1cf0717670c6764c91962125ec3aa5f383b9",
+      "sha256": "48e340ba00d3f6a96d6fc8a0e0db4b25c3800c930ac8079d327e3b02caa6d854",
       "chapter": 7
     },
     {
@@ -403,9 +403,9 @@
       "kind": "bayt",
       "n": 40,
       "src": "audio/tuhfa/bayt/40.mp3",
-      "bytes": 165092,
+      "bytes": 165137,
       "dur": 10.292,
-      "sha256": "e797654369e53e78b234a8f040315ee855c7408da53c687cbd25a4b4793ebb5f",
+      "sha256": "8875ca1fc418a37522278b7169d8bab0061749d5e6386f4d325ec331b1880ff2",
       "chapter": 7
     },
     {
@@ -413,9 +413,9 @@
       "kind": "bayt",
       "n": 41,
       "src": "audio/tuhfa/bayt/41.mp3",
-      "bytes": 165092,
+      "bytes": 165137,
       "dur": 10.292,
-      "sha256": "2d0a3688645ac4fd874e4511f55ea1dfa9ec75961f0219923980f40c632b855d",
+      "sha256": "7cc56713c68aa078c86a8e534325ce1e96ad7cfaa9bcb6937b9f8638ae079287",
       "chapter": 7
     },
     {
@@ -423,9 +423,9 @@
       "kind": "bayt",
       "n": 42,
       "src": "audio/tuhfa/bayt/42.mp3",
-      "bytes": 156315,
+      "bytes": 156360,
       "dur": 9.744,
-      "sha256": "afd7c530b1d4dcc0d5fa9016b57fab27ccf81dff5881d4820b3ee07287d69f1a",
+      "sha256": "269c727e0cbf7520c7494e0552f5610797f773399c5c694477b111fc5a4788fa",
       "chapter": 8
     },
     {
@@ -433,9 +433,9 @@
       "kind": "bayt",
       "n": 43,
       "src": "audio/tuhfa/bayt/43.mp3",
-      "bytes": 157987,
+      "bytes": 158032,
       "dur": 9.848,
-      "sha256": "f7f231d0f9e588a3b9d7de31d1461e7d8dc8bbaf2b06575bf03aee7386e174c0",
+      "sha256": "3b391ba22fb81bea0bc764c2264235429265f2c4432070777b97840f565a2868",
       "chapter": 8
     },
     {
@@ -443,9 +443,9 @@
       "kind": "bayt",
       "n": 44,
       "src": "audio/tuhfa/bayt/44.mp3",
-      "bytes": 155479,
+      "bytes": 155524,
       "dur": 9.691,
-      "sha256": "d265903804b15753e260a094fa6841f8725c71b95e98d05d08ea043aef07791f",
+      "sha256": "5ac0d452e500011e195f5eb54800879e0ba0b634683a60e100e6b6aa8c1facc6",
       "chapter": 8
     },
     {
@@ -453,9 +453,9 @@
       "kind": "bayt",
       "n": 45,
       "src": "audio/tuhfa/bayt/45.mp3",
-      "bytes": 153808,
+      "bytes": 153853,
       "dur": 9.587,
-      "sha256": "2dd6e570b2abd79f4fd3e5132ff16948530f5b0e1ab228870f621e662c6bdcd0",
+      "sha256": "132f70bd1bbb88532358298612a565fd8188dc7b07a9f1cfaf426157287b3742",
       "chapter": 8
     },
     {
@@ -463,9 +463,9 @@
       "kind": "bayt",
       "n": 46,
       "src": "audio/tuhfa/bayt/46.mp3",
-      "bytes": 151300,
+      "bytes": 151345,
       "dur": 9.43,
-      "sha256": "c197b5c6857ed93fd7f30518376413fc5adf1524c42237dada86b9619895a8b8",
+      "sha256": "7321628c67ded9a5cced9da5cc4de9e8449b19af77e8cf3cd5aed92c314beb10",
       "chapter": 8
     },
     {
@@ -473,9 +473,9 @@
       "kind": "bayt",
       "n": 47,
       "src": "audio/tuhfa/bayt/47.mp3",
-      "bytes": 166764,
+      "bytes": 166809,
       "dur": 10.397,
-      "sha256": "d991c6430395540bef113fbd3818bdb9b01001e0b2158dd342ccdf490aa85b2c",
+      "sha256": "a7039bab9eb2022fdc9c70c235983ffad178337f139293d5376b128987c8ed91",
       "chapter": 8
     },
     {
@@ -483,9 +483,9 @@
       "kind": "bayt",
       "n": 48,
       "src": "audio/tuhfa/bayt/48.mp3",
-      "bytes": 144194,
+      "bytes": 144239,
       "dur": 8.986,
-      "sha256": "c4070163b3b60a0cfcac08a3cf06842aca6a0fb93d78f7f99734eb3a7e1bda3e",
+      "sha256": "d4171db68fefa577ae341ab3ce294034a218e87f87772fb053b95238e6e56aa8",
       "chapter": 9
     },
     {
@@ -493,9 +493,9 @@
       "kind": "bayt",
       "n": 49,
       "src": "audio/tuhfa/bayt/49.mp3",
-      "bytes": 147538,
+      "bytes": 147583,
       "dur": 9.195,
-      "sha256": "d86d3f7c4f8e31e5eafed883c52c727921fec1abfbb205c53f26b559fadbe873",
+      "sha256": "e10a14d5cc5d0b28d408517b17e451a28fcca47145011f3b740c4a7c6f4e71da",
       "chapter": 9
     },
     {
@@ -503,9 +503,9 @@
       "kind": "bayt",
       "n": 50,
       "src": "audio/tuhfa/bayt/50.mp3",
-      "bytes": 143359,
+      "bytes": 143404,
       "dur": 8.934,
-      "sha256": "77847c6a33a21ebaf281598f914201dacfe24c613bd1c3c6038dd54acbbab912",
+      "sha256": "aeba50232813f5b354e2cad78b3d957ba6cfe36c1e1fb34e4f49371b2e0b49f0",
       "chapter": 9
     },
     {
@@ -513,9 +513,9 @@
       "kind": "bayt",
       "n": 51,
       "src": "audio/tuhfa/bayt/51.mp3",
-      "bytes": 155479,
+      "bytes": 155524,
       "dur": 9.691,
-      "sha256": "66f4a93463722e23dc2324d68dd89d2786051e216bcdacbf5f946e3f48b03716",
+      "sha256": "b3c6932d9c1605b6ca53d8abdb06153117875fc5cdca659e0b50508ce4df5f78",
       "chapter": 9
     },
     {
@@ -523,9 +523,9 @@
       "kind": "bayt",
       "n": 52,
       "src": "audio/tuhfa/bayt/52.mp3",
-      "bytes": 148374,
+      "bytes": 148419,
       "dur": 9.247,
-      "sha256": "fc83efada436894acdcc573bfcb62f236057d5f262f19c92a1ab9e8cab7145fd",
+      "sha256": "f11f7e6e3a991a89ad5451c7a7f25af1787332cd1b37debd5834fcd2720746e2",
       "chapter": 9
     },
     {
@@ -533,9 +533,9 @@
       "kind": "bayt",
       "n": 53,
       "src": "audio/tuhfa/bayt/53.mp3",
-      "bytes": 146702,
+      "bytes": 146747,
       "dur": 9.143,
-      "sha256": "7a387f66947db4fc1a1c9288bc7378e165e4bf6953008b0231cd11c8a014d792",
+      "sha256": "e5ee685e4aedd5500d608b575c44bd3165fe190e5d9d743736419f55ac69ef52",
       "chapter": 9
     },
     {
@@ -543,9 +543,9 @@
       "kind": "bayt",
       "n": 54,
       "src": "audio/tuhfa/bayt/54.mp3",
-      "bytes": 148374,
+      "bytes": 148419,
       "dur": 9.247,
-      "sha256": "1d11f6a5428b11c0d106e5e8459f793000a2c77b634ac232acc4fdcbc99683c0",
+      "sha256": "af8770a42b48541fd660f1a552d51508e0f42ec07ea63409e492aeace319874c",
       "chapter": 9
     },
     {
@@ -553,9 +553,9 @@
       "kind": "bayt",
       "n": 55,
       "src": "audio/tuhfa/bayt/55.mp3",
-      "bytes": 143359,
+      "bytes": 143404,
       "dur": 8.934,
-      "sha256": "7720f87f81dfe9b0bdf443ebdbc3db5a68a4689fa627a9ce09c2fe1e30047c07",
+      "sha256": "1ca417044d163b24d9cbbcc95f4e11df799f161a20d6751003bbd5efb9803171",
       "chapter": 9
     },
     {
@@ -563,9 +563,9 @@
       "kind": "bayt",
       "n": 56,
       "src": "audio/tuhfa/bayt/56.mp3",
-      "bytes": 145030,
+      "bytes": 145075,
       "dur": 9.038,
-      "sha256": "a894a50fec295644142231eadc92b959d12fc9a691d1c584daadecffc4a120bc",
+      "sha256": "153978e0f10ee0f2ef0a81a2d5a6205ba03d747ca47c6630362b84aa4ba5f8ef",
       "chapter": 9
     },
     {
@@ -573,9 +573,9 @@
       "kind": "bayt",
       "n": 57,
       "src": "audio/tuhfa/bayt/57.mp3",
-      "bytes": 146702,
+      "bytes": 146747,
       "dur": 9.143,
-      "sha256": "099894e4cafd28ef509e660e2f487a83decc7e1acba97ad0dd3450bd329c0d33",
+      "sha256": "9c9681aaa416ebb7d8b8dec36d61973c5aafc904be9d67a9db19f44a47e4b6aa",
       "chapter": 9
     },
     {
@@ -583,9 +583,9 @@
       "kind": "bayt",
       "n": 58,
       "src": "audio/tuhfa/bayt/58.mp3",
-      "bytes": 154226,
-      "dur": 9.613,
-      "sha256": "b3d40b04ce1fb7f1881c6e0d92c16d4ff81e2747dd28de612327e5ac32860969",
+      "bytes": 153017,
+      "dur": 9.535,
+      "sha256": "a9a6fe23c65f89db4a7bfa955088b08b52675aaa1b11d8828657b4cef47e8261",
       "chapter": 10
     },
     {
@@ -593,9 +593,9 @@
       "kind": "bayt",
       "n": 59,
       "src": "audio/tuhfa/bayt/59.mp3",
-      "bytes": 161749,
+      "bytes": 161794,
       "dur": 10.083,
-      "sha256": "8f482e93ff8b84b8f75e8ce31c2ced35b286170b0296d0bbc946c0450ccf1f42",
+      "sha256": "442ecc39a60c23a63fd61817336cda9601f46ec2f7d29cf3aa1b87359d2c4858",
       "chapter": 10
     },
     {
@@ -603,9 +603,9 @@
       "kind": "bayt",
       "n": 60,
       "src": "audio/tuhfa/bayt/60.mp3",
-      "bytes": 155479,
+      "bytes": 155524,
       "dur": 9.691,
-      "sha256": "67443e07c6927f8db64d24df217c076e93cb7d3c0b92f2ee904af2e217224d0a",
+      "sha256": "464fde5ec284fd09ec201ce7f65e54aa11941ba10850cfc93d567f7165f53448",
       "chapter": 10
     },
     {
@@ -613,9 +613,9 @@
       "kind": "bayt",
       "n": 61,
       "src": "audio/tuhfa/bayt/61.mp3",
-      "bytes": 203545,
+      "bytes": 203590,
       "dur": 12.696,
-      "sha256": "a94bb6694f95840caf00678d573db4f8dbaa7ade5055c4114392a609f1aa19f0",
+      "sha256": "80e1acaeff626166d952ce565f510dc90e2cce781ed887757d0089481c30b3fa",
       "chapter": 10
     },
     {
@@ -712,9 +712,9 @@
       "id": "full",
       "kind": "full",
       "src": "audio/tuhfa/full.mp3",
-      "bytes": 10895359,
+      "bytes": 10895404,
       "dur": 680.934,
-      "sha256": "1cb224cdf02fdcd1a2b0227399608d9cb7abb288c05255262c607342b3b3ae01",
+      "sha256": "6c86d04eb0e2eb05e124d54aa589531b7214f1a3674209b9f74fcef6b1ba8b80",
       "chapterOffsets": [0,63.9,193.8,210,281.2,348.5,402.9,475.2,536.5,632.9]
     }
   ],
