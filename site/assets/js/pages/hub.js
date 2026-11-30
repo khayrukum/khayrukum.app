@@ -9,7 +9,7 @@ import * as swc from '../core/sw-client.js';
 import { loadIndex, loadExam } from '../core/content.js';
 import { isGradable } from '../core/registry.js';
 import { attemptTally, live } from '../core/stats.js';
-import { collection, cachedCount } from '../core/audio-cache.js';
+import { collection, cachedCount, audioIndex } from '../core/audio-cache.js';
 import { planTotals } from '../core/plan-logic.js';
 import { dueNow } from '../core/srs.js';
 
@@ -20,7 +20,7 @@ const card = (link, num, numCls, title, sub, key) =>
 async function render() {
   const [idx, cfg] = await Promise.all([loadIndex(), config()]);
   const audioOn = !!cfg.audio?.enabled;
-  const hasRange = !!(await collection('minshawi')); // RNG-01: the card is always there; the tail says when the recitation is not
+  const hasRange = audioOn && (await Promise.all((await audioIndex()).collections.map(c => collection(c.id)))).some(c => c && c.items?.length); // MAT-01: the card is always there; the tail says when no material has audio yet
   const exams = idx.exams;
   const quran = exams.filter(e => e.kind === 'quran');
   const tuhfa = exams.filter(e => e.kind === 'tuhfa');
@@ -49,8 +49,7 @@ async function render() {
   </ul>${soon(quran).map(e => `<div class="soon">${esc(S.hub.next(e.card))}</div>`).join('')}</section>
   <section class="sec"><h2>${esc(S.hub.secTajweed)}</h2><ul class="list">${pub(tuhfa).map(tajweedCard).join('')}</ul>${soon(tuhfa).map(e => `<div class="soon">${esc(S.hub.next(e.card))}</div>`).join('')}</section>
   <section class="sec"><h2>${esc(S.hub.secListen)}</h2><ul class="list">
-    ${card('listen/', '▶', '', S.hub.listen, S.hub.listenSub, 'listen')}
-    ${card('range/', '◉', ' g', S.hub.range, S.hub.rangeSub + (hasRange ? '' : S.hub.rangeSoonTail), 'range')}
+    ${card('range/', '▶', ' g', S.hub.range, S.hub.rangeSub + (hasRange ? '' : S.hub.rangeSoonTail), 'range')}
   </ul></section>`;
   swc.onReady(() => { const r = ui.$('#ready'); if (r) r.hidden = false; });
   await Promise.all([progress(idx), hints(), audioStatus(audioOn)]);
@@ -100,7 +99,7 @@ async function audioStatus(on) {
   if (!on) return;
   const c = await collection('tuhfa'); if (!c) return;
   const k = await cachedCount(c.items);
-  if (k === c.items.length) put('listen', `<span>${esc(S.hub.audioSaved)}</span>`); // HUB-06
+  if (k === c.items.length) put('range', `<span>${esc(S.hub.audioSaved)}</span>`); // HUB-06
 }
 
 async function hints() {

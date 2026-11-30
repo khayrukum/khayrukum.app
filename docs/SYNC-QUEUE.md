@@ -10,9 +10,9 @@ items to *Done* with the commit hash.
 
 ## Pending
 
-1. **One listening page**: on the Claude pages «المادة» = القرآن الكريم | تحفة الأطفال share one player (Tuhfa by
-   chapter or by bayt). The site still has `/listen/` and `/range/` as two pages that share «وضع العرض».
-   Owner decision needed: merge them on the site or keep two pages.
+1. **Seeing the whole matn and the mushaf** (owner note 2026-11-30, «لسه مش عارف ازاي»): «نص المدى» (MAT-05) is the
+   first simple form. A fuller reader (the mushaf by page, the whole poem) is to be designed with the owner; the
+   adapter contract leaves room for it (`docs/MATERIALS.md`).
 2. **Reviewed text of «دعاء ختم القرآن»** for the reading view (RNG-17 shows the title only).
 
 3. **Hosting the recitation** (owner decision 2026-11-29: Cloudflare, not GitHub): everything is ready on the
@@ -59,3 +59,4 @@ items to *Done* with the commit hash.
 | 2026-11-29 | Stale position after a file change (AUD-38) and the slow-connection notice (AUD-39); car ⏭ ⏮ were already there (`audio.setNav`) | 56506b4 |
 | 2026-11-29 | Recitation as MP3 with equal loudness, closing formula cut, end of part 07 fixed; timings and manifest regenerated | 56506b4 |
 | 2026-11-29 | OWNER-9 decided: the recitation is published with the site, files outside Git (LIC-23, AUD-42, DEP-10) | 56506b4 |
+| 2026-11-30 | One listening page for every material: Quran and Tuhfa share «الاستماع والتكرار», `/listen/` redirects, «نص المدى» (MAT-01…05; owner: «تتدمج وتختفي») | HASH |

@@ -39,7 +39,8 @@ const KV_SHAPE = {
   'random:current': v => arrOf(isStr)(v.set) && Array.isArray(v.grades) && v.grades.length === v.set.length && v.grades.every(g => g === null || GRADE(g)) && Number.isInteger(v.idx) && v.idx >= 0 && v.idx < Math.max(1, v.set.length) && opt(v.done, x => typeof x === 'boolean'),
   'review:current': v => KV_SHAPE['random:current'](v),
   plan: v => opt(v.pair, x => Number.isInteger(x) && x >= 1) && opt(v.week, w => isObj(w) && opt(w.reps, arrOf(isNum)) && opt(w.checks, isObj)) && opt(v.mistakes, arrOf(isObj)) && opt(v.done, arrOf(isNum)) && opt(v.history, arrOf(isObj)),
-  'range:prefs': v => opt(v.unit, x => ['P', 'Q', 'A'].includes(x)) && opt(v.P, arrOf(isNum)) && opt(v.Q, arrOf(isNum)) && opt(v.A, isObj) && opt(v.rate, x => isNum(x) && x > 0 && x <= 4) && opt(v.loop, x => typeof x === 'boolean') && opt(v.tune, t => isObj(t) && Object.values(t).every(isNum)) && opt(v.pos, x => x === null || isObj(x)),
+  // MAT-04: one choice per material under `sel`; the fields at the top level are the shape before materials (still accepted, migrated on load)
+  'range:prefs': v => opt(v.m, x => x === null || typeof x === 'string') && opt(v.sel, s => isObj(s) && Object.values(s).every(isObj)) && opt(v.recent, arrOf(isObj)) && opt(v.text, x => typeof x === 'boolean') && opt(v.unit, x => ['P', 'Q', 'S', 'A'].includes(x)) && opt(v.P, arrOf(isNum)) && opt(v.Q, arrOf(isNum)) && opt(v.A, isObj) && opt(v.rate, x => isNum(x) && x > 0 && x <= 4) && opt(v.loop, x => typeof x === 'boolean') && opt(v.tune, t => isObj(t) && Object.values(t).every(isNum)) && opt(v.pos, x => x === null || isObj(x)),
   'listen:prefs': v => opt(v.sel, Array.isArray) && opt(v.rate, x => isNum(x) && x > 0 && x <= 4) && opt(v.loop, x => typeof x === 'boolean') && opt(v.open, isObj)
 };
 /** Errors for one kv entry (empty when the value is usable). Pure. */

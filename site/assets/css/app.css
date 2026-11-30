@@ -262,7 +262,7 @@ details[open].panel > summary::after { content: "－"; }
 
 /* ---------- random ---------- */
 .rng { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
-.rng select { min-inline-size: 5rem; }
+.rng select { min-inline-size: 5rem; inline-size: 0; }
 .rng label { min-inline-size: 2.5rem; }
 .qtags { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
 .qtag { font-size: 0.85rem; border-radius: 0.35rem; background: var(--accent-soft); color: var(--accent); padding-inline: 0.45rem; }
@@ -311,23 +311,14 @@ details[open].panel > summary::after { content: "－"; }
 .side .btn { min-block-size: 2.5rem; padding-inline: 0.6rem; }
 .speeds { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; padding-block-start: 0.5rem; }
 .speeds .chip { min-block-size: 2.25rem; padding-inline: 0.65rem; }
-.allbtn { display: flex; align-items: center; gap: 0.75rem; inline-size: 100%; text-align: start; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 0.75rem 0.9rem; }
-.allbtn .ic { flex: none; inline-size: 2.4rem; block-size: 2.4rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
-.allbtn[aria-pressed="true"] { border-color: var(--accent); }
-.chap { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); overflow: hidden; }
-.chap.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-.chap-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; }
-.chap-head .t { flex: 1 1 auto; min-inline-size: 0; display: flex; flex-direction: column; }
-.chap details > summary { cursor: pointer; padding: 0.4rem 0.75rem; color: var(--accent); min-block-size: 2.75rem; display: flex; align-items: center; }
-.byt { display: flex; gap: 0.6rem; align-items: center; padding: 0.4rem 0.75rem; border-block-start: 1px solid var(--line-soft); }
-.byt.on { background: var(--accent-soft); }
-.byt .n { flex: none; font-family: var(--f-display); color: var(--gold); min-inline-size: 1.6rem; }
-.byt .bayt { flex: 1 1 auto; min-inline-size: 0; }
-.byt.sel { background: var(--gold-soft); }
-.byt .ck { flex: none; inline-size: 1.4rem; block-size: 1.4rem; border: 0.15rem solid var(--muted); border-radius: 0.35rem; display: grid; place-items: center; font-size: 0.9rem; }
-.byt.sel .ck { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.selbar { position: sticky; inset-block-end: 0; z-index: 15; background: var(--bg); padding-block: 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px)); }
-.selbar .in { background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); padding: 0.6rem; display: flex; flex-direction: column; gap: 0.5rem; }
+/* «نص المدى» (MAT-05): the chosen range as text; each row is a button that goes to it */
+.txs { display: flex; flex-direction: column; }
+.txs .tx { display: flex; gap: 0.6rem; align-items: baseline; inline-size: 100%; min-block-size: 2.75rem; padding: 0.5rem 0.25rem; border: 0; border-block-start: 1px solid var(--line-soft); border-radius: 0; background: none; color: inherit; font: inherit; text-align: start; }
+.txs .tx.on { background: var(--accent-soft); }
+.txs .tx .n { flex: none; font-family: var(--f-display); color: var(--gold); min-inline-size: 1.6rem; }
+.txs .tx .qt { flex: 1 1 auto; min-inline-size: 0; font-family: var(--f-quran); font-size: 1.35rem; line-height: 2.1; }
+.txs .tx .bayt { flex: 1 1 auto; min-inline-size: 0; }
+.tx-h { margin: 0.75rem 0 0.25rem; font: 600 0.95rem/1.5 var(--f-display); color: var(--muted); }
 
 /* ---------- settings ---------- */
 .prog { block-size: 0.5rem; border-radius: 0.25rem; background: var(--line-soft); overflow: hidden; }

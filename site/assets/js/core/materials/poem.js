@@ -1,0 +1,79 @@
+// Material adapter for a recited poem (متن) made of chapter clips (MAT-03): ranges by chapter («الباب») or by bayt.
+// The collection has one item per chapter (`chapter:N`) and segments[bayt] = [chapter index, start s, end s] inside
+// that chapter's clip. See ../materials.js for the contract.
+import { S } from '../strings.ar.js';
+import { esc, n } from '../fmt.js';
+import { loadTuhfa } from '../content.js';
+import * as R from '../range-logic.js';
+
+const LOADERS = { tuhfa: loadTuhfa }; // the text of each poem collection; a new poem adds its loader here
+
+export async function create(info, col, reciter) {
+  const L = S.range, P = S.range.poem;
+  const load = LOADERS[info.id]; if (!load) return null;
+  const T = await load();
+  // parts = the chapter clips, entries = their abyat in order
+  const parts = [];
+  for (const c of T.chapters) {
+    const it = col.byId.get(`chapter:${c.n}`); if (!it) continue;
+    const part = { id: `c${c.n}`, it, n: parts.length, ch: c, end: it.dur, entries: [] };
+    for (let b = c.from; b <= c.to; b++) { const seg = col.segments?.[b]; if (!seg || seg[0] !== c.n - 1) continue; part.entries.push({ key: `b${b}`, part: part.n, i: part.entries.length, s: seg[1], b: seg[1], end: seg[2], bayt: b }); }
+    if (part.entries.length) parts.push(part);
+  }
+  if (!parts.length) return null;
+  const all = parts.flatMap(p => p.entries);
+  const lists = { C: parts.map(p => ({ n: p.ch.n, run: 1, from: p.entries[0].bayt, to: p.entries[p.entries.length - 1].bayt, part: p })), B: all.map(e => ({ n: e.bayt, run: 1, from: e.bayt, to: e.bayt })) };
+  const chapterOf = b => T.chapters.find(c => b >= c.from && b <= c.to);
+  let sel = null;
+
+  const list = () => lists[sel.unit];
+  function picked() { const l = list(); const at = v => Math.max(0, l.findIndex(x => x.n === v)); return { l, a: at(sel[sel.unit][0]), b: at(sel[sel.unit][1]) }; }
+  const shortOf = (u, x) => (u === 'C' ? T.chapters[x.n - 1].name : P.bayt(n(x.n)));
+  /**
+   * Clips of abyat from..to: one per chapter clip. By chapter a clip is the whole file (its title is recited before
+   * the first bayt); by bayt it runs from the start of its first bayt to the end of its last.
+   */
+  function clipsOf(from, to, whole, tune) {
+    const out = [];
+    for (const p of parts) {
+      const es = p.entries.filter(e => e.bayt >= from && e.bayt <= to); if (!es.length) continue;
+      const first = es[0], last = es[es.length - 1];
+      const startKey = `${info.id}/${p.id}/${first.key}/s`, endKey = `${info.id}/${p.id}/${last.key}/e`;
+      const max = p.it.dur || p.end;
+      let start = (whole && first.i === 0 ? 0 : first.s) + (tune[startKey] || 0), end = (whole && last.i === p.entries.length - 1 ? max : last.end) + (tune[endKey] || 0);
+      end = Math.min(max, Math.max(end, last.s + 0.5)); start = Math.max(0, Math.min(start, end - 0.5));
+      out.push({ part: p, start, end, entries: es, first, last, startKey, endKey });
+    }
+    return out;
+  }
+
+  return {
+    id: info.id, title: info.title, album: info.title, artist: reciter?.name || '', credit: S.credit[reciter?.credit?.replace(/^credit\./, '')] || '', notes: ['tuhfa'],
+    words: { prev: P.prev, next: P.next, prevT: P.prevT, nextT: P.nextT },
+    init(saved) {
+      sel = Object.assign({ unit: 'C', C: [lists.C[0].n, lists.C[0].n], B: [lists.B[0].n, lists.B[0].n] }, saved || {});
+      if (!lists[sel.unit]) sel.unit = 'C';
+      return sel;
+    },
+    units: () => ['C', 'B'].map(u => ({ id: u, label: P.units[u], disabled: false })),
+    get unit() { return sel.unit; },
+    setUnit(u) { sel.unit = u; },
+    group: () => null, setGroup() {},
+    list, picked,
+    setPicked(a, b) { const l = list(); sel[sel.unit] = [l[a].n, l[b].n]; },
+    key() { const { l, a, b } = picked(); return `${sel.unit}:${l[a].n}-${l[b].n}`; },
+    opt: x => (sel.unit === 'C' ? P.optC(n(x.n), T.chapters[x.n - 1].name) : P.optB(n(x.n), T.abyat[x.n][0])),
+    endName: (x, end) => (sel.unit === 'C' ? T.chapters[x.n - 1].name : P.bayt(n(x[end]))),
+    sum: (count, dur) => P.sum[sel.unit](count, dur),
+    record() { return { u: sel.unit, a: sel[sel.unit][0], b: sel[sel.unit][1] }; },
+    recLabel(r) { const l = lists[r.u]; const A = l?.find(x => x.n === r.a), B = l?.find(x => x.n === r.b); if (!A || !B) return null; return P.rec(info.title, r.a === r.b ? shortOf(r.u, A) : L.span(shortOf(r.u, A), shortOf(r.u, B))); },
+    useRecord(r) { sel.unit = r.u; sel[r.u] = [r.a, r.b]; },
+    build(tune) { const { l, a, b } = picked(); return R.selection(l, a, b).flatMap(([i, j]) => clipsOf(l[i].from, l[j].to, sel.unit === 'C', tune)); },
+    label: e => P.label(chapterOf(e.bayt).name, n(e.bayt)),
+    sub: (e, loop) => P.sub(T.abyat[e.bayt][0], loop),
+    prepare() {},
+    view(e) { const c = chapterOf(e.bayt); return { id: e.key, kind: 't', hems: T.abyat[e.bayt], note: T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? S.reviewNote : '', ctx: S.listen.stageCtx(n(c.n), c.name), num: S.listen.stageNum(n(e.bayt)), times: [0] }; },
+    text(e) { const h = T.abyat[e.bayt]; return { n: n(e.bayt), head: e.i === 0 ? chapterOf(e.bayt).name : '', html: `<span class="bayt both"><span class="h">${esc(h[0])}</span><span class="h">${esc(h[1])}${T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? `<span class="review">${esc(S.reviewNote)}</span>` : ''}</span></span>` }; },
+    coverage: () => P.kicker
+  };
+}

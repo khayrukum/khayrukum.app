@@ -5,6 +5,7 @@
 > v2.3 (2026-11-26): first two-day batch from the Claude pages (docs/SYNC-QUEUE.md): «بالسورة», closed loop, the closing supplication, quick selection (RNG-15…19, AUD-37), larger type and floating controls in «وضع العرض» (STG-23/24); RNG-03/04 amended.
 > v2.4 (2026-11-28): second two-day batch (docs/SYNC-QUEUE.md): in «وضع العرض» a tap hides the controls at once, sideways swipe, long verses scroll and follow the recitation instead of paging, «تسميع», pause marks tied to their word (STG-25…29); the player comes into view once the range is chosen (RNG-20).
 > v2.5 (2026-11-29): owner decision OWNER-9 — the recitation of الشيخ محمد صديق المنشاوي is published with the site, its files outside Git and fetched at build time, hosting on Cloudflare (LIC-23 amended, AUD-42, DEP-10); MP3 part files with equal loudness and the closing formula cut (AUD-34 note); the player is safe against a stale position after a file change and tells the listener about a slow connection (AUD-38/39); quick «التالي / السابق» (RNG-21); the «resume» link (RNG-22, STG-31); «التفسير الميسر» in «وضع العرض» (STG-30, TAF-01/02, LIC-24).
+> v2.6 (2026-11-30): owner request — one general listening page instead of two. `/range/` «الاستماع والتكرار» plays every **material** (a Quran recitation, a recited poem, whatever is added later) through one adapter per collection type (MAT-01…05, `docs/MATERIALS.md`); `/listen/` redirects to it and section 3.6 (LIS) is retired; «نص المدى» shows the chosen range as text; hub and titles amended (2.1, 2.2); TST-75.
 
 | | |
 |---|---|
@@ -94,8 +95,8 @@ Never in scope without an explicit owner decision: ads, tracking, third-party lo
 | `/exam/?id=tuhfa` | «اختبار تحفة الأطفال» | tuhfa-exam.html (separate artifact today) |
 | `/random/` | «الاختبار العشوائي» | random.html |
 | `/history/` | «سجلي» | history.html |
-| `/listen/` | «استماع تحفة الأطفال» | tuhfa-listen.html (separate artifact today) |
-| `/range/` | «مشغّل المدى» | new (v2.2); the owner's single-file range player |
+| `/range/` | «الاستماع والتكرار» | new (v2.2), the owner's single-file range player; since v2.6 the one listening page for every material (MAT-01), also replaces tuhfa-listen.html |
+| `/listen/` | — | v2.6: not a page any more; redirects to `/range/?m=tuhfa` (MAT-01) |
 | `/settings/` | «الإعدادات» | new |
 | `/about/` | «عن الموقع» | new |
 | `/privacy/` | «الخصوصية» | new; also the store privacy-policy URL in phase 2 |
@@ -126,8 +127,7 @@ Never in scope without an explicit owner decision: ads, tracking, third-party lo
    - one card per published Baqarah exam, built from `index.json`, with its `card` sub-line (e.g. «الربعان الأول والثاني · ص ٢–٧»);
    - the line «الاختبار القادم: <card>» for each exam with status `soon`, hidden when there is none.
 5. «التجويد»: «اختبار تحفة الأطفال», with «المتن كاملًا · ٦١ بيتًا · مع تلاوة كل بيت». The tail «مع تلاوة كل بيت» is replaced by «· الصوت قريبًا» while audio is disabled (AUD-40).
-6. «للاستماع والتكرار»: «استماع تحفة الأطفال», with «كل باب أو كل بيت على حدة، مع التكرار».
-   Then «مشغّل المدى», with «صفحات أو أرباع أو آيات تسمعها متتابعة مع التكرار، والنص أمامك»; the tail «· التلاوة قريبًا» is added while its recitation is not in the build (RNG-01, RNG-12).
+6. «للاستماع والتكرار»: one card (v2.6, MAT-01) «الاستماع والتكرار», with «القرآن الكريم وتحفة الأطفال: مدى تختاره يُسمَع متتابعًا مع التكرار، والنص أمامك»; the tail «· الصوت قريبًا» is added while no material has audio in the build.
 7. Footer (IA-04).
 
 ---
@@ -349,38 +349,19 @@ Never in scope without an explicit owner decision: ads, tracking, third-party lo
 - **HIS-10** MUST: Events for retired or unknown qids are shown from their snapshot, labelled «سؤال قديم».
 - **HIS-11** MUST: Empty state: «لا يوجد سجل بعد», followed by the baseline explanation.
 
-### 3.6 Listening `/listen/` (LIS)
-- **LIS-01** MUST: The header reads «منظومة الشيخ سليمان الجمزوري · ٦١ بيتًا · ١٠ أبواب», then «استماع تحفة الأطفال», the usage line, and the credit string `credit.audio` = «بصوت الشيخ أحمد مهدي».
-- **LIS-02** MUST: A sticky now-playing bar contains:
-  - play/pause, disabled when idle;
-  - a title and subtitle. Idle: «اختر بابًا أو بيتًا» / «لا يعمل شيء الآن». Playing, e.g.: «بيت ١٣ · <first hemistich>», «التحفة كاملة · <chapter>», «الأبيات المختارة · i من n», plus «· يتكرر» when looping;
-  - the custom seek bar, «↺ ٥» and «٥ ↻», and elapsed/total time;
-  - «↻ كرّر»;
-  - the speed button, which opens a pop-over labelled «السرعة:».
-- **LIS-03** MUST: «شغّل التحفة كاملة», sub-line «الأبواب العشرة متتابعة دون توقف · نحو ١١ دقيقة», plays `full.mp3` gaplessly. The current chapter is taken from `chapterOffsets` and highlighted live.
-- **LIS-04** MUST: 10 chapter cards. Each shows:
-  - number, `name`, bayt range, duration, «▶ الباب»;
-  - a disclosure listing its abyat (number, both hemistichs, ▶). Open/closed state persists.
-  A card is highlighted while any of its items is playing.
-- **LIS-05** MUST: Selection mode, toggled by «☑ اختر أبياتًا» / «✓ أنهيت الاختيار».
-  - Entering the mode expands every chapter.
-  - Tapping a row toggles that bayt. Each chapter gets «☐ الباب» / «☑ الباب».
-  - A sticky bar contains:
-    - the range picker «من بيت … إلى بيت … حدّد». It **adds** the range to the selection and swaps reversed ends. Default ١–٥.
-    - the count: «لم تُختر أبيات», «بيت مختار» or «أبيات مختارة»;
-    - «امحُ» (no confirmation, GEN-07);
-    - «▶ شغّل المختار».
-  - The selection persists.
-- **LIS-06** MUST: A selection plays in ascending order on one media element (AUD-03).
-  - With «كرّر» on, it restarts from the first bayt after the last; otherwise it stops on the last bayt.
-  - The current bayt is highlighted.
-- **LIS-07** MUST: With «كرّر» on, a single bayt, a chapter or the whole poem loops seamlessly using `loop`. The setting persists.
-- **LIS-08** MUST: Speeds are «٠٫٥×», «٠٫٧٥×», «١×», «١٫٢٥×», «١٫٥×», «١٫٧٥×», «٢×», «٢٫٥×», «٣×». Pitch is preserved. The speed persists and applies immediately.
-- **LIS-09** MUST: Seek uses the custom slider (AUD-12). ±5 s is clamped to [0, duration − 0.1].
-- **LIS-10** MUST: Media Session controls are supported (AUD-14).
-- **LIS-11** MUST: The page shows the download state: «حمّل الصوت كله (≈ <size> م.ب)», «أكمل التحميل (<k> من <n>)», or «الصوت محفوظ على الجهاز ✓», each linking to settings.
-- **LIS-12** MUST: While audio is disabled (AUD-40), the page shows «الاستماع قريبًا إن شاء الله» and the abyat list without play controls. The hub card stays linked.
-- **LIS-13** MUST: «⛶ وضع العرض» under the now-playing bar opens the full-screen reading view on the bayt being heard (STG-20…22).
+### 3.6 Listening `/listen/` (LIS) — retired in v2.6
+The Tuhfa listening page was merged into `/range/` «الاستماع والتكرار» (owner decision 2026-11-30, MAT-01); `/listen/` redirects there with the poem chosen. What became of its requirements:
+
+| Was | Now |
+|---|---|
+| LIS-01 header, credit | MAT-03 (the poem's line under the page), RNG header with the material's credit |
+| LIS-02, LIS-07…10 now-playing bar, loop, speeds, seek, Media Session | the page's one player (RNG-07/08, AUD-09/12/14), tested by TST-21 on `/range/` |
+| LIS-03 the whole poem | MAT-03: «بالباب» from the first chapter to the last |
+| LIS-04 chapter cards with their abyat | MAT-03 (ranges by chapter or by bayt) and MAT-05 («نص المدى») |
+| LIS-05/06 selection mode | dropped: a range «من … إلى» by bayt replaces picked abyat (one way to choose for every material) |
+| LIS-11 download state | RNG-13 (save this range) and SET-02 (everything) |
+| LIS-12 audio off | RNG-12 |
+| LIS-13 reading view | STG-20…22 from the same page |
 
 ### 3.7 Settings `/settings/` (SET)
 - **SET-01** MUST: Theme: «تلقائي», «فاتح» or «داكن». The choice persists and is applied before first paint.
@@ -437,7 +418,7 @@ audio collection made of part files with verse timings (AUD-34); today that is `
 - **RNG-09** MUST: Fine-tune. «ضبط بداية المدى ونهايته»: − / + one second on the start and on the end of the current range. The offset is stored per boundary on the device (`range:prefs.tune`), applies to every range that starts or ends there, and can be reset. While playing, the moved edge is replayed at once.
 - **RNG-10** MUST: State is remembered in `range:prefs` (DATA-51): unit, both ends per unit, sura, repeat, speed, fine-tunes, and the position inside the current range, from which ▶ resumes after a reload.
 - **RNG-11** MUST: Background playback with Media Session (AUD-14): title = the verse being recited, artist «الشيخ محمد صديق المنشاوي», album «المصحف المرتل»; previous / next = previous / next verse.
-- **RNG-12** MUST: When the collection is not in the build (audio disabled, AUD-40, or its files were not provided), the page says «التلاوة غير متاحة في هذه النسخة بعد.», explains why, and links to «وِرد اليوم», the random exam, the listening page and the hub. No play control is shown. The hub card stays linked.
+- **RNG-12** MUST: When the collection is not in the build (audio disabled, AUD-40, or its files were not provided), the page says «الاستماع غير متاح في هذه النسخة بعد.» (v2.6 wording), explains why, and links to «وِرد اليوم», the random exam and the hub. No play control is shown. The hub card stays linked.
 - **RNG-13** SHOULD: «احفظ تلاوة هذا المدى للاستماع دون إنترنت (≈ <size> م.ب)» downloads the part files of the current range into the audio cache (OFF-06/09, verified by size and hash), and reads «تلاوة هذا المدى محفوظة على الجهاز ✓» once they are there. A part is also cached on its first online play, as for all audio.
 - **RNG-14** MUST: «⛶ وضع العرض» opens the full-screen reading view (STG-10…12).
 - **RNG-15** MUST (v2.3): Unit «بالسورة»: «من سورة … إلى سورة». Only suras covered from their first verse to their last are offered; each starts with its basmala. A sura may span any number of part files.
@@ -475,6 +456,16 @@ One view, `core/stage.js`, used by the range player and by the listening page. I
 - **STG-29** MUST (v2.4): A pause mark never wraps away from its word (a no-break space inside the mark's element).
 - **STG-30** MUST (v2.5): «التفسير» (a toggle, `aria-pressed`, Quran verses only, remembered on the device with «تسميع»): the «التفسير الميسر» of the verse being recited (TAF-01) is shown under the verse in small type (≥ 0.95 rem), headed by its credit (LIC-24), in its own box of at most 36 % of the screen height that scrolls by itself; the verse is fitted in the space left (STG-27 still holds). Not shown for the basmala, the Tuhfa and extras. When the sura's file is not on the device the toggle is not offered.
 - **STG-31** MUST (v2.5): The view can be opened *ready* (RNG-22): the text of the current verse is dimmed and one large ▶ (≥ 7.5 rem, centred) starts the range; the first press on ▶ of any kind ends the ready state. No full screen is requested in this state (there is no user gesture yet).
+
+### 3.11 Materials on the listening page (MAT) — v2.6, owner request 2026-11-30
+«عايز حل عام عشان في المستقبل ممكن نزود ونغير»: listening is one page, and what it plays is data. How to add a material and the adapter contract: `docs/MATERIALS.md`.
+- **MAT-01** MUST: There is one listening page, `/range/` «الاستماع والتكرار». «المادة» lists every audio collection of `data/audio/index.json` whose type has an adapter; choosing one changes the units, the pickers, the player's words and the notes, without leaving the page. `/range/?m=<id>` opens on that material; `/listen/` redirects to `/range/?m=tuhfa`. A collection whose audio is not in the build is listed disabled, with «لم يُضَف صوتها إلى الموقع بعد: …». With no audio at all the page is RNG-12.
+  - *AC:* the hub has one listening card; the first visit opens on the Quran; no request is made for a collection that is not in the build.
+- **MAT-02** MUST: The page (`pages/range.js`) contains nothing specific to verses or abyat. One adapter per collection **type** (`core/materials/<type>.js`, registered in `core/materials.js`, static imports, ARCH-07) gives it units, lists, labels, clips, the reading view and the text. Another collection of an existing type is data only. The Quran adapter carries RNG-01…22 unchanged.
+- **MAT-03** MUST: A recited poem (type `poem`; today «تحفة الأطفال») is chosen «بالباب» or «بالبيت», «من … إلى», with the same player, closed loop, fine-tune, recent ranges, save-for-offline and «وضع العرض» as the Quran. «السابق / التالي» move by bayt. The whole poem is «بالباب» from the first chapter to the last. Rule 5 of CLAUDE.md is unchanged: its audio is in a build only when the permission is recorded.
+- **MAT-04** MUST: `range:prefs` = `{ m, sel: { [material]: choice }, recent: [{ m, … }], tune, pos, loop, rate, text }`. Each material gets its own last choice back; «آخر ما استمعت إليه» is one list across materials and a tap switches material. Preferences saved before v2.6 are migrated on load, and backups of both shapes import (DATA-60).
+- **MAT-05** MUST: «نص المدى» (a disclosure under the player, its state remembered) lists the chosen range as text: verses with their numbers under sura headings, abyat with their numbers under chapter headings. The row being heard is marked; a tap on a row moves there and plays. Quran text comes from the Tanzil-derived files only (LIC-01). It is the first, simple form of «seeing the whole matn / mushaf» (owner note 2026-11-30); a fuller reader is a later design.
+
 
 ---
 
@@ -764,7 +755,7 @@ Measured format: MP3, 128 kbps, 44.1 kHz, stereo. Total ≈ 31.7 MB.
 - **AUD-40** MUST: `site/config.json` contains `{"audio":{"enabled":true|false}}`. When `false`:
   - No audio file is deployed: the build leaves out `site/audio/`.
   - The audio manifest is not precached.
-  - Every audio control is hidden (EX-07, EX-11, SET-02, LIS-11). `/listen/` shows LIS-12. The hub card text follows 2.2.
+  - Every audio control is hidden (EX-07, EX-11, SET-02, LIS-11). `/range/` shows RNG-12. The hub card text follows 2.2.
   - *AC:* TST-36 builds with `false` and finds no `.mp3` in the artifact, no 404s, and no visible play control.
 - **AUD-41** MUST: Audio files are not committed to the public repository until LIC-20 is granted. Until then they are kept out of Git (listed in `.gitignore`) and added to CI from private storage, or the site is built with `audio.enabled=false`. A public repository is itself a form of publishing.
 
@@ -1076,6 +1067,7 @@ CI runs Playwright on Chromium (Pixel 7 profile), WebKit (iPhone 14 profile; rea
 | TST-72 | v2.3: by sura, closed loop (order of the files played), last ranges, «المدى التالي», restore after reload (e2e on the synthetic site); whole suras, runs, selections, the supplication clip and Al-Baqarah over six part files on the shipped timings (unit). | RNG-15…19, AUD-37 |
 | TST-73 | v2.4: a long verse scrolls and follows the phrase, pause marks stay with their word (STG-27/29); tap hides at once, swipe, «تسميع» blur and its persistence, the player comes into view (STG-25/26/28, RNG-20) — e2e on the synthetic site | `tests/e2e/range.test.mjs` |
 | TST-74 | v2.5: a stale position after a file change does not skip the next clip, quick «التالي / السابق» (AUD-38, RNG-21); tafsir toggle, layout, persistence, not precached; the «resume» link (STG-30/31, RNG-22, TAF-01/02) — e2e on the synthetic site; tafsir files match the importer (`import-tafsir.mjs --check`) | `tests/e2e/range.test.mjs`, validate |
+| TST-75 | v2.6: one listening page: the poem by chapter and by bayt on synthetic tones, own choice per material, recent ranges across materials, «نص المدى» (marked row, tap to go), `/listen/` and `?m=` land on the material, a material without audio is disabled, pre-material preferences migrate; TST-21 (speed, early `ended`, slider) runs on `/range/` | Playwright (`tests/e2e/range.test.mjs`) | MAT-01…05, AUD-07/09/12 |
 | TST-40 | Backup: export → import into a clean profile gives identical state; second import adds nothing; pasted-text path; invalid file rejected | Playwright | SET-04, DATA-60/61 |
 | TST-50 | Manual on real devices: iPhone (current and previous iOS major; Safari and home-screen app) and Android (Chrome and Samsung Internet). M-01 first tap plays. M-02 silent switch on still plays. M-03 lock-screen controls and artwork. M-04 selection continues with screen locked; listener confirms the gap ≤ 300 ms. M-05 airplane mode: cached bayt plays and seeks. M-06 download all survives a restart. M-07 install steps correct for the current iOS; HUB-08 shown. M-08 speeds 0.5× and 3× keep pitch. M-09 seek drag does not pan. M-10 link opened from WhatsApp. M-11 fonts and marks render correctly on 2:2 and 2:21. | manual | AUD-*, OFF-*, HUB-07/08, NFR-BRW-01, AUD-16 |
 | TST-60 | `release-check.mjs`: LIC-11 verified (or the owner accepted «قيد المراجعة»); LIC-20 granted (or audio disabled); Quran notice present; CI green | node | LIC-11/20, DEP-09 |

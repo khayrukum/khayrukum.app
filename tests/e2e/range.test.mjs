@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createServer } from '../../tools/serve.mjs';
-import { makeSite, ROOT, VERSE, LEAD, PAUSE } from '../lib/media-fixture.mjs';
+import { makeSite, ROOT, VERSE, LEAD, PAUSE, BAYT } from '../lib/media-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -52,9 +52,10 @@ test('RNG-01/03/04: the hub links to the page; only covered units are offered; �
   const { p } = await page();
   await p.goto(BASE); await settle(p);
   const card = p.locator('a.card[href$="range/"]');
-  assert.match(await card.innerText(), /مشغّل المدى/); assert.doesNotMatch(await card.innerText(), /قريبًا/);
+  assert.match(await card.innerText(), /الاستماع والتكرار/); assert.doesNotMatch(await card.innerText(), /قريبًا/);
+  assert.equal(await p.locator('a.card[href$="listen/"]').count(), 0, 'one listening card (MAT-01)');
   await card.click(); await settle(p);
-  assert.equal(await p.locator('h1').innerText(), 'مشغّل المدى');
+  assert.equal(await p.locator('h1').innerText(), 'الاستماع والتكرار');
   assert.match(await p.locator('#head').innerText(), /تلاوة الشيخ محمد صديق المنشاوي/);
   assert.deepEqual(await p.$$eval('#rFrom option', o => o.map(x => x.textContent)), ['ص ١ · الفاتحة ١', 'ص ٢ · البقرة ١', 'ص ٣ · البقرة ٦', 'ص ٤ · البقرة ١٧'], 'pages 1–4 are covered; page 5 (2:25–29) is not');
   assert.match(await p.textContent('#sum'), /^عدد الصفحات: ١ · المدة ٠:٢[٠١] · الفاتحة ١ ← الفاتحة ٧$/);
@@ -67,18 +68,18 @@ test('RNG-01/03/04: the hub links to the page; only covered units are offered; �
   await p.click('[data-unit="Q"]');
   assert.deepEqual(await p.$$eval('#rFrom option', o => o.map(x => x.textContent)), ['الربع ١ · الفاتحة ١']);
   await p.click('[data-unit="A"]');
-  assert.deepEqual(await p.$$eval('#rSura option', o => o.map(x => x.textContent)), ['الفاتحة', 'البقرة']);
-  await p.selectOption('#rSura', '2');
+  assert.deepEqual(await p.$$eval('#rGroup option', o => o.map(x => x.textContent)), ['الفاتحة', 'البقرة']);
+  await p.selectOption('#rGroup', '2');
   assert.equal(await p.locator('#rFrom option').count(), 25, 'Al-Baqarah offers its 25 covered verses only');
   await p.selectOption('#rFrom', '2'); await p.selectOption('#rTo', '4');
   assert.match(await p.textContent('#sum'), /^عدد الآيات: ٣ · المدة ٠:٠[٨٩] · البقرة ٣ ← البقرة ٥$/);
   await p.click('#speedBtn'); await p.click('[data-rate="1.5"]'); await p.click('#loop');
   await p.waitForTimeout(300);
   const saved = await prefs(p);
-  assert.deepEqual([saved.unit, saved.A, saved.rate, saved.loop], ['A', { sura: 2, from: 3, to: 5 }, 1.5, false]);
+  assert.deepEqual([saved.m, saved.sel.minshawi.unit, saved.sel.minshawi.A, saved.rate, saved.loop], ['minshawi', 'A', { sura: 2, from: 3, to: 5 }, 1.5, false]); // MAT-04: the choice is kept per material
   await p.reload(); await settle(p);
   assert.equal(await p.getAttribute('[data-unit="A"]', 'aria-pressed'), 'true');
-  assert.deepEqual([await p.inputValue('#rSura'), await p.inputValue('#rFrom'), await p.inputValue('#rTo'), await p.textContent('#speedBtn'), await p.getAttribute('#loop', 'aria-pressed')], ['2', '2', '4', '١٫٥×', 'false']);
+  assert.deepEqual([await p.inputValue('#rGroup'), await p.inputValue('#rFrom'), await p.inputValue('#rTo'), await p.textContent('#speedBtn'), await p.getAttribute('#loop', 'aria-pressed')], ['2', '2', '4', '١٫٥×', 'false']);
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'no horizontal scroll at 390 px');
   assert.deepEqual(await p.evaluate(() => window.__csp), []); assert.deepEqual(p.errors, []);
 });
@@ -273,7 +274,7 @@ test('STG (Quran): opens over the page, shows the verse being recited from the s
 test('STG-27/29: landscape and small screens — a verse too long for one screen is shown whole, never below the Quran minimum size, scrolls and keeps the phrase being recited in view; a pause mark stays with its word; real full screen where the browser has it', async () => {
   const { p } = await page({ viewport: { width: 360, height: 250 } }, { fullscreen: true }); // small enough that 2:25 needs more than one screen
   await p.goto(BASE + 'range/'); await settle(p);
-  await p.click('[data-unit="A"]'); await p.selectOption('#rSura', '2'); await p.selectOption('#rFrom', '24'); // 2:25
+  await p.click('[data-unit="A"]'); await p.selectOption('#rGroup', '2'); await p.selectOption('#rFrom', '24'); // 2:25
   await p.click('#stageBtn'); await p.waitForSelector('#stText.in');
   await p.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
   const fs1 = await p.evaluate(() => document.fullscreenElement?.id || null);
@@ -413,25 +414,153 @@ test('STG-30/31, RNG-22, TAF-01/02: «التفسير الميسر» under the ve
   assert.equal(/data\/tafsir\//.test(pre.slice(0, pre.indexOf('self.addEventListener'))), false, 'no tafsir file in the precache list');
 });
 
-test('STG (Tuhfa): the listening page opens the same view on the bayt being heard — two hemistichs, bayt and chapter, previous / next bayt, close returns', async () => {
-  const { p } = await page();
-  await p.goto(BASE + 'listen/'); await settle(p);
-  await p.click('details[data-open="1"] > summary'); await p.click('[data-bayt="3"]'); await playing(p);
+test('MAT-01…05: one listening page for every material — the poem by chapter and by bayt, each material keeps its own choice, recent ranges across materials, «نص المدى», the old address lands here', async () => {
+  const { p } = await page({ viewport: { width: 390, height: 800 } });
+  await p.goto(BASE + 'range/'); await settle(p);
+  const mats = () => p.$$eval('[data-mat]', b => b.map(x => [x.textContent, x.getAttribute('aria-pressed'), x.disabled]));
+  assert.deepEqual(await mats(), [['تحفة الأطفال', 'false', false], ['القرآن الكريم', 'true', false]], 'the materials come from the data; a first visit starts with the Quran');
+  assert.deepEqual(await p.$$eval('[data-unit]', b => b.map(x => x.textContent)), ['بالصفحة', 'بالربع', 'بالسورة', 'بالآية']);
+  await p.selectOption('#rFrom', '1'); // page 2
+  // the poem: its own units, labels and words
+  await p.click('[data-mat="tuhfa"]');
+  assert.deepEqual(await p.$$eval('[data-unit]', b => b.map(x => [x.textContent, x.getAttribute('aria-pressed')])), [['بالباب', 'true'], ['بالبيت', 'false']]);
+  assert.equal(await p.locator('#groupBox').isHidden(), true);
+  assert.equal(await p.locator('#rFrom option').count(), 10);
+  assert.match(await p.textContent('#rFrom option >> nth=0'), /^١ · /);
+  assert.equal(await p.textContent('#nextV'), 'البيت ←'); assert.equal(await p.getAttribute('#nextV', 'aria-label'), 'البيت التالي');
+  assert.match(await p.textContent('#credit'), /الشيخ أحمد مهدي/);
+  assert.match(await p.textContent('#sum'), new RegExp(`^عدد الأبواب: ١ · المدة ٠:${String(Math.floor(1 + BAYT * 5 + 0.5)).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}`)); // a chapter is its whole clip
+  // by chapter: the second chapter follows from its own file
+  await p.selectOption('#rTo', '1');
+  await p.click('#pp'); await playing(p);
+  assert.match(await au(p, a => a.currentSrc), /tuhfa\/c1\.wav/);
+  await nowT(p, /· بيت ١$/);
+  await au(p, (a, t) => { a.currentTime = t; }, 1 + BAYT * 5 - 0.4);
+  await p.waitForFunction(() => /tuhfa\/c2\.wav/.test(document.querySelector('audio').currentSrc), null, { timeout: 8000 });
+  await nowT(p, /· بيت ٦$/);
+  // by bayt: from the start of the first bayt to the end of the last
+  await p.click('[data-unit="B"]'); await p.selectOption('#rFrom', '1'); await p.selectOption('#rTo', '4'); // abyat 2–5
+  await playing(p);
+  const t0 = await au(p, a => a.currentTime); assert.ok(t0 >= 1 + BAYT - 0.05 && t0 < 1 + BAYT + 1.5, `starts at bayt 2 (${t0})`);
+  assert.match(await p.textContent('#sum'), /^عدد الأبيات: ٤ · /);
+  // «نص المدى» (MAT-05): rows of the chosen range, the one heard is marked, a tap goes there
+  await p.click('#textBox > summary'); await p.waitForSelector('#text .tx');
+  assert.deepEqual(await p.$$eval('#text .tx .n', x => x.map(e => e.textContent)), ['٢', '٣', '٤', '٥']);
+  assert.deepEqual(await p.$$eval('#text .tx >> nth=1 >> .h', h => h.map(x => x.textContent.replace(/يُراجَع.*$/, ''))).then(h => h.map((x, i) => x.startsWith(abyat[3][i]))), [true, true]);
+  assert.equal(await p.textContent('#text .tx.on .n'), '٢');
+  await p.click('#text .tx >> nth=2'); await nowT(p, /· بيت ٤$/);
+  await p.click('#pp'); await p.waitForFunction(() => document.querySelector('audio').paused); // hold it on this bayt
+  assert.equal(await p.textContent('#text .tx.on .n'), '٤');
+  // «وضع العرض» on the bayt being heard
   await p.click('#stageBtn'); await p.waitForSelector('#stText.in');
-  assert.deepEqual(await p.$$eval('#stText .bayt.both .h', h => h.map(x => x.textContent)), abyat[3]);
-  assert.equal(await p.textContent('#stNum'), 'البيت ٣'); assert.match(await p.textContent('#stCtx'), /^تحفة الأطفال · الباب ١ · /);
+  assert.deepEqual(await p.$$eval('#stText .bayt.both .h', h => h.map(x => x.textContent)), abyat[4]);
+  assert.equal(await p.textContent('#stNum'), 'البيت ٤'); assert.match(await p.textContent('#stCtx'), /^تحفة الأطفال · الباب ١ · /);
   const fit = await p.evaluate(() => { const b = document.querySelector('#stBody'), t = document.querySelector('#stText'); return { ok: t.scrollHeight <= b.clientHeight + 1 && [...t.querySelectorAll('.h')].every(h => h.scrollWidth <= h.clientWidth + 1), px: parseFloat(getComputedStyle(t).fontSize), family: getComputedStyle(t).fontFamily }; });
   assert.ok(fit.ok && fit.px >= 24, `the bayt fits at ${fit.px}px`); assert.match(fit.family, /Amiri/);
-  assert.equal(await p.textContent('[data-st="toggle"]'), '⏸');
-  await p.click('[data-st="next"]'); await p.waitForFunction(() => document.querySelector('#stNum').textContent === 'البيت ٤', null, { timeout: 5000 });
-  assert.deepEqual(await p.$$eval('#stText .h', h => h.map(x => x.textContent)), abyat[4]);
-  await p.click('[data-st="prev"]'); await p.click('[data-st="prev"]'); await p.waitForFunction(() => document.querySelector('#stNum').textContent === 'البيت ٢', null, { timeout: 5000 });
+  assert.equal(await p.locator('[data-st="memo"]').isHidden(), true); assert.equal(await p.locator('[data-st="taf"]').isHidden(), true);
+  await p.click('[data-st="next"]'); await p.waitForFunction(() => document.querySelector('#stNum').textContent === 'البيت ٥', null, { timeout: 5000 });
+  await p.click('[data-st="prev"]'); await p.waitForFunction(() => document.querySelector('#stNum').textContent === 'البيت ٤', null, { timeout: 5000 });
+  await p.click('[data-st="toggle"]'); await playing(p); await p.waitForTimeout(2700); // heard long enough to count as a recent range (RNG-18)
   await p.click('[data-st="toggle"]'); await p.waitForFunction(() => document.querySelector('audio').paused);
   await p.click('[data-st="close"]'); await p.waitForSelector('#stage', { state: 'detached' });
   assert.equal(await p.evaluate(() => document.activeElement.id), 'stageBtn');
-  assert.match(await p.textContent('#nowT'), /^بيت ٢ · /);
   assert.equal(await p.locator('audio, video').count(), 1);
+  // MAT-04: back to the Quran, its own choice is still there; recent ranges hold both materials
+  await p.waitForTimeout(300);
+  await p.click('[data-mat="minshawi"]');
+  assert.match(await p.textContent('#rFrom option:checked'), /^ص ٢ /);
+  assert.equal(await au(p, a => a.paused), true, 'changing the material stops the other one');
+  assert.deepEqual(await p.$$eval('#recentChips button', b => b.map(x => x.textContent)), ['تحفة الأطفال · بيت ٢ ← بيت ٥', 'تحفة الأطفال · المقدمة ← أحكام النون الساكنة والتنوين']);
+  await p.click('#recentChips button >> nth=0'); await playing(p);
+  assert.deepEqual(await mats().then(m => m.map(x => x[1])), ['true', 'false'], 'a recent range brings its material back');
+  assert.match(await p.textContent('#sum'), /^عدد الأبيات: ٤ · /);
+  await p.click('#pp');
+  // the choice and the material survive a reload
+  await p.waitForTimeout(300); await p.reload(); await settle(p);
+  assert.deepEqual(await mats().then(m => m.map(x => x[1])), ['true', 'false']);
+  assert.equal(await p.getAttribute('[data-unit="B"]', 'aria-pressed'), 'true');
+  assert.equal(await p.locator('#textBox').evaluate(d => d.open), true);
+  // the old address of the poem's page
+  await p.goto(BASE + 'range/'); await settle(p); await p.click('[data-mat="minshawi"]'); await p.waitForTimeout(300);
+  await p.goto(BASE + 'listen/'); await p.waitForURL(u => u.pathname.endsWith('/range/')); await settle(p);
+  assert.deepEqual(await mats().then(m => m.map(x => x[1])), ['true', 'false'], '«/listen/» opens the page with the poem chosen');
   assert.deepEqual(await p.evaluate(() => window.__csp), []); assert.deepEqual(p.errors, []);
+});
+
+test('MAT-01: a material whose audio is not in the build is listed but cannot be chosen, and the page says so; preferences saved before materials are kept (MAT-04)', async () => {
+  const { p } = await page();
+  await p.route('**/data/audio/tuhfa.json', async r => { const res = await r.fetch(); const j = await res.json(); j.items = []; await r.fulfill({ response: res, json: j }); });
+  await p.goto(BASE + 'range/'); await settle(p);
+  // the shape of v2.5: one Quran choice at the top level
+  await p.evaluate(() => new Promise((res, rej) => { const r = indexedDB.open('khayrukum'); r.onsuccess = () => { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ unit: 'A', A: { sura: 2, from: 3, to: 5 }, P: [1, 1], Q: [1, 1], S: [1, 1], recent: [{ u: 'P', a: 3, b: 4 }], loop: false, rate: 1.25, tune: {}, pos: null, updatedAt: 1 }, 'range:prefs'); tx.oncomplete = () => { r.result.close(); res(); }; tx.onerror = rej; }; }));
+  await p.reload(); await settle(p);
+  assert.deepEqual(await p.$$eval('[data-mat]', b => b.map(x => [x.textContent, x.getAttribute('aria-pressed'), x.disabled])), [['تحفة الأطفال', 'false', true], ['القرآن الكريم', 'true', false]]);
+  assert.equal(await p.textContent('#matSoon'), 'لم يُضَف صوتها إلى الموقع بعد: تحفة الأطفال.');
+  assert.equal(await p.getAttribute('[data-unit="A"]', 'aria-pressed'), 'true');
+  assert.equal(await p.inputValue('#rGroup'), '2');
+  assert.match(await p.textContent('#rFrom option:checked'), /^آية ٣$/); assert.match(await p.textContent('#rTo option:checked'), /^آية ٥$/);
+  assert.equal(await p.getAttribute('#loop', 'aria-pressed'), 'false'); assert.match(await p.textContent('#speedBtn'), /١٫٢٥|1\.25/);
+  assert.deepEqual(await p.$$eval('#recentChips button', b => b.map(x => x.textContent)), ['ص ٣ ← ص ٤']);
+  assert.deepEqual(p.errors, []);
+});
+
+test('TST-21 on the listening page: speed applies at once, survives a file change and a reload (AUD-09); an early `ended` is recovered from a blob at the same place (AUD-07); the seek bar is a custom slider — a touch drag previews and seeks on release without scrolling, keys work in RTL (AUD-12)', async () => {
+  const { ctx, p } = await page({ viewport: { width: 375, height: 800 }, hasTouch: true, isMobile: true });
+  await p.goto(BASE + 'range/'); await settle(p);
+  assert.equal(await p.locator('input[type=range]').count(), 0);
+  await p.selectOption('#rFrom', '1'); await p.selectOption('#rTo', '2'); // pages 2–3: two files
+  await p.click('#pp'); await playing(p);
+  assert.equal((await p.evaluate(() => window.__plays))[0], 'click', 'play() runs inside the tap (AUD-05)');
+  assert.deepEqual(await au(p, a => [a.preload, a.hasAttribute('playsinline')]), ['auto', true]);
+  await p.click('#speedBtn'); await p.click('[data-rate="1.5"]');
+  assert.deepEqual(await au(p, a => [a.playbackRate, a.defaultPlaybackRate, a.preservesPitch]), [1.5, 1.5, true], 'applies immediately');
+  await au(p, (a, t) => { a.currentTime = t; }, start(13) - 1);
+  await p.waitForFunction(() => /f2\.wav$/.test(document.querySelector('audio').currentSrc) && !document.querySelector('audio').paused, null, { timeout: 8000 });
+  await playing(p);
+  assert.deepEqual(await au(p, a => [a.playbackRate, a.preservesPitch]), [1.5, true], 'kept after the file change');
+  // AUD-07: `ended` far before the real end
+  await p.waitForFunction(() => document.querySelector('audio').currentTime > 2, null, { timeout: 10000 });
+  const pos = await au(p, a => { const t = a.currentTime; a.pause(); a.dispatchEvent(new Event('ended')); return t; });
+  await p.waitForFunction(() => { const a = document.querySelector('audio'); return a.currentSrc.startsWith('blob:') && !a.paused && a.readyState >= 2 && !a.seeking && a.currentTime > 0.3; }, null, { timeout: 10000 });
+  const now = await au(p, a => a.currentTime);
+  assert.ok(now >= pos - 0.3 && now < pos + 4, `resumed near ${pos.toFixed(2)} s (now ${now.toFixed(2)} s)`);
+  assert.equal(await au(p, a => a.playbackRate), 1.5);
+  // AUD-12: the slider over the whole range
+  await p.click('[data-rate="1"]');
+  await p.click('#textBox > summary'); await p.waitForSelector('#text .tx'); // makes the page long enough to scroll past the bar
+  await p.evaluate(() => window.scrollTo(0, 900)); await p.waitForTimeout(150);
+  const y0 = await p.evaluate(() => scrollY); assert.ok(y0 > 0);
+  const box = await p.locator('#seek').boundingBox(); assert.ok(box.y >= 0 && box.y < 300, `the now-playing bar stays visible (sticky), y=${box.y}`);
+  const attrs = await p.$eval('#seek', e => ({ role: e.getAttribute('role'), min: e.getAttribute('aria-valuemin'), max: +e.getAttribute('aria-valuemax'), text: e.getAttribute('aria-valuetext'), ta: getComputedStyle(e).touchAction }));
+  assert.equal(attrs.role, 'slider'); assert.equal(attrs.min, '0'); assert.ok(attrs.max > 40); assert.match(attrs.text, /^[٠-٩]+:[٠-٩]{2} من [٠-٩]+:[٠-٩]{2}$/); assert.equal(attrs.ta, 'none');
+  const total = attrs.max; const val = () => p.$eval('#seek', e => +e.getAttribute('aria-valuenow'));
+  const cdp = await ctx.newCDPSession(p); const yMid = box.y + box.height / 2, pt = (x, y) => [{ x, y, id: 1 }];
+  const before = await val();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(box.x + box.width * 0.9, yMid) });
+  for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(box.x + box.width * (0.9 - i * 0.05), yMid + i * 12) }); // drag left and DOWN
+  const mid = await val();
+  assert.ok(Math.abs(mid - total * 0.5) < total * 0.12, `preview shows the dragged position (RTL: half-way ≈ ${Math.round(total * 0.5)} s, shown ${mid})`);
+  const tDuring = await au(p, a => a.currentTime);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await p.waitForTimeout(400);
+  const after = await val(), tAfter = await au(p, a => a.currentTime);
+  assert.equal(await p.evaluate(() => scrollY), y0, 'the drag did not scroll the page');
+  assert.ok(Math.abs(after - total * 0.5) < total * 0.12, `seek applied on release (${after} of ${total} s)`);
+  assert.ok(Math.abs(mid - before) > 3 && Math.abs(tDuring - tAfter) > 2, `nothing moved while dragging, the audio moved on release (${before} → ${mid}; ${tDuring.toFixed(1)} → ${tAfter.toFixed(1)})`);
+  // keys: ArrowLeft = +5 s, ArrowRight = −5 s, Home
+  await p.click('#pp'); await p.waitForFunction(() => document.querySelector('audio').paused);
+  await p.focus('#seek'); const k0 = await val();
+  await p.keyboard.press('ArrowLeft'); const k1 = await val();
+  await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); const k2 = await val();
+  assert.ok(Math.abs(k1 - (k0 + 5)) <= 1 && Math.abs(k2 - (k0 - 5)) <= 1, `ArrowLeft +5 / ArrowRight −5: ${k0} → ${k1} → ${k2}`);
+  await p.keyboard.press('Home'); assert.ok((await val()) <= 1);
+  // persisted
+  await p.click('[data-rate="1.5"]'); await p.waitForTimeout(300); // the speed panel is still open
+  await p.reload(); await settle(p);
+  assert.equal(await p.textContent('#speedBtn'), '١٫٥×');
+  await p.click('#pp'); await playing(p);
+  assert.equal(await au(p, a => a.playbackRate), 1.5, 'restored after a reload');
+  assert.deepEqual(p.errors, []);
 });
 
 test('NFR-A11Y: the range page has no serious axe violations in both themes and no target under 24 px', { skip: !axeSource && 'axe-core not installed' }, async () => {

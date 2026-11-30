@@ -134,22 +134,17 @@ Counted per requirement ID (ranges expanded); TST rows are listed separately at 
 | HIS-10 | «سؤال قديم» from snapshot | — | done |
 | HIS-11 | empty state | e2e (first load) | done |
 
-## 3.6 Listening
+## 3.6 Listening (retired in v2.6) and 3.11 Materials
+
+LIS-01…13 were merged into the one listening page; the table in REQUIREMENTS 3.6 says where each went.
 
 | ID | Where | Test | Status |
 |---|---|---|---|
-| LIS-01 | header + `credit.audio` | — | done |
-| LIS-02 | sticky now bar, seek, ±5, loop, speed pop-over | e2e audio | done |
-| LIS-03 | `full.mp3` + measured `chapterOffsets` | — | done |
-| LIS-04 | chapter cards, persisted open state | — | done |
-| LIS-05 | selection mode, range «حدّد» adds, persisted | e2e audio | done |
-| LIS-06 | `audio.playSequence` ascending, loop restarts | — | done (not automated) |
-| LIS-07 | `audio.setLoop` uses `loop` | — | done |
-| LIS-08 | 9 speeds, `preservesPitch` | — | done |
-| LIS-09 | custom slider, clamp to dur − 0.1 | — | done |
-| LIS-10 | Media Session | — | done |
-| LIS-11 | `dlState()` | — | done |
-| LIS-12 | audio off view | e2e TST-36 | done |
+| MAT-01 | `pages/range.js` (`useMaterial`, `WANT`), `core/materials.js`, `pages/listen.js` (redirect), `pages/hub.js` (one card) | e2e TST-75, TST-36 | done |
+| MAT-02 | `core/materials.js` (`TYPES`), `core/materials/quran.js`, `docs/MATERIALS.md` | e2e TST-71…74 (unchanged behaviour) | done |
+| MAT-03 | `core/materials/poem.js` (`clipsOf`, `LOADERS`) | e2e TST-75 | done |
+| MAT-04 | `pages/range.js` (`migrate`, `savePrefs`), `core/backup.js` | e2e TST-75 | done |
+| MAT-05 | `pages/range.js` (`textUi`, `markText`, `posOf`), `app.css` (`.txs`, `.tx`) | e2e TST-75 | done |
 
 ## 3.7–3.8 Settings, About, Privacy
 
@@ -222,7 +217,7 @@ Counted per requirement ID (ranges expanded); TST rows are listed separately at 
 | AUD-42, DEP-10 | `tools/audio/fetch-audio.mjs`, `hosting.json`, `build.mjs --audio auto`, script `build:site` | local build with the files | waiting for the owner's Cloudflare set-up |
 | TAF-01/02, LIC-24 | `tools/import-tafsir.mjs`, `data/tafsir/`, `sw.template.js`, `content.js` (`loadTafsir`) | validate (`--check`), e2e TST-74 | done |
 | RNG-01…14 | `pages/range.js`, `core/range-logic.js`, `core/seekbar.js`, `site/range/` | unit/range (TST-70), e2e range (TST-71) | done; audio not published (LIC-23, OWNER-9) |
-| STG-01…22, LIS-13 | `core/stage.js`, `pages/range.js`, `pages/listen.js` | e2e range (TST-71) | done; iPhone fallback and wake lock need real devices |
+| STG-01…22 | `core/stage.js`, `pages/range.js` | e2e range (TST-71) | done; iPhone fallback and wake lock need real devices |
 | LIC-23 | `.gitignore`, `permission.json` (`owner-decision`), `build.mjs`, `release-check.mjs` | release-check | decided 2026-11-29 (OWNER-9); rights question open |
 | AUD-40 | `config.json audio.enabled=false`, build drops audio | e2e TST-36 | done |
 | AUD-41 | `.gitignore *.mp3`, release-check | release-check | done |

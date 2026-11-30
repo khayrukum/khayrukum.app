@@ -3,7 +3,7 @@
 // as WAV, which every browser decodes (the test Chromium cannot decode AAC/MP4).
 //   - collection `minshawi`: two part files with the real verse keys and made-up times, 3 s per verse:
 //       f1 = isti'adha, 1:1–7, basmala, 2:1–5 (pages 1 and 2);  f2 = isti'adha, 2:6–25 (pages 3 and 4, end of rub' 1)
-//   - collection `tuhfa`: every item points at one 20 s tone.
+//   - collection `tuhfa`: one tone per chapter clip (a second of «title», then BAYT seconds per bayt); other items point at one 20 s tone.
 // No Quran text is typed here: word counts come from the site's Tanzil-derived files.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -34,6 +34,7 @@ function part(id, keys, quran, freq) {
   const vs = keys.filter(k => k.includes(':'));
   return { id, dur, tone: wav(dur, freq), segments: { verses, cues }, item: { id: 'part:' + id, kind: 'part', n: 1, name: id, src: `audio/minshawi/${id}.wav`, bytes: null, dur, sha256: null, from: vs[0], to: vs[vs.length - 1], end } };
 }
+export const BAYT = 2; // seconds per bayt in the poem fixture
 const seq = (s, a, b) => Array.from({ length: b - a + 1 }, (_, i) => `${s}:${a + i}`);
 
 /** Create the site copy. Returns { dir, parts, cleanup }. */
@@ -51,8 +52,13 @@ export function makeSite() {
   fs.mkdirSync(path.join(dir, 'audio/minshawi'), { recursive: true });
   for (const p of parts) fs.writeFileSync(path.join(dir, 'audio/minshawi', p.id + '.wav'), p.tone);
   const tone = wav(20, 262); fs.writeFileSync(path.join(dir, 'audio/tone.wav'), tone);
-  const tu = rd('data/audio/tuhfa.json');
-  tu.items = tu.items.map(it => ({ ...it, src: 'audio/tone.wav', bytes: tone.length, dur: 20, sha256: null, ...(it.chapterOffsets ? { chapterOffsets: it.chapterOffsets.map((_, i) => i * 2) } : {}) }));
+  // the poem: one short tone per chapter clip, BAYT seconds for every bayt after a second of «title» (MAT-03)
+  const tu = rd('data/audio/tuhfa.json'); const poem = rd('data/tuhfa/abyat.json');
+  fs.mkdirSync(path.join(dir, 'audio/tuhfa'), { recursive: true });
+  const chDur = c => 1 + BAYT * (c.to - c.from + 1) + 0.5;
+  for (const c of poem.chapters) { const t = wav(chDur(c), 300 + 20 * c.n); fs.writeFileSync(path.join(dir, `audio/tuhfa/c${c.n}.wav`), t); for (let b = c.from; b <= c.to; b++) tu.segments[b] = [c.n - 1, 1 + BAYT * (b - c.from), 1 + BAYT * (b - c.from + 1) - 0.2]; }
+  tu.items = tu.items.map(it => (it.kind === 'chapter' ? { ...it, src: `audio/tuhfa/c${it.n}.wav`, bytes: 44 + Math.round(chDur(poem.chapters[it.n - 1]) * 16000), dur: chDur(poem.chapters[it.n - 1]), sha256: null }
+    : { ...it, src: 'audio/tone.wav', bytes: tone.length, dur: 20, sha256: null, ...(it.chapterOffsets ? { chapterOffsets: it.chapterOffsets.map((_, i) => i * 2) } : {}) }));
   wr('data/audio/tuhfa.json', tu);
   return { dir, parts, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }

@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const DIST = path.join(ROOT, 'dist'), DISTA = path.join(ROOT, 'dist-audio');
-const PAGES = ['', 'plan/', 'exam/?id=baqarah-1', 'exam/?id=baqarah-2', 'exam/?id=tuhfa', 'random/', 'history/', 'listen/', 'range/', 'settings/', 'about/', 'privacy/', '404.html'];
+const PAGES = ['', 'plan/', 'exam/?id=baqarah-1', 'exam/?id=baqarah-2', 'exam/?id=tuhfa', 'random/', 'history/', 'range/', 'settings/', 'about/', 'privacy/', '404.html'];
 let browser, srv, srvA, BASE, BASEA;
 
 before(async () => {
@@ -159,19 +159,19 @@ test('audio disabled build: no mp3, no play controls, listen shows «قريبً�
   assert.deepEqual(mp3, []);
   const { ctx, p } = await page(); const bad = [];
   p.on('response', r => { if (r.status() === 404 && !/build\.json$/.test(r.url())) bad.push(r.url()); });
-  await p.goto(BASE + 'listen/'); await settle(p);
-  assert.match(await p.textContent('#main'), /الاستماع قريبًا إن شاء الله/);
-  assert.equal(await p.locator('[data-bayt],[data-chapter],#allBtn').count(), 0);
+  // MAT-01: the old listening address lands on the one listening page
+  await p.goto(BASE + 'listen/'); await p.waitForURL(u => u.pathname.endsWith('/range/')); await settle(p);
+  assert.equal(await p.textContent('#none'), 'الاستماع غير متاح في هذه النسخة بعد.');
   await p.goto(BASE + 'exam/?id=tuhfa'); await settle(p);
   assert.equal(await p.locator('[data-play]').count(), 0);
   // RNG-12: without the recitation the range page says so and offers the next step (no dead end)
   await p.goto(BASE + 'range/'); await settle(p);
-  assert.equal(await p.textContent('#none'), 'التلاوة غير متاحة في هذه النسخة بعد.');
-  assert.equal(await p.locator('#pp, #stageBtn, audio').count(), 0);
-  assert.deepEqual(await p.$$eval('#main a.btn', a => a.map(x => new URL(x.href).pathname + new URL(x.href).search)), ['/random/?due=1', '/random/', '/listen/', '/']);
+  assert.equal(await p.textContent('#none'), 'الاستماع غير متاح في هذه النسخة بعد.');
+  assert.equal(await p.locator('#pp, #stageBtn, audio, [data-mat]').count(), 0);
+  assert.deepEqual(await p.$$eval('#main a.btn', a => a.map(x => new URL(x.href).pathname + new URL(x.href).search)), ['/random/?due=1', '/random/', '/']);
   await p.goto(BASE); await settle(p);
   assert.match(await p.textContent('#main'), /الصوت قريبًا/);
-  assert.match(await p.locator('a.card[href$="range/"]').innerText(), /مشغّل المدى[\s\S]*التلاوة قريبًا/);
+  assert.match(await p.locator('a.card[href$="range/"]').innerText(), /الاستماع والتكرار[\s\S]*الصوت قريبًا/);
   assert.deepEqual(bad, []);
   await ctx.close();
 });
@@ -195,7 +195,7 @@ test('offline after the first visit: every canonical URL and grading work (OFF-0
 
 test('audio build: Range requests answered from the audio cache (OFF-07/08, TST-22), one media element, play (AUD-03)', { skip: !fs.existsSync(path.join(DISTA, 'sw.js')) }, async () => {
   const { ctx, p } = await page();
-  await p.goto(BASEA + 'listen/'); await settle(p);
+  await p.goto(BASEA + 'range/'); await settle(p);
   await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 45000 });
   const r = await p.evaluate(async () => {
     const man = await (await fetch('../data/audio/tuhfa.json')).json();
