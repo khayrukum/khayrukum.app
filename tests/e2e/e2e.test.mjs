@@ -162,6 +162,8 @@ test('audio disabled build: no mp3, no play controls, listen shows «قريبً�
   // MAT-01: the old listening address lands on the one listening page
   await p.goto(BASE + 'listen/'); await p.waitForURL(u => u.pathname.endsWith('/range/')); await settle(p);
   assert.equal(await p.textContent('#none'), 'الاستماع غير متاح في هذه النسخة بعد.');
+  // MAT-06: the matn can still be read (what the Tuhfa page showed without audio)
+  assert.equal(await p.locator('details[data-read="tuhfa"][open] .tx').count(), 61);
   await p.goto(BASE + 'exam/?id=tuhfa'); await settle(p);
   assert.equal(await p.locator('[data-play]').count(), 0);
   // RNG-12: without the recitation the range page says so and offers the next step (no dead end)

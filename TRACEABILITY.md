@@ -144,7 +144,8 @@ LIS-01…13 were merged into the one listening page; the table in REQUIREMENTS 3
 | MAT-02 | `core/materials.js` (`TYPES`), `core/materials/quran.js`, `docs/MATERIALS.md` | e2e TST-71…74 (unchanged behaviour) | done |
 | MAT-03 | `core/materials/poem.js` (`clipsOf`, `LOADERS`) | e2e TST-75 | done |
 | MAT-04 | `pages/range.js` (`migrate`, `savePrefs`), `core/backup.js` | e2e TST-75 | done |
-| MAT-05 | `pages/range.js` (`textUi`, `markText`, `posOf`), `app.css` (`.txs`, `.tx`) | e2e TST-75 | done |
+| MAT-05 | `pages/range.js` (`textUi`, `rowsHtml`, `markText`, `posOf`), `app.css` (`.txs`, `.tx`) | e2e TST-75 | done |
+| MAT-06 | `core/materials/poem.js` (`readable`), `core/materials.js`, `pages/range.js` (`readHtml`) | e2e TST-75 (the release state: no manifest, not in the index), TST-36 | done |
 
 ## 3.7–3.8 Settings, About, Privacy
 

@@ -12,8 +12,10 @@ import * as platform from './platform.js';
 import * as store from './store.js';
 
 const T = S.stage;
-const MIN = { q: 1.375, t: 1.1, x: 1.1 }; // rem — Quran never below NFR-TYP-02
-const MAX = 10, STEP = 0.93, IDLE_MS = 3000; // STG-23: as large as the screen allows
+// rem — Quran never below NFR-TYP-02
+const MIN = { q: 1.375, t: 1.1, x: 1.1 };
+// STG-23: as large as the screen allows
+const MAX = 10, STEP = 0.93, IDLE_MS = 3000;
 let memo = false, taf = false, hold = 0, down = null, swiped = false;
 const ready = store.get('stage:prefs').then(v => { memo = !!v?.memo; taf = !!v?.taf; }).catch(() => {});
 const savePrefs = () => store.set('stage:prefs', { memo, taf, updatedAt: Date.now() }).catch(() => {});
@@ -40,7 +42,8 @@ export function open(handlers, opts = {}) {
   if (root) return;
   cb = handlers; view = null; phrase = -1; playing = false; hold = 0; down = null; swiped = false;
   root = build(); document.body.appendChild(root);
-  root.classList.toggle('ready', !!opts.ready); // STG-31: opened by the «resume» link, one large ▶ starts the range
+  // STG-31: opened by the «resume» link, one large ▶ starts the range
+  root.classList.toggle('ready', !!opts.ready);
   const app = document.getElementById('app'); if (app) app.inert = true;
   root.addEventListener('pointerdown', e => { wasIdle = root.classList.contains('idle'); down = e.isPrimary ? { x: e.clientX, y: e.clientY, t: Date.now() } : null; }, true);
   root.addEventListener('pointerup', onUp, true);
@@ -64,7 +67,8 @@ export function open(handlers, opts = {}) {
 /** Close the view and give the reader back the place they were at (STG-07). */
 export function close() {
   if (!root) return;
-  if (pushed && history.state?.stage) { history.back(); return; } // → popstate → teardown
+  // → popstate → teardown
+  if (pushed && history.state?.stage) { history.back(); return; }
   teardown();
 }
 function teardown() {
@@ -80,21 +84,24 @@ function teardown() {
   h?.onClose?.();
 }
 const onPop = () => { pushed = false; teardown(); };
-const onFs = () => { if (root && wasFull && !platform.fullscreenElement()) { wasFull = false; close(); } }; // Esc in real full screen
+// Esc in real full screen
+const onFs = () => { if (root && wasFull && !platform.fullscreenElement()) { wasFull = false; close(); } };
 
 /** STG-26: a sideways swipe moves to the next (finger to the right, as turning a mushaf page) or previous verse / bayt. */
 function onUp(e) {
   const d = down; down = null; if (!d || !cb) return;
   const dx = e.clientX - d.x, dy = e.clientY - d.y;
   if (Math.abs(dx) < 45 || Math.abs(dx) < 1.6 * Math.abs(dy) || Date.now() - d.t > 900) return;
-  swiped = true; setTimeout(() => { swiped = false; }, 350); // the click that may follow is part of the swipe
+  // the click that may follow is part of the swipe
+  swiped = true; setTimeout(() => { swiped = false; }, 350);
   const idle = wasIdle; if (dx > 0) cb.onNext(); else cb.onPrev();
   if (idle) sleep();
 }
 function onClick(e) {
   if (swiped) { swiped = false; return; }
   const b = e.target.closest('[data-st]');
-  if (!b) { if (wasIdle) wake(); else sleep(); return; } // STG-25: a tap on the text shows the controls, or hides them at once
+  // STG-25: a tap on the text shows the controls, or hides them at once
+  if (!b) { if (wasIdle) wake(); else sleep(); return; }
   wake();
   const a = b.dataset.st;
   if (a === 'memo') { memo = !memo; savePrefs(); b.setAttribute('aria-pressed', String(memo)); const k = phrase; phrase = -1; mark(Math.max(0, k)); return; }
@@ -107,7 +114,8 @@ function onKey(e) {
   wake();
   const onBtn = !!e.target.closest('button');
   if (e.key === 'Escape') { e.preventDefault(); close(); }
-  else if (e.key === 'ArrowLeft') { e.preventDefault(); cb.onNext(); } // RTL: left = forward
+  // RTL: left = forward
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); cb.onNext(); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); cb.onPrev(); }
   else if ((e.key === ' ' || e.key === 'Enter') && !onBtn) { e.preventDefault(); cb.onToggle(); }
 }
@@ -116,7 +124,8 @@ function wake() { if (!root) return; root.classList.remove('idle'); clearTimeout
 function sleep() { if (!root) return; clearTimeout(idleTimer); root.classList.add('idle'); }
 
 // ---------- content ----------
-const wordHtml = x => `<span class="${x.w ? 'w' : 'w mk'}${memo ? ' hid' : ''}"${x.w ? ` data-w="${x.w}"` : ''}>${x.w ? '' : '\u00A0'}${esc(x.t)}</span>`; // STG-29: a pause mark carries a no-break space, so it never leaves its word
+// STG-29: a pause mark carries a no-break space, so it never leaves its word
+const wordHtml = x => `<span class="${x.w ? 'w' : 'w mk'}${memo ? ' hid' : ''}"${x.w ? ` data-w="${x.w}"` : ''}>${x.w ? '' : '\u00A0'}${esc(x.t)}</span>`;
 
 /** Show a verse, a bayt or a label. The same `id` again changes nothing. */
 export function show(v) {
@@ -131,7 +140,8 @@ export function show(v) {
   else if (v.kind === 't') tx.innerHTML = `<span class="bayt both"><span class="h">${esc(v.hems[0])}</span><span class="h">${esc(v.hems[1])}${v.note ? `<span class="review">${esc(v.note)}</span>` : ''}</span></span>`;
   else tx.innerHTML = `<span class="st-label">${esc(v.label || '')}</span>`;
   relayout();
-  tx.classList.remove('in'); void tx.offsetWidth; tx.classList.add('in'); // short fade; off under reduced motion
+  // short fade; off under reduced motion
+  tx.classList.remove('in'); void tx.offsetWidth; tx.classList.add('in');
 }
 
 /** STG-30: «التفسير الميسر» under the verse, in small type, in its own scrolling box; the verse is fitted in what is left. */
@@ -148,7 +158,8 @@ const setSize = f => $('#stText').style.setProperty('--fs', f.toFixed(3) + 'rem'
 function fits() {
   const b = $('#stBody'), t = $('#stText');
   if (t.scrollHeight > b.clientHeight + 1 || t.scrollWidth > b.clientWidth + 1) return false;
-  return [...t.querySelectorAll('.h')].every(h => h.scrollWidth <= h.clientWidth + 1); // a hemistich must not run into the other
+  // a hemistich must not run into the other
+  return [...t.querySelectorAll('.h')].every(h => h.scrollWidth <= h.clientWidth + 1);
 }
 /** Largest size from MAX down to `min` at which the visible text fits; false when even `min` does not. */
 function shrink(min) {
@@ -160,8 +171,10 @@ function relayout() {
   const tx = $('#stText'); const body = $('#stBody'); const kind = view.kind; const min = MIN[kind];
   tx.classList.remove('wrap'); body.classList.remove('scroll'); body.scrollTop = 0;
   if (shrink(min)) { /* the whole text fits on one screen */ }
-  else if (kind === 't') { tx.classList.add('wrap'); if (!shrink(min)) shrink(0.8); } // let a hemistich wrap before going smaller
-  else if (kind === 'q') { // STG-27: shown whole at a comfortable size; it scrolls and follows the recitation
+  // let a hemistich wrap before going smaller
+  else if (kind === 't') { tx.classList.add('wrap'); if (!shrink(min)) shrink(0.8); }
+  // STG-27: shown whole at a comfortable size; it scrolls and follows the recitation
+  else if (kind === 'q') {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     setSize(Math.max(min, Math.min(3.1, Math.sqrt(body.clientWidth * body.clientHeight) / 12 / rem)));
     body.classList.add('scroll');

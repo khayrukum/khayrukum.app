@@ -6,7 +6,22 @@ import { esc, n } from '../fmt.js';
 import { loadTuhfa } from '../content.js';
 import * as R from '../range-logic.js';
 
-const LOADERS = { tuhfa: loadTuhfa }; // the text of each poem collection; a new poem adds its loader here
+// the text of each poem collection; a new poem adds its loader here
+const LOADERS = { tuhfa: loadTuhfa };
+const rowOf = (T, b) => ({ n: n(b), head: T.chapters.find(c => b >= c.from && b <= c.to).name, html: `<span class="bayt both"><span class="h">${esc(T.abyat[b][0])}</span><span class="h">${esc(T.abyat[b][1])}${T.review?.[b] && T.review[b] !== 'verified' ? `<span class="review">${esc(S.reviewNote)}</span>` : ''}</span></span>` });
+
+/**
+ * Poems the page can show as text although their recitation is not in this build (MAT-06): for every known poem
+ * that `mats` does not already play, an entry { id, title, type, m: null, read() → rows of «نص المدى» }.
+ */
+export async function readable(mats) {
+  for (const id of Object.keys(LOADERS)) {
+    let x = mats.find(y => y.id === id); if (x?.m) continue;
+    const T = await LOADERS[id]().catch(() => null); if (!T) continue;
+    if (!x) mats.push(x = { id, title: T.title, type: 'poem', reciter: null, m: null });
+    x.read = () => T.chapters.flatMap(c => Array.from({ length: c.to - c.from + 1 }, (_, i) => rowOf(T, c.from + i)));
+  }
+}
 
 export async function create(info, col, reciter) {
   const L = S.range, P = S.range.poem;
@@ -73,7 +88,7 @@ export async function create(info, col, reciter) {
     sub: (e, loop) => P.sub(T.abyat[e.bayt][0], loop),
     prepare() {},
     view(e) { const c = chapterOf(e.bayt); return { id: e.key, kind: 't', hems: T.abyat[e.bayt], note: T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? S.reviewNote : '', ctx: S.listen.stageCtx(n(c.n), c.name), num: S.listen.stageNum(n(e.bayt)), times: [0] }; },
-    text(e) { const h = T.abyat[e.bayt]; return { n: n(e.bayt), head: e.i === 0 ? chapterOf(e.bayt).name : '', html: `<span class="bayt both"><span class="h">${esc(h[0])}</span><span class="h">${esc(h[1])}${T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? `<span class="review">${esc(S.reviewNote)}</span>` : ''}</span></span>` }; },
+    text: e => rowOf(T, e.bayt),
     coverage: () => P.kicker
   };
 }

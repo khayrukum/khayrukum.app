@@ -11,17 +11,22 @@ import * as poem from './materials/poem.js';
 
 const TYPES = { quran, poem };
 
-/** [{ id, title, type, reciter, m }] in the order of the data; `m` is null while the material has no audio in this build. */
+/** [{ id, title, type, reciter, m, read? }] in the order of the data; `m` is null while the material has no audio in this build (`read` then gives its text, when its type can). */
 export async function loadMaterials() {
-  if (!(await enabled())) return []; // a build without audio has no audio data at all (AUD-40)
-  const idx = await audioIndex(); const out = [];
-  for (const c of idx.collections) {
-    if (!TYPES[c.type]) continue;
-    const reciter = idx.reciters.find(r => r.id === c.reciter) || null;
-    const col = await collection(c.id).catch(() => null);
-    let m = null;
-    if (col && col.items?.length) { try { m = await TYPES[c.type].create(c, col, reciter); } catch (e) { console.error(e); } }
-    out.push({ id: c.id, title: c.title, type: c.type, reciter, m });
+  const out = [];
+  // a build without audio has no audio data at all (AUD-40)
+  if (await enabled()) {
+    const idx = await audioIndex();
+    for (const c of idx.collections) {
+      if (!TYPES[c.type]) continue;
+      const reciter = idx.reciters.find(r => r.id === c.reciter) || null;
+      const col = await collection(c.id).catch(() => null);
+      let m = null;
+      if (col && col.items?.length) { try { m = await TYPES[c.type].create(c, col, reciter); } catch (e) { console.error(e); } }
+      out.push({ id: c.id, title: c.title, type: c.type, reciter, m });
+    }
   }
+  // MAT-06: what has no recitation in this build can still be read
+  for (const t of Object.values(TYPES)) await t.readable?.(out);
   return out;
 }

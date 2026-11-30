@@ -12,7 +12,11 @@ served to the page by one **adapter** per collection *type*.
 | Another poem recited by chapters | Data: a collection of `type: "poem"` (items `chapter:N`, `segments[bayt] = [chapter index, start, end]`) and the poem's text; one line in `LOADERS` of `core/materials/poem.js` names the loader of that text. |
 | A new kind of material (lessons, a book read by chapter, …) | One file `core/materials/<type>.js` exporting `create(info, col, reciter)` and one line in `TYPES` of `core/materials.js`. The page, the player, «وضع العرض», «نص المدى», recent ranges and offline saving work for it as they are. |
 
-A collection without audio in the build is still listed, disabled, with «لم يُضَف صوتها إلى الموقع بعد» (MAT-01).
+A material without audio in the build is still listed, disabled, with «لم يُضَف صوتها إلى الموقع بعد», and its text
+can be read under the page (MAT-06). A release build removes such a collection from `data/audio/` altogether, so the
+page cannot learn of it from the audio index: an adapter type that can show text without audio exports
+`readable(mats)`, which adds `{ id, title, type, m: null, read() → rows }` for each material it knows that `mats`
+does not already play (see `core/materials/poem.js`).
 
 ## The adapter contract
 
@@ -34,7 +38,7 @@ A collection without audio in the build is still listed, disabled, with «لم �
    label(e), sub(e, loop)                         the entry being heard
    prepare(flat, refresh)                         load what view() and text() need; call refresh when it arrives
    view(e) → the «وضع العرض» view (stage.js)
-   text(e) → { n, html } | null                   one row of «نص المدى» (MAT-05)
+   text(e) → { n, head, html } | null             one row of «نص المدى» (MAT-05); `head` names its group (sura, chapter), the page prints it where it changes
    coverage() → string                            what is available
 ```
 

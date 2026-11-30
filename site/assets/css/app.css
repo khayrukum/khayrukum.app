@@ -438,3 +438,4 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
   .st-ctl { padding: 0.35rem; }
   .st-b, .st-b.pp { inline-size: 2.75rem; block-size: 2.75rem; }
 }
+[data-read] { scroll-margin-block-start: 10rem; }

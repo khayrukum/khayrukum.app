@@ -12,7 +12,8 @@ export async function create(info, col, reciter) {
   const L = S.range;
   const meta = await loadMeta(); const idx = R.buildIndex(col);
   const lists = { P: R.coveredUnits(meta, idx, 'P'), Q: R.coveredUnits(meta, idx, 'Q'), S: R.coveredWholeSuras(meta, idx), A: R.coveredSuras(meta, idx) };
-  for (const u of ['P', 'S']) if (lists[u].length) lists[u] = [...lists[u], ...R.extraUnits(idx, lists[u])]; // RNG-17
+  // RNG-17
+  for (const u of ['P', 'S']) if (lists[u].length) lists[u] = [...lists[u], ...R.extraUnits(idx, lists[u])];
   if (!lists.A.length) return null;
   const texts = new Map(), views = new Map(), tafs = new Map();
   const suraName = s => meta.suras[s - 1].name;
@@ -40,9 +41,11 @@ export async function create(info, col, reciter) {
     if (views.has(e.key)) return views.get(e.key);
     let v;
     const q = texts.get(e.sura || e.bas);
-    if (e.extra) v = { id: e.key, kind: 'x', label: L.extra[e.id], ctx: info.title, num: '', times: [0] }; // RNG-17: its text is not from the mushaf
+    // RNG-17: its text is not from the mushaf
+    if (e.extra) v = { id: e.key, kind: 'x', label: L.extra[e.id], ctx: info.title, num: '', times: [0] };
     else if (e.pre) v = { id: e.key, kind: 'x', label: L.istiadha, ctx: '', num: '', times: [0] };
-    else if (!q) return { id: e.key + '?', kind: 'x', label: '', ctx: L.optS(suraName(e.sura || e.bas)), num: '', times: [0] }; // the text is on its way (local data)
+    // the text is on its way (local data)
+    else if (!q) return { id: e.key + '?', kind: 'x', label: '', ctx: L.optS(suraName(e.sura || e.bas)), num: '', times: [0] };
     else {
       let w = 0; const words = tokens(e.bas ? q.basmala : q.ayat[e.aya - 1]).map(t => (isMarkToken(t) ? { t, w: 0 } : { t, w: ++w }));
       const ph = R.phraseSpans(idx.parts[e.part].cues.get(e.key), w);
@@ -62,7 +65,8 @@ export async function create(info, col, reciter) {
       const { a, b } = picked(); setPicked(...R.linkEnds(list(), a, b, 'to'));
       return sel;
     },
-    units: () => ['P', 'Q', 'S', 'A'].map(u => ({ id: u, label: L.units[u], disabled: !lists[u].length })), // RNG-03: only what is covered
+    // RNG-03: only what is covered
+    units: () => ['P', 'Q', 'S', 'A'].map(u => ({ id: u, label: L.units[u], disabled: !lists[u].length })),
     get unit() { return sel.unit; },
     setUnit(u) { sel.unit = u; },
     group: () => (sel.unit !== 'A' ? null : { label: L.sura, value: String(sel.A.sura), options: lists.A.map(su => ({ v: String(su.sura), t: su.name })) }),
@@ -83,13 +87,14 @@ export async function create(info, col, reciter) {
       views.clear();
       for (const s of new Set(flat.map(x => x.e.sura || x.e.bas).filter(Boolean))) {
         if (!texts.has(s)) loadQuran(s).then(q => { texts.set(s, q); views.clear(); refresh(); }).catch(() => {});
-        if (!tafs.has(s)) { tafs.set(s, null); loadTafsir(s).then(t => { tafs.set(s, t); for (const v of views.values()) if (v.sura === s && v.aya && !v.taf) stage.setTafsir(v.id, v.taf = t.ayat[v.aya - 1] || ''); }).catch(() => {}); } // STG-30
+        // STG-30
+        if (!tafs.has(s)) { tafs.set(s, null); loadTafsir(s).then(t => { tafs.set(s, t); for (const v of views.values()) if (v.sura === s && v.aya && !v.taf) stage.setTafsir(v.id, v.taf = t.ayat[v.aya - 1] || ''); }).catch(() => {}); }
       }
     },
     view,
     text(e) {
       if (e.extra || e.pre) return null; const q = texts.get(e.sura || e.bas); if (!q) return null;
-      return e.bas ? { n: '', html: `<span class="qt" lang="ar">${esc(q.basmala)}</span>` } : { n: n(e.aya), html: `<span class="qt" lang="ar">${esc(q.ayat[e.aya - 1])}</span>` };
+      return { n: e.bas ? '' : n(e.aya), head: L.optS(suraName(e.sura || e.bas)), html: `<span class="qt" lang="ar">${esc(e.bas ? q.basmala : q.ayat[e.aya - 1])}</span>` };
     },
     coverage() {
       return L.covered(lists.A.map(su => {

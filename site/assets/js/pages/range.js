@@ -14,7 +14,8 @@ import { seekbar } from '../core/seekbar.js';
 import * as stage from '../core/stage.js';
 
 const L = S.range;
-const QUERY = new URLSearchParams(location.search); // read before the address is made canonical (IA-01)
+// read before the address is made canonical (IA-01)
+const QUERY = new URLSearchParams(location.search);
 const RESUME = QUERY.get('resume') === '1', WANT = QUERY.get('m');
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const main = ui.$('#main');
@@ -42,7 +43,8 @@ function play(p = 0) {
   if (!clips.length) return;
   const at = R.locate(clips, p);
   audio.setRate(prefs.rate); audio.setLoop(!!prefs.loop);
-  audio.playSequence(items, { start: at.i, from: at.t - clips[at.i].start }); // AUD-05: inside the tap
+  // AUD-05: inside the tap
+  audio.playSequence(items, { start: at.i, from: at.t - clips[at.i].start });
 }
 function toggle() { const s = audio.state(); if (mine(s)) audio.toggle(); else { remember(); play(resume); } }
 function seekTo(p) {
@@ -154,12 +156,16 @@ function shift(dir) { const x = shifted(dir); if (!x) return; M.setPicked(x[0], 
 
 // ---------- «نص المدى» (MAT-05): what was chosen, as text; the one being heard is marked, a tap goes to it ----------
 let textKey = '';
+/** Rows of text under the name of their group (sura, chapter), printed where it changes. */
+const rowsHtml = (rows, open, tag) => rows.map((t, i) => `${t.head && t.head !== rows[i - 1]?.head ? `<h3 class="tx-h">${esc(t.head)}</h3>` : ''}<${open(i)} class="tx"><span class="n">${esc(t.n)}</span>${t.html}</${tag}>`).join('');
+/** MAT-06: the text of every material whose recitation is not in this build. */
+const readHtml = () => mats.filter(x => x.read).map(x => `<details class="panel" data-read="${esc(x.id)}"${x.id === WANT ? ' open' : ''}><summary>${esc(L.readT(x.title))}</summary><div class="txs">${rowsHtml(x.read(), () => 'div', 'div')}</div></details>`).join('');
 function textUi(force) {
   const box = ui.$('#text'); if (!box) return;
   if (!ui.$('#textBox').open) { box.innerHTML = ''; textKey = ''; return; }
   const rows = flat.map((x, k) => ({ k, t: M.text(x.e) })).filter(x => x.t);
   const key = rangeKey() + '/' + rows.length; if (!force && key === textKey) return; textKey = key;
-  box.innerHTML = rows.length ? rows.map(({ k, t }) => `${t.head ? `<h3 class="tx-h">${esc(t.head)}</h3>` : ''}<button type="button" class="tx" data-go="${k}"><span class="n">${esc(t.n)}</span>${t.html}</button>`).join('') : `<p class="muted small">${esc(L.textWait)}</p>`;
+  box.innerHTML = rows.length ? rowsHtml(rows.map(x => x.t), i => `button type="button" data-go="${rows[i].k}"`, 'button') : `<p class="muted small">${esc(L.textWait)}</p>`;
   markText(current(audio.state()));
 }
 function markText(c) {
@@ -170,10 +176,11 @@ function markText(c) {
 }
 
 function render() {
-  if (!M) { // RNG-12: no audio in this build — say so, and offer the next step (NFR-FEEL-04)
+  // RNG-12: no audio in this build — say so, and offer the next step (NFR-FEEL-04)
+  if (!M) {
     const K = L.noneLinks;
     main.innerHTML = `<p class="banner" id="none">${esc(L.none)}</p><div class="panel"><p>${esc(L.noneWhy)}</p><div class="row">
-      <a class="btn primary" href="${href('random/?due=1')}">${esc(K.due)}</a><a class="btn" href="${href('random/')}">${esc(K.random)}</a><a class="btn" href="${href('')}">${esc(K.home)}</a></div></div>`;
+      <a class="btn primary" href="${href('random/?due=1')}">${esc(K.due)}</a><a class="btn" href="${href('random/')}">${esc(K.random)}</a><a class="btn" href="${href('')}">${esc(K.home)}</a></div></div>${readHtml()}`;
     return;
   }
   const soon = mats.filter(x => !x.m);
@@ -206,7 +213,7 @@ function render() {
     ${[['s', L.tuneStart], ['e', L.tuneEnd]].map(([k, t]) => `<div class="kv"><span>${esc(t)}: <b id="tv-${k}"></b></span><span class="row"><button type="button" class="btn small" data-tune="${k}" data-d="-1" aria-label="${esc(L.earlier(t))}">${esc(L.minus)}</button><button type="button" class="btn small" data-tune="${k}" data-d="1" aria-label="${esc(L.later(t))}">${esc(L.plus)}</button></span></div>`).join('')}
     <div class="row"><button type="button" class="btn small" id="tuneReset">${esc(L.tuneReset)}</button></div></details>
   <div id="dl" class="small"></div>
-  <p class="muted small" id="cover"></p>`;
+  <p class="muted small" id="cover"></p>${readHtml()}`;
   ui.$('#textBox').open = !!prefs.text;
   fill(); summary(); tuneUi(); dlState(); textUi();
   bar = seekbar(ui.$('#seek'), {
@@ -266,7 +273,8 @@ function bind() {
     if (b.id === 'pp') return toggle();
     if (d.recent) return useRecent(+d.recent);
     if (d.mat) { if (d.mat === M.id) return; useMaterial(d.mat); fill(); apply(); savePrefs(); return; }
-    if (d.go) { const k = +d.go; jump = null; seekTo(posOf(k)); if (!mine(audio.state())) { remember(); play(resume); } return; } // MAT-05
+    // MAT-05
+    if (d.go) { const k = +d.go; jump = null; seekTo(posOf(k)); if (!mine(audio.state())) { remember(); play(resume); } return; }
     if (b.id === 'shPrev') return shift(-1);
     if (b.id === 'shNext') return shift(1);
     if (b.id === 'back5') return seekTo(pos(audio.state()) - 5);
@@ -278,11 +286,13 @@ function bind() {
     if (b.id === 'speedBtn') { const sp = ui.$('#speeds'); sp.hidden = !sp.hidden; b.setAttribute('aria-expanded', String(!sp.hidden)); return; }
     if (d.rate) { prefs.rate = +d.rate; audio.setRate(prefs.rate); ui.$('#speedBtn').textContent = fmtRate(prefs.rate); ui.$('#speedBtn').setAttribute('aria-label', S.listen.speedBtn + ' ' + fmtRate(prefs.rate)); ui.$$('[data-rate]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.rate === prefs.rate))); savePrefs(); return; }
     if (d.unit) { if (d.unit === M.unit) return; M.setUnit(d.unit); fill(); apply(); savePrefs(); return; }
-    if (d.tune) { // RNG-09: ±1 s on the start or the end of the range; hear the result at once
+    // RNG-09: ±1 s on the start or the end of the range; hear the result at once
+    if (d.tune) {
       const key = d.tune === 's' ? clips[0].startKey : clips[clips.length - 1].endKey;
       const v = Math.max(-10, Math.min(10, (prefs.tune[key] || 0) + +d.d));
       if (v) prefs.tune[key] = v; else delete prefs.tune[key];
-      const s = audio.state(); const held = mine(s) && s.playing ? null : pos(s); // playing: replay the edge that moved
+      // playing: replay the edge that moved
+      const s = audio.state(); const held = mine(s) && s.playing ? null : pos(s);
       apply(() => (held != null ? Math.min(held, Math.max(0, total - 0.1)) : d.tune === 's' ? 0 : Math.max(0, total - 3)));
       savePrefs(); sync(audio.state()); return;
     }
@@ -316,11 +326,13 @@ function migrate(saved) {
     prefs = Object.assign({ m: null, sel: {}, recent: [], loop: true, rate: 1, tune: {}, pos: null, text: false }, migrate(await store.get('range:prefs')));
     if (!Array.isArray(prefs.recent)) prefs.recent = [];
     head();
-    if (!mats.some(x => x.m)) { render(); return; }
-    useMaterial(mats.some(x => x.id === WANT && x.m) ? WANT : prefs.m || mats.find(x => x.type === 'quran' && x.m)?.id, { silent: true }); // a first visit starts with the Quran
+    const toRead = () => ui.$('details[data-read][open]')?.scrollIntoView();
+    if (!mats.some(x => x.m)) { render(); toRead(); return; }
+    // a first visit starts with the Quran
+    useMaterial(mats.some(x => x.id === WANT && x.m) ? WANT : prefs.m || mats.find(x => x.type === 'quran' && x.m)?.id, { silent: true });
     rebuild();
     if (prefs.pos && prefs.pos.k === rangeKey()) resume = Math.min(prefs.pos.p || 0, Math.max(0, total - 0.1));
-    render(); bind();
+    render(); bind(); toRead();
     audio.setRate(prefs.rate); audio.setLoop(!!prefs.loop);
     audio.on('change', sync); audio.on('time', sync);
     audio.on('ended', () => { resume = 0; keep(); sync(audio.state()); });

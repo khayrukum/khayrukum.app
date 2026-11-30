@@ -446,6 +446,7 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   // «نص المدى» (MAT-05): rows of the chosen range, the one heard is marked, a tap goes there
   await p.click('#textBox > summary'); await p.waitForSelector('#text .tx');
   assert.deepEqual(await p.$$eval('#text .tx .n', x => x.map(e => e.textContent)), ['٢', '٣', '٤', '٥']);
+  assert.deepEqual(await p.$$eval('#text .tx-h', x => x.map(e => e.textContent)), ['المقدمة'], 'a range that starts inside a chapter still names it');
   assert.deepEqual(await p.$$eval('#text .tx >> nth=1 >> .h', h => h.map(x => x.textContent.replace(/يُراجَع.*$/, ''))).then(h => h.map((x, i) => x.startsWith(abyat[3][i]))), [true, true]);
   assert.equal(await p.textContent('#text .tx.on .n'), '٢');
   await p.click('#text .tx >> nth=2'); await nowT(p, /· بيت ٤$/);
@@ -487,20 +488,33 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   assert.deepEqual(await p.evaluate(() => window.__csp), []); assert.deepEqual(p.errors, []);
 });
 
-test('MAT-01: a material whose audio is not in the build is listed but cannot be chosen, and the page says so; preferences saved before materials are kept (MAT-04)', async () => {
-  const { p } = await page();
-  await p.route('**/data/audio/tuhfa.json', async r => { const res = await r.fetch(); const j = await res.json(); j.items = []; await r.fulfill({ response: res, json: j }); });
+test('MAT-01, MAT-06: a material whose audio is not in the build (as tools/build.mjs leaves it: no manifest, not in the index) is listed but cannot be chosen, the page says so and its text can be read; preferences saved before materials are kept (MAT-04)', async () => {
+  const { p } = await page(); const asked = [];
+  await p.route('**/data/audio/index.json', async r => { const res = await r.fetch(); const j = await res.json(); j.collections = j.collections.filter(c => c.id !== 'tuhfa'); await r.fulfill({ response: res, json: j }); });
+  await p.route('**/data/audio/tuhfa.json', r => { asked.push(r.request().url()); return r.fulfill({ status: 404, body: '' }); });
+  // the old address of the Tuhfa page: its text is open and in view, under the player
+  await p.goto(BASE + 'listen/'); await p.waitForURL(u => u.pathname.endsWith('/range/')); await settle(p);
+  assert.equal(await p.textContent('details[data-read="tuhfa"][open] > summary'), 'نص تحفة الأطفال');
+  assert.equal(await p.locator('details[data-read] .tx').count(), 61); assert.equal(await p.locator('details[data-read] .tx-h').count(), 10);
+  assert.equal(await p.locator('details[data-read] button').count(), 0, 'nothing to play there');
+  const box = await p.evaluate(() => { const s = document.querySelector('details[data-read] > summary').getBoundingClientRect(), n = document.querySelector('.nowbar').getBoundingClientRect(); return { top: s.top, under: n.bottom, h: innerHeight, w: [document.documentElement.scrollWidth, innerWidth] }; });
+  assert.ok(box.top >= box.under - 1 && box.top < box.h, `the title of the text is visible under the player (${JSON.stringify(box)})`); assert.ok(box.w[0] <= box.w[1]);
   await p.goto(BASE + 'range/'); await settle(p);
+  assert.equal(await p.locator('details[data-read][open]').count(), 0);
   // the shape of v2.5: one Quran choice at the top level
   await p.evaluate(() => new Promise((res, rej) => { const r = indexedDB.open('khayrukum'); r.onsuccess = () => { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ unit: 'A', A: { sura: 2, from: 3, to: 5 }, P: [1, 1], Q: [1, 1], S: [1, 1], recent: [{ u: 'P', a: 3, b: 4 }], loop: false, rate: 1.25, tune: {}, pos: null, updatedAt: 1 }, 'range:prefs'); tx.oncomplete = () => { r.result.close(); res(); }; tx.onerror = rej; }; }));
   await p.reload(); await settle(p);
-  assert.deepEqual(await p.$$eval('[data-mat]', b => b.map(x => [x.textContent, x.getAttribute('aria-pressed'), x.disabled])), [['تحفة الأطفال', 'false', true], ['القرآن الكريم', 'true', false]]);
+  assert.deepEqual(await p.$$eval('[data-mat]', b => b.map(x => [x.textContent, x.getAttribute('aria-pressed'), x.disabled])), [['القرآن الكريم', 'true', false], ['تحفة الأطفال', 'false', true]]);
   assert.equal(await p.textContent('#matSoon'), 'لم يُضَف صوتها إلى الموقع بعد: تحفة الأطفال.');
   assert.equal(await p.getAttribute('[data-unit="A"]', 'aria-pressed'), 'true');
   assert.equal(await p.inputValue('#rGroup'), '2');
   assert.match(await p.textContent('#rFrom option:checked'), /^آية ٣$/); assert.match(await p.textContent('#rTo option:checked'), /^آية ٥$/);
   assert.equal(await p.getAttribute('#loop', 'aria-pressed'), 'false'); assert.match(await p.textContent('#speedBtn'), /١٫٢٥|1\.25/);
   assert.deepEqual(await p.$$eval('#recentChips button', b => b.map(x => x.textContent)), ['ص ٣ ← ص ٤']);
+  // the sura is named above its verses in «نص المدى»
+  await p.click('#textBox > summary'); await p.waitForSelector('#text .tx');
+  assert.deepEqual(await p.$$eval('#text .tx-h', x => x.map(e => e.textContent)), ['سورة البقرة']); assert.deepEqual(await p.$$eval('#text .tx .n', x => x.map(e => e.textContent)), ['٣', '٤', '٥']);
+  assert.deepEqual(asked, [], 'the manifest that is not in the build is never asked for');
   assert.deepEqual(p.errors, []);
 });
 
