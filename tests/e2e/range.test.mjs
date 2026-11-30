@@ -237,6 +237,8 @@ test('STG (Quran): opens over the page, shows the verse being recited from the s
   // the text fits: no clipping, no scrolling, large type
   const fit = await p.evaluate(() => { const b = document.querySelector('#stBody'), t = document.querySelector('#stText'); return { ok: t.scrollHeight <= b.clientHeight + 1 && t.scrollWidth <= b.clientWidth + 1, px: parseFloat(getComputedStyle(t).fontSize), family: getComputedStyle(t).fontFamily }; });
   assert.ok(fit.ok && fit.px >= 40, `fits at ${fit.px}px`); assert.match(fit.family, /Amiri Quran/);
+  // NFR-TYP-07: the font's own line (2.45 em), so that marks never fall among the letters of the line above
+  assert.ok(await p.evaluate(() => { const c = getComputedStyle(document.querySelector('#stText')); return parseFloat(c.lineHeight) / parseFloat(c.fontSize) >= 2.44; }), 'Quran line height');
   // next / previous verse; the basmala comes from the site's data
   await p.click('[data-st="next"]'); await p.waitForFunction(() => document.querySelector('#stNum').textContent.startsWith('آية ٦'), null, { timeout: 5000 });
   await p.keyboard.press('ArrowRight'); await p.waitForFunction(() => document.querySelector('#stNum').textContent.startsWith('آية ٥'), null, { timeout: 5000 });

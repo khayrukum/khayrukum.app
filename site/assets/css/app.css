@@ -8,6 +8,9 @@
   --f-body: "IBM Plex Sans Arabic", system-ui, "Segoe UI", Tahoma, sans-serif;
   --f-bayt: "Amiri", "Traditional Arabic", serif;
   --f-quran: "Amiri Quran", "Amiri", "Traditional Arabic", serif;
+  /* NFR-TYP-07: «Amiri Quran» draws its marks (harakat, pause marks) up to 1.86 em above the baseline; its own line is
+     2.45 em. Any tighter and the marks of a line fall among the letters of the line above. */
+  --lh-q: 2.45;
   --radius: 0.75rem;
   --pad: max(1rem, env(safe-area-inset-left, 0px));
   color-scheme: light;
@@ -107,7 +110,7 @@ p { margin: 0; }
 .review { font-family: var(--f-body); font-size: 0.8rem; color: var(--warn); background: var(--warn-soft); border-radius: 0.35rem; padding-inline: 0.35rem; margin-inline-start: 0.35rem; white-space: nowrap; }
 
 /* ---------- typography: Quran and abyat ---------- */
-.qtext { font-family: var(--f-quran); font-size: 1.4rem; line-height: 2.2; text-align: start; }
+.qtext { font-family: var(--f-quran); font-size: 1.4rem; line-height: var(--lh-q); text-align: start; }
 .qtext .vnum { font-size: 1.05rem; color: var(--gold); white-space: nowrap; }
 .bayt { font-family: var(--f-bayt); font-size: 1.2rem; line-height: 1.9; display: flex; flex-direction: column; gap: 0 2rem; }
 .bayt .h { display: block; }
@@ -115,7 +118,7 @@ p { margin: 0; }
 .bayt.both .h + .h { align-self: flex-end; margin-inline-start: 2.5rem; text-align: end; }
 @media (min-width: 37.5em) { .bayt.both { flex-direction: row; flex-wrap: wrap; } .bayt.both .h { flex: 1 1 0; min-inline-size: 0; } .bayt.both .h + .h { align-self: auto; margin-inline-start: 0; text-align: start; } }
 .frag { font-family: var(--f-bayt); font-size: 1.2rem; }
-.frag.qf { font-family: var(--f-quran); font-size: 1.375rem; line-height: 2; }
+.frag.qf { font-family: var(--f-quran); font-size: 1.375rem; line-height: var(--lh-q); }
 .dots { color: var(--muted); }
 .note { color: var(--muted); font-size: 0.95rem; font-family: var(--f-body); }
 .qq { white-space: normal; }
@@ -202,7 +205,7 @@ a.card:hover { border-color: var(--accent); }
 .ring .num2 { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
 .ring .num2 b { font-family: var(--f-display); font-size: 1.5rem; }
 .ring .num2 span { font-size: 0.8rem; color: var(--muted); }
-.pair-line { font-family: var(--f-quran); font-size: 1.2rem; color: var(--gold); line-height: 1.9; }
+.pair-line { font-family: var(--f-quran); font-size: 1.2rem; color: var(--gold); line-height: var(--lh-q); }
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
 .day-tab { border: 1px solid var(--line); background: var(--surface); border-radius: 0.6rem; padding: 0.3rem 0.1rem; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; font-size: 0.85rem; min-inline-size: 0; min-block-size: 3rem; }
 .day-tab .dot { inline-size: 0.45rem; block-size: 0.45rem; border-radius: 50%; border: 0.1rem solid var(--muted); }
@@ -222,7 +225,7 @@ a.card:hover { border-color: var(--accent); }
 .task input:checked::after { content: ""; inline-size: 0.65rem; block-size: 0.35rem; border: 0.16rem solid var(--accent-ink); border-block-start: 0; border-inline-end: 0; transform: rotate(-45deg) translate(-0.05rem, -0.05rem); }
 .task .t { min-inline-size: 0; display: flex; flex-direction: column; }
 .task.checked .main { color: var(--muted); text-decoration: line-through; }
-.task .main.qf { font-family: var(--f-quran); font-size: 1.375rem; line-height: 2; }
+.task .main.qf { font-family: var(--f-quran); font-size: 1.375rem; line-height: var(--lh-q); }
 .task .main.qf::before { content: "۞ "; color: var(--gold); }
 .reps { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .rep { flex: 1 1 0; min-inline-size: 5.25rem; border: 1.5px dashed var(--line); background: transparent; border-radius: 0.6rem; padding: 0.5rem 0.4rem; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; font-size: 0.9rem; color: var(--muted); min-block-size: 3.5rem; }
@@ -316,7 +319,7 @@ details[open].panel > summary::after { content: "－"; }
 .txs .tx { display: flex; gap: 0.6rem; align-items: baseline; inline-size: 100%; min-block-size: 2.75rem; padding: 0.5rem 0.25rem; border: 0; border-block-start: 1px solid var(--line-soft); border-radius: 0; background: none; color: inherit; font: inherit; text-align: start; }
 .txs .tx.on { background: var(--accent-soft); }
 .txs .tx .n { flex: none; font-family: var(--f-display); color: var(--gold); min-inline-size: 1.6rem; }
-.txs .tx .qt { flex: 1 1 auto; min-inline-size: 0; font-family: var(--f-quran); font-size: 1.35rem; line-height: 2.1; }
+.txs .tx .qt { flex: 1 1 auto; min-inline-size: 0; font-family: var(--f-quran); font-size: 1.35rem; line-height: var(--lh-q); }
 .txs .tx .bayt { flex: 1 1 auto; min-inline-size: 0; }
 .tx-h { margin: 0.75rem 0 0.25rem; font: 600 0.95rem/1.5 var(--f-display); color: var(--muted); }
 
@@ -359,7 +362,7 @@ details.more > summary { cursor: pointer; color: var(--accent); min-block-size: 
 .drill-fb p { margin: 0; }
 
 /* «أوائل الحروف» */
-.fls { font-family: var(--f-quran); font-size: 1.7rem; line-height: 2.3; }
+.fls { font-family: var(--f-quran); font-size: 1.7rem; line-height: var(--lh-q); }
 .fl-line { display: flex; flex-wrap: wrap; gap: 0.15rem 0.55rem; align-items: baseline; }
 .fl { font: inherit; color: var(--accent); background: none; border: 0; padding: 0 0.15rem; min-inline-size: 1.6rem; border-radius: 0.4rem; cursor: pointer; }
 button.fl:hover { background: var(--accent-soft); }
@@ -373,7 +376,7 @@ button.hw:hover { background: var(--accent-soft); }
 
 /* «رتّب الآيات» */
 .ord { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.ord-i { display: flex; align-items: center; gap: 0.6rem; inline-size: 100%; text-align: start; font: inherit; font-family: var(--f-quran); font-size: 1.2rem; line-height: 1.9; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 0.7rem; padding: 0.45rem 0.7rem; }
+.ord-i { display: flex; align-items: center; gap: 0.6rem; inline-size: 100%; text-align: start; font: inherit; font-family: var(--f-quran); font-size: 1.2rem; line-height: var(--lh-q); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 0.7rem; padding: 0.45rem 0.7rem; }
 button.ord-i { cursor: pointer; min-block-size: 3rem; }
 .ord-i.on { border-color: var(--accent); background: var(--accent-soft); }
 .ord-i.right { border-color: var(--ok); background: var(--ok-soft); }
@@ -410,7 +413,8 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
 .st-top .st-b { position: absolute; inset-block-start: max(0.25rem, env(safe-area-inset-top, 0px)); inset-inline-end: 0.5rem; z-index: 2; }
 .st-ctx { font-family: var(--f-display); color: var(--ink); }
 .st-body { flex: 1 1 0; min-block-size: 0; display: grid; place-items: center; overflow: hidden; }
-.st-text { inline-size: 100%; text-align: center; font: 400 var(--fs, 2rem) / 1.75 var(--f-quran); opacity: 0; }
+.st-text { inline-size: 100%; text-align: center; font: 400 var(--fs, 2rem) / var(--lh-q) var(--f-quran); opacity: 0; }
+.stage[data-kind="x"] .st-text { line-height: 1.75; }
 .st-text.in { opacity: 1; transition: opacity 0.18s; }
 .stage[data-kind="t"] .st-text { font-family: var(--f-bayt); line-height: 1.9; }
 .stage[data-kind="x"] .st-text { font-family: var(--f-body); color: var(--muted); }
@@ -421,9 +425,7 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
 /* the phrase being recited: colour only — a background would spill over the lines above and below (tall Quran font) */
 .st-text .w { transition: color 0.2s; }
 .st-text .w.on { color: var(--accent); }
-/* STG-33: the Quran font draws a pause mark 1.3–1.75em above the baseline, for lines 2.45em apart; on the closer lines of
-   this view that is among the letters of the line above. It is brought down beside the end of its own word. */
-.st-text .mk { position: relative; inset-block-start: 0.45em; inset-inline-start: 0.18em; }
+/* STG-33: a pause mark stays where the font draws it, above the end of its word, in the space --lh-q leaves */
 .st-text .w.hid { color: transparent; text-shadow: 0 0 0.38em color-mix(in srgb, var(--ink) 75%, transparent); }
 .st-text .w.on.hid { text-shadow: 0 0 0.38em var(--accent); }
 .st-body.scroll { display: block; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); }

@@ -213,7 +213,7 @@ LIS-01…13 were merged into the one listening page; the table in REQUIREMENTS 3
 | STG-25…29 | `core/stage.js` (`onClick`, `onUp`, `relayout`, `follow`, `mark`, «تسميع» through `store.js`), `app.css` (`.st-body.scroll`, `.w.hid`, `.st-memo`) | e2e TST-73 | done (v2.4; STG-05 paging removed) |
 | RNG-20 | `pages/range.js` (`toPlayer`) | e2e TST-73 | done |
 | RNG-21/22 | `pages/range.js` (`step`, `jump`, `RESUME`) | e2e TST-74 | done |
-| STG-32/33 | `core/stage.js` (`wordAt`, `wLen`, `mark`), `materials/quran.js`, `materials/poem.js` (`t0`, `t1`), `app.css` (`.st-text .mk`) | e2e TST-71 (one word, it moves), TST-75 (bayt); mark placement by eye on an iPhone | done |
+| STG-32/33, NFR-TYP-07 | `core/stage.js` (`wordAt`, `wLen`, `mark`), `materials/quran.js`, `materials/poem.js` (`t0`, `t1`), `app.css` (`--lh-q`); `tests/render/` + `render-check.yml` (Core Text screenshots) | e2e TST-71 (one word, it moves), TST-75 (bayt); mark placement by eye on an iPhone | done |
 | STG-34 | `core/stage.js` (`wordAt`, `setWords`), `materials/quran.js` (`wds`), `content.js` (`loadWords`), `tools/audio/import-words.mjs`, `sw.template.js` | e2e «STG-34», validate (`import-words --check`) | done for part 1 (run 5); parts 2–16 being measured |
 | DEP-11 | `.github/workflows/trial-cloudflare.yml` | first run | done |
 | STG-30/31 | `core/stage.js` (`paintTaf`, `setTafsir`, `open(…, { ready })`), `app.css` (`.st-taf`, `.st-big`) | e2e TST-74 | done |
