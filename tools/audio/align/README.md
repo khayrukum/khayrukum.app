@@ -45,5 +45,6 @@ comes with a report of the verses to check by ear (not placed, uncertain, or wit
 `part --original` also writes the published file (AUD-34 note): MP3, mono, 24 kHz, 48 kb/s, one gain for the whole
 file towards −16 LUFS, cut 0.35 s after the end of the recitation so that the closing formula «صدق الله العظيم» is
 left out (0.5 s after an extra such as the closing supplication). The twelve parts timed by hand were made that way,
-which is why an uncut encode of the same original is 4–6 s longer than their timings say. `--rebase` keeps the
-timings a part already has; they are moved only when the file in the bucket starts at another offset.
+which is why an uncut encode of the same original is 4–6 s longer than their timings say. `--rebase` never changes
+the timings a part already has: it compares them with a fresh automatic alignment and stops the job when they do
+not fit the file. A new part is cut only when its last verse was placed with certainty.
