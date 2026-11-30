@@ -1,0 +1,45 @@
+# Deploys dist/ to Cloudflare Pages (project "khayrukum", domain khayrukum.app). Same gates as deploy.yml.
+# Needs the repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+# Audio stays OFF until permission.json records a grant and hosting.json has a base URL (AUD-40/41).
+name: deploy-cloudflare
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: cloudflare-pages, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/validate-data.mjs
+      - run: node tools/port/align.mjs --check
+      - run: node tools/content-lint.mjs
+      - run: node --test tests/unit/*.test.mjs
+      - run: node tools/check-audio.mjs
+      - name: Release gate (TST-60)
+        run: node tools/release-check.mjs
+        env:
+          OWNER_ACCEPTS_REVIEW: ${{ vars.OWNER_ACCEPTS_REVIEW }}
+      - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --strict --version "${GITHUB_REF_NAME#v}"
+      - run: node --test --test-concurrency=1 tests/e2e/*.test.mjs
+      - run: rm -f dist/CNAME
+      - name: Create the Pages project (no-op if it exists)
+        uses: cloudflare/wrangler-action@v3
+        continue-on-error: true
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create khayrukum --production-branch=main
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=khayrukum --branch=main
