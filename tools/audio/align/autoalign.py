@@ -92,16 +92,16 @@ def cmd_plan(o):
 # ---------- one part ----------
 def run(cmd, **kw): return subprocess.run(cmd, check=True, **kw)
 
-def encode(orig, out, cut=None, target=-16.0):
-    """The site's format (AUD-34 note): MP3, mono, 24 kHz, 48 kb/s, equal loudness (one gain for the whole file towards
-    `target` LUFS, true peak kept under -1 dB), cut at `cut` seconds (after the recitation: the closing formula is left out)."""
+def encode(orig, out, cut=None, target=-18.0):
+    """The site's format (AUD-34 note): MP3, mono, 24 kHz, 48 kb/s, equal loudness (one gain for the whole file to
+    `target` LUFS integrated, peaks limited at -1 dB), cut at `cut` seconds (after the recitation: the closing formula is left out)."""
     err = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', orig, '-vn', '-af', 'loudnorm=print_format=json', '-f', 'null', '-'], stderr=subprocess.PIPE, check=True).stderr.decode('utf8', 'replace')
     m = json.loads(err[err.rindex('{'):err.rindex('}') + 1])
-    gain = min(target - float(m['input_i']), -1.0 - float(m['input_tp']))
+    gain = target - float(m['input_i'])                  # as the first twelve parts were made (2026-11-28): -18 LUFS, peaks limited
     if gain != gain or abs(gain) == float('inf'): raise SystemExit('%s: no sound found in the file' % orig)
     cmd = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', orig, '-vn', '-map_metadata', '-1']
     if cut: cmd += ['-t', '%.3f' % cut]
-    run(cmd + ['-af', 'volume=%.2fdB' % gain, '-ac', '1', '-ar', '24000', '-c:a', 'libmp3lame', '-b:a', '48k', '-fflags', '+bitexact', out])
+    run(cmd + ['-af', 'volume=%.2fdB,alimiter=limit=0.891:attack=5:release=50:level=disabled' % gain, '-ac', '1', '-ar', '24000', '-c:a', 'libmp3lame', '-b:a', '48k', '-fflags', '+bitexact', out])
     return round(gain, 2)
 
 def probe(f): return float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], stdout=subprocess.PIPE, check=True).stdout)
@@ -206,6 +206,8 @@ def build_part(o, ch, dur, d):
         if not str(v[2]).startswith(('ok',)) and v[2] != 'fallback': v[2] = 'amb' if v[2] != 'nopause' else 'nopause'
         if v[2] != 'ok': report['uncertain'].append([k, v[1], v[2]])
     if end <= prev: end = c['END'] = round(min(dur, prev + 1), 2)
+    before = [e for _, e in ch if e <= end + 0.01]
+    if before and before[-1] > prev: end = c['END'] = min(end, round(before[-1] + 0.3, 2))
     recue(c, ch, d); fixcues(c)
     # pace check (README step 6): seconds per letter of a verse against the median of the part
     W, _ = words_marks(); rate = []
@@ -258,7 +260,7 @@ def cmd_part(o):
     if o.original and not o.chunks:                      # the published file stops after the recitation (and its extras)
         lastk = list(part['verses'])[-1]
         last = max([part['end']] + [x['end'] for x in part.get('extras', [])])
-        cut = last + (0.5 if part.get('extras') else 0.35)
+        cut = last + (0.5 if part.get('extras') else 0.3)   # the encoder adds about 0.05 s: duration = end + 0.35, as in the first parts
         sure = prev is not None or (part['verses'][lastk]['q'] == 'ok' and lastk not in report['unplaced'])
         if sure and cut < dur - 0.05:
             encode(o.original, o.mp3, cut=cut); dur = probe(o.mp3); report['cut'] = round(cut, 2)
