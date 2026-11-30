@@ -4,6 +4,10 @@
 # Needs the secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and CLOUDFLARE_ACCOUNT_ID.
 name: audio-import
 on:
+  # A commit on main that changes the trigger file starts a run (every part not processed yet), as preview.yml does.
+  push:
+    branches: [main]
+    paths: ['.github/audio-import-trigger']
   workflow_dispatch:
     inputs:
       only: { description: 'Part ids, comma separated (empty = every part not processed yet)', required: false, default: '' }
@@ -116,13 +120,17 @@ jobs:
           mkdir -p local-audio/minshawi new-timings
           aws s3 sync "s3://$BUCKET/minshawi" local-audio/minshawi --only-show-errors
           aws s3 sync "s3://$BUCKET/timings/run-$GITHUB_RUN_ID" new-timings --only-show-errors
+          aws s3 sync "s3://$BUCKET/timings" all-timings --only-show-errors --exclude '*' --include 'run-*/*.json'
           # only the parts of this run are merged; a part whose job failed is named in the report
           python3 - <<'PY'
           import json, os
           parts = json.loads(os.environ['PARTS']); have = lambda e: os.path.exists('new-timings/%s.json' % e['id'])
-          for n in os.listdir('local-audio/minshawi'):     # only the files written by this run are measured
+          # A file is measured when a run wrote it: a part job uploads the file and then its report, only on success,
+          # so a report in any run's folder means the file in the bucket passed that run's checks.
+          seen = {f for d in (os.listdir('all-timings') if os.path.isdir('all-timings') else []) for f in os.listdir('all-timings/' + d)}
+          for n in os.listdir('local-audio/minshawi'):
               f = 'local-audio/minshawi/' + n
-              if n.endswith('.mp3') and not os.path.exists('new-timings/%s.json' % n[:-4]): os.replace(f, f + '.stale')
+              if n.endswith('.mp3') and n[:-4] + '.json' not in seen: os.replace(f, f + '.stale')
           open('files.txt', 'w').write(''.join('new-timings/%s.json\n' % e['id'] for e in parts if have(e)))
           open('report.md', 'w', encoding='utf8').write(''.join('### %s — %s\n\n**No result: the job of this part failed (see its log). Its file in the bucket is not the one of this run.**\n\n' % (e['id'], e['name']) for e in parts if not have(e)))
           PY
