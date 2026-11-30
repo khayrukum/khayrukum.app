@@ -180,13 +180,17 @@ def main():
         for w in toks:
             ss = spans[k:k + len(w)]; k += len(w)
             out.append((t0 + ss[0].start * ratio, sum(x.score * (x.end - x.start) for x in ss) / max(1, sum(x.end - x.start for x in ss))))
-        return out, float(sc[0].mean())  # mean log-probability over every frame, blanks included
+        return out, float(sc[0].sum())  # log-likelihood of the whole path: every frame, blanks included
 
     cues = {}
     for t, key, w in seg.get('cues') or []:
         cues.setdefault(key, []).append((t, w))
     verses = seg['verses']
-    MARGIN, MORE, BACK = 0.03, 12, 3
+    # Readings of the same sound are compared by the log-likelihood of their paths (same frames, so comparable). The
+    # model is «peaky»: leaving a spoken word out costs only its few letter frames, so the measure is the total, not a
+    # mean, and a reading with more words must gain at least GAIN per added word.
+    GAIN, BACK = 2.0, 8
+    probe = []
     events, cue_err, low, done, skipped, lead, cue_detail, repeats = {}, [], [], 0, [], [], [], []
     for vi, (key, _boundary, start, *_rest) in enumerate(verses):
         text = text_of(key)
@@ -209,17 +213,23 @@ def main():
             # the sound clearly better.
             best, s0, e0 = base, w0, w1
             if not last:
-                for e in range(w1 + 1, min(n, w1 + MORE) + 1):
+                tried = [[w1, round(base[1], 1)]]
+                for e in range(w1 + 1, n + 1):
                     c = fit(E, ws[w0 - 1:e])
-                    if c and c[1] > best[1] + MARGIN:
+                    if not c:
+                        break
+                    tried.append([e, round(c[1], 1)])
+                    if c[1] - GAIN * (e - w1) > best[1] - GAIN * (e0 - w1):
                         best, e0 = c, e
+                if len(probe) < 25:
+                    probe.append([key, pi + 1, w0, w1, tried])
             if pi > 0:
                 for s_ in range(w0 - 1, max(0, w0 - 1 - BACK), -1):
                     c = fit(E, ws[s_ - 1:e0])
-                    if c and c[1] > best[1] + MARGIN:
+                    if c and c[1] - GAIN * (w0 - s_) > best[1] - GAIN * (w0 - s0):
                         best, s0 = c, s_
             if (s0, e0) != (w0, w1):
-                repeats.append([key, pi + 1, w0, w1, s0, e0, round(base[1], 3), round(best[1], 3)])
+                repeats.append([key, pi + 1, w0, w1, s0, e0, round(base[1], 1), round(best[1], 1)])
             got = best[0]
             if s0 == w0:
                 lead.append([key, w0, round(got[0][0] - t, 2)])
@@ -260,7 +270,7 @@ def main():
     pct = lambda p: ab[min(len(ab) - 1, int(p * len(ab)))] if ab else None
     report = {
         'words': done, 'verses': len(words), 'skipped': skipped, 'low': low[:200], 'lowCount': len(low),
-        'cueDetail': [x for x in cue_detail if abs(x[3]) > 0.3], 'repeats': repeats, 'lead': {'n': len(lead), 'over0.5': [x for x in lead if abs(x[2]) > 0.5], 'median': round(statistics.median([x[2] for x in lead]), 2) if lead else None},
+        'cueDetail': [x for x in cue_detail if abs(x[3]) > 0.3], 'repeats': repeats, 'probe': probe, 'lead': {'n': len(lead), 'over0.5': [x for x in lead if abs(x[2]) > 0.5], 'median': round(statistics.median([x[2] for x in lead]), 2) if lead else None},
         'cue': {'n': len(ab), 'median': pct(0.5), 'p90': pct(0.9), 'max': ab[-1] if ab else None, 'within0.3': round(sum(1 for x in ab if x <= 0.3) / len(ab), 3) if ab else None,
                 'bias': round(statistics.mean(cue_err), 3) if cue_err else None},
     }
