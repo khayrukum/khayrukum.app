@@ -12,10 +12,11 @@ site's Tanzil text), so a CTC acoustic model is asked only WHERE each word is, n
 Model: torchaudio.pipelines.MMS_FA (Meta's multilingual forced-alignment model; romanised input). It needs
 torch / torchaudio 2.5–2.8: `torchaudio.functional.forced_align` was removed in 2.9.
 
-Output: { id, words: { "<verse key>": [start of word 1, start of word 2, …] }, report: {…} }  (seconds in the part file).
+Output: { id, words: { "<verse key>": [time, word number, time, word number, …] }, report: {…} }  (seconds in the part
+file, in the order heard: a word number can go back, when the reciter repeats words after a breath).
 The report says how far the model is from what is already known, which is the only ground truth there is:
-  - `cue`: a verse with several phrases is also aligned in ONE piece, without telling the model where its pauses
-    are; the distance between where it puts the first word of each later phrase and that phrase's known cue.
+  - `cue`: a verse with several phrases is also aligned in ONE piece (as recited, repeats included), without telling
+    the model where its pauses are; the distance between where it puts the first word of each later phrase and that phrase's known cue.
   - `low`: words the model was unsure of (their times are still inside the right phrase).
 """
 import argparse, json, os, re, subprocess, sys, statistics
@@ -155,95 +156,116 @@ def main():
             s, v = key.split(':'); return sura(int(s))['ayat'][int(v) - 1]
         return None  # «pre0» (the isti'adha) and extras: no text of ours
 
-    def align(t0, t1, words):
-        """Start (s, in the part) and score of each word, aligned inside [t0, t1]. None when it cannot be done."""
-        toks = [[DICT[ch] for ch in romanise(w) if ch in DICT] for w in words]
-        flat = [t for w in toks for t in w]
+    def emission(t0, t1):
         i0, i1 = max(0, int(t0 * SR)), min(wave.numel(), int(t1 * SR))
-        if not flat or i1 - i0 < SR // 5:
+        if i1 - i0 < SR // 5:
             return None
         with torch.inference_mode():
             em, _ = model(wave[i0:i1].unsqueeze(0))
-        if em.size(1) < len(flat) + 1:
+        return em, i0 / SR, (i1 - i0) / em.size(1) / SR
+
+    def fit(E, words):
+        """The words laid on an emission: ([(start s, score)] per word, how well the whole path fits). None when impossible."""
+        em, t0, ratio = E
+        toks = [[DICT[ch] for ch in romanise(w) if ch in DICT] for w in words]
+        flat = [t for w in toks for t in w]
+        if not flat or any(not w for w in toks) or em.size(1) < len(flat) + 1:
             return None
         try:
             al, sc = F.forced_align(em, torch.tensor([flat], dtype=torch.int32), blank=0)
         except Exception as e:  # a text that does not fit the sound
             print('  forced_align failed:', e, file=sys.stderr); return None
         spans = F.merge_tokens(al[0], sc[0].exp())
-        ratio = (i1 - i0) / em.size(1) / SR
         out, k = [], 0
         for w in toks:
-            if not w:
-                out.append(None); continue
             ss = spans[k:k + len(w)]; k += len(w)
-            out.append((t0 + ss[0].start * ratio, sum(s.score * (s.end - s.start) for s in ss) / max(1, sum(s.end - s.start for s in ss))))
-        return out
+            out.append((t0 + ss[0].start * ratio, sum(x.score * (x.end - x.start) for x in ss) / max(1, sum(x.end - x.start for x in ss))))
+        return out, float(sc[0].mean())  # mean log-probability over every frame, blanks included
 
     cues = {}
     for t, key, w in seg.get('cues') or []:
         cues.setdefault(key, []).append((t, w))
     verses = seg['verses']
-    words, cue_err, low, done, skipped, lead, cue_detail = {}, [], [], 0, [], [], []
+    MARGIN, MORE, BACK = 0.03, 12, 3
+    events, cue_err, low, done, skipped, lead, cue_detail, repeats = {}, [], [], 0, [], [], [], []
     for vi, (key, _boundary, start, *_rest) in enumerate(verses):
         text = text_of(key)
         if text is None:
             continue
-        ws = words_of(text)
+        ws = words_of(text); n = len(ws)
         nxt = verses[vi + 1][1] if vi + 1 < len(verses) else end_of_part  # the pause before the next verse
-        spans = phrase_spans(cues.get(key), len(ws)) or [(1, len(ws), start)]
-        times = [None] * len(ws)
+        spans = phrase_spans(cues.get(key), n) or [(1, n, start)]
+        ev, said = [], []  # (time, word number) in the order heard; `said` = the (first, last) word of each phrase as recited
         for pi, (w0, w1, t) in enumerate(spans):
-            t_end = spans[pi + 1][2] if pi + 1 < len(spans) else nxt
-            got = align(max(0.0, t - 0.25), min(end_of_part, t_end + 0.1), ws[w0 - 1:w1])
-            if got is None:
-                skipped.append(f'{key} words {w0}-{w1}'); continue
-            for j, g in enumerate(got):
-                if g is None:
-                    continue
-                times[w0 - 1 + j] = g[0]
-                if g[1] < 0.35:
-                    low.append([key, w0 + j, round(g[1], 2)])
-            # where the model itself hears the first word, against the cue (a late first word = sound before it that is not
-            # in this phrase's text, e.g. words repeated after a breath)
-            if got[0] is not None:
+            last = pi + 1 == len(spans)
+            t_end = nxt if last else spans[pi + 1][2]
+            E = emission(max(0.0, t - 0.25), min(end_of_part, t_end + 0.1))
+            base = fit(E, ws[w0 - 1:w1]) if E else None
+            if base is None:
+                skipped.append(f'{key} words {w0}-{w1}'); said.append((w0, w1, False)); continue
+            # A reciter who stops for breath inside a verse often goes on PAST the cue's text before the pause, and after it
+            # starts again a few words back. The cue marks where the second start is, so the sound of this phrase may hold
+            # more words than its span (and begin before its first word). Try those readings; keep one only when it fits
+            # the sound clearly better.
+            best, s0, e0 = base, w0, w1
+            if not last:
+                for e in range(w1 + 1, min(n, w1 + MORE) + 1):
+                    c = fit(E, ws[w0 - 1:e])
+                    if c and c[1] > best[1] + MARGIN:
+                        best, e0 = c, e
+            if pi > 0:
+                for s_ in range(w0 - 1, max(0, w0 - 1 - BACK), -1):
+                    c = fit(E, ws[s_ - 1:e0])
+                    if c and c[1] > best[1] + MARGIN:
+                        best, s0 = c, s_
+            if (s0, e0) != (w0, w1):
+                repeats.append([key, pi + 1, w0, w1, s0, e0, round(base[1], 3), round(best[1], 3)])
+            got = best[0]
+            if s0 == w0:
                 lead.append([key, w0, round(got[0][0] - t, 2)])
-            times[w0 - 1] = t  # the first word of a phrase starts at its cue: that was heard and checked
-        # words the model gave no time (nothing to say, or a failed phrase): spread between their neighbours
-        known = [i for i, x in enumerate(times) if x is not None]
-        if not known:
+            for j, g in enumerate(got):
+                tw = t if (j == 0 and s0 == w0) else g[0]  # the first word of a phrase starts at its cue: that was heard and checked
+                ev.append((tw, s0 + j))
+                if g[1] < 0.35:
+                    low.append([key, s0 + j, round(g[1], 2)])
+            said.append((s0, e0, True))
+        if not ev:
             skipped.append(f'{key} (whole verse)'); continue
-        for i in range(len(times)):
-            if times[i] is None:
-                p = max([k for k in known if k < i], default=None); q = min([k for k in known if k > i], default=None)
-                lo = times[p] if p is not None else start; hi = times[q] if q is not None else nxt
-                a0 = p if p is not None else -1; b0 = q if q is not None else len(times)
-                times[i] = lo + (hi - lo) * (i - a0) / (b0 - a0)
-        for i in range(1, len(times)):  # never backwards
-            if times[i] < times[i - 1]:
-                times[i] = times[i - 1]
-        words[key] = [round(x, 2) for x in times]
-        done += len(ws)
-        # ground truth check: the same verse in one piece, the pauses not given
-        if len(spans) > 1:
-            whole = align(max(0.0, start - 0.25), min(end_of_part, nxt + 0.1), ws)
+        ev.sort(key=lambda x: x[0])
+        have = {w for _t, w in ev}
+        for w in range(1, n + 1):  # a word of a failed phrase: placed between its neighbours so that nothing is missing
+            if w not in have:
+                before = [x for x in ev if x[1] < w]; after = [x for x in ev if x[1] > w]
+                lo = before[-1][0] if before else start; hi = after[0][0] if after else nxt
+                ev.append(((lo + hi) / 2, w)); ev.sort(key=lambda x: x[0])
+        events[key] = [v for tw, w in ev for v in (round(tw, 2), w)]
+        done += n
+        # ground truth check: the verse as recited (repeats included) in one piece, the pauses not given
+        if len(spans) > 1 and all(x[2] for x in said):
+            E = emission(max(0.0, start - 0.25), min(end_of_part, nxt + 0.1))
+            seq = [w for (s_, e_, _ok) in said for w in range(s_, e_ + 1)]
+            whole = fit(E, [ws[w - 1] for w in seq]) if E else None
             if whole:
-                for (w0, _w1, t) in spans[1:]:
-                    if whole[w0 - 1] is not None:
-                        cue_err.append(round(whole[w0 - 1][0] - t, 2)); cue_detail.append([key, w0, round(t, 2), round(whole[w0 - 1][0] - t, 2)])
+                pos = 0
+                for pi, (s_, e_, _ok) in enumerate(said):
+                    if pi and s_ == spans[pi][0]:
+                        d = round(whole[0][pos][0] - spans[pi][2], 2)
+                        cue_err.append(d); cue_detail.append([key, s_, round(spans[pi][2], 2), d])
+                    pos += e_ - s_ + 1
         if vi % 10 == 0:
             print(f'  {a.id}: {key} ({vi + 1}/{len(verses)})', file=sys.stderr, flush=True)
+    words = events
 
     ab = sorted(abs(x) for x in cue_err)
     pct = lambda p: ab[min(len(ab) - 1, int(p * len(ab)))] if ab else None
     report = {
         'words': done, 'verses': len(words), 'skipped': skipped, 'low': low[:200], 'lowCount': len(low),
-        'cueDetail': cue_detail, 'lead': {'n': len(lead), 'over0.5': [x for x in lead if abs(x[2]) > 0.5], 'median': round(statistics.median([x[2] for x in lead]), 2) if lead else None},
+        'cueDetail': [x for x in cue_detail if abs(x[3]) > 0.3], 'repeats': repeats, 'lead': {'n': len(lead), 'over0.5': [x for x in lead if abs(x[2]) > 0.5], 'median': round(statistics.median([x[2] for x in lead]), 2) if lead else None},
         'cue': {'n': len(ab), 'median': pct(0.5), 'p90': pct(0.9), 'max': ab[-1] if ab else None, 'within0.3': round(sum(1 for x in ab if x <= 0.3) / len(ab), 3) if ab else None,
                 'bias': round(statistics.mean(cue_err), 3) if cue_err else None},
     }
-    json.dump({'schema': 'recitation-words', 'version': '1', 'id': a.id, 'model': 'torchaudio MMS_FA', 'words': words, 'report': report}, open(a.out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-    print(json.dumps({'id': a.id, **report, 'low': report['low'][:10], 'skipped': skipped[:10], 'cueDetail': len(cue_detail)}, ensure_ascii=False))
+    json.dump({'schema': 'recitation-words', 'version': '2', 'id': a.id, 'model': 'torchaudio MMS_FA', 'words': words, 'report': report}, open(a.out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    print(json.dumps({'id': a.id, **report, 'low': report['low'][:10], 'skipped': skipped[:10], 'cueDetail': report['cueDetail'][:20], 'repeats': len(repeats)}, ensure_ascii=False))
 
 
 if __name__ == '__main__':
