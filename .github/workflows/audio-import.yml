@@ -96,7 +96,7 @@ jobs:
           aws s3 cp "$ID.json" "s3://$BUCKET/timings/run-$GITHUB_RUN_ID/$ID.json" --only-show-errors
   collect:
     needs: [plan, part]
-    if: always() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -119,9 +119,9 @@ jobs:
           python3 - <<'PY'
           import json, os
           parts = json.loads(os.environ['PARTS']); have = lambda e: os.path.exists('new-timings/%s.json' % e['id'])
-          for e in parts:                                  # a failed part: its file from an earlier run is not measured
-              f = 'local-audio/minshawi/%s.mp3' % e['id']
-              if not have(e) and os.path.exists(f): os.replace(f, f + '.stale')
+          for n in os.listdir('local-audio/minshawi'):     # only the files written by this run are measured
+              f = 'local-audio/minshawi/' + n
+              if n.endswith('.mp3') and not os.path.exists('new-timings/%s.json' % n[:-4]): os.replace(f, f + '.stale')
           open('files.txt', 'w').write(''.join('new-timings/%s.json\n' % e['id'] for e in parts if have(e)))
           open('report.md', 'w', encoding='utf8').write(''.join('### %s — %s\n\n**No result: the job of this part failed (see its log). Its file in the bucket is not the one of this run.**\n\n' % (e['id'], e['name']) for e in parts if not have(e)))
           PY
