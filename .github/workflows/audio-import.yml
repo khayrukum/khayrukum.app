@@ -39,7 +39,8 @@ jobs:
           import json
           keys = json.load(open('keys.json')) or []
           json.dump([k for k in keys if k.lower().endswith('.mp3') and not k.startswith('minshawi/')], open('names.json', 'w'), ensure_ascii=False)
-          json.dump([k.split('/', 1)[1] for k in keys if k.startswith(('minshawi/', 'timings/'))], open('done.json', 'w'))
+          # done = the part's file is there and a run has written its report (timings/run-<id>/<part>.json)
+          json.dump([k.rsplit('/', 1)[1] for k in keys if k.startswith('minshawi/') or k.startswith('timings/run-')], open('done.json', 'w'))
           PY
           args=(--timings data/source/recitation/minshawi-timings.json --originals names.json --done done.json)
           [ -n "$ONLY" ] && args+=(--only "$ONLY")
@@ -90,11 +91,12 @@ jobs:
           args=(); [ "$KNOWN" = "true" ] && args+=(--rebase data/source/recitation/minshawi-timings.json)
           python3 tools/audio/align/autoalign.py part --id "$ID" --original original.mp3 --mp3 "$ID.mp3" --from "$FROM" --to "$TO" --name "$NAME" \
             --whisper whisper/whisper-cli --model whisper/ggml-tiny.bin --threads 4 --out "$ID.json" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
-          aws s3 cp "$ID.json" "s3://$BUCKET/timings/$ID.json" --only-show-errors
-      - run: aws s3 cp "$ID.mp3" "s3://$BUCKET/minshawi/$ID.mp3" --only-show-errors
+          # the file first, then its report under this run's folder (collect reads only this run's reports)
+          aws s3 cp "$ID.mp3" "s3://$BUCKET/minshawi/$ID.mp3" --only-show-errors
+          aws s3 cp "$ID.json" "s3://$BUCKET/timings/run-$GITHUB_RUN_ID/$ID.json" --only-show-errors
   collect:
     needs: [plan, part]
-    if: always() && needs.plan.outputs.count != '0'
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -106,14 +108,24 @@ jobs:
         with: { node-version: 22 }
       - run: command -v ffprobe >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - name: Merge the timings and write the manifest
+        env:
+          PARTS: ${{ needs.plan.outputs.parts }}
         run: |
           set -o pipefail
           mkdir -p local-audio/minshawi new-timings
           aws s3 sync "s3://$BUCKET/minshawi" local-audio/minshawi --only-show-errors
-          aws s3 sync "s3://$BUCKET/timings" new-timings --only-show-errors
-          if ls new-timings/*.json > /dev/null 2>&1; then
-            python3 tools/audio/align/autoalign.py merge --timings data/source/recitation/minshawi-timings.json new-timings/*.json | tee report.md
-          else echo 'No new part.' > report.md; fi
+          aws s3 sync "s3://$BUCKET/timings/run-$GITHUB_RUN_ID" new-timings --only-show-errors
+          # only the parts of this run are merged; a part whose job failed is named in the report
+          python3 - <<'PY'
+          import json, os
+          parts = json.loads(os.environ['PARTS']); have = lambda e: os.path.exists('new-timings/%s.json' % e['id'])
+          open('files.txt', 'w').write(''.join('new-timings/%s.json\n' % e['id'] for e in parts if have(e)))
+          open('report.md', 'w', encoding='utf8').write(''.join('### %s — %s\n\n**No result: the job of this part failed (see its log). Its file in the bucket is not the one of this run.**\n\n' % (e['id'], e['name']) for e in parts if not have(e)))
+          PY
+          mapfile -t files < files.txt
+          if [ "${#files[@]}" -gt 0 ]; then
+            python3 tools/audio/align/autoalign.py merge --timings data/source/recitation/minshawi-timings.json "${files[@]}" | tee -a report.md
+          fi
           cat report.md >> "$GITHUB_STEP_SUMMARY"
           node tools/audio/import-recitation.mjs --id minshawi --audio-dir local-audio
           npm install --no-audit --no-fund
@@ -129,4 +141,4 @@ jobs:
           git add data/source/recitation/minshawi-timings.json site/data/audio/minshawi.json
           git commit -q -m "Recitation: timings and manifest from the audio-import run ${GITHUB_RUN_NUMBER}"
           git push -f origin audio-timings
-          gh pr create --base v1 --head audio-timings --title 'Recitation: new parts (audio-import)' --body-file report.md || echo 'Open the pull request by hand: audio-timings → v1' | tee -a "$GITHUB_STEP_SUMMARY"
+          gh pr create --base v1 --head audio-timings --title 'Recitation: new parts (audio-import)' --body-file report.md || gh pr edit audio-timings --body-file report.md || echo 'Open the pull request by hand: audio-timings → v1' | tee -a "$GITHUB_STEP_SUMMARY"
