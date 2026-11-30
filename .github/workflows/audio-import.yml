@@ -119,6 +119,9 @@ jobs:
           python3 - <<'PY'
           import json, os
           parts = json.loads(os.environ['PARTS']); have = lambda e: os.path.exists('new-timings/%s.json' % e['id'])
+          for e in parts:                                  # a failed part: its file from an earlier run is not measured
+              f = 'local-audio/minshawi/%s.mp3' % e['id']
+              if not have(e) and os.path.exists(f): os.replace(f, f + '.stale')
           open('files.txt', 'w').write(''.join('new-timings/%s.json\n' % e['id'] for e in parts if have(e)))
           open('report.md', 'w', encoding='utf8').write(''.join('### %s — %s\n\n**No result: the job of this part failed (see its log). Its file in the bucket is not the one of this run.**\n\n' % (e['id'], e['name']) for e in parts if not have(e)))
           PY
