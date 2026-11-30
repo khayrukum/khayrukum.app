@@ -189,7 +189,7 @@ def main():
     # Readings of the same sound are compared by the log-likelihood of their paths (same frames, so comparable). The
     # model is «peaky»: leaving a spoken word out costs only its few letter frames, so the measure is the total, not a
     # mean, and a reading with more words must gain at least GAIN per added word.
-    GAIN, BACK = 2.0, 8
+    BACK = 8
     probe = []
     events, cue_err, low, done, skipped, lead, cue_detail, repeats = {}, [], [], 0, [], [], [], []
     for vi, (key, _boundary, start, *_rest) in enumerate(verses):
@@ -212,22 +212,50 @@ def main():
             # more words than its span (and begin before its first word). Try those readings; keep one only when it fits
             # the sound clearly better.
             best, s0, e0 = base, w0, w1
+
+            def reach(cands):
+                """cands: [(words added, fit)] in order of growing text, the first being the plain reading. How many added words
+                are really in the sound. An unsaid word costs 25–90 at once; said words cost about nothing (the model is
+                peaky: a word left out loses only a few frames), so the likelihood stays level and then falls off a cliff.
+                Allow 15 once and 6 per word below the best so far; then drop last words that each cost more than 10; a
+                single added word is not believed (a cue may sit one word off)."""
+                top_k, top = 0, cands[0][1][1]; ok_k = 0
+                for k, c in cands[1:]:
+                    if c[1] >= top - 15 - 6 * (k - top_k):
+                        ok_k = k
+                    else:
+                        break
+                    if c[1] > top:
+                        top_k, top = k, c[1]
+                by = dict(cands)
+                while ok_k > 0 and by[ok_k][1] - by[ok_k - 1][1] < -10:
+                    ok_k -= 1
+                return ok_k if ok_k >= 2 else 0
+
             if not last:
-                tried = [[w1, round(base[1], 1)]]
+                cands = [(0, base)]
                 for e in range(w1 + 1, n + 1):
                     c = fit(E, ws[w0 - 1:e])
                     if not c:
                         break
-                    tried.append([e, round(c[1], 1)])
-                    if c[1] - GAIN * (e - w1) > best[1] - GAIN * (e0 - w1):
-                        best, e0 = c, e
-                if len(probe) < 25:
-                    probe.append([key, pi + 1, w0, w1, tried])
-            if pi > 0:
+                    cands.append((e - w1, c))
+                k = reach(cands)
+                if k:
+                    best, e0 = dict(cands)[k], w1 + k
+                if len(probe) < 40:
+                    probe.append([key, pi + 1, 'end', w0, w1, [round(c[1], 1) for _k, c in cands][:14], k])
+            # the model hears this phrase's first word clearly later than its cue: the sound starts before that word
+            if pi > 0 and best[0][0][0] - t > 0.6:
+                cands = [(0, best)]
                 for s_ in range(w0 - 1, max(0, w0 - 1 - BACK), -1):
                     c = fit(E, ws[s_ - 1:e0])
-                    if c and c[1] - GAIN * (w0 - s_) > best[1] - GAIN * (w0 - s0):
-                        best, s0 = c, s_
+                    if not c:
+                        break
+                    cands.append((w0 - s_, c))
+                k = reach(cands)
+                if k:
+                    best, s0 = dict(cands)[k], w0 - k
+                probe.append([key, pi + 1, 'start', w0, w1, [round(c[1], 1) for _k, c in cands], k])
             if (s0, e0) != (w0, w1):
                 repeats.append([key, pi + 1, w0, w1, s0, e0, round(base[1], 1), round(best[1], 1)])
             got = best[0]
