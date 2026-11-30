@@ -60,3 +60,9 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist-trial --project-name=khayrukum --branch=trial
+      # The e2e suite knows Chromium only; the owner's phone is an iPhone. Open the deployed pages in WebKit.
+      - name: The deployed pages in WebKit (iPhone profile)
+        run: |
+          npx playwright install --with-deps webkit > /dev/null
+          sleep 20
+          node tests/smoke/live.mjs https://trial.khayrukum.pages.dev/

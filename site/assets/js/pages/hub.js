@@ -9,7 +9,7 @@ import * as swc from '../core/sw-client.js';
 import { loadIndex, loadExam } from '../core/content.js';
 import { isGradable } from '../core/registry.js';
 import { attemptTally, live } from '../core/stats.js';
-import { collection, cachedCount, audioIndex } from '../core/audio-cache.js';
+import { collection, cachedCount } from '../core/audio-cache.js';
 import { planTotals } from '../core/plan-logic.js';
 import { dueNow } from '../core/srs.js';
 
@@ -20,7 +20,9 @@ const card = (link, num, numCls, title, sub, key) =>
 async function render() {
   const [idx, cfg] = await Promise.all([loadIndex(), config()]);
   const audioOn = !!cfg.audio?.enabled;
-  const hasRange = audioOn && (await Promise.all((await audioIndex()).collections.map(c => collection(c.id)))).some(c => c && c.items?.length); // MAT-01: the card is always there; the tail says when no material has audio yet
+  // MAT-01: the card is always there; the tail says when the build has no audio. A build with audio has at least one
+  // collection (tools/build.mjs), so nothing is fetched before the page is drawn (NFR-FEEL: draw first).
+  const hasRange = audioOn;
   const exams = idx.exams;
   const quran = exams.filter(e => e.kind === 'quran');
   const tuhfa = exams.filter(e => e.kind === 'tuhfa');
