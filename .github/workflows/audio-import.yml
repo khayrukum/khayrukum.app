@@ -1,5 +1,5 @@
 # Recitation import (AUD-34/42): for every original MP3 in the private R2 bucket khayrukum-audio that is not processed
-# yet: encode it to the site's format (minshawi/mNN.mp3), time its verses (tools/audio/align/autoalign.py, on v1) and
+# yet: encode it to the site's format (minshawi/mNN.mp3: equal loudness, closing formula cut), time its verses (tools/audio/align/autoalign.py, on v1) and
 # push the new timings as the branch audio-timings for review. Lives on main so that it can be started by hand.
 # Needs the secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and CLOUDFLARE_ACCOUNT_ID.
 name: audio-import
@@ -39,7 +39,8 @@ jobs:
           import json
           keys = json.load(open('keys.json')) or []
           json.dump([k for k in keys if k.lower().endswith('.mp3') and not k.startswith('minshawi/')], open('names.json', 'w'), ensure_ascii=False)
-          json.dump([k.split('/', 1)[1] for k in keys if k.startswith(('minshawi/', 'timings/'))], open('done.json', 'w'))
+          # done = the part's file is there and a run has written its report (timings/run-<id>/<part>.json)
+          json.dump([k.rsplit('/', 1)[1] for k in keys if k.startswith('minshawi/') or k.startswith('timings/run-')], open('done.json', 'w'))
           PY
           args=(--timings data/source/recitation/minshawi-timings.json --originals names.json --done done.json)
           [ -n "$ONLY" ] && args+=(--only "$ONLY")
@@ -68,33 +69,34 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: v1 }
       - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-      - name: Encode to the site's format (MP3, mono, 24 kHz, 48 kb/s)
-        run: |
-          aws s3 cp "s3://$BUCKET/$ORIGINAL" original.mp3 --only-show-errors
-          ffmpeg -hide_banner -loglevel error -y -i original.mp3 -vn -map_metadata -1 -ac 1 -ar 24000 -c:a libmp3lame -b:a 48k -fflags +bitexact "$ID.mp3"
-          ls -la "$ID.mp3"
+      - run: aws s3 cp "s3://$BUCKET/$ORIGINAL" original.mp3 --only-show-errors
       - uses: actions/cache@v4
-        if: ${{ !matrix.part.known }}
         id: wcache
         with: { path: whisper, key: 'whisper-${{ env.WHISPER_REF }}-tiny-${{ runner.os }}' }
       - name: Build the recogniser (whisper.cpp, multilingual tiny model)
-        if: ${{ !matrix.part.known && steps.wcache.outputs.cache-hit != 'true' }}
+        if: ${{ steps.wcache.outputs.cache-hit != 'true' }}
         run: |
           git clone -q --depth 1 --branch "$WHISPER_REF" https://github.com/ggml-org/whisper.cpp wsrc
           cmake -S wsrc -B wsrc/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF > /dev/null
           cmake --build wsrc/build -j4 --target whisper-cli > /dev/null
           bash wsrc/models/download-ggml-model.sh tiny
           mkdir -p whisper && cp wsrc/build/bin/whisper-cli wsrc/models/ggml-tiny.bin whisper/
-      - name: Time the verses
-        if: ${{ !matrix.part.known }}
+      # Writes the published file (equal loudness, cut after the recitation) and the timings of the part.
+      # A part that already has timings keeps them (--rebase).
+      - name: Encode and time the verses
+        env:
+          KNOWN: ${{ matrix.part.known }}
         run: |
-          python3 tools/audio/align/autoalign.py part --id "$ID" --mp3 "$ID.mp3" --from "$FROM" --to "$TO" --name "$NAME" \
-            --whisper whisper/whisper-cli --model whisper/ggml-tiny.bin --threads 4 --out "$ID.json" | tee -a "$GITHUB_STEP_SUMMARY"
-          aws s3 cp "$ID.json" "s3://$BUCKET/timings/$ID.json" --only-show-errors
-      - run: aws s3 cp "$ID.mp3" "s3://$BUCKET/minshawi/$ID.mp3" --only-show-errors
+          set -o pipefail
+          args=(); [ "$KNOWN" = "true" ] && args+=(--rebase data/source/recitation/minshawi-timings.json)
+          python3 tools/audio/align/autoalign.py part --id "$ID" --original original.mp3 --mp3 "$ID.mp3" --from "$FROM" --to "$TO" --name "$NAME" \
+            --whisper whisper/whisper-cli --model whisper/ggml-tiny.bin --threads 4 --out "$ID.json" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          # the file first, then its report under this run's folder (collect reads only this run's reports)
+          aws s3 cp "$ID.mp3" "s3://$BUCKET/minshawi/$ID.mp3" --only-show-errors
+          aws s3 cp "$ID.json" "s3://$BUCKET/timings/run-$GITHUB_RUN_ID/$ID.json" --only-show-errors
   collect:
     needs: [plan, part]
-    if: always() && needs.plan.outputs.count != '0'
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -106,13 +108,27 @@ jobs:
         with: { node-version: 22 }
       - run: command -v ffprobe >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - name: Merge the timings and write the manifest
+        env:
+          PARTS: ${{ needs.plan.outputs.parts }}
         run: |
+          set -o pipefail
           mkdir -p local-audio/minshawi new-timings
           aws s3 sync "s3://$BUCKET/minshawi" local-audio/minshawi --only-show-errors
-          aws s3 sync "s3://$BUCKET/timings" new-timings --only-show-errors
-          if ls new-timings/*.json > /dev/null 2>&1; then
-            python3 tools/audio/align/autoalign.py merge --timings data/source/recitation/minshawi-timings.json new-timings/*.json | tee report.md
-          else echo 'No new part.' > report.md; fi
+          aws s3 sync "s3://$BUCKET/timings/run-$GITHUB_RUN_ID" new-timings --only-show-errors
+          # only the parts of this run are merged; a part whose job failed is named in the report
+          python3 - <<'PY'
+          import json, os
+          parts = json.loads(os.environ['PARTS']); have = lambda e: os.path.exists('new-timings/%s.json' % e['id'])
+          for n in os.listdir('local-audio/minshawi'):     # only the files written by this run are measured
+              f = 'local-audio/minshawi/' + n
+              if n.endswith('.mp3') and not os.path.exists('new-timings/%s.json' % n[:-4]): os.replace(f, f + '.stale')
+          open('files.txt', 'w').write(''.join('new-timings/%s.json\n' % e['id'] for e in parts if have(e)))
+          open('report.md', 'w', encoding='utf8').write(''.join('### %s — %s\n\n**No result: the job of this part failed (see its log). Its file in the bucket is not the one of this run.**\n\n' % (e['id'], e['name']) for e in parts if not have(e)))
+          PY
+          mapfile -t files < files.txt
+          if [ "${#files[@]}" -gt 0 ]; then
+            python3 tools/audio/align/autoalign.py merge --timings data/source/recitation/minshawi-timings.json "${files[@]}" | tee -a report.md
+          fi
           cat report.md >> "$GITHUB_STEP_SUMMARY"
           node tools/audio/import-recitation.mjs --id minshawi --audio-dir local-audio
           npm install --no-audit --no-fund
@@ -128,4 +144,4 @@ jobs:
           git add data/source/recitation/minshawi-timings.json site/data/audio/minshawi.json
           git commit -q -m "Recitation: timings and manifest from the audio-import run ${GITHUB_RUN_NUMBER}"
           git push -f origin audio-timings
-          gh pr create --base v1 --head audio-timings --title 'Recitation: new parts (audio-import)' --body-file report.md || echo 'Open the pull request by hand: audio-timings → v1' | tee -a "$GITHUB_STEP_SUMMARY"
+          gh pr create --base v1 --head audio-timings --title 'Recitation: new parts (audio-import)' --body-file report.md || gh pr edit audio-timings --body-file report.md || echo 'Open the pull request by hand: audio-timings → v1' | tee -a "$GITHUB_STEP_SUMMARY"
