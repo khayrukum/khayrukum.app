@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""Unattended timing of recitation part files (AUD-34): the steps of README.md in one command, for CI.
+
+  autoalign.py plan  --timings T.json --originals names.json [--done done.json] [--force]   -> JSON list on stdout
+  autoalign.py part  --id m10 --mp3 m10.mp3 --from 4:7 --to 4:63 --name N --whisper BIN --model M --out m10.json
+  autoalign.py merge --timings T.json part.json [part.json ...]                              -> rewrites T.json
+
+`plan` reads the range of a part from the name of its original file ("10-سورة النساء 7_63.mp3"); a part already in
+the timings keeps its range and its timings (only its file is encoded). `part` writes one entry of `parts` plus a
+`report` of the verses that are less certain: nothing here is corrected by hand, so those are to be checked by ear.
+"""
+import argparse, bisect, json, os, re, subprocess, sys, wave
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import chunkalign as CA
+from chunkalign import norm, sim, text, cnt, nxt, BASM
+
+# ---------- names ----------
+SURA = [None] + re.findall(r"\[\d+, \d+, \d+, \d+, '([^']+)'", open(CA.T + 'quran-data.js', encoding='utf8').read())[:114]
+AR = str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')
+nkey = lambda s: norm(s).replace('ال', '', 1) if norm(s).startswith('ال') else norm(s)
+key = lambda sa: '%d:%d' % sa
+def pkey(k): s, a = k.split(':'); return int(s), int(a)
+
+def part_name(n, a, b):
+    num = ('%02d' % n).translate(AR)
+    A, B = SURA[a[0]], SURA[b[0]]
+    if a[0] == b[0]:
+        rng = A if (a[1] == 1 and b[1] == cnt[b[0]]) else '%s %s–%s' % (A, str(a[1]).translate(AR), str(b[1]).translate(AR))
+    else:
+        left = A if a[1] == 1 else '%s %s' % (A, str(a[1]).translate(AR))
+        right = B if b[1] == cnt[b[0]] else '%s %s' % (B, str(b[1]).translate(AR))
+        rng = '%s – %s' % (left, right)
+    return 'الجزء %s · %s' % (num, rng)
+
+def parse_original(fn):
+    """'12- سورة النساء (131-176) وسورة المائدة (1-5).mp3' -> (12, (4,131), (5,5)); None when the name is not understood."""
+    m = re.match(r'\s*(\d+)\s*[-_ ]', fn)
+    if not m: return None
+    n = int(m.group(1)); body = re.sub(r'\.mp3$', '', fn[m.end():], flags=re.I)
+    body = re.sub(r'[()\[\]،,]', ' ', body)
+    toks = body.split(); hits = []                      # (token position, sura) : longest sura name starting at a token
+    names = sorted(((nkey(SURA[s]), s) for s in range(1, 115)), key=lambda x: -len(x[0]))
+    i = 0
+    while i < len(toks):
+        found = None
+        for L in (3, 2, 1):
+            cand = nkey(''.join(toks[i:i + L]))
+            cand2 = nkey(re.sub('^و', '', ''.join(toks[i:i + L])))
+            for nk, s in names:
+                if nk and (cand == nk or cand2 == nk): found = (s, L); break
+            if found: break
+        if found: hits.append((i, found[0])); i += found[1]
+        else: i += 1
+    if not hits: return None
+    def nums(lo, hi): return [int(x) for x in re.findall(r'\d+', ' '.join(toks[lo:hi]))]
+    first = nums(hits[0][0], hits[1][0] if len(hits) > 1 else len(toks))
+    last = nums(hits[-1][0], len(toks))
+    a = (hits[0][1], first[0] if first else 1)
+    b = (hits[-1][1], last[-1] if last else cnt[hits[-1][1]])
+    if len(hits) > 1 and len(last) == 1 and len(first) != 1: b = (hits[-1][1], last[0])
+    if not (1 <= a[1] <= cnt[a[0]] and 1 <= b[1] <= cnt[b[0]] and a <= b): return None
+    return n, a, b
+
+def cmd_plan(o):
+    T = json.load(open(o.timings, encoding='utf8')); known = {p['id']: p for p in T['parts']}
+    bynum = {}
+    for p in T['parts']: bynum[int(re.sub(r'\D', '', p['id']))] = p
+    done = set(json.load(open(o.done))) if o.done else set()
+    out, bad = [], []
+    for fn in sorted(json.load(open(o.originals, encoding='utf8'))):
+        if not fn.lower().endswith('.mp3'): continue
+        m = re.match(r'\s*(\d+)', os.path.basename(fn))
+        if not m: bad.append(fn); continue
+        n = int(m.group(1)); kp = bynum.get(n)
+        if kp: e = {'id': kp['id'], 'original': fn, 'from': kp['from'], 'to': kp['to'], 'name': kp['name'], 'known': True}
+        else:
+            r = parse_original(os.path.basename(fn))
+            if not r: bad.append(fn); continue
+            e = {'id': 'm%02d' % n, 'original': fn, 'from': key(r[1]), 'to': key(r[2]), 'name': part_name(n, r[1], r[2]), 'known': False}
+        if o.only and e['id'] not in o.only.split(','): continue
+        if e['id'] + '.mp3' in done and (e['known'] or e['id'] + '.json' in done) and not o.force: continue
+        out.append(e)
+    # the ranges of the parts must not overlap
+    allp = sorted([(pkey(p['from']), pkey(p['to']), p['id']) for p in T['parts']] + [(pkey(e['from']), pkey(e['to']), e['id']) for e in out if not e['known']])
+    for x, y in zip(allp, allp[1:]):
+        if y[0] <= x[1]: bad.append('%s overlaps %s' % (y[2], x[2]))
+    for x in bad: print('not understood: ' + x, file=sys.stderr)
+    print(json.dumps(out, ensure_ascii=False))
+    if bad: sys.exit(1)
+
+# ---------- one part ----------
+def run(cmd, **kw): return subprocess.run(cmd, check=True, **kw)
+
+def chunks_and_asr(mp3, d, noise, whisper, model, threads):
+    os.makedirs(d, exist_ok=True)
+    err = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', mp3, '-af', 'silencedetect=noise=%ddB:d=0.5' % noise, '-f', 'null', '-'], stderr=subprocess.PIPE, check=True).stderr.decode('utf8', 'replace')
+    full = os.path.join(d, 'full.wav')
+    run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', mp3, '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', full])
+    w = wave.open(full); sr = w.getframerate(); N = w.getnframes(); dur = N / sr
+    v = [float(x) for x in re.findall(r'silence_(?:start|end): ([0-9.]+)', err)]
+    st = [0.0] + v[1::2]; en = v[0::2] + [dur]
+    ch = [(s, e) for s, e in zip(st, en) if e - s > 0.35]
+    json.dump(ch, open(os.path.join(d, 'chunks.json'), 'w'))
+    files = []
+    for i, (s, e) in enumerate(ch):
+        a = max(0, s - 0.2); b = min(dur, e + 0.2)
+        w.setpos(int(a * sr)); data = w.readframes(int((b - a) * sr))
+        f = os.path.join(d, '%04d.wav' % i); o = wave.open(f, 'wb'); o.setnchannels(1); o.setsampwidth(2); o.setframerate(sr); o.writeframes(data); o.close(); files.append(f)
+    w.close(); os.remove(full)
+    for k in range(0, len(files), 200):                  # the recogniser writes NNNN.wav.json beside each file
+        args = [whisper, '-m', model, '-l', 'ar', '-t', str(threads), '-np', '-nt', '-oj', '-mc', '0']
+        for f in files[k:k + 200]: args += ['-f', f]
+        run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for f in files: os.remove(f)
+    return ch, dur
+
+def hyp(d, i):
+    try: tx = ''.join(s['text'] for s in json.load(open(os.path.join(d, '%04d.wav.json' % i), encoding='utf8'))['transcription'])
+    except Exception: tx = ''
+    return [norm(w) for w in tx.split() if norm(w)]
+
+def words_marks():
+    W, MK = {}, {}
+    for l in open(CA.T + 'quran-simple-clean.txt', encoding='utf8'):
+        q = l.rstrip('\n').split('|')
+        if len(q) != 3: continue
+        s, a = int(q[0]), int(q[1]); t = q[2]
+        if a == 1 and s != 1 and t.startswith(BASM): t = t[len(BASM):]
+        ws = []; marks = set()
+        for tok in t.split():
+            if norm(tok): ws.append(norm(tok))
+            elif ws: marks.add(len(ws))
+        W[key((s, a))] = ws; MK[key((s, a))] = marks
+    return W, MK
+
+def recue(c, ch, d):                                     # recue.py for one part
+    W, MK = words_marks(); starts = [x[0] for x in ch]; last = {}
+    for q in c['CUES']:
+        t, k, idx = q
+        if k not in W or idx == 0: last[k] = max(last.get(k, -1), idx); continue
+        ci = bisect.bisect_right(starts, t + 0.05) - 1
+        if ci < 0 or abs(starts[ci] - t) > 0.1: last[k] = idx; continue
+        h = hyp(d, ci); ref = W[k]; lead = 0
+        if idx < len(ref):
+            for pos, w in enumerate(h[:8]):
+                if sim(w, ref[idx]) >= 0.6: lead = pos; break
+        new = max(idx - lead, last.get(k, -1) + 1, 1); m = MK[k]
+        if new not in m:
+            for dd in (1, -1):
+                if new + dd in m and new + dd > last.get(k, -1) and 0 < new + dd < len(ref): new += dd; break
+        q[2] = new; last[k] = new
+
+def fixcues(c):                                          # fixcues.py for one part
+    ks = [k for k in c if k not in ('END', 'CUES') and c[k]]; ks.sort(key=lambda k: c[k][1])
+    span = {k: (c[k][1], c[ks[i + 1]][1] if i + 1 < len(ks) else c['END']) for i, k in enumerate(ks)}
+    cues = [q for q in c['CUES'] if q[1] in span and span[q[1]][0] - 0.05 <= q[0] < span[q[1]][1] - 0.05]
+    have = {q[1] for q in cues if abs(q[0] - span[q[1]][0]) < 0.06}
+    for k in ks:
+        if k not in have: cues.append([c[k][1], k, 0])
+    cues.sort(key=lambda q: (q[0], 0 if q[2] == 0 else 1)); out = []; last = {}
+    for q in cues:
+        if q[1] in last and q[2] <= last[q[1]]: continue
+        last[q[1]] = q[2]; out.append(q)
+    c['CUES'] = out
+
+def build_part(o, ch, dur, d):
+    a, b = pkey(getattr(o, 'from')), pkey(o.to)
+    out, keys, end, acc, nm = CA.run(d, a, b)
+    kname = lambda k: key(k) if isinstance(k[0], int) else k[0] + str(k[1])
+    c = {'END': end, 'CUES': [[t, kname(k), i] for t, k, i in CA.run.cues]}
+    order = [kname(k) for k in keys]
+    for k in keys: c[kname(k)] = list(out[k]) if out[k] else None
+    report = {'matched': round(acc, 3), 'words': list(nm), 'unplaced': [], 'uncertain': [], 'pace': []}
+    # a verse that could not be placed: spread it between its neighbours (q = fallback)
+    i = 0
+    while i < len(order):
+        if c[order[i]] is not None: i += 1; continue
+        j = i
+        while j < len(order) and c[order[j]] is None: j += 1
+        lo = c[order[i - 1]][1] if i > 0 else 0.0
+        hi = c[order[j]][0] if j < len(order) else end
+        for n, k in enumerate(order[i:j]):
+            t = round(lo + (hi - lo) * (n + 1) / (j - i + 1), 2); c[k] = [t, t, 'fallback']; report['unplaced'].append(k)
+        i = j
+    # verse starts must go forward
+    prev = -1.0
+    for k in order:
+        v = c[k]
+        if v[1] <= prev: v[1] = round(prev + 0.05, 2); v[0] = min(v[0], v[1]); v[2] = 'fallback'; report['unplaced'].append(k)
+        v[0] = min(max(v[0], 0.0), v[1]); prev = v[1]
+        if not str(v[2]).startswith(('ok',)) and v[2] != 'fallback': v[2] = 'amb' if v[2] != 'nopause' else 'nopause'
+        if v[2] != 'ok': report['uncertain'].append([k, v[1], v[2]])
+    if end <= prev: end = c['END'] = round(min(dur, prev + 1), 2)
+    recue(c, ch, d); fixcues(c)
+    # pace check (README step 6): seconds per letter of a verse against the median of the part
+    W, _ = words_marks(); rate = []
+    for n, k in enumerate(order):
+        if k not in W: continue
+        nxt_t = c[order[n + 1]][1] if n + 1 < len(order) else end
+        L = sum(len(w) for w in W[k]) or 1; rate.append((k, (nxt_t - c[k][1]) / L))
+    if rate:
+        med = sorted(r for _, r in rate)[len(rate) // 2] or 1e-6
+        report['pace'] = [[k, round(r / med, 2)] for k, r in rate if r / med < 0.45 or r / med > 2.2]
+    part = {'id': o.id, 'file': o.id + '.mp3', 'name': o.name, 'from': getattr(o, 'from'), 'to': o.to, 'duration': round(dur, 2), 'end': round(min(end, dur), 2),
+            'verses': {k: {'boundary': c[k][0], 'start': c[k][1], 'q': c[k][2]} for k in order}, 'cues': c['CUES']}
+    return part, report
+
+def cmd_part(o):
+    d = o.work or (o.id + '.work')
+    if o.chunks: ch = [tuple(x) for x in json.load(open(os.path.join(d, 'chunks.json')))]; dur = o.duration or ch[-1][1]
+    else:
+        ch, _ = chunks_and_asr(o.mp3, d, o.noise, o.whisper, o.model, o.threads)
+        dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', o.mp3], stdout=subprocess.PIPE, check=True).stdout)
+    part, report = build_part(o, ch, dur, d)
+    json.dump({'part': part, 'report': report}, open(o.out, 'w', encoding='utf8'), ensure_ascii=False)
+    print('%s: %d verses, words matched %.0f%%, unplaced %d, uncertain %d, pace outliers %d' % (o.id, len(part['verses']), report['matched'] * 100, len(set(report['unplaced'])), len(report['uncertain']), len(report['pace'])))
+    if report['matched'] < o.min_match: print('%s: too few words recognised (%.0f%%): wrong range or wrong file?' % (o.id, report['matched'] * 100), file=sys.stderr); sys.exit(2)
+
+def cmd_merge(o):
+    T = json.load(open(o.timings, encoding='utf8')); parts = {p['id']: p for p in T['parts']}; lines = []
+    for f in o.parts:
+        x = json.load(open(f, encoding='utf8')); p, r = x['part'], x['report']
+        if p['id'] in parts and not o.replace: continue
+        parts[p['id']] = p
+        lines.append('### %s — %s\n\nWords matched: %.0f%%. Verses: %d.\n' % (p['id'], p['name'], r['matched'] * 100, len(p['verses'])))
+        chk = sorted({k for k in r['unplaced']} | {k for k, _, _ in r['uncertain']} | {k for k, _ in r['pace']}, key=lambda k: p['verses'][k]['start'])
+        if chk: lines.append('To check by ear: ' + ', '.join('%s (%d:%02d)' % (k, p['verses'][k]['start'] // 60, p['verses'][k]['start'] % 60) for k in chk) + '\n')
+    T['parts'] = sorted(parts.values(), key=lambda p: pkey(p['from']))
+    open(o.timings, 'w', encoding='utf8').write(json.dumps(T, ensure_ascii=False, separators=(',', ':')) + '\n')
+    print('\n'.join(lines) or 'No new part.')
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest='cmd', required=True)
+    p = sp.add_parser('plan'); p.add_argument('--timings', required=True); p.add_argument('--originals', required=True); p.add_argument('--done'); p.add_argument('--only'); p.add_argument('--force', action='store_true')
+    p = sp.add_parser('part'); p.add_argument('--id', required=True); p.add_argument('--mp3'); p.add_argument('--from', required=True); p.add_argument('--to', required=True); p.add_argument('--name', required=True)
+    p.add_argument('--whisper'); p.add_argument('--model'); p.add_argument('--threads', type=int, default=4); p.add_argument('--noise', type=int, default=-35); p.add_argument('--work'); p.add_argument('--out', required=True)
+    p.add_argument('--chunks', action='store_true', help='reuse chunks.json and the transcripts already in --work'); p.add_argument('--duration', type=float); p.add_argument('--min-match', type=float, default=0.5)
+    p = sp.add_parser('merge'); p.add_argument('--timings', required=True); p.add_argument('--replace', action='store_true'); p.add_argument('parts', nargs='+')
+    o = ap.parse_args(); {'plan': cmd_plan, 'part': cmd_part, 'merge': cmd_merge}[o.cmd](o)

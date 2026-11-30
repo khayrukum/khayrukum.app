@@ -1,14 +1,15 @@
 import json,re,sys
 from difflib import SequenceMatcher
-T='/tmp/claude-0/-home-claude/c27621a0-70e3-5ace-adb4-287ba42129f8/scratchpad/'
+import os
+T=os.environ.get('ALIGN_TANZIL') or os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..','data','source')+os.sep  # the Tanzil files of the repository
 def norm(w):
     w=re.sub('[ً-ْٰـۖ-ۭ]','',w)
     w=re.sub('[أإآٱ]','ا',w).replace('ى','ي').replace('ة','ه').replace('ؤ','و').replace('ئ','ي').replace('ء','')
     return re.sub('[^ء-ي]','',w)
-js=open(T+'tanzil/quran-data.js').read()
+js=open(T+'quran-data.js').read()
 cnt={i+1:int(c) for i,c in enumerate(re.findall(r'\[\d+, (\d+), \d+, \d+, \'',js)[:114])}
 text={};BASM='بسم الله الرحمن الرحيم '
-for l in open(T+'tanzil/quran-simple-clean.txt',encoding='utf8'):
+for l in open(T+'quran-simple-clean.txt',encoding='utf8'):
     q=l.rstrip('\n').split('|')
     if len(q)==3:
         s,a=int(q[0]),int(q[1]);t=q[2]

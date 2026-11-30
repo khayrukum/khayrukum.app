@@ -1,6 +1,7 @@
 # Deploys dist/ to Cloudflare Pages (project "khayrukum", domain khayrukum.app). Same gates as deploy.yml.
 # Needs the repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
-# Audio stays OFF until permission.json records a grant and hosting.json has a base URL (AUD-40/41).
+# Audio: the collections that permission.json allows, when their files are in the R2 bucket (AUD-40/41/42).
+# Also needs R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (bucket khayrukum-audio).
 name: deploy-cloudflare
 on:
   push:
@@ -27,7 +28,21 @@ jobs:
         run: node tools/release-check.mjs
         env:
           OWNER_ACCEPTS_REVIEW: ${{ vars.OWNER_ACCEPTS_REVIEW }}
-      - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --strict --version "${GITHUB_REF_NAME#v}"
+      # AUD-42: the part files of a published recitation come from the private R2 bucket (written by the
+      # audio-import workflow). Nothing there yet = a build without audio.
+      - name: Fetch the recitation from R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          mkdir -p local-audio/minshawi
+          if [ -n "$AWS_ACCESS_KEY_ID" ]; then aws s3 sync s3://khayrukum-audio/minshawi local-audio/minshawi --only-show-errors; fi
+          ls -la local-audio/minshawi
+      - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --strict --audio auto --audio-dir local-audio --version "${GITHUB_REF_NAME#v}"
       - run: node --test --test-concurrency=1 tests/e2e/*.test.mjs
       - run: rm -f dist/CNAME
       - name: Create the Pages project (no-op if it exists)
