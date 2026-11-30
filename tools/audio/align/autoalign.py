@@ -6,7 +6,8 @@
   autoalign.py merge --timings T.json part.json [part.json ...]                              -> rewrites T.json
 
 `plan` reads the range of a part from the name of its original file ("10-سورة النساء 7_63.mp3"); a part already in
-the timings keeps its range and its timings (only its file is encoded). `part` writes one entry of `parts` plus a
+the timings keeps its range, and `part --rebase` keeps its timings, moved by the offset between the copy of the file
+they were made on and this one (timed again only when the two differ by more than one constant shift). `part` writes one entry of `parts` plus a
 `report` of the verses that are less certain: nothing here is corrected by hand, so those are to be checked by ear.
 """
 import argparse, bisect, json, os, re, subprocess, sys, wave
@@ -78,7 +79,7 @@ def cmd_plan(o):
             if not r: bad.append(fn); continue
             e = {'id': 'm%02d' % n, 'original': fn, 'from': key(r[1]), 'to': key(r[2]), 'name': part_name(n, r[1], r[2]), 'known': False}
         if o.only and e['id'] not in o.only.split(','): continue
-        if e['id'] + '.mp3' in done and (e['known'] or e['id'] + '.json' in done) and not o.force: continue
+        if e['id'] + '.mp3' in done and e['id'] + '.json' in done and not o.force: continue
         out.append(e)
     # the ranges of the parts must not overlap
     allp = sorted([(pkey(p['from']), pkey(p['to']), p['id']) for p in T['parts']] + [(pkey(e['from']), pkey(e['to']), e['id']) for e in out if not e['known']])
@@ -205,6 +206,26 @@ def build_part(o, ch, dur, d):
             'verses': {k: {'boundary': c[k][0], 'start': c[k][1], 'q': c[k][2]} for k in order}, 'cues': c['CUES']}
     return part, report
 
+def rebase(prev, auto, report, dur):
+    """Keeps the timings of `prev` and moves them by the offset between its file and this one, when that offset is one
+    constant shift (median of new start - old start over the verses both place with certainty)."""
+    ds = [(prev['verses'][k]['start'], auto['verses'][k]['start'] - prev['verses'][k]['start']) for k in prev['verses']
+          if k in auto['verses'] and prev['verses'][k].get('q', 'ok') == 'ok' and auto['verses'][k]['q'] == 'ok']
+    med = lambda xs: sorted(xs)[len(xs) // 2]
+    if len(ds) < 10: report['rebase'] = {'kept': False, 'why': 'too few verses to compare'}; return auto, report
+    d = med([x for _, x in ds]); mad = med([abs(x - d) for _, x in ds]); ds.sort()
+    n = max(3, len(ds) // 3); drift = med([x for _, x in ds[-n:]]) - med([x for _, x in ds[:n]])
+    far = sum(1 for _, x in ds if abs(x - d) > 1.0)
+    info = {'shift': round(d, 2), 'spread': round(mad, 2), 'drift': round(drift, 2), 'compared': len(ds), 'far': far}
+    if mad > 0.25 or abs(drift) > 0.4 or far > max(2, len(ds) // 20):
+        report['rebase'] = dict(info, kept=False, why='the two files differ by more than one constant shift: timed again, earlier corrections lost'); return auto, report
+    r = lambda x: round(max(0.0, x + d), 2)
+    part = dict(prev); part['duration'] = round(dur, 2); part['end'] = round(min(prev['end'] + d, dur), 2)
+    part['verses'] = {k: dict(v, boundary=r(v['boundary']), start=r(v['start'])) for k, v in prev['verses'].items()}
+    part['cues'] = [[r(t), k, w] for t, k, w in prev['cues']]
+    if prev.get('extras'): part['extras'] = [dict(x, start=r(x['start']), end=round(min(x['end'] + d, dur), 2)) for x in prev['extras']]
+    return part, {'matched': report['matched'], 'words': report['words'], 'unplaced': [], 'uncertain': [], 'pace': [], 'rebase': dict(info, kept=True)}
+
 def cmd_part(o):
     d = o.work or (o.id + '.work')
     if o.chunks: ch = [tuple(x) for x in json.load(open(os.path.join(d, 'chunks.json')))]; dur = o.duration or ch[-1][1]
@@ -212,17 +233,24 @@ def cmd_part(o):
         ch, _ = chunks_and_asr(o.mp3, d, o.noise, o.whisper, o.model, o.threads)
         dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', o.mp3], stdout=subprocess.PIPE, check=True).stdout)
     part, report = build_part(o, ch, dur, d)
+    if o.rebase:                                         # a part that already has (hand-checked) timings, made on another copy of the file
+        prev = next((p for p in json.load(open(o.rebase, encoding='utf8'))['parts'] if p['id'] == o.id), None)
+        if prev: part, report = rebase(prev, part, report, dur)
     json.dump({'part': part, 'report': report}, open(o.out, 'w', encoding='utf8'), ensure_ascii=False)
     print('%s: %d verses, words matched %.0f%%, unplaced %d, uncertain %d, pace outliers %d' % (o.id, len(part['verses']), report['matched'] * 100, len(set(report['unplaced'])), len(report['uncertain']), len(report['pace'])))
+    if report.get('rebase'): print('%s: earlier timings %s: %s' % (o.id, 'kept' if report['rebase'].get('kept') else 'NOT kept', json.dumps(report['rebase'], ensure_ascii=False)))
     if report['matched'] < o.min_match: print('%s: too few words recognised (%.0f%%): wrong range or wrong file?' % (o.id, report['matched'] * 100), file=sys.stderr); sys.exit(2)
 
 def cmd_merge(o):
     T = json.load(open(o.timings, encoding='utf8')); parts = {p['id']: p for p in T['parts']}; lines = []
     for f in o.parts:
         x = json.load(open(f, encoding='utf8')); p, r = x['part'], x['report']
-        if p['id'] in parts and not o.replace: continue
+        rb = r.get('rebase')
+        if p['id'] in parts and not (o.replace or rb): continue
+        if rb and rb.get('kept') and abs(rb['shift']) < 0.02 and abs(parts[p['id']]['duration'] - p['duration']) < 0.02: continue   # same file as before
         parts[p['id']] = p
-        lines.append('### %s — %s\n\nWords matched: %.0f%%. Verses: %d.\n' % (p['id'], p['name'], r['matched'] * 100, len(p['verses'])))
+        if rb and rb.get('kept'): lines.append('### %s — %s\n\nEarlier timings kept, moved by %+.2f s to fit this copy of the file (spread %.2f s over %d verses).\n' % (p['id'], p['name'], rb['shift'], rb['spread'], rb['compared'])); continue
+        lines.append('### %s — %s\n\nWords matched: %.0f%%. Verses: %d.%s\n' % (p['id'], p['name'], r['matched'] * 100, len(p['verses']), (' **Timed again: ' + rb['why'] + '.**') if rb else ''))
         chk = sorted({k for k in r['unplaced']} | {k for k, _, _ in r['uncertain']} | {k for k, _ in r['pace']}, key=lambda k: p['verses'][k]['start'])
         if chk: lines.append('To check by ear: ' + ', '.join('%s (%d:%02d)' % (k, p['verses'][k]['start'] // 60, p['verses'][k]['start'] % 60) for k in chk) + '\n')
     T['parts'] = sorted(parts.values(), key=lambda p: pkey(p['from']))
@@ -234,6 +262,6 @@ if __name__ == '__main__':
     p = sp.add_parser('plan'); p.add_argument('--timings', required=True); p.add_argument('--originals', required=True); p.add_argument('--done'); p.add_argument('--only'); p.add_argument('--force', action='store_true')
     p = sp.add_parser('part'); p.add_argument('--id', required=True); p.add_argument('--mp3'); p.add_argument('--from', required=True); p.add_argument('--to', required=True); p.add_argument('--name', required=True)
     p.add_argument('--whisper'); p.add_argument('--model'); p.add_argument('--threads', type=int, default=4); p.add_argument('--noise', type=int, default=-35); p.add_argument('--work'); p.add_argument('--out', required=True)
-    p.add_argument('--chunks', action='store_true', help='reuse chunks.json and the transcripts already in --work'); p.add_argument('--duration', type=float); p.add_argument('--min-match', type=float, default=0.5)
+    p.add_argument('--chunks', action='store_true', help='reuse chunks.json and the transcripts already in --work'); p.add_argument('--duration', type=float); p.add_argument('--min-match', type=float, default=0.5); p.add_argument('--rebase', help='timings file: keep the timings this part already has there, moved to fit this file')
     p = sp.add_parser('merge'); p.add_argument('--timings', required=True); p.add_argument('--replace', action='store_true'); p.add_argument('parts', nargs='+')
     o = ap.parse_args(); {'plan': cmd_plan, 'part': cmd_part, 'merge': cmd_merge}[o.cmd](o)
