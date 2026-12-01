@@ -34,6 +34,63 @@ def phone(x, rng):
     return (y + rng.normal(0, rms * 10 ** (-20 / 20), y.shape)).astype(np.float32)  # noise 20 dB below the voice
 
 
+class NemoCTC:
+    """A NeMo FastConformer CTC model exported to ONNX (log-mel input), e.g. «ctc:Muno459/fastconformer-quran».
+    The preprocessing follows NeMo's AudioToMelSpectrogramPreprocessor with the values of the repo's config."""
+
+    def __init__(self, repo):
+        import onnxruntime as ort, yaml
+        from huggingface_hub import hf_hub_download, list_repo_files
+        files = list_repo_files(repo); print(repo, 'files:', files, file=sys.stderr)
+        pick = lambda *names: next((f for n in names for f in files if f.endswith(n)), None)
+        onnx = pick('model.onnx', 'nvidia_ctc_int8.onnx', '.onnx')
+        self.sess = ort.InferenceSession(hf_hub_download(repo, onnx), providers=['CPUExecutionProvider'])
+        print(repo, 'onnx', onnx, 'inputs', [(i.name, i.shape) for i in self.sess.get_inputs()], 'outputs', [(o.name, o.shape) for o in self.sess.get_outputs()], file=sys.stderr)
+        cfg = {}
+        c = pick('model_config.yaml', 'config.yaml')
+        if c:
+            cfg = yaml.safe_load(open(hf_hub_download(repo, c))).get('preprocessor', {}) or {}
+        self.cfg = cfg; print(repo, 'preprocessor', cfg, file=sys.stderr)
+        sp = pick('tokenizer.model', '.model')
+        tok = pick('tokens.txt', 'vocab.txt')
+        if sp:
+            import sentencepiece as spm
+            self.sp = spm.SentencePieceProcessor(model_file=hf_hub_download(repo, sp)); self.vocab = None
+        else:
+            self.sp = None; self.vocab = [l.rstrip('\n').split(' ')[0] for l in open(hf_hub_download(repo, tok), encoding='utf-8')]
+
+    def features(self, x):
+        import torch, torchaudio
+        c = self.cfg; sr = 16000
+        win = int(c.get('window_size', 0.025) * sr); hop = int(c.get('window_stride', 0.01) * sr); n_fft = c.get('n_fft') or 512
+        nm = c.get('features', 80)
+        t = torch.from_numpy(x).float()
+        t = torch.cat([t[:1], t[1:] - 0.97 * t[:-1]])
+        X = torch.stft(t, n_fft=n_fft, hop_length=hop, win_length=win, window=torch.hann_window(win, periodic=False), center=True, pad_mode='constant', return_complex=True)
+        P = X.abs() ** 2
+        fb = torchaudio.functional.melscale_fbanks(n_fft // 2 + 1, 0.0, sr / 2, nm, sr, norm='slaney', mel_scale='slaney')
+        M = torch.log(fb.T @ P + 2 ** -24)
+        n = 1 + len(x) // hop
+        M = M[:, :n]
+        M = (M - M.mean(1, keepdim=True)) / (M.std(1, keepdim=True) + 1e-5)
+        return M.unsqueeze(0).numpy().astype(np.float32), np.array([M.shape[1]], dtype=np.int64)
+
+    def __call__(self, x):
+        feats, n = self.features(x)
+        ins = self.sess.get_inputs(); feed = {ins[0].name: feats}
+        if len(ins) > 1:
+            feed[ins[1].name] = n
+        lp = self.sess.run(None, feed)[0][0]
+        ids = lp.argmax(-1); blank = lp.shape[-1] - 1; out, prev = [], -1
+        for i in ids:
+            if i != prev and i != blank:
+                out.append(int(i))
+            prev = i
+        if self.sp:
+            return self.sp.decode(out)
+        return ''.join(self.vocab[i] for i in out).replace('\u2581', ' ').strip()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--audio'); ap.add_argument('--parts'); ap.add_argument('--models'); ap.add_argument('--out')
@@ -86,7 +143,10 @@ def main():
     out = []
     for name in a.models.split(','):
         t0 = time.time()
-        asr = pipeline('automatic-speech-recognition', model=name, device='cpu')
+        if name.startswith('ctc:'):
+            m = NemoCTC(name[4:]); asr = lambda d, generate_kwargs=None: {'text': m(d['raw'])}
+        else:
+            asr = pipeline('automatic-speech-recognition', model=name, device='cpu')
         load_s = time.time() - t0
         # older fine-tunes carry the language in forced_decoder_ids and refuse the `language` argument
         gk = {'language': 'arabic', 'task': 'transcribe'}
