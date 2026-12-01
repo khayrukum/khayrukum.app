@@ -95,6 +95,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--audio'); ap.add_argument('--parts'); ap.add_argument('--models'); ap.add_argument('--out')
     ap.add_argument('--per-part', type=int, default=30)
+    ap.add_argument('--dump', help='also write the clips as <dir>/<n>.wav and <dir>/cases.json (for tools/asr/node-check.mjs)')
     a = ap.parse_args()
     rng = random.Random(7); nrng = np.random.default_rng(7)
     man = json.load(open(os.path.join(ROOT, 'site/data/audio/minshawi.json'), encoding='utf-8'))
@@ -136,6 +137,17 @@ def main():
             cases.append(dict(part=pid, key=key, case='sub', k=k, expected=ws, donor=f'{dk} word {j + 1}',
                               audio=np.concatenate([clip(start, tk), clip(dp[j][0], dp[j + 1][0]), clip(tk1, end)])))
     print(f'{len(cases)} clips', file=sys.stderr)
+    if a.dump:
+        import wave as W
+        os.makedirs(a.dump, exist_ok=True); meta = []
+        for i, c in enumerate(cases):
+            with W.open(os.path.join(a.dump, f'{i}.wav'), 'wb') as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+                w.writeframes((np.clip(c['audio'], -1, 1) * 32767).astype('<i2').tobytes())
+            meta.append({k: v for k, v in c.items() if k != 'audio'} | {'wav': f'{i}.wav', 'secs': round(len(c['audio']) / SR, 2)})
+        json.dump(meta, open(os.path.join(a.dump, 'cases.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    if not a.models:
+        json.dump([], open(a.out, 'w')); return
 
     import torch
     from transformers import pipeline
