@@ -144,7 +144,11 @@ def main():
     for name in a.models.split(','):
         t0 = time.time()
         if name.startswith('ctc:'):
-            m = NemoCTC(name[4:]); asr = lambda d, generate_kwargs=None: {'text': m(d['raw'])}
+            try:
+                m = NemoCTC(name[4:])
+            except Exception as e:  # a gated repo, a missing file: report and go on with the next model
+                print(f'{name}: cannot be loaded: {type(e).__name__}: {str(e)[:200]}', file=sys.stderr); continue
+            asr = lambda d, generate_kwargs=None, m=m: {'text': m(d['raw'])}
         else:
             asr = pipeline('automatic-speech-recognition', model=name, device='cpu')
         load_s = time.time() - t0
