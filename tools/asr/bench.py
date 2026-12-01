@@ -88,9 +88,15 @@ def main():
         t0 = time.time()
         asr = pipeline('automatic-speech-recognition', model=name, device='cpu')
         load_s = time.time() - t0
+        # older fine-tunes carry the language in forced_decoder_ids and refuse the `language` argument
+        gk = {'language': 'arabic', 'task': 'transcribe'}
+        try:
+            asr({'raw': cases[0]['audio'], 'sampling_rate': SR}, generate_kwargs=gk)
+        except ValueError:
+            gk = {}
         for c in cases:
             t1 = time.time()
-            r = asr({'raw': c['audio'], 'sampling_rate': SR}, generate_kwargs={'language': 'arabic', 'task': 'transcribe'})
+            r = asr({'raw': c['audio'], 'sampling_rate': SR}, generate_kwargs=gk)
             out.append({'model': name, **{k: v for k, v in c.items() if k != 'audio'}, 'secs': round(len(c['audio']) / SR, 2),
                         'took': round(time.time() - t1, 2), 'heard': r['text'].strip()})
         print(f'{name}: load {load_s:.1f} s, {len(cases)} clips in {time.time() - t0:.0f} s', file=sys.stderr, flush=True)
