@@ -6,13 +6,14 @@
 const PREFIX = ['<|startoftranscript|>', '<|ar|>', '<|transcribe|>', '<|notimestamps|>'];
 export const plain = w => w.replace(/\u0671/g, '\u0627').replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g, '');
 
-export async function knownScores(asr, Tensor, audio, words) {
+export async function knownScores(asr, audio, words) {
   if (audio.length > 30 * 16000 || !words.length) return null;
   const { model, processor, tokenizer } = asr; const tid = t => tokenizer.model.tokens_to_ids.get(t);
   const ids = PREFIX.map(tid), spans = [];
   if (ids.some(x => x == null)) return null;
   for (const w of words) { const t = tokenizer.encode(' ' + w, { add_special_tokens: false }); spans.push([ids.length, ids.length + t.length]); ids.push(...t); }
-  const { input_features } = await processor(audio);
+  // the Tensor class is taken from the features: the page's Transformers.js build exports only `pipeline` and `env`
+  const { input_features } = await processor(audio); const Tensor = input_features.constructor;
   const { logits } = await model({ input_features, decoder_input_ids: new Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]) });
   const V = logits.dims[2], L = logits.data, tl = [];
   for (let p = 0; p + 1 < ids.length; p++) { // log-softmax of row p at the token that follows

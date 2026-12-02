@@ -4,7 +4,7 @@
 // --known: also the page's second opinion (site/assets/js/rec/known.js), for tools/asr/combine.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { pipeline, env, Tensor } from '@huggingface/transformers';
+import { pipeline, env } from '@huggingface/transformers';
 import { knownScores, plain } from '../../site/assets/js/rec/known.js';
 
 const [dir, clips] = process.argv.slice(2).filter(a => !a.startsWith('--')); const KNOWN = process.argv.includes('--known');
@@ -17,7 +17,7 @@ for (const c of cases) {
   const t = Date.now();
   const r = await asr(read(path.join(clips, c.wav)), { language: 'arabic', task: 'transcribe' }).catch(() => asr(read(path.join(clips, c.wav))));
   const row = { ...c, model: 'js/' + path.basename(dir), took: (Date.now() - t) / 1000, heard: r.text.trim() };
-  if (KNOWN) row.known = { diac: await knownScores(asr, Tensor, read(path.join(clips, c.wav)), c.expected), plain: await knownScores(asr, Tensor, read(path.join(clips, c.wav)), c.expected.map(plain)) };
+  if (KNOWN) row.known = { diac: await knownScores(asr, read(path.join(clips, c.wav)), c.expected), plain: await knownScores(asr, read(path.join(clips, c.wav)), c.expected.map(plain)) };
   out.push(row);
 }
 process.stdout.write(JSON.stringify(out));

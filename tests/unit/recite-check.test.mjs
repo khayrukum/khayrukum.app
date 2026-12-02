@@ -35,3 +35,13 @@ test('REC-03: joined and split words are followed; what a small recogniser reall
   // three words of a faultless recitation are still heard wrong by that small model: why REC needs a model tuned on recitation
   assert.ok(r.score >= 0.85, `score ${r.score}`); assert.equal(r.words.filter(x => x.state === 'wrong' || x.state === 'missing').length, 3);
 });
+
+test('REC: the speech worker imports from the Transformers.js build only what that build exports (owner trial 2026-12-02: the worker did not start)', async () => {
+  const fs = await import('node:fs'); const R = new URL('../../site/assets/', import.meta.url);
+  const tail = fs.readFileSync(new URL('asr/transformers.js', R), 'utf8').slice(-4000);
+  const out = new Set([...tail.matchAll(/export\s*\{([^}]*)\}/g)].flatMap(m => m[1].split(',').map(x => x.trim().split(/\s+as\s+/).pop())));
+  const w = fs.readFileSync(new URL('js/rec/worker.js', R), 'utf8');
+  const got = [...w.matchAll(/import\s*\{([^}]*)\}\s*from\s*'[^']*asr\/transformers\.js'/g)].flatMap(m => m[1].split(',').map(x => x.trim()));
+  assert.ok(got.length, 'the worker imports the build');
+  for (const n of got) assert.ok(out.has(n), `${n} is exported by the build`);
+});
