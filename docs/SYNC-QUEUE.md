@@ -15,16 +15,13 @@ items to *Done* with the commit hash.
    adapter contract leaves room for it (`docs/MATERIALS.md`).
 2. **Reviewed text of «دعاء ختم القرآن»** for the reading view (RNG-17 shows the title only).
 
-3. **Hosting the recitation** (owner decision 2026-11-29: Cloudflare, not GitHub): everything is ready on the
-   repository side (`npm run build:site`, `hosting.json`); the owner sets up Cloudflare Pages and the storage for
-   the twelve MP3 parts, then `hosting.json` gets the folder URL. Until then the trial site has no audio.
-4. **Slow connections, the rest** (from the Claude pages): fetching the next part ~45 s ahead and retrying a failed
-   load five times. The site already warms the next file and falls back to a blob (AUD-06/11); look again once the
-   audio is hosted and can be tried on a phone.
-5. **Voice recitation check** (owner request 2026-11-29): a trial on the site with a Quran speech model in the
-   browser (Al-Fatiha first).
+3. **Slow connections, the rest** (from the Claude pages): fetching the next part ~45 s ahead and retrying a failed
+   load five times. The site already warms the next file and falls back to a blob (AUD-06/11). The audio is now on
+   the trial address: waits for the owner to try it on a slow connection.
+4. **Voice recitation check** (owner request 2026-11-29; done on the site directly, `docs/RECITATION.md`): exams by
+   voice built (REC-01…05, c132ade); the browser export of the model is still being fixed before the trial.
 
-6. **History kept on the Claude account** (2026-11-29, Claude pages only): Chrome and Safari on iPhone forget what a
+5. **History kept on the Claude account** (2026-11-29, Claude pages only): Chrome and Safari on iPhone forget what a
    page inside claude.ai stores. Nothing to port: the site stores on the device (IndexedDB) as a first-party page.
 
 ## Done
@@ -57,3 +54,4 @@ items to *Done* with the commit hash.
 | 2026-11-30 | One listening page for every material: Quran and Tuhfa share «الاستماع والتكرار», `/listen/` redirects, «نص المدى» (MAT-01…05; owner: «تتدمج وتختفي») | f12c3bd |
 | 2026-11-30 | Review of the one listening page on the released build: the Tuhfa is listed and its text readable without audio (MAT-06), headings in «نص المدى», tafsir of Al-Ma'ida | bfe7cb8 |
 | 2026-11-30 | Word highlight in the reading view (STG-32), pause marks beside their word (STG-33), trial deployment with every recitation (DEP-11) | 5736957 |
+| 2026-12-02 | Hosting the recitation: Cloudflare (production by the other session; trial address with every recitation, DEP-11). Two-day batch: nothing else to port, the Claude pages unchanged since 2026-11-29 | 5736957 |

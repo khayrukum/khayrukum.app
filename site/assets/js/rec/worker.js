@@ -18,8 +18,9 @@ let asr = null, loading = null, parts = {}, loaded = 0, total = 0;
 const post = m => self.postMessage(m);
 
 // joins split files; counts bytes for the progress bar
-const baseFetch = env.fetch || fetch;
-env.fetch = async (url, init) => {
+// (Transformers.js 3.x fetches with the global fetch)
+const baseFetch = self.fetch.bind(self);
+self.fetch = async (url, init) => {
   const u = String(url); const name = u.split('/models/')[1];
   const split = name && parts[name.split('/')[0]]?.[name.split('/').slice(1).join('/')];
   const urls = split ? Array.from({ length: split }, (_, i) => `${u}.part${i}`) : [u];

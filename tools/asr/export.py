@@ -16,9 +16,14 @@ for f in os.listdir(tmp):
     else:
         shutil.move(os.path.join(tmp, f), os.path.join(dest, f))
 from onnxruntime.quantization import quantize_dynamic, QuantType
-for base in ('encoder_model', 'decoder_model_merged'):
-    src = os.path.join(dest, 'onnx', base + '.onnx')
-    quantize_dynamic(src, os.path.join(dest, 'onnx', base + '_quantized.onnx'), weight_type=QuantType.QUInt8, per_channel=False, reduce_range=False)
+from optimum.onnx import merge_decoders
+O = lambda f: os.path.join(dest, 'onnx', f)
+q = lambda base: quantize_dynamic(O(base + '.onnx'), O(base + '_quantized.onnx'), weight_type=QuantType.QUInt8, per_channel=False, reduce_range=False)
+q('encoder_model')
+# the merged decoder keeps its two branches inside If nodes, which quantize_dynamic does not enter: quantize the two
+# decoders, then merge the quantized ones
+q('decoder_model'); q('decoder_with_past_model')
+merge_decoders(O('decoder_model_quantized.onnx'), O('decoder_with_past_model_quantized.onnx'), save_path=O('decoder_model_merged_quantized.onnx'), strict=False)
 for f in sorted(os.listdir(os.path.join(dest, 'onnx'))):
     print(f, os.path.getsize(os.path.join(dest, 'onnx', f)) // 1024, 'KB')
 # only what the page needs

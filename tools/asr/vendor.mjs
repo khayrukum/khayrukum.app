@@ -9,7 +9,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ROOT, SITE, ok } from '../lib/util.mjs';
 
-const TJS = '4.3.2', ESBUILD = '0.24.0';
+// 3.8.1: 4.x expects a cache_position input that decoders exported by optimum 1.x do not have
+const TJS = '3.8.1', ESBUILD = '0.24.0';
 const OUT = path.join(SITE, 'assets/asr');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'asr-'));
 const sh = (cmd, args) => execFileSync(cmd, args, { cwd: tmp, stdio: ['ignore', 'ignore', 'inherit'] });
