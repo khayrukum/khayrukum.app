@@ -35,6 +35,11 @@ function media() {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* AUD-02 */ }
   el.addEventListener('playing', () => { if (lastEnded) { gaps.push(performance.now() - lastEnded); lastEnded = 0; } st.playing = true; startPoll(); emit('change', state()); posState(); });
   el.addEventListener('pause', () => { disarm(); st.playing = false; stopPoll(); emit('change', state()); posState(); });
+  // iPhone: after an interruption (a call, the car, the lock screen) the system may resume the sound without a
+  // «playing» event; whatever follows the audio (the page, «وضع العرض») must not stay on where it stopped
+  const wake = () => { if (!el.paused && !timer) { st.playing = true; startPoll(); emit('change', state()); posState(); } };
+  el.addEventListener('play', wake); el.addEventListener('timeupdate', wake);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.item) { wake(); emit('time', state()); } });
   el.addEventListener('ended', onEnded);
   el.addEventListener('error', () => { if (st.item) mediaError(); });
   el.addEventListener('loadedmetadata', () => { st.loading = null; applyRate(); emit('change', state()); posState(); });

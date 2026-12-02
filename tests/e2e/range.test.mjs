@@ -629,3 +629,18 @@ test('AUD-14 (owner request 2026-12-02): the lock screen and a car display show 
   assert.equal((await md())[0], plain(Q1.ayat[2]), 'a short verse whole, without «…»');
   assert.deepEqual(p.errors, []);
 });
+
+test('RNG-08 (owner report 2026-12-02): after an interruption the system resumes the sound without a «playing» event — the page and «وضع العرض» still follow it', async () => {
+  const { p } = await page();
+  // iPhone-like: once paused, the element's next «playing» event never reaches the page
+  await p.addInitScript(() => { addEventListener('playing', e => { if (window.__mute) e.stopImmediatePropagation(); }, true); });
+  await p.goto(BASE + 'range/'); await settle(p);
+  await p.click('#pp'); await playing(p); await nowT(p, /آية ١$/);
+  await au(p, a => a.pause()); await p.click('#stageBtn'); await p.waitForSelector('#stText.in');
+  await p.evaluate(() => { window.__mute = true; });
+  await au(p, (a, t) => { a.currentTime = t; a.play(); }, 8.2); // resumed from the lock screen / the car, further on
+  await nowT(p, /يُقرأ الآن: .*آية ٣$/);
+  await p.waitForFunction(() => document.querySelector('#stNum').textContent.startsWith('آية ٣'), null, { timeout: 5000 });
+  await p.waitForFunction(() => document.querySelector('#stNum').textContent.startsWith('آية ٤'), null, { timeout: 8000 });
+  assert.deepEqual(p.errors, []);
+});

@@ -28,16 +28,20 @@ export function prepare(onProgress) {
   boot(); if (onProgress) progress.add(onProgress);
   if (!ready) ready = new Promise((ok, no) => {
     fail.add(no);
-    const f = ({ data: m }) => { if (m.type === 'ready') { worker.removeEventListener('message', f); ok(); } else if (m.type === 'error' && !m.id) { worker.removeEventListener('message', f); ready = null; no(new Error(m.message)); } };
-    worker.addEventListener('message', f); worker.postMessage({ type: 'load', model: info.model });
+    // a download or a model start that stops moving for a minute fails (and can be tried again), never hangs
+    let dog; const pet = () => { clearTimeout(dog); dog = setTimeout(() => { worker?.terminate(); worker = null; ready = null; progress.delete(pet); no(new Error('stalled')); }, 60000); };
+    const f = ({ data: m }) => { if (m.type === 'ready') { done(); ok(); } else if (m.type === 'error' && !m.id) { done(); ready = null; no(new Error(m.message)); } };
+    const done = () => { clearTimeout(dog); progress.delete(pet); worker?.removeEventListener('message', f); };
+    progress.add(pet); pet(); worker.addEventListener('message', f); worker.postMessage({ type: 'load', model: info.model });
   });
   return ready.finally(() => onProgress && progress.delete(onProgress));
 }
 
 /** Starts recording; → { level() 0…1, stop() → Promise<Float32Array 16 kHz> , cancel() }. Rejects when the microphone is refused. */
 export async function record() {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC();
+  // iPhone Safari: an audio context made after an `await` is outside the tap and stays suspended (a flat level meter)
+  const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC(); ac.resume?.().catch(() => {});
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { ac.close().catch(() => {}); throw e; }
   const an = ac.createAnalyser(); an.fftSize = 512; ac.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.fftSize);
   const rec = new MediaRecorder(stream); const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start();
   const end = () => { stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); };
@@ -63,7 +67,10 @@ export async function record() {
 /** What the model heard → { words: [{ w, state, heard }], extra, score, heard, grade: 'ok'|'mid'|'bad' }. */
 export async function check(audio, expected) {
   await prepare(); const id = ++seq;
-  const m = await new Promise((ok, no) => { waiting.set(id, { ok, no }); worker.postMessage({ type: 'hear', id, audio, model: info.model }, [audio.buffer]); });
+  const m = await new Promise((ok, no) => {
+    const t = setTimeout(() => { waiting.delete(id); no(new Error('timeout')); }, 180000);
+    waiting.set(id, { ok: x => { clearTimeout(t); ok(x); }, no: e => { clearTimeout(t); no(e); } }); worker.postMessage({ type: 'hear', id, audio, model: info.model }, [audio.buffer]);
+  });
   const r = compare(expected, m.text);
   const bad = r.words.filter(x => x.state === 'wrong' || x.state === 'missing').length, near = r.words.filter(x => x.state === 'near').length;
   return { ...r, heard: m.text, grade: !bad && near <= 1 ? 'ok' : bad <= Math.max(1, Math.round(r.words.length / 10)) ? 'mid' : 'bad' };
