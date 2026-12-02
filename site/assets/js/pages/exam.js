@@ -131,6 +131,7 @@ function recHtml(q, words, R) {
 }
 // what the reader is told while reciting / being checked: the one-time model download shows its progress throughout
 const recMsg = () => { const L = E.rec; const ld = live.p != null ? L.loading(n(live.p)) : ''; return live.phase === 'rec' ? (ld ? `${L.listening} ${ld}` : L.listening) : ld || L.checking; };
+const micHow = () => { const u = navigator.userAgent, H = E.rec.micHow; return /CriOS/.test(u) ? H.crios : /iPhone|iPad/.test(u) ? H.ios : H.other; };
 async function recTap(id) {
   const q = ex.byId.get(id); const words = recitable(q); st.rec = st.rec || {};
   if (live?.id === id && live.phase === 'rec') {
@@ -148,7 +149,7 @@ async function recTap(id) {
   // the model starts coming at the first tap (REC-03), while the reader recites
   rec.prepare((a, b) => { if (live?.id === id && b) { live.p = Math.min(99, Math.floor(100 * a / b)); const m = ui.$('#recMsg'); if (m) m.textContent = recMsg(); } }).then(() => { if (live?.id === id) { live.p = null; const m = ui.$('#recMsg'); if (m) m.textContent = recMsg(); } }, () => {});
   const R = rec.record(); renderRound();
-  try { live.R = await R; } catch (e) { live = null; st.rec[id] = { ...(st.rec[id] || {}), err: e?.message === 'mic' ? E.rec.failed + ' (mic)' : E.rec.noMic + (e?.name && e.name !== 'NotAllowedError' ? ` (${e.name})` : '') }; renderRound(); return; }
+  try { live.R = await R; } catch (e) { live = null; st.rec[id] = { ...(st.rec[id] || {}), err: e?.message === 'mic' ? E.rec.failed + ' (mic)' : E.rec.noMic + (e?.name && e.name !== 'NotAllowedError' ? ` (${e.name})` : ' ' + micHow()) }; renderRound(); return; }
   if (live?.id !== id) { live?.R?.cancel?.(); return; }
   if (live.stopAsked) { recTap(id); return; }
   const tick = () => { const el = ui.$('#recLvl'); if (!live || live.id !== id || live.phase !== 'rec' || !el) return; el.style.inlineSize = Math.round(100 * Math.min(1, live.R.level() * 2)) + '%'; requestAnimationFrame(tick); };
