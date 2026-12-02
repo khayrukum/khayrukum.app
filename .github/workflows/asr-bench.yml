@@ -26,8 +26,19 @@ jobs:
           AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-        run: for p in m01 m05 m61; do aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "audio/$p.mp3" --only-show-errors; done
-      - run: python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 --models "$(cat .github/asr-bench-models)" --out bench.json --per-part 25
+        run: |
+          if [ -f .github/asr-bench-tuhfa ]; then
+            # REC-06: the Tuhfa recitation (folder tuhfa/ or the «…tuhfa….zip»), as the trial deployment fetches it; never published
+            mkdir -p audio; aws s3 sync s3://khayrukum-audio/tuhfa audio/tuhfa --only-show-errors
+            if [ ! -d audio/tuhfa/chapter ]; then
+              aws s3 ls s3://khayrukum-audio/ --recursive | awk '{ $1=$2=$3=""; sub(/^ +/, ""); print }' > keys.txt
+              ZIP=$(grep -i 'tuhfa.*\.zip$' keys.txt | head -1); aws s3 cp "s3://khayrukum-audio/$ZIP" t.zip --only-show-errors && unzip -q -o t.zip -d audio
+            fi
+            find audio/tuhfa -name '*.mp3' | wc -l
+          else
+            for p in m01 m05 m61; do aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "audio/$p.mp3" --only-show-errors; done
+          fi
+      - run: python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 $( [ -f .github/asr-bench-tuhfa ] && echo --tuhfa audio/tuhfa ) --models "$(cat .github/asr-bench-models)" --out bench.json --per-part 25
       - run: node tools/asr/score.mjs bench.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: asr-bench, path: bench.json }

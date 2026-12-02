@@ -91,10 +91,38 @@ class NemoCTC:
         return ''.join(self.vocab[i] for i in out).replace('\u2581', ' ').strip()
 
 
+def tuhfa_cases(folder, rng, nrng):
+    """REC-06: the 61 abyat of «تحفة الأطفال» as recited (the recording itself is never published; only what the
+    models heard is kept). Same four cases as the Quran: as recited, over a phone, a word cut out, a word replaced."""
+    man = json.load(open(os.path.join(ROOT, 'site/data/audio/tuhfa.json'), encoding='utf-8'))
+    text = json.load(open(os.path.join(ROOT, 'site/data/tuhfa/abyat.json'), encoding='utf-8'))['abyat']
+    words = json.load(open(os.path.join(ROOT, 'site/data/audio/words/tuhfa.json'), encoding='utf-8'))['words']
+    waves, pool, cases = {}, [], []
+    for b, (ci, s, e) in sorted(man['segments'].items(), key=lambda x: int(x[0])):
+        if ci not in waves: waves[ci] = load(os.path.join(folder, 'chapter', f'{ci + 1:02d}.mp3'))
+        ws = [t for h in text[b] for t in h.split(' ') if t]; ev = words.get('b' + b)
+        if not ev: continue
+        pairs = [(ev[j], ev[j + 1]) for j in range(0, len(ev), 2)]
+        if [w for _t, w in pairs] != list(range(1, len(ws) + 1)): continue
+        pool.append(('t:' + b, ws, pairs, s, e, ci))
+    donors = [(p[0], p[2], p[5]) for p in pool]
+    for key, ws, pairs, start, end, ci in pool:
+        W = waves[ci]; clip = lambda t0, t1, W=W: W[int(t0 * SR):int(t1 * SR)]
+        full = clip(start, end); k = rng.randrange(1, len(ws) - 1); tk, tk1 = pairs[k][0], pairs[k + 1][0]
+        cases.append(dict(part='tuhfa', key=key, case='ok', k=None, expected=ws, audio=full))
+        cases.append(dict(part='tuhfa', key=key, case='phone', k=None, expected=ws, audio=phone(full, nrng)))
+        cases.append(dict(part='tuhfa', key=key, case='del', k=k, expected=ws, audio=np.concatenate([clip(start, tk), clip(tk1, end)])))
+        dk, dp, dci = rng.choice([d for d in donors if d[0] != key]); j = rng.randrange(0, len(dp) - 1); D = waves[dci]
+        cases.append(dict(part='tuhfa', key=key, case='sub', k=k, expected=ws, donor=f'{dk} word {j + 1}',
+                          audio=np.concatenate([clip(start, tk), D[int(dp[j][0] * SR):int(dp[j + 1][0] * SR)], clip(tk1, end)])))
+    return cases
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--audio'); ap.add_argument('--parts'); ap.add_argument('--models'); ap.add_argument('--out')
     ap.add_argument('--per-part', type=int, default=30)
+    ap.add_argument('--tuhfa', help='the Tuhfa recitation folder (chapter/NN.mp3): its abyat instead of the Quran parts (REC-06)')
     ap.add_argument('--dump', help='also write the clips as <dir>/<n>.wav and <dir>/cases.json (for tools/asr/node-check.mjs)')
     a = ap.parse_args()
     rng = random.Random(7); nrng = np.random.default_rng(7)
@@ -105,7 +133,9 @@ def main():
             suras[n] = json.load(open(os.path.join(ROOT, 'site/data/quran', f'{n:03d}.json'), encoding='utf-8'))
         return suras[n]
     cases = []
-    for pid in a.parts.split(','):
+    if a.tuhfa:
+        cases = tuhfa_cases(a.tuhfa, rng, nrng)
+    for pid in ([] if a.tuhfa else a.parts.split(',')):
         wave = load(os.path.join(a.audio, pid + '.mp3'))
         words = json.load(open(os.path.join(ROOT, 'site/data/audio/words', pid + '.json'), encoding='utf-8'))['words']
         verses = man['segments'][pid]['verses']
