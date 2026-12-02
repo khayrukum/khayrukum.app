@@ -1,5 +1,6 @@
 // Random exam «/random/» (RND-01…11). Uses the exam data files directly (RND-11).
 import { S } from '../core/strings.ar.js';
+import { SRND } from '../core/strings.random.ar.js';
 import { esc, n } from '../core/fmt.js';
 import { href } from '../core/base.js';
 import * as store from '../core/store.js';
@@ -17,7 +18,7 @@ import * as rc from '../core/rec-card.js';
 import * as aa from '../core/answer-audio.js';
 import * as audio from '../core/audio.js';
 
-const R = S.random;
+const R = SRND;
 const main = ui.$('#main');
 let exams = [], corpus, prefs, cur, meta = null, revealed = false, resumedNote = false, asr = null; // asr: the build's speech model (REC)
 // «وِرد اليوم»: the same page, fed by the questions that are due for review (srs.js) instead of a random draw.

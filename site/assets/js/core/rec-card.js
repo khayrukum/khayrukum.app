@@ -28,7 +28,7 @@ export function html(id, ws, R) {
   const L = SREC; const me = live?.id === id;
   let h = '<div class="rec">';
   if (me) h += `<p class="muted small" id="recMsg" aria-live="polite">${esc(msg())}</p>${live.phase === 'rec' ? '<div class="meter"><span id="recLvl"></span></div>' : ''}`;
-  else if (R?.s) h += `<p class="rec-w">${R.s.split('').map((c, i) => `<span class="rw ${c}">${esc(ws[i] || '')}</span>`).join(' ')}</p><p class="muted small">${esc(L.legend)}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p>`;
+  else if (R?.s) h += `<p class="rec-w">${R.s.split('').map((c, i) => `<span class="rw ${c}">${esc(ws[i] || '')}</span>`).join(' ')}</p><p class="small rec-key">${L.legend.map((x, i) => `<span class="rw ${'onwm'[i]}">${esc(x)}</span>`).join(' · ')}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p>`;
   if (R?.err && !me) h += `<p class="small" role="alert">${esc(R.err)}</p>`;
   return h + `<button type="button" class="btn mic${me && live.phase === 'rec' ? ' on' : ''}" data-rec="${esc(id)}"${me && live.phase !== 'rec' ? ' disabled' : ''}>${esc(me && live.phase === 'rec' ? L.stop : R?.s ? L.again : L.go)}</button></div>`;
 }
@@ -41,8 +41,11 @@ export async function tap(id, ws, host) {
     const R = live.R; live.phase = 'check'; host.render();
     try {
       const r = await rec.check(await R.stop(), ws);
-      live = null; host.set({ s: r.words.map(x => x.state[0]).join(''), heard: r.heard }); host.grade(r.grade);
-    } catch (e) { fail(e?.message === 'silence' ? E.noSound : E.failed + (e?.message ? ` (${String(e.message).slice(0, 60)})` : '')); }
+      const marks = r.words.map(x => x.state[0]).join(''); live = null;
+      // heard little of it (a weak microphone, a noise): the marks are shown, no grade is set
+      if (marks.length >= 4 && [...marks].filter(c => c === 'm').length >= 0.6 * marks.length) { host.set({ s: marks, heard: r.heard, err: E.unclear }); host.render(); }
+      else { host.set({ s: marks, heard: r.heard }); host.grade(r.grade); }
+    } catch (e) { fail(e?.message === 'silence' ? E.noSound : e?.message === 'quiet' ? E.quiet(n(Math.round(100 * e.level))) : E.failed + (e?.message ? ` (${String(e.message).slice(0, 60)})` : '')); }
     ui.$(`[data-rec="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return;
   }
   if (live?.R) live.R.cancel();

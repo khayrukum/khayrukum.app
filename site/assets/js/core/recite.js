@@ -59,7 +59,10 @@ export async function record() {
       const rate = ac.sampleRate; end();
       const n = chunks.reduce((a, c) => a + c.length, 0);
       if (n < rate / 2) throw new Error('silence'); // nothing came from the microphone
-      const all = new Float32Array(n); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+      const all = new Float32Array(n); let o = 0, top = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+      for (let i = 0; i < n; i += 4) top = Math.max(top, Math.abs(all[i]));
+      // a voice reaches well above this; below it the model only «hears» what it makes up (e.g. «والمؤمنين»)
+      if (top < 0.02) throw Object.assign(new Error('quiet'), { level: top });
       // to 16 kHz: the mean of the samples that fall in each output sample
       const k = rate / 16000, out = new Float32Array(Math.floor(n / k));
       for (let i = 0; i < out.length; i++) { const a = Math.floor(i * k), b = Math.max(a + 1, Math.floor((i + 1) * k)); let sum = 0; for (let j = a; j < b; j++) sum += all[j]; out[i] = sum / (b - a); }

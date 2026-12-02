@@ -104,6 +104,28 @@ test('REC-04 (owner request 2026-12-02): the random exam has «سمّع الإج
   await ctx.close();
 });
 
+test('REC-05 (owner report 2026-12-02, «سمعتُ: والمؤمنين»): when little of the answer is heard, the marks are shown and no grade is set', async () => {
+  const W = path.join(REC, 'assets/js/rec/worker.js'), keep = fs.readFileSync(W, 'utf8');
+  fs.writeFileSync(W, `self.onmessage = ({ data: m }) => {
+    if (m.type === 'load') self.postMessage({ type: 'ready' });
+    if (m.type === 'hear') self.postMessage({ type: 'heard', id: m.id, text: 'والمؤمنين', ms: 5 });
+  };`);
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, permissions: ['microphone'] });
+    const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.goto(BASER + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
+    await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
+    await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor(); await p.waitForTimeout(1200);
+    await card.locator('[data-rec]').click();
+    await card.locator('.rec-w').waitFor({ timeout: 10000 });
+    assert.match(await card.locator('[role="alert"]').textContent(), /لم أسمع إلا جزءًا قليلًا/);
+    assert.equal(await card.locator('[data-v][aria-pressed="true"]').count(), 0, 'no grade');
+    assert.equal(await card.locator('.rec-key .rw').count(), 4, 'the legend in the marks\' colours');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { fs.writeFileSync(W, keep); }
+});
+
 test('REC-01: without a speech model in the build there is no microphone button', async () => {
   const ctx = await browser.newContext(); const p = await ctx.newPage();
   await p.goto(BASE + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle'); await p.click('#tab-next');
