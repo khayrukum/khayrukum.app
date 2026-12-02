@@ -91,6 +91,42 @@ class NemoCTC:
         return ''.join(self.vocab[i] for i in out).replace('\u2581', ' ').strip()
 
 
+PLAIN = str.maketrans({'\u0671': '\u0627'})
+def plain(w):
+    import re
+    return re.sub('[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]', '', w.translate(PLAIN))
+
+
+class Known:
+    """How likely the model finds each word of the KNOWN text, given the sound (teacher forcing: one decoder pass over
+    the expected words). A word the reader left out or changed should be unlikely; a word said right, likely — whatever
+    the model would have written by itself. Per word: [lowest token log-probability, mean], for the text as written
+    (`diac`) and without diacritics (`plain`)."""
+
+    def __init__(self, repo):
+        import torch
+        from transformers import WhisperProcessor, WhisperForConditionalGeneration
+        self.torch = torch; self.p = WhisperProcessor.from_pretrained(repo); self.m = WhisperForConditionalGeneration.from_pretrained(repo).eval()
+        t = self.p.tokenizer; self.t = t
+        self.prefix = t.convert_tokens_to_ids(['<|startoftranscript|>', '<|ar|>', '<|transcribe|>', '<|notimestamps|>']); self.eot = t.eos_token_id
+
+    def __call__(self, audio, words):
+        torch = self.torch
+        with torch.inference_mode():
+            f = self.p(audio, sampling_rate=SR, return_tensors='pt').input_features
+            enc = self.m.model.encoder(f)
+            res = {}
+            for v, ws in (('diac', words), ('plain', [plain(w) for w in words])):
+                ids, spans = list(self.prefix), []
+                for w in ws:
+                    t = self.t.encode(' ' + w, add_special_tokens=False); spans.append((len(ids), len(ids) + len(t))); ids += t
+                ids.append(self.eot)
+                lg = self.m(encoder_outputs=enc, decoder_input_ids=torch.tensor([ids[:-1]])).logits[0]
+                lp = torch.log_softmax(lg.float(), -1); tl = lp[torch.arange(len(ids) - 1), torch.tensor(ids[1:])].tolist()
+                res[v] = [[round(min(tl[a - 1:b - 1]), 3), round(sum(tl[a - 1:b - 1]) / (b - a), 3)] for a, b in spans] + [[round(tl[-1], 3)] * 2]
+        return res
+
+
 def tuhfa_cases(folder, rng, nrng):
     """REC-06: the 61 abyat of «تحفة الأطفال» as recited (the recording itself is never published; only what the
     models heard is kept). Same four cases as the Quran: as recited, over a phone, a word cut out, a word replaced."""
@@ -122,6 +158,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--audio'); ap.add_argument('--parts'); ap.add_argument('--models'); ap.add_argument('--out')
     ap.add_argument('--per-part', type=int, default=30)
+    ap.add_argument('--known', action='store_true', help='also score the known text word by word (teacher forcing): rows get `known`')
     ap.add_argument('--tuhfa', help='the Tuhfa recitation folder (chapter/NN.mp3): its abyat instead of the Quran parts (REC-06)')
     ap.add_argument('--dump', help='also write the clips as <dir>/<n>.wav and <dir>/cases.json (for tools/asr/node-check.mjs)')
     a = ap.parse_args()
@@ -200,11 +237,14 @@ def main():
             asr({'raw': cases[0]['audio'], 'sampling_rate': SR}, generate_kwargs=gk)
         except ValueError:
             gk = {}
+        kn = Known(name) if a.known and not name.startswith('ctc:') else None
         for c in cases:
             t1 = time.time()
             r = asr({'raw': c['audio'], 'sampling_rate': SR}, generate_kwargs=gk)
-            out.append({'model': name, **{k: v for k, v in c.items() if k != 'audio'}, 'secs': round(len(c['audio']) / SR, 2),
-                        'took': round(time.time() - t1, 2), 'heard': r['text'].strip()})
+            row = {'model': name, **{k: v for k, v in c.items() if k != 'audio'}, 'secs': round(len(c['audio']) / SR, 2),
+                   'took': round(time.time() - t1, 2), 'heard': r['text'].strip()}
+            if kn: row['known'] = kn(c['audio'], c['expected'])
+            out.append(row)
         print(f'{name}: load {load_s:.1f} s, {len(cases)} clips in {time.time() - t0:.0f} s', file=sys.stderr, flush=True)
     json.dump(out, open(a.out, 'w', encoding='utf-8'), ensure_ascii=False)
 

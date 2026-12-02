@@ -38,7 +38,8 @@ jobs:
           else
             for p in m01 m05 m61; do aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "audio/$p.mp3" --only-show-errors; done
           fi
-      - run: python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 $( [ -f .github/asr-bench-tuhfa ] && echo --tuhfa audio/tuhfa ) --models "$(cat .github/asr-bench-models)" --out bench.json --per-part 25
+      - run: python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 $( [ -f .github/asr-bench-tuhfa ] && echo --tuhfa audio/tuhfa ) --models "$(cat .github/asr-bench-models)" --out bench.json --per-part 25 --known
       - run: node tools/asr/score.mjs bench.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: python3 tools/asr/known.py bench.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: asr-bench, path: bench.json }
