@@ -81,6 +81,29 @@ test('REC-05 (owner report 2026-12-02): a failed check is told on the card, and 
   } finally { fs.writeFileSync(W, keep); }
 });
 
+test('REC-04 (owner request 2026-12-02): the random exam has «سمّع الإجابة» too — a Quran answer is checked, its grade set and kept with the set', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, permissions: ['microphone'] });
+  const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
+  await p.goto(BASER + 'random/'); await p.waitForSelector('#rq');
+  let found = false;
+  for (let i = 0; i < 15 && !found; i++) {
+    found = await p.locator('#rq [data-rec]').count() > 0 && (await p.locator('#rq .qtag').first().textContent()).length > 0;
+    if (!found) { const nx = p.locator('#next'); if (!(await nx.count())) break; await nx.click(); }
+  }
+  assert.ok(found, 'a Quran question with a recitable answer in the set');
+  const kind = await p.locator('#rq .qtag').first().textContent(); assert.doesNotMatch(kind, /تحفة/);
+  await p.click('#rq [data-rec]'); await p.locator('#rq [data-rec].on').waitFor(); await p.waitForTimeout(1200);
+  await p.click('#rq [data-rec]');
+  await p.locator('#rq .rec-w').waitFor({ timeout: 10000 });
+  assert.equal(await p.locator('#rq .g[aria-pressed="true"]').count(), 1, 'a grade is set from the marks');
+  assert.equal(await p.locator('#reveal').getAttribute('aria-expanded'), 'true', 'the answer is shown');
+  const n = await p.locator('#rq .rec-w .rw').count();
+  await p.waitForTimeout(400); await p.reload(); await p.waitForSelector('#rq');
+  assert.equal(await p.locator('#rq .rec-w .rw').count(), n, 'kept with the set');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('REC-01: without a speech model in the build there is no microphone button', async () => {
   const ctx = await browser.newContext(); const p = await ctx.newPage();
   await p.goto(BASE + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle'); await p.click('#tab-next');

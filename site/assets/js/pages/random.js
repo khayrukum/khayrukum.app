@@ -13,10 +13,13 @@ import { parseRef } from '../core/refs.js';
 import { dueNow } from '../core/srs.js';
 import { live } from '../core/stats.js';
 import { soon } from '../core/fmt.js';
+import * as rc from '../core/rec-card.js';
+import * as aa from '../core/answer-audio.js';
+import * as audio from '../core/audio.js';
 
 const R = S.random;
 const main = ui.$('#main');
-let exams = [], corpus, prefs, cur, meta = null, revealed = false, resumedNote = false;
+let exams = [], corpus, prefs, cur, meta = null, revealed = false, resumedNote = false, asr = null; // asr: the build's speech model (REC)
 // «وِرد اليوم»: the same page, fed by the questions that are due for review (srs.js) instead of a random draw.
 const DUE = new URLSearchParams(location.search).has('due');
 const CUR_KEY = DUE ? 'review:current' : 'random:current';
@@ -124,7 +127,9 @@ function questionView() {
     h += `<div class="choices" role="group" aria-label="${esc(R.choose)}">${numberChoices(q.number, a, b, cur.session + q.id).map(c => `<button type="button" class="choice${pick != null && c === q.number ? ' right' : ''}${pick === c && c !== q.number ? ' wrong' : ''}" data-pick="${c}"${pick != null ? ' disabled' : ''} aria-pressed="${pick === c}">${n(c)}</button>`).join('')}</div>`;
     if (pick != null) h += `<p class="banner ${pick === q.number ? 'good' : 'warn'}" role="status">${esc(pick === q.number ? R.pickRight : R.pickWrong(n(q.number)))}</p>`;
   } else {
-  if (revealed) h += `<div class="ans"><div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, { corpus })}</div>`;
+  if (revealed) { const b = q.kind === 'quran' ? aa.button(q) : ''; h += `<div class="ans"><div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, { corpus })}${b ? `<div>${b}</div>` : ''}</div>`; }
+  const ws = asr && q.kind === 'quran' && rc.words(q, corpus); // REC: recite the answer, as in the exam
+  if (ws) h += rc.html(q.id, ws, cur.rec?.[q.id]);
   h += `<div class="row"><button type="button" class="btn${revealed ? '' : ' show'}" id="reveal" aria-expanded="${revealed}">${esc(revealed ? S.exam.hide : S.exam.reveal)}</button><div class="grade" role="group" aria-label="${esc(S.exam.gradeGroup)}">${['ok', 'mid', 'bad'].map(k => `<button type="button" class="g ${k}" data-g="${k}" aria-pressed="${g === k}">${esc(S.grades[k])}</button>`).join('')}</div></div></article>`;
   }
   h += `<div class="roundnav"><button type="button" class="btn" id="prev"${i === 0 ? ' disabled' : ''}>${esc(R.prev)}</button>${i < N - 1 ? `<button type="button" class="btn primary" id="next">${esc(R.next)}</button>` : `<button type="button" class="btn primary" id="result">${esc(R.result)}</button>`}</div>`;
@@ -132,6 +137,16 @@ function questionView() {
   if (!DUE) h += `<div class="row"><button type="button" class="btn" id="newSet2">${esc(R.newSet)}</button></div>`;
   return h;
 }
+
+async function setGrade(q, g) {
+  cur.grades[cur.idx] = g; await saveCur(); render();
+  writeGrade({ session: cur.session, qid: q.id, g, tool: DUE ? 'review' : 'random', src: q.src, type: q.type, snap: g ? snapOf(q) : undefined });
+}
+// the random exam's side of a recitation: the result is kept with the set; its grade opens the answer
+const recHost = q => ({
+  get: () => cur.rec?.[q.id], set: R => { cur.rec = { ...(cur.rec || {}), [q.id]: R }; saveCur(); },
+  grade: g => { revealed = true; setGrade(q, g); }, render: () => render()
+});
 
 function results() {
   const c = { ok: 0, mid: 0, bad: 0 }; cur.grades.forEach(g => g && c[g]++);
@@ -157,19 +172,20 @@ function bind() {
     else if (b.id === 'reveal') { revealed = !revealed; render(); ui.$('#reveal')?.focus(); return; }
     else if (d.g) {
       const q = resolveQ(cur.set[cur.idx]); const prev = cur.grades[cur.idx]; const g = prev === d.g ? null : d.g;
-      cur.grades[cur.idx] = g; await saveCur(); render(); ui.$(`[data-g="${d.g}"]`)?.focus();
-      writeGrade({ session: cur.session, qid: q.id, g, tool: DUE ? 'review' : 'random', src: q.src, type: q.type, snap: g ? snapOf(q) : undefined });
+      await setGrade(q, g); ui.$(`[data-g="${d.g}"]`)?.focus();
       return;
     }
+    else if (d.ans) { aa.toggle(resolveQ(cur.set[cur.idx])); aa.sync(); return; }
+    else if (d.rec) { const q = resolveQ(cur.set[cur.idx]); await rc.tap(q.id, rc.words(q, corpus), recHost(q)); return; }
     else if (d.pick) {
       const q = resolveQ(cur.set[cur.idx]); const pick = +d.pick; const g = pick === q.number ? 'ok' : 'bad';
       cur.picks = { ...(cur.picks || {}), [cur.idx]: pick }; cur.grades[cur.idx] = g; await saveCur(); render(); ui.$('#next, #result')?.focus();
       writeGrade({ session: cur.session, qid: q.id, g, tool: DUE ? 'review' : 'random', src: q.src, type: q.type, snap: snapOf(q) });
       return;
     }
-    else if (b.id === 'prev') { cur.idx = Math.max(0, cur.idx - 1); revealed = false; resumedNote = false; await saveCur(); render(); scrollTop(); return; }
-    else if (b.id === 'next') { cur.idx = Math.min(cur.set.length - 1, cur.idx + 1); revealed = false; resumedNote = false; await saveCur(); render(); scrollTop(); return; }
-    else if (b.id === 'result') { cur.done = true; resumedNote = false; await saveCur(); render(); ui.$('#play')?.scrollIntoView({ block: 'start' }); return; }
+    else if (b.id === 'prev') { rc.drop(); cur.idx = Math.max(0, cur.idx - 1); revealed = false; resumedNote = false; await saveCur(); render(); scrollTop(); return; }
+    else if (b.id === 'next') { rc.drop(); cur.idx = Math.min(cur.set.length - 1, cur.idx + 1); revealed = false; resumedNote = false; await saveCur(); render(); scrollTop(); return; }
+    else if (b.id === 'result') { rc.drop(); cur.done = true; resumedNote = false; await saveCur(); render(); ui.$('#play')?.scrollIntoView({ block: 'start' }); return; }
     else if (b.id === 'again') { cur.done = false; cur.idx = 0; revealed = false; await saveCur(); render(); scrollTop(); return; }
     else return;
     await savePrefs(); render();
@@ -197,6 +213,7 @@ function bind() {
     if (cur && cur.set.some(id => !resolveQ(id))) cur = null;
     // «وِرد اليوم»: continue today's unfinished round; otherwise draw what is due now
     if (DUE && cur && (cur.done || new Date(cur.startedAt).toDateString() !== new Date().toDateString())) cur = null;
+    asr = await rc.available(); await aa.init(); audio.on('change', aa.sync);
     bind();
     if (!cur) await newSet(); // RND-06: a set is built automatically on the first visit
     else { resumedNote = !cur.done && (cur.idx > 0 || cur.grades.some(Boolean)); render(); }

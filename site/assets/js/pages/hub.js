@@ -1,5 +1,6 @@
 // Hub «/» (HUB-01…09, §2.2).
 import { S } from '../core/strings.ar.js';
+import { SH } from '../core/strings.hub.ar.js';
 import { esc, n, npct, when, soon } from '../core/fmt.js';
 import { href, url, config } from '../core/base.js';
 import * as store from '../core/store.js';
@@ -28,30 +29,30 @@ async function render() {
   const tuhfa = exams.filter(e => e.kind === 'tuhfa');
   const pub = l => l.filter(e => e.status === 'published');
   const soon = l => l.filter(e => e.status === 'soon');
-  const tajweedCard = e => card(`exam/?id=${encodeURIComponent(e.id)}`, S.hub.tuhfaIcon, ' g', e.title, e.card + (audioOn && e.audio ? S.hub.tuhfaAudioTail : e.audio ? S.hub.tuhfaNoAudioTail : ''), 'exam:' + e.id);
+  const tajweedCard = e => card(`exam/?id=${encodeURIComponent(e.id)}`, SH.tuhfaIcon, ' g', e.title, e.card + (audioOn && e.audio ? SH.tuhfaAudioTail : e.audio ? SH.tuhfaNoAudioTail : ''), 'exam:' + e.id);
   main.innerHTML = `
   <header class="hub-head">
-    <img src="${url('assets/icons/icon-192.png')}" width="96" height="96" alt="${esc(S.hub.iconAlt)}">
+    <img src="${url('assets/icons/icon-192.png')}" width="96" height="96" alt="${esc(SH.iconAlt)}">
     <h1>${esc(S.titles.hub)}</h1>
-    <p class="hadith">${esc(S.hub.hadith)} <span class="small muted">${esc(S.hub.hadithSrc)}</span></p>
-    <p class="muted">${esc(S.hub.tagline)}</p>
+    <p class="hadith">${esc(SH.hadith)} <span class="small muted">${esc(SH.hadithSrc)}</span></p>
+    <p class="muted">${esc(SH.tagline)}</p>
     <p class="small muted" id="ready" hidden>${esc(S.ready)}</p>
   </header>
   <div id="hints" class="stack"></div>
-  <section class="sec"><h2>${esc(S.hub.secAll)}</h2><ul class="list">
-    ${card('random/?due=1', '☀', ' g', S.hub.due, S.hub.dueSub, 'due')}
-    ${card('random/', '↻', ' g', S.hub.random, S.hub.randomSub, 'random')}
-    ${card('history/', '٪', '', S.hub.history, S.hub.historySub, 'history')}
+  <section class="sec"><h2>${esc(SH.secAll)}</h2><ul class="list">
+    ${card('random/?due=1', '☀', ' g', SH.due, SH.dueSub, 'due')}
+    ${card('random/', '↻', ' g', SH.random, SH.randomSub, 'random')}
+    ${card('history/', '٪', '', SH.history, SH.historySub, 'history')}
   </ul></section>
-  <section class="sec"><h2>${esc(S.hub.secPlan)}</h2><ul class="list">
-    ${card('plan/', '✓', ' g', S.hub.plan, S.hub.planSub, 'plan')}
+  <section class="sec"><h2>${esc(SH.secPlan)}</h2><ul class="list">
+    ${card('plan/', '✓', ' g', SH.plan, SH.planSub, 'plan')}
   </ul></section>
-  <section class="sec"><h2>${esc(S.hub.secBaqarah)}</h2><ul class="list">
+  <section class="sec"><h2>${esc(SH.secBaqarah)}</h2><ul class="list">
     ${pub(quran).map((e, i) => card(`exam/?id=${encodeURIComponent(e.id)}`, n(i + 1), '', e.title, e.card, 'exam:' + e.id)).join('')}
-  </ul>${soon(quran).map(e => `<div class="soon">${esc(S.hub.next(e.card))}</div>`).join('')}</section>
-  <section class="sec"><h2>${esc(S.hub.secTajweed)}</h2><ul class="list">${pub(tuhfa).map(tajweedCard).join('')}</ul>${soon(tuhfa).map(e => `<div class="soon">${esc(S.hub.next(e.card))}</div>`).join('')}</section>
-  <section class="sec"><h2>${esc(S.hub.secListen)}</h2><ul class="list">
-    ${card('range/', '▶', ' g', S.hub.range, S.hub.rangeSub + (hasRange ? '' : S.hub.rangeSoonTail), 'range')}
+  </ul>${soon(quran).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
+  <section class="sec"><h2>${esc(SH.secTajweed)}</h2><ul class="list">${pub(tuhfa).map(tajweedCard).join('')}</ul>${soon(tuhfa).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
+  <section class="sec"><h2>${esc(SH.secListen)}</h2><ul class="list">
+    ${card('range/', '▶', ' g', SH.range, SH.rangeSub + (hasRange ? '' : SH.rangeSoonTail), 'range')}
   </ul></section>`;
   swc.onReady(() => { const r = ui.$('#ready'); if (r) r.hidden = false; });
   await Promise.all([progress(idx), hints(), audioStatus(audioOn)]);
@@ -70,7 +71,7 @@ async function progress(idx) {
       const qids = ex.questions.filter(q => isGradable(q.type, 'exam')).map(q => q.id);
       const t = attemptTally(st.grades, qids);
       if (!t.graded) { put('exam:' + e.id, ''); continue; }
-      const el = put('exam:' + e.id, `<span class="bar"><i></i></span><span>${esc(S.hub.examPrg(n(t.graded), n(qids.length), npct(t.ok, t.graded)))}</span>`);
+      const el = put('exam:' + e.id, `<span class="bar"><i></i></span><span>${esc(SH.examPrg(n(t.graded), n(qids.length), npct(t.ok, t.graded)))}</span>`);
       bar(el, t.graded / qids.length);
     } catch { /* exam data missing */ }
   }
@@ -78,22 +79,22 @@ async function progress(idx) {
   const cur = await store.get('random:current');
   if (cur && cur.set?.length) {
     const nq = cur.set.length, d = (cur.grades || []).filter(Boolean).length, ok = (cur.grades || []).filter(g => g === 'ok').length;
-    if (cur.done) put('random', `<span>${esc(S.hub.rndDone(n(ok), n(nq)))}</span>`);
-    else bar(put('random', `<span class="bar"><i></i></span><span>${esc(S.hub.rndRunning(n((cur.idx || 0) + 1), n(nq), n(d)))}</span>`), (cur.idx || 0) / nq);
+    if (cur.done) put('random', `<span>${esc(SH.rndDone(n(ok), n(nq)))}</span>`);
+    else bar(put('random', `<span class="bar"><i></i></span><span>${esc(SH.rndRunning(n((cur.idx || 0) + 1), n(nq), n(d)))}</span>`), (cur.idx || 0) / nq);
   } else put('random', '');
   // HUB-04: history card
   const ev = live(await store.events());
   const d = dueNow(ev);
-  put('due', `<span>${esc(d.due.length ? S.hub.dueCount(n(d.due.length)) : d.nextAt ? S.hub.dueLater(soon(d.nextAt, S.days)) : S.hub.dueClear)}</span>`);
+  put('due', `<span>${esc(d.due.length ? SH.dueCount(n(d.due.length)) : d.nextAt ? SH.dueLater(soon(d.nextAt, S.days)) : SH.dueClear)}</span>`);
   if (ev.length) {
     const ok = ev.filter(x => x.g === 'ok').length, last = Math.max(...ev.map(x => x.t));
-    put('history', `<span>${esc(S.hub.histLine(n(ev.length), npct(ok, ev.length), when(last)))}</span>`);
+    put('history', `<span>${esc(SH.histLine(n(ev.length), npct(ok, ev.length), when(last)))}</span>`);
   } else put('history', '');
   // HUB-05: plan card
   const plan = await store.get('plan:baqarah');
   if (plan?.week) {
     const { x, y } = planTotals(plan);
-    bar(put('plan', `<span class="bar"><i></i></span><span>${esc(S.hub.planLine(n(x), n(y)))}</span>`), x / 20);
+    bar(put('plan', `<span class="bar"><i></i></span><span>${esc(SH.planLine(n(x), n(y)))}</span>`), x / 20);
   } else put('plan', '');
 }
 
@@ -101,7 +102,7 @@ async function audioStatus(on) {
   if (!on) return;
   const c = await collection('tuhfa'); if (!c) return;
   const k = await cachedCount(c.items);
-  if (k === c.items.length) put('range', `<span>${esc(S.hub.audioSaved)}</span>`); // HUB-06
+  if (k === c.items.length) put('range', `<span>${esc(SH.audioSaved)}</span>`); // HUB-06
 }
 
 async function hints() {
@@ -119,18 +120,18 @@ async function hints() {
   if (platform.isStandalone() && platform.isIOS() && !(await store.get('ui:standaloneHint'))) {
     const ev = await store.events(); const kv = await store.allKv();
     const empty = !ev.length && !Object.keys(kv).some(k => k.startsWith('exam:') || k.startsWith('plan:') || k.startsWith('random:'));
-    if (empty) { store.set('ui:standaloneHint', { dismissedAt: Date.now() }); const d = document.createElement('div'); d.className = 'banner'; d.innerHTML = `<span>${esc(S.hub.standaloneHint)}</span> <a href="${href('settings/#backup')}">${esc(S.titles.settings)}</a>`; box.appendChild(d); }
+    if (empty) { store.set('ui:standaloneHint', { dismissedAt: Date.now() }); const d = document.createElement('div'); d.className = 'banner'; d.innerHTML = `<span>${esc(SH.standaloneHint)}</span> <a href="${href('settings/#backup')}">${esc(S.titles.settings)}</a>`; box.appendChild(d); }
   }
   // HUB-07: install card, dismissible for 30 days
   if (!platform.isStandalone() && !(await dismissed('ui:install', 30))) {
     const d = document.createElement('div'); d.className = 'panel install';
-    let body = `<b>${esc(S.hub.install)}</b>`;
+    let body = `<b>${esc(SH.install)}</b>`;
     if (platform.isIOS()) {
-      const v = platform.iosMajor(); const keys = Object.keys(S.hub.iosSteps).map(Number).sort((a, b) => b - a);
-      const steps = S.hub.iosSteps[keys.find(k => v >= k) || keys[keys.length - 1]];
+      const v = platform.iosMajor(); const keys = Object.keys(SH.iosSteps).map(Number).sort((a, b) => b - a);
+      const steps = SH.iosSteps[keys.find(k => v >= k) || keys[keys.length - 1]];
       body += `<ol>${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
     }
-    body += `<div class="row"><button type="button" class="btn primary" data-install hidden>${esc(S.hub.installBtn)}</button><button type="button" class="btn" data-later>${esc(S.hub.installLater)}</button></div>`;
+    body += `<div class="row"><button type="button" class="btn primary" data-install hidden>${esc(SH.installBtn)}</button><button type="button" class="btn" data-later>${esc(SH.installLater)}</button></div>`;
     d.innerHTML = body;
     const ib = d.querySelector('[data-install]');
     platform.onInstallable(() => { ib.hidden = false; });

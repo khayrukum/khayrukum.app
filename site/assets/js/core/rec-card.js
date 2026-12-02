@@ -1,0 +1,64 @@
+// «سمّع الإجابة» on a question card (REC-04…06), shared by the exam and the random exam. The page says where the
+// result is kept and what a grade does (`host`); the recitation in progress lives here: { id, phase, R, p, stopAsked }.
+import { SREC } from './strings.rec.ar.js';
+import { esc, n } from './fmt.js';
+import * as ui from './ui.js';
+import * as rec from './recite.js';
+import { refText } from './render.js';
+import { tokens, isMarkToken } from './refs.js';
+
+export const available = rec.available;
+let live = null;
+
+/** The words a Quran question's answer is recited with (Tanzil text, no pause signs), or null when it is not text. */
+export function words(q, corpus) {
+  if (!q?.answer?.length) return null;
+  const refs = it => (it.chain ? it.chain.flatMap(refs) : it.ref ? [it.ref] : it.refs || null);
+  const all = q.answer.map(refs); if (all.some(x => !x || x.some(r => r == null || /^t:/.test(r)))) return null;
+  return all.flat().flatMap(r => tokens(refText(r, corpus)).filter(t => !isMarkToken(t)));
+}
+
+// what the reader is told while reciting / being checked: the one-time model download shows its progress throughout
+const msg = () => { const L = SREC; const ld = live.p != null ? L.loading(n(live.p)) : ''; return live.phase === 'rec' ? (ld ? `${L.listening} ${ld}` : L.listening) : ld || L.checking; };
+const say = () => { const m = ui.$('#recMsg'); if (m) m.textContent = msg(); };
+// the page cannot grant itself the microphone once it was refused: where to allow it, by browser
+const micHow = () => { const u = navigator.userAgent, H = SREC.micHow; return /CriOS/.test(u) ? H.crios : /iPhone|iPad/.test(u) ? H.ios : H.other; };
+
+export function html(id, ws, R) {
+  const L = SREC; const me = live?.id === id;
+  let h = '<div class="rec">';
+  if (me) h += `<p class="muted small" id="recMsg" aria-live="polite">${esc(msg())}</p>${live.phase === 'rec' ? '<div class="meter"><span id="recLvl"></span></div>' : ''}`;
+  else if (R?.s) h += `<p class="rec-w">${R.s.split('').map((c, i) => `<span class="rw ${c}">${esc(ws[i] || '')}</span>`).join(' ')}</p><p class="muted small">${esc(L.legend)}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p>`;
+  if (R?.err && !me) h += `<p class="small" role="alert">${esc(R.err)}</p>`;
+  return h + `<button type="button" class="btn mic${me && live.phase === 'rec' ? ' on' : ''}" data-rec="${esc(id)}"${me && live.phase !== 'rec' ? ' disabled' : ''}>${esc(me && live.phase === 'rec' ? L.stop : R?.s ? L.again : L.go)}</button></div>`;
+}
+
+/** A tap on the card's button: start reciting, or stop and check. host: { get(), set(R), grade(g), render() }. */
+export async function tap(id, ws, host) {
+  const E = SREC; const fail = err => { live = null; host.set({ ...(host.get() || {}), err }); host.render(); };
+  if (live?.id === id && live.phase === 'rec') {
+    if (!live.R) { live.stopAsked = true; return; } // the microphone is still opening: stop as soon as it is
+    const R = live.R; live.phase = 'check'; host.render();
+    try {
+      const r = await rec.check(await R.stop(), ws);
+      live = null; host.set({ s: r.words.map(x => x.state[0]).join(''), heard: r.heard }); host.grade(r.grade);
+    } catch (e) { fail(e?.message === 'silence' ? E.noSound : E.failed + (e?.message ? ` (${String(e.message).slice(0, 60)})` : '')); }
+    ui.$(`[data-rec="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return;
+  }
+  if (live?.R) live.R.cancel();
+  live = { id, phase: 'rec', p: rec.isReady() ? null : 0 };
+  const was = host.get(); if (was?.err) { const { err, ...rest } = was; host.set(rest); }
+  // the model starts coming at the first tap (REC-03), while the reader recites
+  rec.prepare((a, b) => { if (live?.id === id && b) { live.p = Math.min(99, Math.floor(100 * a / b)); say(); } }).then(() => { if (live?.id === id) { live.p = null; say(); } }, () => {});
+  const pending = rec.record(); host.render();
+  let R; try { R = await pending; } catch (e) { fail(e?.message === 'mic' ? E.failed + ' (mic)' : E.noMic + (e?.name && e.name !== 'NotAllowedError' ? ` (${e.name})` : ' ' + micHow())); return; }
+  if (live?.id !== id) { R.cancel(); return; }
+  live.R = R;
+  if (live.stopAsked) { tap(id, ws, host); return; }
+  const tick = () => { const el = ui.$('#recLvl'); if (!live || live.id !== id || live.phase !== 'rec' || !el) return; el.style.inlineSize = Math.round(100 * Math.min(1, live.R.level() * 2)) + '%'; requestAnimationFrame(tick); };
+  host.render(); tick();
+  setTimeout(() => { if (live?.id === id && live.phase === 'rec') tap(id, ws, host); }, 120000);
+}
+
+/** Leaving the question (the random exam moves on): a recitation in progress is dropped. */
+export function drop() { if (live?.R) live.R.cancel(); live = null; }

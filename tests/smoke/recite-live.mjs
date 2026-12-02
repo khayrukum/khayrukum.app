@@ -22,6 +22,14 @@ await p.screenshot({ path: out, fullPage: false }); console.log('errors', errs);
 // second time: the model is already here
 const t1 = Date.now(); await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor(); await p.waitForTimeout(3000); await card.locator('[data-rec]').click();
 await card.locator('.rec-w').waitFor({ timeout: 120000 }); console.log('second check (3 s of silence) in', Math.round((Date.now() - t1) / 1000), 's');
+// «استمع إلى الإجابة» (owner request 2026-12-02): the answer (2:4) in the reciter's voice, cut from its part
+const ans = card.locator('[data-ans]'); await ans.waitFor({ timeout: 10000 }); await ans.click();
+await p.waitForFunction(() => { const a = document.querySelector('audio'); return a && !a.paused && a.currentTime > 0; }, null, { timeout: 60000 });
+await p.waitForTimeout(2000);
+const at = await p.evaluate(() => { const a = document.querySelector('audio'); return { t: a.currentTime, src: a.currentSrc.replace(/.*\//, '') }; });
+console.log('answer audio', at, await ans.textContent());
+const ansOk = at.t > 88 && at.t < 107.6 && /m01/.test(at.src);
 await b.close();
+if (!ansOk) { console.log('FAIL: the answer audio is not 2:4'); process.exit(1); }
 const off = [...marks].filter(c => c !== 'o').length;
 if (off > 1 || errs.length) { console.log(`FAIL: ${off} words not right, ${errs.length} errors`); process.exit(1); }

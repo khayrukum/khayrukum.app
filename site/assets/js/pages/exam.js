@@ -18,14 +18,14 @@ import { lettersHtml } from '../types/first-letters.js';
 import { hideHtml, STAGES } from '../types/progressive-hide.js';
 import { SPAN, windows, shownOrder, opening } from '../types/order-verses.js';
 import { pageOf } from '../core/pages.js';
-import * as rec from '../core/recite.js';
-import { tokens, isMarkToken } from '../core/refs.js';
+import * as rc from '../core/rec-card.js';
+import * as aa from '../core/answer-audio.js';
 
 const main = ui.$('#main');
 const E = S.exam;
 let ex, entry, corpus, st, key, session, col = null, meta = null, confirmReset = false, gradable = [];
-// REC: the build's speech model (null: no microphone), and the recitation in progress { id, phase, R, p }
-let asr = null, live = null;
+// REC: the build's speech model (null: no microphone)
+let asr = null;
 
 const qDom = id => 'q-' + id.replace(/[^a-z0-9-]/gi, '_');
 const unit = () => (ex.kind === 'tuhfa' ? S.units.tuhfa : S.units.quran);
@@ -103,10 +103,11 @@ function questionHtml(q, i) {
     h += `<div class="ans"><div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}`;
     // EX-11: first bayt reference
     if (ex.kind === 'tuhfa') { const b = baytNumbers(q.answer)[0]; if (b) h += `<div>${playBtn('bayt:' + b, E.listenBayt)}</div>`; }
+    else { const b = aa.button(q); if (b) h += `<div>${b}</div>`; } // the answer in the reciter's voice
     h += '</div>';
   }
-  const words = asr && recitable(q); const R = st.rec?.[q.id];
-  if (words) h += recHtml(q, words, R);
+  const words = asr && ex.kind === 'quran' && rc.words(q, corpus);
+  if (words) h += rc.html(q.id, words, st.rec?.[q.id]);
   h += `<div class="row"><button type="button" class="btn${open ? '' : ' show'}" data-open="${esc(q.id)}" aria-expanded="${open}">${esc(open ? E.hide : E.reveal)}</button>`;
   if (isGradable(q.type, 'exam')) {
     h += `<div class="grade" role="group" aria-label="${esc(E.gradeGroup)}">${['ok', 'mid', 'bad'].map(k => `<button type="button" class="g ${k}" data-g="${esc(q.id)}" data-v="${k}" aria-pressed="${g === k}">${esc(S.grades[k])}</button>`).join('')}</div>`;
@@ -115,47 +116,6 @@ function questionHtml(q, i) {
 }
 
 /** REC: the words to recite when the whole answer is Quran text, else null. */
-function recitable(q) {
-  if (ex.kind !== 'quran' || !q.answer?.length) return null;
-  const refs = it => (it.chain ? it.chain.flatMap(refs) : it.ref ? [it.ref] : it.refs || null);
-  const all = q.answer.map(refs); if (all.some(x => !x || x.some(r => r == null))) return null;
-  return all.flat().flatMap(r => tokens(refText(r, corpus)).filter(t => !isMarkToken(t)));
-}
-function recHtml(q, words, R) {
-  const L = E.rec; const me = live?.id === q.id;
-  let h = '<div class="rec">';
-  if (me) h += `<p class="muted small" id="recMsg" aria-live="polite">${esc(recMsg())}</p>${live.phase === 'rec' ? '<div class="meter"><span id="recLvl"></span></div>' : ''}`;
-  else if (R?.s) h += `<p class="rec-w">${R.s.split('').map((c, i) => `<span class="rw ${c}">${esc(words[i] || '')}</span>`).join(' ')}</p><p class="muted small">${esc(L.legend)}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p>`;
-  if (R?.err && !me) h += `<p class="small" role="alert">${esc(R.err)}</p>`;
-  return h + `<button type="button" class="btn mic${me && live.phase === 'rec' ? ' on' : ''}" data-rec="${esc(q.id)}"${me && live.phase !== 'rec' ? ' disabled' : ''}>${esc(me && live.phase === 'rec' ? L.stop : R?.s ? L.again : L.go)}</button></div>`;
-}
-// what the reader is told while reciting / being checked: the one-time model download shows its progress throughout
-const recMsg = () => { const L = E.rec; const ld = live.p != null ? L.loading(n(live.p)) : ''; return live.phase === 'rec' ? (ld ? `${L.listening} ${ld}` : L.listening) : ld || L.checking; };
-const micHow = () => { const u = navigator.userAgent, H = E.rec.micHow; return /CriOS/.test(u) ? H.crios : /iPhone|iPad/.test(u) ? H.ios : H.other; };
-async function recTap(id) {
-  const q = ex.byId.get(id); const words = recitable(q); st.rec = st.rec || {};
-  if (live?.id === id && live.phase === 'rec') {
-    if (!live.R) { live.stopAsked = true; return; } // the microphone is still opening: stop as soon as it is
-    const R = live.R; live.phase = 'check'; renderRound();
-    try {
-      const r = await rec.check(await R.stop(), words);
-      st.rec[id] = { s: r.words.map(x => x.state[0]).join(''), heard: r.heard };
-      live = null; st.open[id] = true; setGrade(q, r.grade);
-    } catch (e) { live = null; st.rec[id] = { ...(st.rec[id] || {}), err: e?.message === 'silence' ? E.rec.noSound : E.rec.failed + (e?.message ? ` (${String(e.message).slice(0, 60)})` : '') }; save(); renderRound(); }
-    ui.$(`[data-rec="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return;
-  }
-  if (live?.R) live.R.cancel();
-  live = { id, phase: 'rec', p: rec.isReady() ? null : 0 }; delete st.rec[id]?.err;
-  // the model starts coming at the first tap (REC-03), while the reader recites
-  rec.prepare((a, b) => { if (live?.id === id && b) { live.p = Math.min(99, Math.floor(100 * a / b)); const m = ui.$('#recMsg'); if (m) m.textContent = recMsg(); } }).then(() => { if (live?.id === id) { live.p = null; const m = ui.$('#recMsg'); if (m) m.textContent = recMsg(); } }, () => {});
-  const R = rec.record(); renderRound();
-  try { live.R = await R; } catch (e) { live = null; st.rec[id] = { ...(st.rec[id] || {}), err: e?.message === 'mic' ? E.rec.failed + ' (mic)' : E.rec.noMic + (e?.name && e.name !== 'NotAllowedError' ? ` (${e.name})` : ' ' + micHow()) }; renderRound(); return; }
-  if (live?.id !== id) { live?.R?.cancel?.(); return; }
-  if (live.stopAsked) { recTap(id); return; }
-  const tick = () => { const el = ui.$('#recLvl'); if (!live || live.id !== id || live.phase !== 'rec' || !el) return; el.style.inlineSize = Math.round(100 * Math.min(1, live.R.level() * 2)) + '%'; requestAnimationFrame(tick); };
-  renderRound(); tick();
-  setTimeout(() => { if (live?.id === id && live.phase === 'rec') recTap(id); }, 120000);
-}
 
 function randomRound() {
   const tuhfa = ex.kind === 'tuhfa';
@@ -390,6 +350,11 @@ function centerTab() {
   bar.scrollBy({ left: cr.left + cr.width / 2 - (br.left + br.width / 2), behavior: 'auto' });
 }
 
+// the exam's side of a recitation: where its result is kept, and the grade it sets (the answer is opened too)
+const recHost = q => ({
+  get: () => st.rec?.[q.id], set: R => { (st.rec = st.rec || {})[q.id] = R; save(); },
+  grade: g => { st.open[q.id] = true; setGrade(q, g); }, render: () => renderRound()
+});
 function setGrade(q, g) {
   if (g) st.grades[q.id] = g; else delete st.grades[q.id];
   save(); scoreLine(); tabs(); renderRound(); slips();
@@ -400,6 +365,7 @@ function bind() {
   ui.$('#app').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     // AUD-05: synchronous play inside the tap
+    if (d.ans) { aa.toggle(ex.byId.get(d.ans)); aa.sync(); return; }
     if (d.play) {
       const cur = audio.state().item;
       if (cur?.key === d.play) { audio.stop(); syncPlayButtons(); return; }
@@ -425,7 +391,7 @@ function bind() {
       ui.$(`[data-g="${CSS.escape(d.g)}"][data-v="${d.v}"]`)?.focus();
       return;
     }
-    if (d.rec) { await recTap(d.rec); return; }
+    if (d.rec) { const q = ex.byId.get(d.rec); await rc.tap(q.id, rc.words(q, corpus), recHost(q)); return; }
     if (d.drill) { await drillPick(+d.drill); return; }
     if (d.flw != null || d.hw != null) { drillState().open[d.flw ?? d.hw] = true; renderRound(); await save(); return; }
     if (d.act === 'flAll') { const L = drillState('letters'); L.all = !L.all; renderRound(); ui.$('[data-act="flAll"]')?.focus(); await save(); return; }
@@ -492,9 +458,9 @@ function notFound(msg) {
   // IA-06: #q=<qid>
   const hq = /^#q=(.+)$/.exec(location.hash); const target = hq && ex.byId.get(decodeURIComponent(hq[1]));
   if (target) st.round = target.type;
-  asr = await rec.available();
+  if (ex.kind === 'quran') { asr = await rc.available(); await aa.init(); }
   render(); bind(); centerTab();
-  audio.on('change', syncPlayButtons);
+  audio.on('change', () => { syncPlayButtons(); aa.sync(); });
   await save();
   requestAnimationFrame(() => {
     if (target) { const el = document.getElementById(qDom(target.id)); el?.scrollIntoView({ block: 'center' }); return; }

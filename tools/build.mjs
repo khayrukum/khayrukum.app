@@ -52,6 +52,22 @@ if (excluded.length) {
 // So are blank lines and the indentation of a line of code (v2.6.2, v2.7: pages grew to their budget). Nothing else changes: code,
 // strings and line structure stay as written, so errors still point at readable code.
 // Lines inside a template literal are never touched (a running count of backticks tells where we are).
+// A comment at the end of a line of code goes too (v2.7.1), when a scan of the line finds `//` outside any string,
+// template literal or regular expression; a line that opens or closes a template literal is left whole.
+function tailComment(line) {
+  if (line.includes('`')) return line;
+  let q = null, re = false, cls = false, prev = '';
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; }
+    if (re) { if (c === '\\') i++; else if (cls) { if (c === ']') cls = false; } else if (c === '[') cls = true; else if (c === '/') re = false; continue; }
+    if (c === '"' || c === "'") { q = c; prev = c; continue; }
+    if (c === '/' && line[i + 1] === '/') return line.slice(0, i).replace(/\s+$/, '');
+    if (c === '/' && line[i + 1] !== '*' && (!prev || '(,=:[!&|?{};+-*%<>~^'.includes(prev) || /\b(return|typeof|case|in|of)$/.test(line.slice(0, i).trimEnd()))) { re = true; continue; }
+    if (!/\s/.test(c)) prev = c;
+  }
+  return line;
+}
 function stripComments(src) {
   const out = []; let inDoc = false, inTpl = false;
   for (const line of src.split('\n')) {
@@ -60,7 +76,7 @@ function stripComments(src) {
     if (!inTpl && /^\s*\/\*/.test(line)) { if (!/\*\/\s*$/.test(line)) inDoc = true; continue; }
     if (!inTpl && !line.trim()) continue;
     // indentation before code means nothing to the browser; inside a template literal a line is left as written
-    out.push(inTpl ? line : line.replace(/^[ \t]+/, ''));
+    out.push(inTpl ? line : tailComment(line.replace(/^[ \t]+/, '')));
     const ticks = (line.replace(/\\./g, '').match(/`/g) || []).length;
     if (ticks % 2) inTpl = !inTpl;
   }
