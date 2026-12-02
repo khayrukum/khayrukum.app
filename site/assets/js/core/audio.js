@@ -153,7 +153,8 @@ const disarm = () => { clearTimeout(clipTimer); clipTimer = null; };
  * fallback where timers are throttled (background tabs).
  */
 function refit() {
-  const it = st.item; if (!isClip(it) || st.fit == null || el.seeking || st.loading) return;
+  // a seek into a file that cannot be sought stays «seeking» for ever: that case is handled below
+  const it = st.item; if (!isClip(it) || st.fit == null || (el.seeking && el.seekable.length) || st.loading) return;
   const w = st.fit, t = el.currentTime;
   // inside the clip: the seek held once the sound has moved on from where it was asked (a browser can report the
   // asked time before the seek is done, and then play from 0)
