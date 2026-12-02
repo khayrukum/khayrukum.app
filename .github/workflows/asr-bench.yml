@@ -7,9 +7,21 @@ on:
 permissions:
   contents: read
 jobs:
-  bench:
+  # one job per model, side by side: five models with the known-text scores do not fit in one job's two hours
+  models:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    outputs: { list: '${{ steps.m.outputs.list }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: echo "list=$(tr -d ' \n' < .github/asr-bench-models | jq -Rc 'split(",")')" >> "$GITHUB_OUTPUT"
+  bench:
+    needs: models
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix: { model: '${{ fromJson(needs.models.outputs.list) }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,9 +50,26 @@ jobs:
           else
             for p in m01 m05 m61; do aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "audio/$p.mp3" --only-show-errors; done
           fi
-      - run: python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 $( [ -f .github/asr-bench-tuhfa ] && echo --tuhfa audio/tuhfa ) --models "$(cat .github/asr-bench-models)" --out bench.json --per-part 25 --known
+      - run: python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 $( [ -f .github/asr-bench-tuhfa ] && echo --tuhfa audio/tuhfa ) --models "${{ matrix.model }}" --out bench.json --per-part 25 --known
+      - id: n
+        run: echo "n=$(echo '${{ matrix.model }}' | tr '/' '_')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'asr-bench-${{ steps.n.outputs.n }}', path: bench.json }
+  tables:
+    needs: bench
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'asr-bench-*', path: parts }
+      - run: jq -s 'add' parts/*/bench.json > bench.json
       - run: node tools/asr/score.mjs bench.json | tee -a "$GITHUB_STEP_SUMMARY"
-      - run: python3 tools/asr/known.py bench.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: pip install -q numpy && python3 tools/asr/known.py bench.json | tee -a "$GITHUB_STEP_SUMMARY"
       - run: node tools/asr/combine.mjs bench.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: asr-bench, path: bench.json }
