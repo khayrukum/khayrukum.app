@@ -5,7 +5,7 @@ autoalign.py places verses by matching what a small recogniser heard; where it h
 one time and validate-data rejects the part («boundary … is not after the one before it»). Here the text of the verses
 between two good starts is laid on the sound by forced alignment (torchaudio MMS_FA, as wordalign.py), which never
 needs to recognise anything: each verse starts where its first word is found. Their phrase cues are dropped (a verse
-without cues is one phrase) and they are marked q = 'uncertain' so that the merge report asks for a check by ear.
+without cues is one phrase) and they are marked q = 'fallback' so that the merge report asks for a check by ear.
 
     repair.py --report m17.json --mp3 m17.mp3 --quran data/source/quran-uthmani.txt     (rewrites the report in place)
 """
@@ -23,7 +23,12 @@ def main():
     R = json.load(open(a.report, encoding='utf-8')); part = R['part']; V = part['verses']; keys = list(V)
     bad = [i for i in range(1, len(keys)) if V[keys[i]]['boundary'] <= V[keys[i - 1]]['boundary']]
     if not bad:
-        print(part['id'], ': nothing to repair'); return
+        # a report repaired before 'fallback' was used
+        n = sum(1 for k in keys if V[k].get('q') == 'uncertain')
+        for k in keys:
+            if V[k].get('q') == 'uncertain': V[k]['q'] = 'fallback'
+        if n: json.dump(R, open(a.report, 'w', encoding='utf-8'), ensure_ascii=False)
+        print(part['id'], ': nothing to repair' + (f' ({n} marked fallback)' if n else '')); return
     runs = []
     for i in bad:
         if runs and i == runs[-1][-1] + 1: runs[-1].append(i)
@@ -61,7 +66,7 @@ def main():
             k = keys[i]; st = round(first[k], 2); bd = round(max(prev + 0.05, st - 0.3), 2)
             if not (prev < bd <= st < t1):
                 print(f'{part["id"]}: {k} still cannot be placed ({prev} < {bd} <= {st} < {t1})', file=sys.stderr); sys.exit(1)
-            V[k] = {'boundary': bd, 'start': st, 'q': 'uncertain'}; prev = bd; fixed.append(k)
+            V[k] = {'boundary': bd, 'start': st, 'q': 'fallback'}; prev = bd; fixed.append(k)
     # cues: the start cue of a repaired verse moves with it, its phrase cues go
     fx = set(fixed)
     part['cues'] = sorted([[V[c[1]]['start'], c[1], 0] if c[1] in fx and c[2] == 0 else c for c in part['cues'] if not (c[1] in fx and c[2] != 0)], key=lambda c: c[0])
