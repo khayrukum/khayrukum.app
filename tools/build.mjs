@@ -131,8 +131,9 @@ fs.writeFileSync(path.join(OUT, 'config.json'), JSON.stringify(outCfg, null, 2) 
   const runtime = fs.existsSync(path.join(OUT, 'assets/asr/transformers.js'));
   if (runtime && fs.existsSync(path.join(mdir, 'config.json'))) {
     const parts = {}; let bytes = 0;
-    for (const f of walk(mdir)) {
-      const rel = path.relative(mdir, f).split(path.sep).join('/'); const dest = path.join(OUT, 'models', ASR, rel); const size = fs.statSync(f).size; bytes += size;
+    // walk() gives paths relative to the folder it walks
+    for (const r of walk(mdir)) {
+      const f = path.join(mdir, r), rel = r.split(path.sep).join('/'); const dest = path.join(OUT, 'models', ASR, rel); const size = fs.statSync(f).size; bytes += size;
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       if (size <= PART) { fs.copyFileSync(f, dest); continue; }
       const buf = fs.readFileSync(f); const k = Math.ceil(size / PART); parts[rel] = k;
