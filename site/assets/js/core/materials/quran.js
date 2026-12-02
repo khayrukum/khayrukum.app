@@ -9,6 +9,10 @@ import { tokens, isMarkToken } from '../refs.js';
 import * as R from '../range-logic.js';
 import * as stage from '../stage.js';
 
+// Uthmani signs a car or lock-screen font may lack: the wasla alif as a plain alif; the small high and low signs
+// (U+06D6–U+06ED), the dagger alif and the tatweel dropped. Shown there only; the page keeps the Tanzil text.
+const plain = t => t.replace(/\u0671/g, '\u0627').replace(/[\u06D6-\u06ED\u0670\u0640]/g, '');
+
 export async function create(info, col, reciter) {
   const L = SR;
   const meta = await loadMeta(); const idx = R.buildIndex(col);
@@ -89,6 +93,12 @@ export async function create(info, col, reciter) {
     useRecord(r) { sel.unit = r.u; if (r.u === 'A') sel.A = { sura: r.s, from: r.a, to: r.b }; else sel[r.u] = [r.a, r.b]; },
     build(tune) { const { l, a, b } = picked(); return R.buildRange(meta, idx, l, a, b, tune); },
     label: e => (e.extra ? L.extra[e.id] : e.pre ? L.istiadha : e.bas ? L.basmala(suraName(e.bas)) : L.label(suraName(e.sura), n(e.aya))),
+    // the lock screen / car display: the opening words of the verse (the owner recites from them), then where it is
+    media(e) {
+      const q = e.sura && texts.get(e.sura); if (!q) return null;
+      const w = tokens(q.ayat[e.aya - 1]).filter(t => !isMarkToken(t));
+      return { title: L.media(plain(w.slice(0, 5).join(' ')), w.length > 5), place: L.label(suraName(e.sura), n(e.aya)) };
+    },
     sub: (e, loop) => (e.sura ? L.sub(n(pageOf(meta, e.sura, e.aya).page), loop) : ''),
     prepare(flat, refresh) {
       views.clear();

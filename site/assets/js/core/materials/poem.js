@@ -90,6 +90,7 @@ export async function create(info, col, reciter) {
     build(tune) { const { l, a, b } = picked(); return R.selection(l, a, b).flatMap(([i, j]) => clipsOf(l[i].from, l[j].to, sel.unit === 'C', tune)); },
     label: e => P.label(chapterOf(e.bayt).name, n(e.bayt)),
     sub: (e, loop) => P.sub(T.abyat[e.bayt][0], loop),
+    media: e => ({ title: T.abyat[e.bayt][0], place: P.label(chapterOf(e.bayt).name, n(e.bayt)) }),
     prepare() { if (!timed || wdAsked) return; wdAsked = true; loadWords(info.id).then(w => { wd = w; for (const e of all) if (w['b' + e.bayt]) stage.setWords(e.key, w['b' + e.bayt]); }).catch(() => {}); },
     view(e) { const c = chapterOf(e.bayt); return { id: e.key, kind: 't', hems: T.abyat[e.bayt], note: T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? S.reviewNote : '', ctx: S.listen.stageCtx(n(c.n), c.name), num: S.listen.stageNum(n(e.bayt)), times: [0], t0: e.s, t1: e.end, ev: wd?.['b' + e.bayt] || null }; },
     text: e => rowOf(T, e.bayt),
