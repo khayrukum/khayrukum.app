@@ -39,6 +39,8 @@ def main():
     ap = argparse.ArgumentParser()
     for x in ('--timings', '--id', '--mp3', '--quran', '--out'): ap.add_argument(x)
     ap.add_argument('--apply', action='store_true'); ap.add_argument('--limit', type=float, default=0.5)
+    ap.add_argument('--to', help='lay the text on through this verse (a part whose file goes on past its last verse)')
+    ap.add_argument('--print', action='store_true', help='print the part as re-placed (to take it from the log)')
     a = ap.parse_args()
     import numpy as np, torch, torchaudio
     import torchaudio.functional as F
@@ -54,6 +56,10 @@ def main():
     STAR = D['*']
     em = emissions(model, wave, torch)
     keys = [k for k in V if ':' in k]
+    if a.to:  # the verses after the last one, in the Tanzil order, through --to; their starts are only known from here
+        order = list(Q); i = order.index(keys[-1]) + 1; j = order.index(a.to) + 1
+        for k in order[i:j]: V[k] = {'boundary': None, 'start': None, 'q': 'fallback'}; keys.append(k)
+        part['to'] = a.to
     flat, owner = [STAR], [None]          # owner: (verse, 'first'|'last'|None) of each token
     for k in keys:
         toks = [t for w in words_of(Q[k]) for t in [D[c] for c in romanise(w) if c in D]]
@@ -73,9 +79,10 @@ def main():
         prob.setdefault(k, []).append(sp.score)
     rows = []
     for k in keys:
-        got = first[k]; rows.append([k, V[k]['start'], got, round(got - V[k]['start'], 2), round(statistics.mean(prob[k]), 2)])
-    d = sorted(abs(r[3]) for r in rows)
-    far = [r for r in rows if abs(r[3]) > a.limit]
+        got = first[k]; rec = V[k]['start']
+        rows.append([k, rec, got, round(got - rec, 2) if rec is not None else None, round(statistics.mean(prob[k]), 2)])
+    d = sorted(abs(r[3]) for r in rows if r[3] is not None)
+    far = [r for r in rows if r[3] is None or abs(r[3]) > a.limit]
     moved = []
     if a.apply and far:
         fx = {r[0] for r in far}
@@ -93,12 +100,16 @@ def main():
         mv = set(moved)
         part['cues'] = sorted([[V[c[1]]['start'], c[1], 0] if c[1] in mv and c[2] == 0 else c for c in part['cues'] if not (c[1] in mv and c[2] != 0)], key=lambda c: c[0])
         open(a.timings, 'w', encoding='utf-8').write(json.dumps(T, ensure_ascii=False, separators=(',', ':')) + '\n')
+    if a.print and a.apply:
+        print('PART-JSON ' + json.dumps(part, ensure_ascii=False, separators=(',', ':')))
+    if a.to:
+        print('EXTENDED ' + json.dumps([r for r in rows if r[1] is None or r[0] == keys[-1]], ensure_ascii=False))
     lastk = keys[-1]
     rep = {'id': a.id, 'verses': len(rows), 'median': d[len(d) // 2], 'p90': d[int(0.9 * len(d))],
            'within0.5': round(sum(x <= 0.5 for x in d) / len(d), 3), 'lastEnd': last[lastk], 'end': part.get('end'),
            'lowProb': [[r[0], r[4]] for r in rows if r[4] < 0.3], 'far': far, 'moved': moved, 'rows': rows}
     json.dump(rep, open(a.out, 'w', encoding='utf-8'), ensure_ascii=False)
-    print(json.dumps({k: v for k, v in rep.items() if k != 'rows'} | {'far': [f'{r[0]} {r[3]:+}' for r in far]}, ensure_ascii=False))
+    print(json.dumps({k: v for k, v in rep.items() if k != 'rows'} | {'far': [f'{r[0]} {r[3]:+}' for r in far if r[3] is not None]}, ensure_ascii=False))
 
 
 if __name__ == '__main__':

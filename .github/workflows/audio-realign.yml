@@ -46,12 +46,13 @@ jobs:
       - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - run: pip install -q numpy torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - run: |
+          M="${{ matrix.id }}"; ID="${M%@*}"; TO=""; [ "$M" != "$ID" ] && TO="--to ${M#*@}"   # «m20@8:40»: the file goes on to 8:40
           git show "origin/${{ needs.plan.outputs.ref }}:data/source/recitation/minshawi-timings.json" > t.json
-          aws s3 cp "s3://khayrukum-audio/minshawi/${{ matrix.id }}.mp3" part.mp3 --only-show-errors
-          python3 tools/audio/align/realign.py --timings t.json --id "${{ matrix.id }}" --mp3 part.mp3 --quran data/source/quran-uthmani.txt --apply --out "r-${{ matrix.id }}.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          aws s3 cp "s3://khayrukum-audio/minshawi/$ID.mp3" part.mp3 --only-show-errors
+          python3 tools/audio/align/realign.py --timings t.json --id "$ID" --mp3 part.mp3 --quran data/source/quran-uthmani.txt --apply --print $TO --out "r-$ID.json" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: realign-${{ matrix.id }}
+          name: realign-${{ strategy.job-index }}
           path: |
-            r-${{ matrix.id }}.json
+            r-*.json
             t.json
