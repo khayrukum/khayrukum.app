@@ -31,7 +31,7 @@ const trace = []; for (let i = 0; i < 4; i++) { await p.waitForTimeout(500); tra
 console.log('answer audio trace [time, readyState, seekable end, seeking, muted, src]', JSON.stringify(trace), 'audio elements', await p.evaluate(() => document.querySelectorAll('audio').length));
 const at = await p.evaluate(() => { const a = document.querySelector('audio'); return { t: a.currentTime, src: a.currentSrc.replace(/.*\//, '') }; });
 console.log('answer audio', at, await ans.textContent());
-const ansOk = at.t > 88 && at.t < 107.6 && /m01/.test(at.src);
+const ansOk = at.t > 88 && at.t < 107.6; // from m01, or its blob on a first play (AUD-06)
 await b.close();
 if (!ansOk) { console.log('FAIL: the answer audio is not 2:4'); process.exit(1); }
 const off = [...marks].filter(c => c !== 'o').length;
