@@ -55,14 +55,16 @@ def main():
     bundle = torchaudio.pipelines.MMS_FA; model = bundle.get_model(with_star=True); model.eval(); D = bundle.get_dict(star='*')
     STAR = D['*']
     em = emissions(model, wave, torch)
-    keys = [k for k in V if ':' in k]
+    # the verses, and the basmala before a sura («bas7»): its text is that of 1:1
+    keys = [k for k in V if ':' in k or k.startswith('bas')]
+    text = lambda k: Q['1:1'] if k.startswith('bas') else Q[k]
     if a.to:  # the verses after the last one, in the Tanzil order, through --to; their starts are only known from here
         order = list(Q); i = order.index(keys[-1]) + 1; j = order.index(a.to) + 1
         for k in order[i:j]: V[k] = {'boundary': None, 'start': None, 'q': 'fallback'}; keys.append(k)
         part['to'] = a.to
     flat, owner = [STAR], [None]          # owner: (verse, 'first'|'last'|None) of each token
     for k in keys:
-        toks = [t for w in words_of(Q[k]) for t in [D[c] for c in romanise(w) if c in D]]
+        toks = [t for w in words_of(text(k)) for t in [D[c] for c in romanise(w) if c in D]]
         for i, t in enumerate(toks):
             flat.append(t); owner.append((k, i == 0, i == len(toks) - 1))
         flat.append(STAR); owner.append(None)
