@@ -154,7 +154,11 @@ const disarm = () => { clearTimeout(clipTimer); clipTimer = null; };
  */
 function refit() {
   const it = st.item; if (!isClip(it) || st.fit == null || el.seeking || st.loading) return;
-  const w = st.fit; st.fit = null; if (!(el.currentTime < it.start - 1 || el.currentTime > it.end + 1)) return;
+  const w = st.fit, t = el.currentTime;
+  // inside the clip: the seek held once the sound has moved on from where it was asked (a browser can report the
+  // asked time before the seek is done, and then play from 0)
+  if (!(t < it.start - 1 || t > it.end + 1)) { if (t > w + 0.3) st.fit = null; return; }
+  st.fit = null;
   // a server that does not answer Range requests (the first visit, before the service worker serves the file):
   // nothing can be sought, so the clip plays from the whole file as a blob (AUD-06), at its start
   if (!el.seekable.length && !st.blob) { el.muted = true; mediaError(w).finally(() => { el.muted = false; }); } else el.currentTime = w;

@@ -663,7 +663,13 @@ function* seqKeys() { for (let a = 1; a <= 7; a++) yield `1:${a}`; yield 'bas2';
 
 test('REC-07 / AUD-06: on a server that ignores Range requests (the first visit on Cloudflare Pages) the answer still plays from its verse', async () => {
   const { p } = await page();
-  await p.route('**/audio/minshawi/*.wav*', async r => { const res = await r.fetch({ headers: { ...r.request().headers(), range: '' } }); const body = await res.body(); await r.fulfill({ status: 200, body, headers: { 'content-type': 'audio/wav', 'content-length': String(body.length) } }); });
+  // as an MP3, as on the site (a browser seeks differently in it), from a server that sends the whole file
+  const mp3 = {};
+  await p.route('**/audio/minshawi/*.wav*', async r => {
+    const f = path.join(site.dir, new URL(r.request().url()).pathname);
+    if (!mp3[f]) { const out = f + '.mp3'; require('node:child_process').execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', f, '-b:a', '64k', out]); mp3[f] = fs.readFileSync(out); }
+    await r.fulfill({ status: 200, body: mp3[f], headers: { 'content-type': 'audio/mpeg', 'content-length': String(mp3[f].length) } });
+  });
   await p.goto(BASE + 'exam/?id=baqarah-1'); await p.waitForSelector('#tab-next');
   await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
   await card.locator('[data-open]').click();
