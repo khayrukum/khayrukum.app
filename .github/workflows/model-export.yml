@@ -25,10 +25,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-      - run: pip install -q numpy scipy torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple && pip install -q torch==2.5.1 transformers==4.46.3 "optimum[exporters]==1.23.3" onnx==1.17.0 onnxruntime==1.20.1 --extra-index-url https://download.pytorch.org/whl/cpu && python3 -c "import torch; assert torch.__version__.startswith('2.5.1'), torch.__version__"
+      - run: pip install -q numpy scipy torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple && pip install -q torch==2.5.1 transformers==4.43.4 "optimum[exporters]==1.21.3" onnx==1.16.2 onnxruntime==1.19.2 --extra-index-url https://download.pytorch.org/whl/cpu && python3 -c "import torch; assert torch.__version__.startswith('2.5.1'), torch.__version__"
       - run: npm install --no-audit --no-fund && npm install --no-save --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.8.1
       - run: for p in m01 m61; do aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "audio/$p.mp3" --only-show-errors; done
       - run: python3 tools/asr/bench.py --audio audio --parts m01,m61 --models "" --per-part 15 --out /dev/null --dump clips
+      # transformers 4.43 / optimum 1.21 (as Transformers.js 3.x converts): no cache_position input on the decoders
       - name: Export, check, store
         run: |
           for m in $(tr ',' ' ' < .github/model-export-models); do
