@@ -20,7 +20,7 @@ export const SR = {
     sum: { P: (k, d) => `عدد الصفحات: ${k} · المدة ${d}`, Q: (k, d) => `عدد الأرباع: ${k} · المدة ${d}`, A: (k, d) => `عدد الآيات: ${k} · المدة ${d}`, S: (k, d) => `عدد السور: ${k} · المدة ${d}` },
     span: (a, b) => `${a} ← ${b}`, verse: (sura, aya) => `${sura} ${aya}`,
     idleT: 'اضغط ▶ ليبدأ المدى', nowT: label => `يُقرأ الآن: ${label}`, pausedT: label => `متوقف عند: ${label}`,
-    label: (sura, aya) => `سورة ${sura} · آية ${aya}`, basmala: sura => `بسملة سورة ${sura}`, istiadha: 'الاستعاذة',
+    label: (sura, aya) => `سورة ${sura} · آية ${aya}`, media: (words, more) => `${words}${more ? '…' : ''}`, basmala: sura => `بسملة سورة ${sura}`, istiadha: 'الاستعاذة',
     sub: (page, loop) => `ص ${page}${loop ? ' · يتكرر' : ''}`, page: n => `ص ${n}`,
     play: 'تشغيل', pause: 'إيقاف مؤقت', prev: 'الآية السابقة', next: 'الآية التالية', prevT: '→ الآية', nextT: 'الآية ←',
     stage: '⛶ وضع العرض',

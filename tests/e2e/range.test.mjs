@@ -614,3 +614,18 @@ test('NFR-A11Y: the range page has no serious axe violations in both themes and 
     assert.equal(small, 0);
   }
 });
+
+test('AUD-14 (owner request 2026-12-02): the lock screen and a car display show the opening words of the verse being recited, then its sura and number', async () => {
+  const { p } = await page();
+  await p.goto(BASE + 'range/'); await settle(p);
+  await p.click('#pp'); await playing(p);
+  const md = () => p.evaluate(() => { const m = navigator.mediaSession.metadata; return m && [m.title.replace(/ · يتكرر$/, ''), m.artist]; }); // the range repeats by default
+  const plain = t => t.replace(/ٱ/g, 'ا').replace(/[ۖ-ٰۭـ]/g, '');
+  const w = Q1.ayat[0].split(' ');
+  await p.waitForFunction(() => /آية ١$/.test(navigator.mediaSession.metadata?.artist || ''), null, { timeout: 5000 });
+  assert.deepEqual(await md(), [plain(w.slice(0, 4).join(' ')), 'سورة الفاتحة · آية ١']);
+  await au(p, a => { a.currentTime = 8.2; });
+  await p.waitForFunction(() => /آية ٣$/.test(navigator.mediaSession.metadata?.artist || ''), null, { timeout: 5000 });
+  assert.equal((await md())[0], plain(Q1.ayat[2]), 'a short verse whole, without «…»');
+  assert.deepEqual(p.errors, []);
+});

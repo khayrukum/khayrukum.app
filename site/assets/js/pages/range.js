@@ -259,7 +259,9 @@ function sync(s) {
   const sub = c ? M.sub(c.e, prefs.loop) : '';
   if (ui.$('#nowS').textContent !== sub) ui.$('#nowS').textContent = sub;
   bar?.paint(p, total);
-  if (on && c && s.item.title !== text) { s.item.title = text; audio.refreshMeta(); }
+  // the lock screen and a car show the opening words of the verse, and where it is (when its text is loaded)
+  const md = c && M.media?.(c.e); const mt = md ? md.title : text, ma = md ? md.place : M.artist;
+  if (on && c && (s.item.title !== mt || s.item.artist !== ma)) { s.item.title = mt; s.item.artist = ma; audio.refreshMeta(); }
   if (c?.e.bayt) ui.setTuhfaContext(c.e.bayt);
   markText(c);
   if (stage.isOpen() && c) { const v = M.view(c.e); stage.show(v); stage.tick({ playing, loop: prefs.loop, frac: total ? p / total : 0, phrase: R.phraseAt(v.times, c.t), t: c.t }); }
