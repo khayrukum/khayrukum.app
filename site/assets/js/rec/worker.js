@@ -3,8 +3,12 @@
 // service worker once fetched (never precached). A model file larger than the host allows is split into parts
 // (<file>.part0, .part1, … listed in models/<name>/parts.json) and joined here.
 //   → { type: 'load', model }                 ← { type: 'progress', loaded, total } … { type: 'ready' } | { type: 'error', message }
-//   → { type: 'hear', id, audio: Float32Array (16 kHz mono) }   ← { type: 'heard', id, text, ms } | { type: 'error', id, message }
-import { pipeline, env } from '../../asr/transformers.js';
+//   → { type: 'hear', id, audio: Float32Array (16 kHz mono), words? }   ← { type: 'heard', id, text, ms, known? } | { type: 'error', id, message }
+//   With the expected `words`, and when the comparison finds a word wrong or missing, `known` gives every word's
+//   [lowest, mean] token log-probability in the known text without diacritics (the second opinion, rec/known.js).
+import { pipeline, env, Tensor } from '../../asr/transformers.js';
+import { compare } from '../core/recite-check.js';
+import { knownScores, plain } from './known.js';
 
 const BASE = new URL('../../../', import.meta.url).href;
 env.allowRemoteModels = false;
@@ -55,7 +59,9 @@ self.onmessage = async ({ data: m }) => {
     try {
       await load(m.model); const t = performance.now();
       const r = await asr(m.audio, { language: 'arabic', task: 'transcribe' }).catch(() => asr(m.audio));
-      post({ type: 'heard', id: m.id, text: String(r.text || '').trim(), ms: Math.round(performance.now() - t) });
+      const text = String(r.text || '').trim(); let known;
+      if (m.words?.length && compare(m.words, text).words.some(x => /^[wm]/.test(x.state))) known = await knownScores(asr, Tensor, m.audio, m.words.map(plain)).catch(() => null);
+      post({ type: 'heard', id: m.id, text, known, ms: Math.round(performance.now() - t) });
     } catch (e) { post({ type: 'error', id: m.id, message: String(e?.message || e) }); }
   }
 };

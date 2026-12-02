@@ -135,6 +135,29 @@ test('REC-05 (owner report 2026-12-02, «سمعتُ: والمؤمنين»): when
   } finally { fs.writeFileSync(W, keep); }
 });
 
+test('REC-05 second opinion (owner 2026-12-02, «لو قرأت بشكل مش واضح بيطلع غلط»): a word the model finds likely in the known text is let off as «near»', async () => {
+  const W = path.join(REC, 'assets/js/rec/worker.js'), keep = fs.readFileSync(W, 'utf8');
+  // hears the verse without its third word, but — asked about the known text — finds that word likely (mean −0.4)
+  fs.writeFileSync(W, `self.onmessage = ({ data: m }) => {
+    if (m.type === 'load') self.postMessage({ type: 'ready' });
+    if (m.type === 'hear') self.postMessage({ type: 'heard', id: m.id, text: ${JSON.stringify(heard)}, known: m.words.map((_, i) => i === 2 ? [-1.1, -0.4] : [-0.1, -0.05]), ms: 5 });
+  };`);
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, permissions: ['microphone'] });
+    const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.goto(BASER + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
+    await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
+    await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor(); await p.waitForTimeout(1200);
+    await card.locator('[data-rec]').click();
+    await card.locator('.rec-w').waitFor({ timeout: 10000 });
+    const marks = await card.locator('.rec-w .rw').evaluateAll(x => x.map(e => e.className.split(' ')[1]));
+    assert.equal(marks[2], 'n', 'let off as near'); assert.equal(marks.filter(c => c !== 'o').length, 1);
+    assert.equal(await card.locator('[data-v="ok"]').getAttribute('aria-pressed'), 'true', 'one near word: صحيح');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { fs.writeFileSync(W, keep); }
+});
+
 test('REC-01: without a speech model in the build there is no microphone button', async () => {
   const ctx = await browser.newContext(); const p = await ctx.newPage();
   await p.goto(BASE + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle'); await p.click('#tab-next');

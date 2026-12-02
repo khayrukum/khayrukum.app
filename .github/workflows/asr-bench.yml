@@ -14,9 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: m
-        run: echo "list=$(tr -d ' \n' < .github/asr-bench-models | jq -Rc 'split(",")')" >> "$GITHUB_OUTPUT"
+        run: echo "list=$(tr -d ' \n' < .github/asr-bench-models | jq -Rc 'split(",") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
   bench:
     needs: models
+    if: needs.models.outputs.list != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -57,7 +58,7 @@ jobs:
         with: { name: 'asr-bench-${{ steps.n.outputs.n }}', path: bench.json }
   tables:
     needs: bench
-    if: always()
+    if: always() && needs.bench.result != 'skipped'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,3 +74,45 @@ jobs:
       - run: node tools/asr/combine.mjs bench.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: asr-bench, path: bench.json }
+  # the page's own second opinion (site/assets/js/rec/known.js) through Transformers.js, on the exported models
+  # named in .github/asr-bench-js (folders under models/ in R2) — it should match the Python numbers above
+  js:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - id: on
+        run: echo "list=$(tr ',' ' ' < .github/asr-bench-js 2>/dev/null)" >> "$GITHUB_OUTPUT"
+      - if: steps.on.outputs.list != ''
+        uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - if: steps.on.outputs.list != ''
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.on.outputs.list != ''
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - if: steps.on.outputs.list != ''
+        run: pip install -q numpy scipy && npm install --no-audit --no-fund && npm install --no-save --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.8.1
+      - if: steps.on.outputs.list != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          for p in m01 m05 m61; do aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "audio/$p.mp3" --only-show-errors; done
+          for m in ${{ steps.on.outputs.list }}; do aws s3 sync "s3://khayrukum-audio/models/$m" "models/$m" --only-show-errors; done
+      - if: steps.on.outputs.list != ''
+        run: python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 --models "" --per-part 25 --out /dev/null --dump clips
+      - if: steps.on.outputs.list != ''
+        run: |
+          for m in ${{ steps.on.outputs.list }}; do
+            node tools/asr/node-check.mjs "models/$m" clips --known > "js-$m.json"
+            node tools/asr/score.mjs "js-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            node tools/asr/combine.mjs "js-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - if: steps.on.outputs.list != ''
+        uses: actions/upload-artifact@v4
+        with: { name: asr-bench-js, path: 'js-*.json' }

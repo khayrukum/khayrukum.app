@@ -71,14 +71,19 @@ export async function record() {
   };
 }
 
+export const KNOWN_TH = -2; // mean token log-probability; chosen on the bench (REC-05)
+
 /** What the model heard → { words: [{ w, state, heard }], extra, score, heard, grade: 'ok'|'mid'|'bad' }. */
 export async function check(audio, expected) {
   await prepare(); const id = ++seq;
   const m = await new Promise((ok, no) => {
     const t = setTimeout(() => { waiting.delete(id); no(new Error('timeout')); }, 180000);
-    waiting.set(id, { ok: x => { clearTimeout(t); ok(x); }, no: e => { clearTimeout(t); no(e); } }); worker.postMessage({ type: 'hear', id, audio, model: info.model }, [audio.buffer]);
+    waiting.set(id, { ok: x => { clearTimeout(t); ok(x); }, no: e => { clearTimeout(t); no(e); } }); worker.postMessage({ type: 'hear', id, audio, words: expected, model: info.model }, [audio.buffer]);
   });
   const r = compare(expected, m.text);
+  // the second opinion (rec/known.js): a word marked wrong or missing that the model, asked about the known word
+  // itself, finds likely enough was said, unclearly — it is let off as «near» (threshold: tools/asr/combine.mjs)
+  if (m.known) r.words.forEach((x, i) => { if ((x.state === 'wrong' || x.state === 'missing') && m.known[i]?.[1] >= KNOWN_TH) r.words[i] = { ...x, state: 'near', why: 'known' }; });
   return { ...r, heard: m.text, grade: gradeOf(r.words.map(x => x.state[0]).join('')) };
 }
 

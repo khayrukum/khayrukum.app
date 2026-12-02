@@ -1,0 +1,24 @@
+// The «second opinion» of REC-05 (owner 2026-12-02: «لو قرأت بشكل مش واضح بيطلع غلط»): how likely the model finds each
+// word of the KNOWN answer, given the sound — one decoder pass over the expected words (teacher forcing), as
+// tools/asr/bench.py's Known does. Shared by the speech worker and tools/asr/node-check.mjs (--known).
+// asr: a Transformers.js speech pipeline (Whisper); words: the expected words; → [[lowest, mean] token log-prob] per
+// word, or null when the sound is longer than the model hears at once (30 s).
+const PREFIX = ['<|startoftranscript|>', '<|ar|>', '<|transcribe|>', '<|notimestamps|>'];
+export const plain = w => w.replace(/\u0671/g, '\u0627').replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g, '');
+
+export async function knownScores(asr, Tensor, audio, words) {
+  if (audio.length > 30 * 16000 || !words.length) return null;
+  const { model, processor, tokenizer } = asr; const tid = t => tokenizer.model.tokens_to_ids.get(t);
+  const ids = PREFIX.map(tid), spans = [];
+  if (ids.some(x => x == null)) return null;
+  for (const w of words) { const t = tokenizer.encode(' ' + w, { add_special_tokens: false }); spans.push([ids.length, ids.length + t.length]); ids.push(...t); }
+  const { input_features } = await processor(audio);
+  const { logits } = await model({ input_features, decoder_input_ids: new Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]) });
+  const V = logits.dims[2], L = logits.data, tl = [];
+  for (let p = 0; p + 1 < ids.length; p++) { // log-softmax of row p at the token that follows
+    let mx = -Infinity; for (let j = p * V; j < (p + 1) * V; j++) if (L[j] > mx) mx = L[j];
+    let s = 0; for (let j = p * V; j < (p + 1) * V; j++) s += Math.exp(L[j] - mx);
+    tl.push(L[p * V + ids[p + 1]] - mx - Math.log(s));
+  }
+  return spans.map(([a, b]) => { const s = tl.slice(a - 1, b - 1); return s.length ? [Math.min(...s), s.reduce((x, y) => x + y, 0) / s.length] : [0, 0]; });
+}

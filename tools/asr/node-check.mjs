@@ -1,11 +1,13 @@
 // The exported model through Transformers.js — the same library and 8-bit weights the page will use — on the clips
 // written by bench.py --dump, judged by the page's own comparison.
-//   node tools/asr/node-check.mjs <model dir> <clips dir> > bench-js.json ; node tools/asr/score.mjs bench-js.json
+//   node tools/asr/node-check.mjs <model dir> <clips dir> [--known] > bench-js.json ; node tools/asr/score.mjs bench-js.json
+// --known: also the page's second opinion (site/assets/js/rec/known.js), for tools/asr/combine.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { pipeline, env } from '@huggingface/transformers';
+import { pipeline, env, Tensor } from '@huggingface/transformers';
+import { knownScores, plain } from '../../site/assets/js/rec/known.js';
 
-const [dir, clips] = process.argv.slice(2);
+const [dir, clips] = process.argv.slice(2).filter(a => !a.startsWith('--')); const KNOWN = process.argv.includes('--known');
 env.allowRemoteModels = false; env.localModelPath = path.dirname(path.resolve(dir));
 const asr = await pipeline('automatic-speech-recognition', path.basename(dir), { dtype: 'q8' });
 const cases = JSON.parse(fs.readFileSync(path.join(clips, 'cases.json'), 'utf8'));
@@ -14,6 +16,8 @@ const out = [];
 for (const c of cases) {
   const t = Date.now();
   const r = await asr(read(path.join(clips, c.wav)), { language: 'arabic', task: 'transcribe' }).catch(() => asr(read(path.join(clips, c.wav))));
-  out.push({ ...c, model: 'js/' + path.basename(dir), took: (Date.now() - t) / 1000, heard: r.text.trim() });
+  const row = { ...c, model: 'js/' + path.basename(dir), took: (Date.now() - t) / 1000, heard: r.text.trim() };
+  if (KNOWN) row.known = { plain: await knownScores(asr, Tensor, read(path.join(clips, c.wav)), c.expected.map(plain)) };
+  out.push(row);
 }
 process.stdout.write(JSON.stringify(out));
