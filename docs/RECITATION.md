@@ -35,3 +35,8 @@ Owner request 2026-11-30 / 2026-12-01: «الاختبار كله ممكن يكو
    counted from recitations, the Friday session with the app as checker.
 
 Each stage is tried on the trial address first (DEP-11), then reviewed with the owner.
+
+## Status
+
+- 2026-12-02 — stage 1, round 1: Tarteel Whisper base chosen for the exams (REC-02). FastConformer CTC models for live following: the Quran fine-tune (Muno459/fastconformer-quran, no-profit licence) is gated — it needs the owner's Hugging Face account to accept its licence; NVIDIA's Arabic base could not be loaded yet.
+- 2026-12-02 — stage 2 built (REC-01…05), on the trial address once the model export is in R2.

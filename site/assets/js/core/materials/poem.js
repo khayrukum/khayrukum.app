@@ -2,6 +2,7 @@
 // The collection has one item per chapter (`chapter:N`) and segments[bayt] = [chapter index, start s, end s] inside
 // that chapter's clip. See ../materials.js for the contract.
 import { S } from '../strings.ar.js';
+import { SR } from '../strings.range.ar.js';
 import { esc, n } from '../fmt.js';
 import { loadTuhfa, loadWordParts, loadWords } from '../content.js';
 import * as stage from '../stage.js';
@@ -25,7 +26,7 @@ export async function readable(mats) {
 }
 
 export async function create(info, col, reciter) {
-  const L = S.range, P = S.range.poem;
+  const L = SR, P = SR.poem;
   const load = LOADERS[info.id]; if (!load) return null;
   const T = await load();
   // parts = the chapter clips, entries = their abyat in order

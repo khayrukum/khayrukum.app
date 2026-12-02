@@ -4,15 +4,14 @@
 // and strict in the rest: every expected word ends as heard, close, different or not heard.
 // Pure functions: no DOM, no audio. The text itself is never changed (LIC-01); only a copy is simplified to compare.
 
-const MARKS = /[\u064B-\u065F\u0670\u06D6-\u06ED\u0640‌‍]/g;
 
 /** Skeleton of a word for comparison: marks dropped, forms of a letter that sound the same made one. */
 export function skeleton(w) {
   return w
-    .replace(/\u0670/g, '\u0627') // dagger alef is a long a
-    .replace(MARKS, '')
+    // dagger alef is a long a
+    .replace(/\u0670/g, '\u0627')
     .replace(/[\u0671\u0623\u0625\u0622]/g, '\u0627').replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647').replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A').replace(/\u0621/g, '')
-    .replace(/[^\u0621-\u064A]/g, '');
+    .replace(/[^\u0621-\u063F\u0641-\u064A]/g, '');
 }
 
 // A long vowel written or not is spelling, not recitation: cheap to add or drop.
@@ -21,7 +20,7 @@ const WEAK = new Set(['\u0627', '\u0648', '\u064A']);
 export function distance(a, b) {
   if (a === b) return 0;
   const n = a.length, m = b.length; if (!n || !m) return 1;
-  let prev = Array.from({ length: m + 1 }, (_, j) => j * 1), cur = new Array(m + 1);
+  let prev = new Array(m + 1), cur = new Array(m + 1);
   const cost = c => (WEAK.has(c) ? 0.3 : 1);
   prev[0] = 0; for (let j = 1; j <= m; j++) prev[j] = prev[j - 1] + cost(b[j - 1]);
   for (let i = 1; i <= n; i++) {

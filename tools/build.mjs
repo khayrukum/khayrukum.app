@@ -49,7 +49,7 @@ if (excluded.length) {
 
 // ---------- copy ----------
 // Shipped JS drops whole-line comments (`// …` lines and `/** … */` blocks that start and end on their own lines).
-// So is the indentation of a line of code (v2.6.2: the listening page grew to its budget). Nothing else changes: code,
+// So are blank lines and the indentation of a line of code (v2.6.2, v2.7: pages grew to their budget). Nothing else changes: code,
 // strings and line structure stay as written, so errors still point at readable code.
 // Lines inside a template literal are never touched (a running count of backticks tells where we are).
 function stripComments(src) {
@@ -58,6 +58,7 @@ function stripComments(src) {
     if (inDoc) { if (/\*\/\s*$/.test(line)) inDoc = false; continue; }
     if (!inTpl && /^\s*\/\//.test(line)) continue;
     if (!inTpl && /^\s*\/\*/.test(line)) { if (!/\*\/\s*$/.test(line)) inDoc = true; continue; }
+    if (!inTpl && !line.trim()) continue;
     // indentation before code means nothing to the browser; inside a template literal a line is left as written
     out.push(inTpl ? line : line.replace(/^[ \t]+/, ''));
     const ticks = (line.replace(/\\./g, '').match(/`/g) || []).length;
@@ -119,8 +120,36 @@ if (audioOn) {
 } else ok('audio disabled: no audio files, no audio manifest in the build (AUD-40)');
 fs.writeFileSync(path.join(OUT, 'config.json'), JSON.stringify(outCfg, null, 2) + '\n');
 
+// ---------- speech model for «التسميع» (REC) ----------
+// The model (tools/asr/export.py → R2 models/<name>/) and the runtime (tools/asr/vendor.mjs → site/assets/asr/) are
+// never in Git. With both present the build copies the model to models/<name>/, splits every file larger than the host
+// allows (Cloudflare Pages: 25 MiB) into <file>.part0… (listed in parts.json, joined by the worker) and writes
+// data/asr.json, which turns the microphone on. Without them data/asr.json says { model: null }: no microphone.
+{
+  const ASR = 'whisper-base-ar-quran', PART = 24 * MB;
+  const mdir = path.join(path.resolve(ROOT, opt('--models', local.modelsDir || 'local-models')), ASR);
+  const runtime = fs.existsSync(path.join(OUT, 'assets/asr/transformers.js'));
+  if (runtime && fs.existsSync(path.join(mdir, 'config.json'))) {
+    const parts = {}; let bytes = 0;
+    for (const f of walk(mdir)) {
+      const rel = path.relative(mdir, f).split(path.sep).join('/'); const dest = path.join(OUT, 'models', ASR, rel); const size = fs.statSync(f).size; bytes += size;
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      if (size <= PART) { fs.copyFileSync(f, dest); continue; }
+      const buf = fs.readFileSync(f); const k = Math.ceil(size / PART); parts[rel] = k;
+      for (let i = 0; i < k; i++) fs.writeFileSync(`${dest}.part${i}`, buf.subarray(i * PART, (i + 1) * PART));
+    }
+    fs.writeFileSync(path.join(OUT, 'models', ASR, 'parts.json'), JSON.stringify(parts));
+    fs.writeFileSync(path.join(OUT, 'data/asr.json'), JSON.stringify({ model: ASR, bytes: bytes + fs.statSync(path.join(OUT, 'assets/asr/ort-wasm-simd-threaded.wasm')).size }));
+    ok(`speech model «${ASR}»: ${(bytes / MB).toFixed(1)} MB${Object.keys(parts).length ? `, ${Object.keys(parts).length} files split` : ''}`);
+  } else {
+    fs.rmSync(path.join(OUT, 'assets/asr'), { recursive: true, force: true });
+    fs.writeFileSync(path.join(OUT, 'data/asr.json'), '{"model":null}');
+    if (runtime || fs.existsSync(mdir)) warn(`speech model left out: ${runtime ? `no model under ${path.relative(ROOT, mdir)}` : 'no runtime (node tools/asr/vendor.mjs)'}`);
+  }
+}
+
 // ---------- precache list ----------
-const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
+const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
 // SOURCE_DATE_EPOCH (set by the deploy workflows to the commit time) makes a re-deploy of the same commit byte-identical (OFF-10).
 const date = (process.env.SOURCE_DATE_EPOCH ? new Date(+process.env.SOURCE_DATE_EPOCH * 1000) : new Date()).toISOString();
 const files0 = walk(OUT).filter(PRE);

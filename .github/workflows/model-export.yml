@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-      - run: pip install -q numpy scipy torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple && pip install -q transformers==4.46.3 "optimum[exporters]==1.23.3" onnx==1.17.0 onnxruntime==1.20.1
+      - run: pip install -q numpy scipy torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple && pip install -q transformers==4.46.3 "optimum[exporters]==1.23.3" onnx==1.17.0 onnxscript onnxruntime==1.20.1
       - run: npm install --no-audit --no-fund && npm install --no-save @huggingface/transformers@4.3.2
       - run: for p in m01 m61; do aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "audio/$p.mp3" --only-show-errors; done
       - run: python3 tools/asr/bench.py --audio audio --parts m01,m61 --models "" --per-part 15 --out /dev/null --dump clips

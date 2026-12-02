@@ -49,7 +49,11 @@ jobs:
             fi
           fi
           ls local-audio/minshawi | wc -l; find local-audio/tuhfa -type f | wc -l
-      - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --audio auto --audio-dir local-audio --out dist-trial --version "0.0.0-trial.${GITHUB_RUN_NUMBER}"
+          # REC: the speech model (tools/asr/export.py in the model-export workflow)
+          if [ -n "$AWS_ACCESS_KEY_ID" ]; then aws s3 sync s3://khayrukum-audio/models local-models --only-show-errors || true; fi
+          du -sh local-models/* 2>/dev/null || true
+      - run: node tools/asr/vendor.mjs
+      - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --audio auto --audio-dir local-audio --models local-models --out dist-trial --version "0.0.0-trial.${GITHUB_RUN_NUMBER}"
       - name: Not for search engines; not the production domain
         run: |
           rm -f dist-trial/CNAME

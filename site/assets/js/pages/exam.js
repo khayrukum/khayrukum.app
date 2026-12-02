@@ -18,10 +18,14 @@ import { lettersHtml } from '../types/first-letters.js';
 import { hideHtml, STAGES } from '../types/progressive-hide.js';
 import { SPAN, windows, shownOrder, opening } from '../types/order-verses.js';
 import { pageOf } from '../core/pages.js';
+import * as rec from '../core/recite.js';
+import { tokens, isMarkToken } from '../core/refs.js';
 
 const main = ui.$('#main');
 const E = S.exam;
 let ex, entry, corpus, st, key, session, col = null, meta = null, confirmReset = false, gradable = [];
+// REC: the build's speech model (null: no microphone), and the recitation in progress { id, phase, R, p }
+let asr = null, live = null;
 
 const qDom = id => 'q-' + id.replace(/[^a-z0-9-]/gi, '_');
 const unit = () => (ex.kind === 'tuhfa' ? S.units.tuhfa : S.units.quran);
@@ -97,14 +101,52 @@ function questionHtml(q, i) {
   h += t.render(q, ctx);
   if (open) {
     h += `<div class="ans"><div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}`;
-    if (ex.kind === 'tuhfa') { const b = baytNumbers(q.answer)[0]; if (b) h += `<div>${playBtn('bayt:' + b, E.listenBayt)}</div>`; } // EX-11: first bayt reference
+    // EX-11: first bayt reference
+    if (ex.kind === 'tuhfa') { const b = baytNumbers(q.answer)[0]; if (b) h += `<div>${playBtn('bayt:' + b, E.listenBayt)}</div>`; }
     h += '</div>';
   }
+  const words = asr && recitable(q); const R = st.rec?.[q.id];
+  if (words) h += recHtml(q, words, R);
   h += `<div class="row"><button type="button" class="btn${open ? '' : ' show'}" data-open="${esc(q.id)}" aria-expanded="${open}">${esc(open ? E.hide : E.reveal)}</button>`;
   if (isGradable(q.type, 'exam')) {
     h += `<div class="grade" role="group" aria-label="${esc(E.gradeGroup)}">${['ok', 'mid', 'bad'].map(k => `<button type="button" class="g ${k}" data-g="${esc(q.id)}" data-v="${k}" aria-pressed="${g === k}">${esc(S.grades[k])}</button>`).join('')}</div>`;
   }
   return h + '</div></article>';
+}
+
+/** REC: the words to recite when the whole answer is Quran text, else null. */
+function recitable(q) {
+  if (ex.kind !== 'quran' || !q.answer?.length) return null;
+  const refs = it => (it.chain ? it.chain.flatMap(refs) : it.ref ? [it.ref] : it.refs || null);
+  const all = q.answer.map(refs); if (all.some(x => !x || x.some(r => r == null))) return null;
+  return all.flat().flatMap(r => tokens(refText(r, corpus)).filter(t => !isMarkToken(t)));
+}
+function recHtml(q, words, R) {
+  const L = E.rec; const me = live?.id === q.id;
+  let h = '<div class="rec">';
+  if (me) h += `<p class="muted small" id="recMsg" aria-live="polite">${esc(live.phase === 'rec' ? L.listening : live.p != null ? L.loading(n(live.p)) : L.checking)}</p>${live.phase === 'rec' ? '<div class="meter"><span id="recLvl"></span></div>' : ''}`;
+  else if (R) h += `<p class="rec-w">${R.s.split('').map((c, i) => `<span class="rw ${c}">${esc(words[i] || '')}</span>`).join(' ')}</p><p class="muted small">${esc(L.legend)}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard)}</p>`;
+  if (R?.err && !me) h += `<p class="small" role="alert">${esc(R.err)}</p>`;
+  return h + `<button type="button" class="btn mic${me && live.phase === 'rec' ? ' on' : ''}" data-rec="${esc(q.id)}"${me && live.phase !== 'rec' ? ' disabled' : ''}>${esc(me && live.phase === 'rec' ? L.stop : R?.s ? L.again : L.go)}</button></div>`;
+}
+async function recTap(id) {
+  const q = ex.byId.get(id); const words = recitable(q); st.rec = st.rec || {};
+  if (live?.id === id && live.phase === 'rec') {
+    const R = live.R; live.phase = 'check'; renderRound();
+    try {
+      const r = await rec.check(await R.stop(), words);
+      st.rec[id] = { s: r.words.map(x => x.state[0]).join(''), heard: r.heard };
+      live = null; st.open[id] = true; setGrade(q, r.grade);
+    } catch { live = null; st.rec[id] = { ...(st.rec[id] || {}), err: E.rec.failed }; save(); renderRound(); }
+    ui.$(`[data-rec="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return;
+  }
+  if (live?.R) live.R.cancel();
+  live = { id, phase: 'rec', p: null }; delete st.rec[id]?.err; renderRound();
+  try { live.R = await rec.record(); } catch { live = null; st.rec[id] = { ...(st.rec[id] || {}), err: E.rec.noMic }; renderRound(); return; }
+  rec.prepare((a, b) => { if (live?.id === id && b) { live.p = Math.min(99, Math.floor(100 * a / b)); if (live.phase !== 'rec') { const m = ui.$('#recMsg'); if (m) m.textContent = E.rec.loading(n(live.p)); } } }).then(() => { if (live?.id === id) live.p = null; }, () => {});
+  const tick = () => { const el = ui.$('#recLvl'); if (!live || live.id !== id || live.phase !== 'rec' || !el) return; el.style.inlineSize = Math.round(100 * Math.min(1, live.R.level() * 2)) + '%'; requestAnimationFrame(tick); };
+  renderRound(); tick();
+  setTimeout(() => { if (live?.id === id && live.phase === 'rec') recTap(id); }, 120000);
 }
 
 function randomRound() {
@@ -240,9 +282,11 @@ async function selfGrade(k, g) {
     writeGrade({ session, qid: `${entry.id}/${SELF[k].type}/${num}`, g, tool: 'exam', src: entry.id, type: SELF[k].type,
       snap: makeSnap({ ask, prompt: refText(ref, corpus), answerRefs: [ref], answer: refText(ref, corpus), unit: unit() }) });
   }
-  if (g !== 'ok') d.queue.push(num); // not yet mastered: again in this batch
+  // not yet mastered: again in this batch
+  if (g !== 'ok') d.queue.push(num);
   d.open = {}; d.all = false; d.stage = 0;
-  renderRound(); tabs(); ui.$('#qs .drill')?.scrollIntoView({ block: 'nearest' }); // show the next one at once, then save
+  // show the next one at once, then save
+  renderRound(); tabs(); ui.$('#qs .drill')?.scrollIntoView({ block: 'nearest' });
   await save();
 }
 function drillRound() {
@@ -317,7 +361,8 @@ function render() { scoreLine(); tabs(); renderRound(); slips(); }
 
 async function resetAttempt() {
   st.grades = {}; st.open = {}; st.rand = null; confirmReset = false;
-  session = newSession(); st.session = session; st.startedAt = Date.now(); // DATA-41: reset starts a new session
+  // DATA-41: reset starts a new session
+  session = newSession(); st.session = session; st.startedAt = Date.now();
   await save(); render();
 }
 
@@ -337,10 +382,17 @@ function centerTab() {
   bar.scrollBy({ left: cr.left + cr.width / 2 - (br.left + br.width / 2), behavior: 'auto' });
 }
 
+function setGrade(q, g) {
+  if (g) st.grades[q.id] = g; else delete st.grades[q.id];
+  save(); scoreLine(); tabs(); renderRound(); slips();
+  writeGrade({ session, qid: q.id, g, tool: 'exam', src: ex.entry.id, type: q.type, snap: g ? snapOf(q) : undefined });
+}
+
 function bind() {
   ui.$('#app').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.play) { // AUD-05: synchronous play inside the tap
+    // AUD-05: synchronous play inside the tap
+    if (d.play) {
       const cur = audio.state().item;
       if (cur?.key === d.play) { audio.stop(); syncPlayButtons(); return; }
       const it = col.byId.get(d.play);
@@ -360,14 +412,12 @@ function bind() {
       save(); renderRound(); ui.$(`[data-open="${CSS.escape(d.open)}"]`)?.focus(); return;
     }
     if (d.g) {
-      const q = ex.byId.get(d.g); const prev = st.grades[d.g];
-      const g = prev === d.v ? null : d.v;
-      if (g) st.grades[d.g] = g; else delete st.grades[d.g];
-      save(); scoreLine(); tabs(); renderRound(); slips();
+      const q = ex.byId.get(d.g);
+      setGrade(q, st.grades[d.g] === d.v ? null : d.v);
       ui.$(`[data-g="${CSS.escape(d.g)}"][data-v="${d.v}"]`)?.focus();
-      writeGrade({ session, qid: q.id, g, tool: 'exam', src: ex.entry.id, type: q.type, snap: g ? snapOf(q) : undefined });
       return;
     }
+    if (d.rec) { await recTap(d.rec); return; }
     if (d.drill) { await drillPick(+d.drill); return; }
     if (d.flw != null || d.hw != null) { drillState().open[d.flw ?? d.hw] = true; renderRound(); await save(); return; }
     if (d.act === 'flAll') { const L = drillState('letters'); L.all = !L.all; renderRound(); ui.$('[data-act="flAll"]')?.focus(); await save(); return; }
@@ -408,7 +458,8 @@ function notFound(msg) {
   await ui.initPage({ keep: ['id'], notes: [] });
   const idx = await loadIndex().catch(() => null);
   entry = idx?.exams.find(e => e.id === id);
-  if (!entry) return notFound(E.notFound); // IA-03
+  // IA-03
+  if (!entry) return notFound(E.notFound);
   if (entry.status !== 'published') return notFound(E.notPublished);
   try {
     [ex, corpus] = await Promise.all([loadExam(entry), loadCorpus()]);
@@ -419,7 +470,8 @@ function notFound(msg) {
   key = 'exam:' + entry.id;
   gradable = ex.questions.filter(q => isGradable(q.type, 'exam')).map(q => q.id);
   st = Object.assign({ round: ex.rounds[0].id, grades: {}, open: {}, rand: null }, (await store.get(key)) || {});
-  session = newSession(); st.session = session; st.startedAt ||= Date.now(); // one page load = one session (DATA-41)
+  // one page load = one session (DATA-41)
+  session = newSession(); st.session = session; st.startedAt ||= Date.now();
   header();
   main.innerHTML = `<div class="score" id="score"></div>
     <nav class="rounds" role="tablist" id="rounds" aria-label="${esc(E.roundsLabel)}"></nav>
@@ -432,6 +484,7 @@ function notFound(msg) {
   // IA-06: #q=<qid>
   const hq = /^#q=(.+)$/.exec(location.hash); const target = hq && ex.byId.get(decodeURIComponent(hq[1]));
   if (target) st.round = target.type;
+  asr = await rec.available();
   render(); bind(); centerTab();
   audio.on('change', syncPlayButtons);
   await save();

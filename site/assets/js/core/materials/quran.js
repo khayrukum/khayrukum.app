@@ -1,6 +1,7 @@
 // Material adapter for a Quran recitation made of part files (MAT-02, RNG-01…22, AUD-34/35): ranges by page,
 // rub', sura or verse. See ../materials.js for the contract.
 import { S } from '../strings.ar.js';
+import { SR } from '../strings.range.ar.js';
 import { esc, n } from '../fmt.js';
 import { loadMeta, loadQuran, loadTafsir, loadWordParts, loadWords } from '../content.js';
 import { pageOf } from '../pages.js';
@@ -9,7 +10,7 @@ import * as R from '../range-logic.js';
 import * as stage from '../stage.js';
 
 export async function create(info, col, reciter) {
-  const L = S.range;
+  const L = SR;
   const meta = await loadMeta(); const idx = R.buildIndex(col);
   const lists = { P: R.coveredUnits(meta, idx, 'P'), Q: R.coveredUnits(meta, idx, 'Q'), S: R.coveredWholeSuras(meta, idx), A: R.coveredSuras(meta, idx) };
   // RNG-17

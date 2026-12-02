@@ -8,7 +8,8 @@ import { S } from '../site/assets/js/core/strings.ar.js';
 
 let errors = 0;
 const E = m => { fail(m); errors++; };
-const files = walk(SITE).filter(f => !f.startsWith('audio/'));
+// assets/asr/ is the vendored speech runtime (tools/asr/vendor.mjs), not ours and not in Git
+const files = walk(SITE).filter(f => !f.startsWith('audio/') && !f.startsWith('assets/asr/'));
 const read = f => fs.readFileSync(path.join(SITE, f), 'utf8');
 
 // ---------- GEN-01: colloquial words ----------

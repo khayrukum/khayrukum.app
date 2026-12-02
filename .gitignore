@@ -13,3 +13,6 @@ playwright-report/
 site/config.local.json
 .DS_Store
 __pycache__/
+site/assets/asr/
+dist-rec/
+local-models/

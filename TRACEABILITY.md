@@ -310,3 +310,13 @@ LIS-01…13 were merged into the one listening page; the table in REQUIREMENTS 3
 | TST-50 | — | owner (devices) |
 | TST-60 | `tools/release-check.mjs` | done |
 | WebKit / Firefox projects | — | deferred — only Chromium is available here |
+
+## 3.12 Reciting by voice (REC)
+
+| ID | Where | Test | Status |
+|---|---|---|---|
+| REC-01 | `assets/js/rec/worker.js`, `core/recite.js`, `tools/asr/vendor.mjs`, `tools/asr/export.py`, `tools/build.mjs` (speech model), `sw.template.js` | TST-76; trial deployment | done (trial) |
+| REC-02 | `tools/asr/bench.py`, `tools/asr/score.mjs`, `tools/asr/node-check.mjs`, workflows `asr-bench`, `model-export` | the benchmark itself | round 1 done |
+| REC-03 | `core/recite-check.js` | unit TST-76 | done |
+| REC-04/05 | `pages/exam.js` (`recitable`, `recHtml`, `recTap`, `setGrade`), `strings.ar.js` (`exam.rec`), `app.css` (`.rec`) | e2e TST-76 | done (trial) |
+| REC-06 | — | — | waiting for a poetry model |

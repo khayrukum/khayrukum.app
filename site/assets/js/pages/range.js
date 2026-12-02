@@ -2,6 +2,7 @@
 // continuously, with «وضع العرض» (STG-*). The page is generic: what a material is (verses, abyat, their text and
 // labels) lives in its adapter (core/materials.js); adding a material changes data, not this page.
 import { S } from '../core/strings.ar.js';
+import { SR } from '../core/strings.range.ar.js';
 import { esc, n, clock, rate as fmtRate, mb, dec } from '../core/fmt.js';
 import { href } from '../core/base.js';
 import * as store from '../core/store.js';
@@ -13,7 +14,7 @@ import * as R from '../core/range-logic.js';
 import { seekbar } from '../core/seekbar.js';
 import * as stage from '../core/stage.js';
 
-const L = S.range;
+const L = SR;
 // read before the address is made canonical (IA-01)
 const QUERY = new URLSearchParams(location.search);
 const RESUME = QUERY.get('resume') === '1', WANT = QUERY.get('m');
