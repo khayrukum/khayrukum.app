@@ -70,3 +70,15 @@ jobs:
           npx playwright install --with-deps webkit > /dev/null
           sleep 20
           node tests/smoke/live.mjs https://trial.khayrukum.pages.dev/
+      # REC end to end: Minshawi's 2:4 into a fake microphone, the real model on the deployed page
+      - name: Recite by voice on the deployed site
+        if: hashFiles('local-models/whisper-base-ar-quran/config.json') != ''
+        run: |
+          npx playwright install chromium > /dev/null
+          ffmpeg -v error -y -f lavfi -i anullsrc=r=48000:cl=mono -t 1 sil.wav
+          ffmpeg -v error -y -ss 89.6 -to 107.6 -i local-audio/minshawi/m01.mp3 -ar 48000 -ac 1 v.wav
+          ffmpeg -v error -y -i sil.wav -i v.wav -i sil.wav -filter_complex concat=n=3:v=0:a=1 -c:a pcm_s16le mic.wav
+          node tests/smoke/recite-live.mjs https://trial.khayrukum.pages.dev/ mic.wav recite.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: trial-shots, path: recite.png, if-no-files-found: ignore }

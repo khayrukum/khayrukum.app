@@ -1,0 +1,27 @@
+// REC end to end on a DEPLOYED site (trial-cloudflare workflow): Chromium's fake microphone plays Minshawi's 2:4
+// (a WAV cut from part 1); «سمّع الإجابة» on the «أكمل بعد الآية» question whose answer is 2:4; the real model is
+// fetched and runs in the page's worker. Fails when the check does not finish or marks more than one word.
+//   node tests/smoke/recite-live.mjs <base url> <wav> <screenshot>
+import { chromium } from 'playwright';
+const [base, wav, out] = process.argv.slice(2);
+const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav}%noloop`] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] }); const p = await ctx.newPage();
+const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text().slice(0, 200)));
+let bytes = 0; p.on('response', r => { if (/models\//.test(r.url())) r.body().then(x => { bytes += x.length; }, () => {}); });
+await p.goto(base.replace(/\/?$/, '/') + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
+await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
+const t0 = Date.now(); await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor();
+await p.waitForTimeout(19500);
+await card.locator('[data-rec]').click(); console.log('stopped; checking (model download included)…');
+await card.locator('.rec-w').waitFor({ timeout: 600000 });
+console.log('done in', Math.round((Date.now() - t0) / 1000), 's; model bytes', Math.round(bytes / 1048576), 'MB');
+const marks = await card.locator('.rec-w .rw').evaluateAll(x => x.map(e => e.className.split(' ')[1]).join('')); console.log('marks', marks);
+console.log(await card.locator('.rec').innerText());
+console.log('grade', await card.locator('[data-v][aria-pressed="true"]').getAttribute('data-v').catch(() => null));
+await p.screenshot({ path: out, fullPage: false }); console.log('errors', errs);
+// second time: the model is already here
+const t1 = Date.now(); await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor(); await p.waitForTimeout(3000); await card.locator('[data-rec]').click();
+await card.locator('.rec-w').waitFor({ timeout: 120000 }); console.log('second check (3 s of silence) in', Math.round((Date.now() - t1) / 1000), 's');
+await b.close();
+const off = [...marks].filter(c => c !== 'o').length;
+if (off > 1 || errs.length) { console.log(`FAIL: ${off} words not right, ${errs.length} errors`); process.exit(1); }
