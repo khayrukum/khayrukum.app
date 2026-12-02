@@ -148,7 +148,7 @@ async function recTap(id) {
   // the model starts coming at the first tap (REC-03), while the reader recites
   rec.prepare((a, b) => { if (live?.id === id && b) { live.p = Math.min(99, Math.floor(100 * a / b)); const m = ui.$('#recMsg'); if (m) m.textContent = recMsg(); } }).then(() => { if (live?.id === id) { live.p = null; const m = ui.$('#recMsg'); if (m) m.textContent = recMsg(); } }, () => {});
   const R = rec.record(); renderRound();
-  try { live.R = await R; } catch (e) { live = null; st.rec[id] = { ...(st.rec[id] || {}), err: e?.message === 'mic' ? E.rec.failed + ' (mic)' : E.rec.noMic }; renderRound(); return; }
+  try { live.R = await R; } catch (e) { live = null; st.rec[id] = { ...(st.rec[id] || {}), err: e?.message === 'mic' ? E.rec.failed + ' (mic)' : E.rec.noMic + (e?.name && e.name !== 'NotAllowedError' ? ` (${e.name})` : '') }; renderRound(); return; }
   if (live?.id !== id) { live?.R?.cancel?.(); return; }
   if (live.stopAsked) { recTap(id); return; }
   const tick = () => { const el = ui.$('#recLvl'); if (!live || live.id !== id || live.phase !== 'rec' || !el) return; el.style.inlineSize = Math.round(100 * Math.min(1, live.R.level() * 2)) + '%'; requestAnimationFrame(tick); };
