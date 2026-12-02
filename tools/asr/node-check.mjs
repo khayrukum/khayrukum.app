@@ -17,7 +17,7 @@ for (const c of cases) {
   const t = Date.now();
   const r = await asr(read(path.join(clips, c.wav)), { language: 'arabic', task: 'transcribe' }).catch(() => asr(read(path.join(clips, c.wav))));
   const row = { ...c, model: 'js/' + path.basename(dir), took: (Date.now() - t) / 1000, heard: r.text.trim() };
-  if (KNOWN) row.known = { plain: await knownScores(asr, Tensor, read(path.join(clips, c.wav)), c.expected.map(plain)) };
+  if (KNOWN) row.known = { diac: await knownScores(asr, Tensor, read(path.join(clips, c.wav)), c.expected), plain: await knownScores(asr, Tensor, read(path.join(clips, c.wav)), c.expected.map(plain)) };
   out.push(row);
 }
 process.stdout.write(JSON.stringify(out));

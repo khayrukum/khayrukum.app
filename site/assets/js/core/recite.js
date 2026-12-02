@@ -71,7 +71,9 @@ export async function record() {
   };
 }
 
-export const KNOWN_TH = -2; // mean token log-probability; chosen on the bench (REC-05)
+// mean token log-probability; asr-bench 2026-12-02 (Tarteel base, text as written): at −2 the recited clips with no
+// false alarm go from 38 % to 61 % (over a phone 20 → 36 %) while the cut word is still caught 93 % (was 95 %)
+export const KNOWN_TH = -2;
 
 /** What the model heard → { words: [{ w, state, heard }], extra, score, heard, grade: 'ok'|'mid'|'bad' }. */
 export async function check(audio, expected) {

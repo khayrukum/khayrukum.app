@@ -5,10 +5,11 @@
 //   → { type: 'load', model }                 ← { type: 'progress', loaded, total } … { type: 'ready' } | { type: 'error', message }
 //   → { type: 'hear', id, audio: Float32Array (16 kHz mono), words? }   ← { type: 'heard', id, text, ms, known? } | { type: 'error', id, message }
 //   With the expected `words`, and when the comparison finds a word wrong or missing, `known` gives every word's
-//   [lowest, mean] token log-probability in the known text without diacritics (the second opinion, rec/known.js).
+//   [lowest, mean] token log-probability in the known text as written (the second opinion, rec/known.js; with the
+//   diacritics: the Quran model reads them — without, it barely helps, asr-bench 2026-12-02).
 import { pipeline, env, Tensor } from '../../asr/transformers.js';
 import { compare } from '../core/recite-check.js';
-import { knownScores, plain } from './known.js';
+import { knownScores } from './known.js';
 
 const BASE = new URL('../../../', import.meta.url).href;
 env.allowRemoteModels = false;
@@ -60,7 +61,7 @@ self.onmessage = async ({ data: m }) => {
       await load(m.model); const t = performance.now();
       const r = await asr(m.audio, { language: 'arabic', task: 'transcribe' }).catch(() => asr(m.audio));
       const text = String(r.text || '').trim(); let known;
-      if (m.words?.length && compare(m.words, text).words.some(x => /^[wm]/.test(x.state))) known = await knownScores(asr, Tensor, m.audio, m.words.map(plain)).catch(() => null);
+      if (m.words?.length && compare(m.words, text).words.some(x => /^[wm]/.test(x.state))) known = await knownScores(asr, Tensor, m.audio, m.words).catch(() => null);
       post({ type: 'heard', id: m.id, text, known, ms: Math.round(performance.now() - t) });
     } catch (e) { post({ type: 'error', id: m.id, message: String(e?.message || e) }); }
   }
