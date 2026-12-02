@@ -660,3 +660,18 @@ test('REC-07 (owner request 2026-12-02): «استمع إلى الإجابة» pl
   assert.deepEqual(p.errors, []);
 });
 function* seqKeys() { for (let a = 1; a <= 7; a++) yield `1:${a}`; yield 'bas2'; for (let a = 1; a <= 5; a++) yield `2:${a}`; }
+
+test('REC-07 / AUD-06: on a server that ignores Range requests (the first visit on Cloudflare Pages) the answer still plays from its verse', async () => {
+  const { p } = await page();
+  await p.route('**/audio/minshawi/*.wav*', async r => { const res = await r.fetch({ headers: { ...r.request().headers(), range: '' } }); const body = await res.body(); await r.fulfill({ status: 200, body, headers: { 'content-type': 'audio/wav', 'content-length': String(body.length) } }); });
+  await p.goto(BASE + 'exam/?id=baqarah-1'); await p.waitForSelector('#tab-next');
+  await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
+  await card.locator('[data-open]').click();
+  const k = [...seqKeys()].indexOf('2:4'); const s = LEAD + VERSE * k;
+  await card.locator('[data-ans]').click();
+  await p.waitForFunction(lo => { const a = document.querySelector('audio'); return a && !a.paused && a.currentTime > lo; }, s - PAUSE - 0.1, { timeout: 15000 });
+  const t = await p.evaluate(() => document.querySelector('audio').currentTime);
+  assert.ok(t < s + VERSE, `plays 2:4, at ${t}`);
+  assert.equal(await p.evaluate(() => document.querySelector('audio').muted), false);
+  assert.deepEqual(p.errors, []);
+});

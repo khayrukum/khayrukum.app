@@ -154,7 +154,10 @@ const disarm = () => { clearTimeout(clipTimer); clipTimer = null; };
  */
 function refit() {
   const it = st.item; if (!isClip(it) || st.fit == null || el.seeking || st.loading) return;
-  const w = st.fit; st.fit = null; if (el.currentTime < it.start - 1 || el.currentTime > it.end + 1) el.currentTime = w;
+  const w = st.fit; st.fit = null; if (!(el.currentTime < it.start - 1 || el.currentTime > it.end + 1)) return;
+  // a server that does not answer Range requests (the first visit, before the service worker serves the file):
+  // nothing can be sought, so the clip plays from the whole file as a blob (AUD-06), at its start
+  if (!el.seekable.length && !st.blob) { el.muted = true; mediaError(w).finally(() => { el.muted = false; }); } else el.currentTime = w;
 }
 function clipWatch() {
   const item = st.item; if (!isClip(item) || !el || el.paused || el.seeking || st.loading) return;
