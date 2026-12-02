@@ -25,7 +25,9 @@ await card.locator('.rec-w').waitFor({ timeout: 120000 }); console.log('second c
 // «استمع إلى الإجابة» (owner request 2026-12-02): the answer (2:4) in the reciter's voice, cut from its part
 const ans = card.locator('[data-ans]'); await ans.waitFor({ timeout: 10000 }); await ans.click();
 await p.waitForFunction(() => { const a = document.querySelector('audio'); return a && !a.paused && a.currentTime > 0; }, null, { timeout: 60000 });
-const trace = []; for (let i = 0; i < 8; i++) { await p.waitForTimeout(500); trace.push(await p.evaluate(() => { const a = document.querySelector('audio'); return [+a.currentTime.toFixed(2), a.readyState, a.seekable.length ? +a.seekable.end(0).toFixed(0) : 0, a.seeking, a.muted, a.src.slice(0, 5)]; })); }
+// the first play of a part on a server without Range: the whole file comes first (muted), then the verse
+const tA = Date.now(); await p.waitForFunction(() => { const a = document.querySelector('audio'); return a.currentTime > 88 && !a.muted; }, null, { timeout: 120000 }).catch(() => {}); console.log('answer audio reached its verse after', Math.round((Date.now() - tA) / 1000), 's');
+const trace = []; for (let i = 0; i < 4; i++) { await p.waitForTimeout(500); trace.push(await p.evaluate(() => { const a = document.querySelector('audio'); return [+a.currentTime.toFixed(2), a.readyState, a.seekable.length ? +a.seekable.end(0).toFixed(0) : 0, a.seeking, a.muted, a.src.slice(0, 5)]; })); }
 console.log('answer audio trace [time, readyState, seekable end, seeking, muted, src]', JSON.stringify(trace), 'audio elements', await p.evaluate(() => document.querySelectorAll('audio').length));
 const at = await p.evaluate(() => { const a = document.querySelector('audio'); return { t: a.currentTime, src: a.currentSrc.replace(/.*\//, '') }; });
 console.log('answer audio', at, await ans.textContent());
