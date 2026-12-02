@@ -36,8 +36,10 @@ test('REC-03: joined and split words are followed; what a small recogniser reall
   assert.ok(r.score >= 0.85, `score ${r.score}`); assert.equal(r.words.filter(x => x.state === 'wrong' || x.state === 'missing').length, 3);
 });
 
-test('REC: the speech worker imports from the Transformers.js build only what that build exports (owner trial 2026-12-02: the worker did not start)', async () => {
-  const fs = await import('node:fs'); const R = new URL('../../site/assets/', import.meta.url);
+// the build is fetched by tools/asr/vendor.mjs (not in Git): the trial workflow runs this file again after it
+const BUNDLE = new URL('../../site/assets/asr/transformers.js', import.meta.url);
+test('REC: the speech worker imports from the Transformers.js build only what that build exports (owner trial 2026-12-02: the worker did not start)', { skip: !fs.existsSync(BUNDLE) && 'no Transformers.js build here (tools/asr/vendor.mjs)' }, async () => {
+  const R = new URL('../../site/assets/', import.meta.url);
   const tail = fs.readFileSync(new URL('asr/transformers.js', R), 'utf8').slice(-4000);
   const out = new Set([...tail.matchAll(/export\s*\{([^}]*)\}/g)].flatMap(m => m[1].split(',').map(x => x.trim().split(/\s+as\s+/).pop())));
   const w = fs.readFileSync(new URL('js/rec/worker.js', R), 'utf8');
