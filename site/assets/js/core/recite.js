@@ -79,6 +79,11 @@ export async function check(audio, expected) {
     waiting.set(id, { ok: x => { clearTimeout(t); ok(x); }, no: e => { clearTimeout(t); no(e); } }); worker.postMessage({ type: 'hear', id, audio, model: info.model }, [audio.buffer]);
   });
   const r = compare(expected, m.text);
-  const bad = r.words.filter(x => x.state === 'wrong' || x.state === 'missing').length, near = r.words.filter(x => x.state === 'near').length;
-  return { ...r, heard: m.text, grade: !bad && near <= 1 ? 'ok' : bad <= Math.max(1, Math.round(r.words.length / 10)) ? 'mid' : 'bad' };
+  return { ...r, heard: m.text, grade: gradeOf(r.words.map(x => x.state[0]).join('')) };
+}
+
+/** The grade of a line of word marks (o right, n near, w wrong, m missing): also after the reader changed one. */
+export function gradeOf(marks) {
+  const bad = [...marks].filter(c => c === 'w' || c === 'm').length, near = [...marks].filter(c => c === 'n').length;
+  return !bad && near <= 1 ? 'ok' : bad <= Math.max(1, Math.round(marks.length / 10)) ? 'mid' : 'bad';
 }

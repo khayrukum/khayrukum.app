@@ -54,6 +54,13 @@ test('REC-04…06: recite an answer: the words are marked, the grade is set from
   const card2 = p.locator('#q-baqarah-1_next_01');
   assert.equal(await card2.locator('.rec-w .rw.m').count(), 1); assert.equal(await card2.locator('[data-v="ok"]').getAttribute('aria-pressed'), 'true');
   assert.match(await card2.locator('[data-rec]').textContent(), /مرة أخرى/);
+  // the word the model got wrong is set right by a tap (missing → right): the grade follows, and is kept
+  for (let i = 0; i < 1; i++) await card2.locator('.rec-w .rw.m').click();
+  assert.equal(await card2.locator('.rec-w .rw.m').count(), 0, 'one tap moves «missing» on to «right»');
+  await p.waitForTimeout(400); await p.reload(); await p.waitForLoadState('networkidle');
+  const card3 = p.locator('#q-baqarah-1_next_01');
+  assert.equal(await card3.locator('.rec-w .rw.m').count(), 0); assert.equal(await card3.locator('.rec-w .rw').count(), verse.length);
+  assert.equal(await card3.locator('[data-v="ok"]').getAttribute('aria-pressed'), 'true', 'all right after the correction: صحيح');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -95,8 +102,10 @@ test('REC-04 (owner request 2026-12-02): the random exam has «سمّع الإج
   await p.click('#rq [data-rec]'); await p.locator('#rq [data-rec].on').waitFor(); await p.waitForTimeout(1200);
   await p.click('#rq [data-rec]');
   await p.locator('#rq .rec-w').waitFor({ timeout: 10000 });
-  assert.equal(await p.locator('#rq .g[aria-pressed="true"]').count(), 1, 'a grade is set from the marks');
-  assert.equal(await p.locator('#reveal').getAttribute('aria-expanded'), 'true', 'the answer is shown');
+  // the stand-in model hears 2:4 whatever the question: a grade is set from the marks, or — when most words are
+  // missing — none, with the note that little was heard
+  if (await p.locator('#rq [role="alert"]').count()) assert.match(await p.locator('#rq [role="alert"]').textContent(), /لم أسمع إلا/);
+  else { assert.equal(await p.locator('#rq .g[aria-pressed="true"]').count(), 1, 'a grade is set from the marks'); assert.equal(await p.locator('#reveal').getAttribute('aria-expanded'), 'true', 'the answer is shown'); }
   const n = await p.locator('#rq .rec-w .rw').count();
   await p.waitForTimeout(400); await p.reload(); await p.waitForSelector('#rq');
   assert.equal(await p.locator('#rq .rec-w .rw').count(), n, 'kept with the set');

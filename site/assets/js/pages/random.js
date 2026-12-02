@@ -176,6 +176,7 @@ function bind() {
       await setGrade(q, g); ui.$(`[data-g="${d.g}"]`)?.focus();
       return;
     }
+    else if (d.rw != null) { const q = resolveQ(cur.set[cur.idx]); rc.retag(q.id, +d.rw, recHost(q)); return; }
     else if (d.ans) { aa.toggle(resolveQ(cur.set[cur.idx])); aa.sync(); return; }
     else if (d.rec) { const q = resolveQ(cur.set[cur.idx]); await rc.tap(q.id, rc.words(q, corpus), recHost(q)); return; }
     else if (d.pick) {

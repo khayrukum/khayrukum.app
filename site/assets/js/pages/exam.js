@@ -365,6 +365,7 @@ function bind() {
   ui.$('#app').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     // AUD-05: synchronous play inside the tap
+    if (d.rw != null) { const q = ex.byId.get(d.for); rc.retag(q.id, +d.rw, recHost(q)); return; }
     if (d.ans) { aa.toggle(ex.byId.get(d.ans)); aa.sync(); return; }
     if (d.play) {
       const cur = audio.state().item;

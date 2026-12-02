@@ -447,6 +447,8 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
 /* REC: reciting an answer by voice */
 .rec { margin-block: 0.5rem; }
 .rec-w { font-family: var(--f-quran); font-size: 1.3rem; line-height: var(--lh-q); }
+.rec-w .rw { font: inherit; background: none; border: 0; padding: 0 .1em; min-block-size: 2.75rem; cursor: pointer; border-radius: .375rem; }
+.rec-w .rw:focus-visible { outline: 2px solid var(--accent); }
 .rw.o { color: var(--ok); } .rw.n { color: var(--mid); } .rw.w { color: var(--bad); text-decoration: underline wavy; } .rw.m { color: var(--muted); text-decoration: line-through; }
 .btn.mic.on { background: var(--bad); color: var(--surface); }
 .meter { block-size: 0.375rem; background: var(--line); border-radius: 0.2rem; overflow: hidden; margin-block: 0.25rem; }

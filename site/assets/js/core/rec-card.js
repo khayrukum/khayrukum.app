@@ -28,7 +28,8 @@ export function html(id, ws, R) {
   const L = SREC; const me = live?.id === id;
   let h = '<div class="rec">';
   if (me) h += `<p class="muted small" id="recMsg" aria-live="polite">${esc(msg())}</p>${live.phase === 'rec' ? '<div class="meter"><span id="recLvl"></span></div>' : ''}`;
-  else if (R?.s) h += `<p class="rec-w">${R.s.split('').map((c, i) => `<span class="rw ${c}">${esc(ws[i] || '')}</span>`).join(' ')}</p><p class="small rec-key">${L.legend.map((x, i) => `<span class="rw ${'onwm'[i]}">${esc(x)}</span>`).join(' · ')}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p>`;
+  // REC-05: a word's mark can be changed by tapping it (right → near → wrong → missing → right); the grade follows
+  else if (R?.s) h += `<p class="rec-w">${R.s.split('').map((c, i) => `<button type="button" class="rw ${c}" data-rw="${i}" data-for="${esc(id)}" aria-label="${esc(`${ws[i] || ''}: ${L.legend['onwm'.indexOf(c)]}`)}">${esc(ws[i] || '')}</button>`).join(' ')}</p><p class="muted small">${esc(L.tapHint)}</p><p class="small rec-key">${L.legend.map((x, i) => `<span class="rw ${'onwm'[i]}">${esc(x)}</span>`).join(' · ')}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p>`;
   if (R?.err && !me) h += `<p class="small" role="alert">${esc(R.err)}</p>`;
   return h + `<button type="button" class="btn mic${me && live.phase === 'rec' ? ' on' : ''}" data-rec="${esc(id)}"${me && live.phase !== 'rec' ? ' disabled' : ''}>${esc(me && live.phase === 'rec' ? L.stop : R?.s ? L.again : L.go)}</button></div>`;
 }
@@ -61,6 +62,14 @@ export async function tap(id, ws, host) {
   const tick = () => { const el = ui.$('#recLvl'); if (!live || live.id !== id || live.phase !== 'rec' || !el) return; el.style.inlineSize = Math.round(100 * Math.min(1, live.R.level() * 2)) + '%'; requestAnimationFrame(tick); };
   host.render(); tick();
   setTimeout(() => { if (live?.id === id && live.phase === 'rec') tap(id, ws, host); }, 120000);
+}
+
+/** A tap on a word of the result: its mark moves on, and the grade is set again from the marks. */
+export function retag(id, i, host) {
+  const R = host.get(); if (!R?.s || i >= R.s.length) return;
+  const next = { o: 'n', n: 'w', w: 'm', m: 'o' }[R.s[i]]; const s = R.s.slice(0, i) + next + R.s.slice(i + 1);
+  host.set({ ...R, s, fixed: true, err: undefined }); host.grade(rec.gradeOf(s));
+  ui.$(`[data-rw="${i}"][data-for="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
 
 /** Leaving the question (the random exam moves on): a recitation in progress is dropped. */
