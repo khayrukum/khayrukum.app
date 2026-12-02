@@ -57,8 +57,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'asr-bench-${{ steps.n.outputs.n }}', path: bench.json }
   tables:
-    needs: bench
-    if: always() && needs.bench.result != 'skipped'
+    needs: [models, bench]
+    if: always() && needs.models.outputs.list != '[]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

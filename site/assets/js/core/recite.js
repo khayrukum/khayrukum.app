@@ -71,9 +71,12 @@ export async function record() {
   };
 }
 
-// mean token log-probability; asr-bench 2026-12-02 (Tarteel base, text as written): at −2 the recited clips with no
-// false alarm go from 38 % to 61 % (over a phone 20 → 36 %) while the cut word is still caught 93 % (was 95 %)
-export const KNOWN_TH = -2;
+// mean token log-probability. asr-bench 2026-12-02, the page's own code and 8-bit model (node-check --known): on the
+// reciter's clear voice the model alone already leaves 100 % of recited verses with no false alarm (over a phone
+// 98 %); at −1 the second opinion keeps that (phone 100 %) and still catches 92 % of cut and 95 % of replaced words
+// (without it 97 % / 95 %); at −2 it lets too much off (90 % / 89 %). Its gain is on unclear reading, which the
+// reciter's audio does not have — to be tuned on the readers' own recordings.
+export const KNOWN_TH = -1;
 
 /** What the model heard → { words: [{ w, state, heard }], extra, score, heard, grade: 'ok'|'mid'|'bad' }. */
 export async function check(audio, expected) {
