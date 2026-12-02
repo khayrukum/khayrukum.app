@@ -58,6 +58,29 @@ test('REC-04…06: recite an answer: the words are marked, the grade is set from
   await ctx.close();
 });
 
+test('REC-05 (owner report 2026-12-02): a failed check is told on the card, and the questions stay — also after a reload', async () => {
+  const W = path.join(REC, 'assets/js/rec/worker.js'), keep = fs.readFileSync(W, 'utf8');
+  fs.writeFileSync(W, `self.onmessage = ({ data: m }) => {
+    if (m.type === 'load') self.postMessage({ type: 'ready' });
+    if (m.type === 'hear') self.postMessage({ type: 'error', id: m.id, message: 'boom' });
+  };`);
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, permissions: ['microphone'] });
+    const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.goto(BASER + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
+    await p.click('#tab-pages'); const card = p.locator('[id^="q-"]').first(); const id = await card.getAttribute('id');
+    await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor(); await p.waitForTimeout(1200);
+    await card.locator('[data-rec]').click();
+    await card.locator('[role="alert"]').waitFor({ timeout: 10000 });
+    assert.match(await card.locator('[role="alert"]').textContent(), /تعذّر التصحيح/);
+    assert.ok(await p.locator('[id^="q-"]').count() > 1, 'the other questions are still there');
+    await p.waitForTimeout(500); await p.reload(); await p.waitForLoadState('networkidle'); await p.click('#tab-pages');
+    await p.locator('#' + id).waitFor(); assert.match(await p.locator('#' + id + ' [data-rec]').textContent(), /سمّع/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { fs.writeFileSync(W, keep); }
+});
+
 test('REC-01: without a speech model in the build there is no microphone button', async () => {
   const ctx = await browser.newContext(); const p = await ctx.newPage();
   await p.goto(BASE + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle'); await p.click('#tab-next');

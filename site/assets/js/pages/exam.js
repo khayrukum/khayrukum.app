@@ -125,7 +125,7 @@ function recHtml(q, words, R) {
   const L = E.rec; const me = live?.id === q.id;
   let h = '<div class="rec">';
   if (me) h += `<p class="muted small" id="recMsg" aria-live="polite">${esc(recMsg())}</p>${live.phase === 'rec' ? '<div class="meter"><span id="recLvl"></span></div>' : ''}`;
-  else if (R) h += `<p class="rec-w">${R.s.split('').map((c, i) => `<span class="rw ${c}">${esc(words[i] || '')}</span>`).join(' ')}</p><p class="muted small">${esc(L.legend)}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard)}</p>`;
+  else if (R?.s) h += `<p class="rec-w">${R.s.split('').map((c, i) => `<span class="rw ${c}">${esc(words[i] || '')}</span>`).join(' ')}</p><p class="muted small">${esc(L.legend)}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p>`;
   if (R?.err && !me) h += `<p class="small" role="alert">${esc(R.err)}</p>`;
   return h + `<button type="button" class="btn mic${me && live.phase === 'rec' ? ' on' : ''}" data-rec="${esc(q.id)}"${me && live.phase !== 'rec' ? ' disabled' : ''}>${esc(me && live.phase === 'rec' ? L.stop : R?.s ? L.again : L.go)}</button></div>`;
 }
