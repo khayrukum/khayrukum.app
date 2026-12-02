@@ -55,7 +55,7 @@ export const P = {
 
   settings: {
     theme: 'المظهر', themeAuto: 'تلقائي', themeLight: 'فاتح', themeDark: 'داكن',
-    audio: 'الصوت', dlAll: mb => `حمّل الصوت كله (≈ ${mb} م.ب)`, dlStop: 'أوقف', dlResume: (k, n) => `أكمل التحميل (${k} من ${n})`,
+    audio: 'الصوت', dlAll: mb => `حمّل كل التلاوات للاستخدام دون إنترنت (≈ ${mb} م.ب)`, dlModel: p => `يُنزَّل نموذج التصحيح (${p}٪)…`, dlStop: 'أوقف', dlResume: (k, n) => `أكمل التحميل (${k} من ${n})`,
     dlProgress: (k, n, mb) => `${k} من ${n} ملفًا · ${mb} م.ب`, dlDone: 'الصوت محفوظ ✓', dlDoneLong: 'الصوت محفوظ على الجهاز ✓',
     dlDelete: 'احذف الصوت المحفوظ', dlDeleteConfirm: 'سيُحذف الصوت المحفوظ من هذا الجهاز، ويمكنك تحميله مرة أخرى.', dlDeleteYes: 'امحُ الصوت',
     noSpace: 'لا توجد مساحة كافية على الجهاز',

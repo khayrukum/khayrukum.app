@@ -5,6 +5,7 @@ const PRECACHE = __PRECACHE__; // [{url, sha256, bytes}] relative to the scope
 const AUDIO_MANIFESTS = __AUDIO_MANIFESTS__; // data/audio/*.json collection manifests (empty when audio is off)
 const APP_CACHE = 'khayr-app-' + BUILD_HASH;
 const AUDIO_CACHE = 'khayr-audio-v1';
+const ASR_CACHE = 'khayr-asr-v1'; // REC-03: the speech model, kept across versions (its folder is named after it)
 const SCOPE = self.registration.scope;
 const abs = u => new URL(u, SCOPE).href;
 
@@ -115,8 +116,15 @@ self.addEventListener('fetch', event => {
     const clean = url.searchParams.has('__v') ? url.origin + url.pathname : req.url;
     const hit = await app.match(clean, { ignoreSearch: url.pathname.includes('/data/') });
     if (hit) return hit;
-    // TAF-02, STG-34: the tafsir and the word times are too large for the precache (OFF-05); a file is kept once it has been read
-    if (url.pathname.includes('/data/tafsir/') || url.pathname.includes('/data/audio/words/')) {
+    // REC-03: the speech model, once fetched, from its own cache (it works offline from then on)
+    if (url.pathname.includes('/models/')) {
+      const mc = await caches.open(ASR_CACHE); const m = await mc.match(req.url); if (m) return m;
+      const r = await fetch(req); if (r.ok && r.status === 200) mc.put(req.url, r.clone()).catch(() => {});
+      return r;
+    }
+    // TAF-02, STG-34, REC-03: the tafsir, the word times and the speech runtime are too large for the precache (OFF-05);
+    // a file is kept once it has been read
+    if (url.pathname.includes('/data/tafsir/') || url.pathname.includes('/data/audio/words/') || url.pathname.includes('/assets/asr/')) {
       const r = await fetch(req);
       if (r.ok && r.status === 200) app.put(clean, r.clone()).catch(() => {});
       return r;

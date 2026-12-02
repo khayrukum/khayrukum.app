@@ -856,6 +856,7 @@ The owner states that الشيخ أحمد مهدي will also provide **Quran rec
   - Nothing reloads without a user tap, except the coordinated reload after the user chose «حدّث الآن».
 - **OFF-11** MUST: On `activate`, old `khayr-app-*` caches are deleted, and so are audio entries whose URL (including `?v=<sha8>`) is not in the current manifest. `khayr-audio-v1` itself is never deleted on update.
 - **OFF-12** MUST: The SW is registered after `load`. The app works if registration fails.
+- **OFF-20a** MUST (owner request 2026-12-02: «نعمل أوبشن أوفلاين ينزّل الكاش كله على التليفون»): the button reads «حمّل كل التلاوات للاستخدام دون إنترنت» and takes **every recitation** of the build (the Tuhfa and the Quran parts), then the speech model of «سمّع الإجابة» when the build has one; the service worker keeps the model (its own cache `khayr-asr-v1`, kept across versions) and the speech runtime once fetched, so the voice check works offline.
 - **OFF-20** MUST: «حمّل الصوت كله» is **driven by the page**:
   - it shows the size;
   - it checks `storage.estimate()`, and if space is short shows «لا توجد مساحة كافية على الجهاز»;

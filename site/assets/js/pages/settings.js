@@ -8,6 +8,7 @@ import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
 import * as swc from '../core/sw-client.js';
 import { collection, cachedCount, totalBytes, downloadAll, deleteAll, AUDIO_CACHE } from '../core/audio-cache.js';
+import * as rec from '../core/recite.js';
 import { makeBackup, parseBackup, applyImport } from '../core/backup.js';
 
 const T = P.settings;
@@ -77,6 +78,8 @@ function bind() {
       const r = await downloadAll(col.items, { signal: ctrl.signal, onProgress: p => audioBox(p) });
       ctrl = null;
       if (r.error === 'space') { ui.toast(T.noSpace, { error: true }); }
+      // and the speech model of «سمّع الإجابة», when this build has one (REC-03)
+      else if (!r.failed && await rec.available()) { const box = ui.$('#audioBox'); await rec.prepare((a, t) => { if (box && t) box.innerHTML = `<p class="small">${esc(T.dlModel(n(Math.floor(100 * a / t))))}</p>`; }).catch(() => {}); }
       await audioBox(); return;
     }
     if (b.id === 'dlStop') { ctrl?.abort(); return; }
@@ -100,7 +103,8 @@ function bind() {
 (async () => {
   await ui.initPage({ notes: [] });
   const cfg = await config();
-  col = cfg.audio?.enabled ? await collection('tuhfa') : null;
+  // OFF-21 (owner request 2026-12-02): «للاستخدام دون إنترنت» takes every recitation at once (the Tuhfa and the Quran)
+  if (cfg.audio?.enabled) { const cs = (await Promise.all(['tuhfa', 'minshawi'].map(id => collection(id)))).filter(Boolean); col = cs.length ? { items: cs.flatMap(c => c.items) } : null; }
   skeleton(!!col); bind();
   await Promise.all([audioBox(), storageInfo(), versionLine()]);
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();

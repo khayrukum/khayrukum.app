@@ -60,7 +60,7 @@ test('TST-25: download all — size, progress, «أوقف», leaving the page st
   const count = () => p.evaluate(async () => (await caches.has('khayr-audio-v1')) ? (await (await caches.open('khayr-audio-v1')).keys()).length : 0);
   const mp3Requests = []; p.on('request', r => { if (/\.mp3/.test(r.url())) mp3Requests.push(r.url()); });
   await p.goto(BASE + 'settings/'); await settle(p);
-  assert.match(await p.textContent('#dlAll'), /^حمّل الصوت كله \(≈ [٠-٩٫]+ م\.ب\)$/);
+  assert.match(await p.textContent('#dlAll'), /^حمّل كل التلاوات للاستخدام دون إنترنت \(≈ [٠-٩٫]+ م\.ب\)$/);
   delayMp3 = 120;
   await p.click('#dlAll');
   await p.waitForSelector('#dlStop'); await p.waitForFunction(() => +document.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow') >= 6, null, { timeout: 20000 });
@@ -90,7 +90,7 @@ test('TST-25: download all — size, progress, «أوقف», leaving the page st
   await p.goto(BASE + 'settings/'); await settle(p);
   await p.click('#dlDelete'); assert.equal(await count(), 72, 'nothing deleted before the confirmation');
   await p.click('#audioConfirm [data-c="yes"]'); await p.waitForSelector('#dlAll');
-  assert.equal(await count(), 0); assert.match(await p.textContent('#dlAll'), /^حمّل الصوت كله/);
+  assert.equal(await count(), 0); assert.match(await p.textContent('#dlAll'), /^حمّل كل التلاوات/);
   // short quota
   await p.evaluate(() => { navigator.storage.estimate = async () => ({ quota: 5 * 1048576, usage: 1048576 }); });
   await p.click('#dlAll');
