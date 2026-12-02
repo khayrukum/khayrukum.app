@@ -72,7 +72,7 @@ function start(item, from = 0) {
   const same = !!st.item && st.item.it === item.it && isClip(item) && !!a.currentSrc && !a.error;
   const at = (item.start || 0) + from;
   disarm();
-  st.item = item; st.recovered = false; st.retried = false; st.want = at; st.fit = at;
+  st.item = item; st.recovered = false; st.retried = false; st.want = at; st.fit = at; st.fitTried = false;
   a.loop = !!(st.loop && !st.seq && !isClip(item));
   if (same) { if (Math.abs(a.currentTime - at) > 0.3) a.currentTime = at; }
   else {
@@ -159,10 +159,11 @@ function refit() {
   // inside the clip: the seek held once the sound has moved on from where it was asked (a browser can report the
   // asked time before the seek is done, and then play from 0)
   if (!(t < it.start - 1 || t > it.end + 1)) { if (t > w + 0.3) st.fit = null; return; }
-  st.fit = null;
   // a server that does not answer Range requests (the first visit, before the service worker serves the file):
-  // nothing can be sought, so the clip plays from the whole file as a blob (AUD-06), at its start
-  if (!el.seekable.length && !st.blob) { el.muted = true; mediaError(w).finally(() => { el.muted = false; }); } else el.currentTime = w;
+  // the start of the clip cannot be sought yet, so the clip plays from the whole file as a blob (AUD-06), muted till then
+  const can = [...Array(el.seekable.length).keys()].some(i => el.seekable.start(i) <= w && w <= el.seekable.end(i));
+  if (can && !st.fitTried) { st.fitTried = true; el.currentTime = w; return; }
+  st.fit = null; if (!st.blob) { el.muted = true; mediaError(w).finally(() => { el.muted = false; }); }
 }
 function clipWatch() {
   const item = st.item; if (!isClip(item) || !el || el.paused || el.seeking || st.loading) return;
