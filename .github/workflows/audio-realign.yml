@@ -1,0 +1,57 @@
+# Verse starts of whole parts by one forced alignment (tools/audio/align/realign.py) for the parts in .github/audio-realign
+# («<branch> <part> …»; the timings are read from that branch). Started by a push to the branch «audio-realign».
+# Changes no branch: each part's report and its re-placed timings are kept as a run artifact, to be reviewed and merged.
+name: audio-realign
+on:
+  push:
+    branches: [audio-realign]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+      ref: ${{ steps.p.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          read -r REF PARTS < .github/audio-realign
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "parts=$(python3 -c "import json,sys;print(json.dumps(sys.argv[1:]))" $PARTS)" >> "$GITHUB_OUTPUT"
+  part:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        id: ${{ fromJson(needs.plan.outputs.parts) }}
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/torch, key: mms-fa-star-v1 }
+      - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: pip install -q numpy torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - run: |
+          git show "origin/${{ needs.plan.outputs.ref }}:data/source/recitation/minshawi-timings.json" > t.json
+          aws s3 cp "s3://khayrukum-audio/minshawi/${{ matrix.id }}.mp3" part.mp3 --only-show-errors
+          python3 tools/audio/align/realign.py --timings t.json --id "${{ matrix.id }}" --mp3 part.mp3 --quran data/source/quran-uthmani.txt --apply --out "r-${{ matrix.id }}.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: realign-${{ matrix.id }}
+          path: |
+            r-${{ matrix.id }}.json
+            t.json
