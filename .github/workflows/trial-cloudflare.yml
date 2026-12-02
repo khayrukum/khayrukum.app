@@ -75,6 +75,7 @@ jobs:
         if: hashFiles('local-models/whisper-base-ar-quran/config.json') != ''
         run: |
           npx playwright install chromium > /dev/null
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           ffmpeg -v error -y -f lavfi -i anullsrc=r=48000:cl=mono -t 1 sil.wav
           ffmpeg -v error -y -ss 89.6 -to 107.6 -i local-audio/minshawi/m01.mp3 -ar 48000 -ac 1 v.wav
           ffmpeg -v error -y -i sil.wav -i v.wav -i sil.wav -filter_complex concat=n=3:v=0:a=1 -c:a pcm_s16le mic.wav
