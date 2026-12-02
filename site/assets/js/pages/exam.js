@@ -134,21 +134,23 @@ const recMsg = () => { const L = E.rec; const ld = live.p != null ? L.loading(n(
 async function recTap(id) {
   const q = ex.byId.get(id); const words = recitable(q); st.rec = st.rec || {};
   if (live?.id === id && live.phase === 'rec') {
-    if (!live.R) return; // the microphone is still opening
+    if (!live.R) { live.stopAsked = true; return; } // the microphone is still opening: stop as soon as it is
     const R = live.R; live.phase = 'check'; renderRound();
     try {
       const r = await rec.check(await R.stop(), words);
       st.rec[id] = { s: r.words.map(x => x.state[0]).join(''), heard: r.heard };
       live = null; st.open[id] = true; setGrade(q, r.grade);
-    } catch (e) { live = null; st.rec[id] = { ...(st.rec[id] || {}), err: E.rec.failed + (e?.message ? ` (${String(e.message).slice(0, 60)})` : '') }; save(); renderRound(); }
+    } catch (e) { live = null; st.rec[id] = { ...(st.rec[id] || {}), err: e?.message === 'silence' ? E.rec.noSound : E.rec.failed + (e?.message ? ` (${String(e.message).slice(0, 60)})` : '') }; save(); renderRound(); }
     ui.$(`[data-rec="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return;
   }
   if (live?.R) live.R.cancel();
-  live = { id, phase: 'rec', p: null }; delete st.rec[id]?.err;
+  live = { id, phase: 'rec', p: rec.isReady() ? null : 0 }; delete st.rec[id]?.err;
   // the model starts coming at the first tap (REC-03), while the reader recites
   rec.prepare((a, b) => { if (live?.id === id && b) { live.p = Math.min(99, Math.floor(100 * a / b)); const m = ui.$('#recMsg'); if (m) m.textContent = recMsg(); } }).then(() => { if (live?.id === id) { live.p = null; const m = ui.$('#recMsg'); if (m) m.textContent = recMsg(); } }, () => {});
   const R = rec.record(); renderRound();
-  try { live.R = await R; } catch { live = null; st.rec[id] = { ...(st.rec[id] || {}), err: E.rec.noMic }; renderRound(); return; }
+  try { live.R = await R; } catch (e) { live = null; st.rec[id] = { ...(st.rec[id] || {}), err: e?.message === 'mic' ? E.rec.failed + ' (mic)' : E.rec.noMic }; renderRound(); return; }
+  if (live?.id !== id) { live?.R?.cancel?.(); return; }
+  if (live.stopAsked) { recTap(id); return; }
   const tick = () => { const el = ui.$('#recLvl'); if (!live || live.id !== id || live.phase !== 'rec' || !el) return; el.style.inlineSize = Math.round(100 * Math.min(1, live.R.level() * 2)) + '%'; requestAnimationFrame(tick); };
   renderRound(); tick();
   setTimeout(() => { if (live?.id === id && live.phase === 'rec') recTap(id); }, 120000);

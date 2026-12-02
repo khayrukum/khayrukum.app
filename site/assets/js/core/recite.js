@@ -3,12 +3,14 @@
 import { href } from './base.js';
 import { compare } from './recite-check.js';
 
-let info, worker = null, ready = null, seq = 0;
+let info, worker = null, ready = null, seq = 0, loaded = false;
+/** The model is in this page already (no download to show). */
+export const isReady = () => loaded;
 const waiting = new Map(), progress = new Set(), fail = new Set();
 
 /** { model, bytes } when this build can check a recitation and this browser can record, else null. */
 export async function available() {
-  if (info === undefined) info = !navigator.mediaDevices?.getUserMedia || !window.Worker || !window.MediaRecorder ? null : await fetch(href('data/asr.json')).then(r => r.json()).then(j => (j.model ? j : null), () => null);
+  if (info === undefined) info = !navigator.mediaDevices?.getUserMedia || !window.Worker || !(window.AudioContext || window.webkitAudioContext) ? null : await fetch(href('data/asr.json')).then(r => r.json()).then(j => (j.model ? j : null), () => null);
   return info;
 }
 
@@ -30,7 +32,7 @@ export function prepare(onProgress) {
     fail.add(no);
     // a download or a model start that stops moving for a minute fails (and can be tried again), never hangs
     let dog; const pet = () => { clearTimeout(dog); dog = setTimeout(() => { worker?.terminate(); worker = null; ready = null; progress.delete(pet); no(new Error('stalled')); }, 60000); };
-    const f = ({ data: m }) => { if (m.type === 'ready') { done(); ok(); } else if (m.type === 'error' && !m.id) { done(); ready = null; no(new Error(m.message)); } };
+    const f = ({ data: m }) => { if (m.type === 'ready') { done(); loaded = true; ok(); } else if (m.type === 'error' && !m.id) { done(); ready = null; no(new Error(m.message)); } };
     const done = () => { clearTimeout(dog); progress.delete(pet); worker?.removeEventListener('message', f); };
     progress.add(pet); pet(); worker.addEventListener('message', f); worker.postMessage({ type: 'load', model: info.model });
   });
@@ -41,26 +43,28 @@ export function prepare(onProgress) {
 export async function record() {
   // iPhone Safari: an audio context made after an `await` is outside the tap and stays suspended (a flat level meter)
   const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC(); ac.resume?.().catch(() => {});
-  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { ac.close().catch(() => {}); throw e; }
-  const an = ac.createAnalyser(); an.fftSize = 512; ac.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.fftSize);
-  const rec = new MediaRecorder(stream); const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start();
-  const end = () => { stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); };
+  // the microphone: the reader may take a moment to allow it; a request that never answers fails
+  let stream; try { stream = await Promise.race([navigator.mediaDevices.getUserMedia({ audio: true }), new Promise((_, no) => setTimeout(() => no(new Error('mic')), 30000))]); } catch (e) { ac.close().catch(() => {}); throw e; }
+  ac.resume?.().catch(() => {});
+  // the samples themselves, from the audio graph (no MediaRecorder: on iPhone its file could not always be read back)
+  const src = ac.createMediaStreamSource(stream); const proc = ac.createScriptProcessor(4096, 1, 1); const mute = ac.createGain(); mute.gain.value = 0;
+  const chunks = []; let peak = 0, stopped = false;
+  proc.onaudioprocess = e => { if (stopped) return; const x = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(x)); let m = 0; for (let i = 0; i < x.length; i += 8) m = Math.max(m, Math.abs(x[i])); peak = m; };
+  src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
+  const end = () => { stopped = true; try { src.disconnect(); proc.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); };
   return {
-    level() { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); return m / 128; },
-    cancel() { try { rec.stop(); } catch { /* already stopped */ } end(); },
-    stop: () => new Promise((ok, no) => {
-      rec.onstop = async () => {
-        end();
-        try {
-          const raw = await new Blob(chunks, { type: rec.mimeType }).arrayBuffer();
-          const dec = await new AC().decodeAudioData(raw);
-          const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(dec.duration * 16000)), 16000);
-          const src = off.createBufferSource(); src.buffer = dec; src.connect(off.destination); src.start();
-          ok((await off.startRendering()).getChannelData(0));
-        } catch (e) { no(e); }
-      };
-      rec.stop();
-    })
+    level: () => peak,
+    cancel: end,
+    async stop() {
+      const rate = ac.sampleRate; end();
+      const n = chunks.reduce((a, c) => a + c.length, 0);
+      if (n < rate / 2) throw new Error('silence'); // nothing came from the microphone
+      const all = new Float32Array(n); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+      // to 16 kHz: the mean of the samples that fall in each output sample
+      const k = rate / 16000, out = new Float32Array(Math.floor(n / k));
+      for (let i = 0; i < out.length; i++) { const a = Math.floor(i * k), b = Math.max(a + 1, Math.floor((i + 1) * k)); let sum = 0; for (let j = a; j < b; j++) sum += all[j]; out[i] = sum / (b - a); }
+      return out;
+    }
   };
 }
 
