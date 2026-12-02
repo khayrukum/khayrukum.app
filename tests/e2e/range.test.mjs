@@ -644,3 +644,19 @@ test('RNG-08 (owner report 2026-12-02): after an interruption the system resumes
   await p.waitForFunction(() => document.querySelector('#stNum').textContent.startsWith('آية ٤'), null, { timeout: 8000 });
   assert.deepEqual(p.errors, []);
 });
+
+test('REC-07 (owner request 2026-12-02): «استمع إلى الإجابة» plays the answer verse cut from its part', async () => {
+  const { p } = await page();
+  await p.goto(BASE + 'exam/?id=baqarah-1'); await p.waitForSelector('#tab-next');
+  await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
+  await card.locator('[data-open]').click();
+  const k = [...seqKeys()].indexOf('2:4'); const s = LEAD + VERSE * k;
+  await card.locator('[data-ans]').click();
+  await p.waitForFunction(() => { const a = document.querySelector('audio'); return a && !a.paused && a.currentTime > 0; }, null, { timeout: 10000 });
+  await p.waitForTimeout(600);
+  const t = await p.evaluate(() => document.querySelector('audio').currentTime);
+  assert.ok(t > s - PAUSE - 0.1 && t < s + VERSE, `plays 2:4 (from ${s - PAUSE}), at ${t}`);
+  assert.match(await card.locator('[data-ans]').textContent(), /إيقاف/);
+  assert.deepEqual(p.errors, []);
+});
+function* seqKeys() { for (let a = 1; a <= 7; a++) yield `1:${a}`; yield 'bas2'; for (let a = 1; a <= 5; a++) yield `2:${a}`; }

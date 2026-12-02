@@ -33,7 +33,9 @@ function media() {
   el.className = 'sr-only';
   document.body.appendChild(el);
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* AUD-02 */ }
-  el.addEventListener('playing', () => { if (lastEnded) { gaps.push(performance.now() - lastEnded); lastEnded = 0; } st.playing = true; startPoll(); emit('change', state()); posState(); });
+  el.addEventListener('playing', () => { if (lastEnded) { gaps.push(performance.now() - lastEnded); lastEnded = 0; } st.playing = true; startPoll(); emit('change', state()); posState(); refit(); });
+  // a seek asked for before the file could seek can be lost (it then plays from 0): ask again once it plays
+  el.addEventListener('timeupdate', refit);
   el.addEventListener('pause', () => { disarm(); st.playing = false; stopPoll(); emit('change', state()); posState(); });
   // iPhone: after an interruption (a call, the car, the lock screen) the system may resume the sound without a
   // «playing» event; whatever follows the audio (the page, «وضع العرض») must not stay on where it stopped
@@ -70,7 +72,7 @@ function start(item, from = 0) {
   const same = !!st.item && st.item.it === item.it && isClip(item) && !!a.currentSrc && !a.error;
   const at = (item.start || 0) + from;
   disarm();
-  st.item = item; st.recovered = false; st.retried = false; st.want = at;
+  st.item = item; st.recovered = false; st.retried = false; st.want = at; st.fit = at;
   a.loop = !!(st.loop && !st.seq && !isClip(item));
   if (same) { if (Math.abs(a.currentTime - at) > 0.3) a.currentTime = at; }
   else {
@@ -150,6 +152,10 @@ const disarm = () => { clearTimeout(clipTimer); clipTimer = null; };
  * time. It is cleared on pause, seek and clip change. The check on `timeupdate` and on the poll stays as the
  * fallback where timers are throttled (background tabs).
  */
+function refit() {
+  const it = st.item; if (!isClip(it) || st.fit == null || el.seeking || st.loading) return;
+  const w = st.fit; st.fit = null; if (el.currentTime < it.start - 1 || el.currentTime > it.end + 1) el.currentTime = w;
+}
 function clipWatch() {
   const item = st.item; if (!isClip(item) || !el || el.paused || el.seeking || st.loading) return;
   const rem = (item.end - el.currentTime) / (el.playbackRate || 1);
