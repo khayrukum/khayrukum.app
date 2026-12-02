@@ -33,12 +33,13 @@ def part_name(n, a, b):
         rng = '%s – %s' % (left, right)
     return 'الجزء %s · %s' % (num, rng)
 
-def parse_original(fn):
+def parse_original(fn, loose=False):
     """'12- سورة النساء (131-176) وسورة المائدة (1-5).mp3' -> (12, (4,131), (5,5)); None when the name is not understood."""
     m = re.match(r'\s*(\d+)\s*[-_ ]', fn)
     if not m: return None
     n = int(m.group(1)); body = re.sub(r'\.mp3$', '', fn[m.end():], flags=re.I)
-    body = re.sub(r'[()\[\]،,]', ' ', body)
+    # also '16_سورة_الأنعام59_127.mp3': underscores as spaces, digits apart from letters
+    body = re.sub(r'[()\[\]،,_\-]', ' ', body); body = re.sub(r'(\d+)', r' \1 ', body)
     toks = body.split(); hits = []                      # (token position, sura) : longest sura name starting at a token
     names = sorted(((nkey(SURA[s]), s) for s in range(1, 115)), key=lambda x: -len(x[0]))
     i = 0
@@ -59,7 +60,8 @@ def parse_original(fn):
     a = (hits[0][1], first[0] if first else 1)
     b = (hits[-1][1], last[-1] if last else cnt[hits[-1][1]])
     if len(hits) > 1 and len(last) == 1 and len(first) != 1: b = (hits[-1][1], last[0])
-    if not (1 <= a[1] <= cnt[a[0]] and 1 <= b[1] <= cnt[b[0]] and a <= b): return None
+    if not (1 <= a[1] <= cnt[a[0]] and 1 <= b[1] <= cnt[b[0]]): return None
+    if not a <= b: return (n, a, None) if loose else None   # e.g. «59_27» for 59–127: the end is taken from the next part
     return n, a, b
 
 def cmd_plan(o):
@@ -75,9 +77,24 @@ def cmd_plan(o):
         n = int(m.group(1)); kp = bynum.get(n)
         if kp: e = {'id': kp['id'], 'original': fn, 'from': kp['from'], 'to': kp['to'], 'name': kp['name'], 'known': True}
         else:
-            r = parse_original(os.path.basename(fn))
+            r = parse_original(os.path.basename(fn), loose=True)
             if not r: bad.append(fn); continue
-            e = {'id': 'm%02d' % n, 'original': fn, 'from': key(r[1]), 'to': key(r[2]), 'name': part_name(n, r[1], r[2]), 'known': False}
+            e = {'id': 'm%02d' % n, 'original': fn, 'n': n, 'a': r[1], 'b': r[2], 'known': False}
+        out.append(e)
+    # a new part whose name gives an end before its start ends where the next part (known or new) begins
+    starts = {int(re.sub(r'\D', '', p['id'])): pkey(p['from']) for p in T['parts']}
+    starts.update({e['n']: e['a'] for e in out if not e['known']})
+    for e in [e for e in out if not e['known']]:
+        if e['b'] is None:
+            nx = starts.get(e['n'] + 1)
+            if nx and nx[0] == e['a'][0] and nx[1] - 1 >= e['a'][1]: e['b'] = (nx[0], nx[1] - 1)
+            elif nx and nx[0] == e['a'][0] + 1 and nx[1] == 1: e['b'] = (e['a'][0], cnt[e['a'][0]])
+            else: bad.append(e['original'] + ' (its end is before its start)'); continue
+        e.update({'from': key(e['a']), 'to': key(e['b']), 'name': part_name(e['n'], e['a'], e['b'])})
+    sel, out = out, []
+    for e in sel:
+        if not e['known'] and 'from' not in e: continue
+        for k in ('n', 'a', 'b'): e.pop(k, None)
         if o.only and e['id'] not in o.only.split(','): continue
         if e['known'] and e['id'] + '.mp3' in done and e['id'] + '.json' in done and not o.force: continue   # a new part is processed until its timings are merged
         out.append(e)
