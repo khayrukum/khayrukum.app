@@ -102,10 +102,18 @@ jobs:
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
         run: |
-          for p in m01 m05 m61; do aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "audio/$p.mp3" --only-show-errors; done
+          if [ -f .github/asr-bench-tuhfa ]; then
+            mkdir -p audio; aws s3 sync s3://khayrukum-audio/tuhfa audio/tuhfa --only-show-errors
+            if [ ! -d audio/tuhfa/chapter ]; then
+              aws s3 ls s3://khayrukum-audio/ --recursive | awk '{ $1=$2=$3=""; sub(/^ +/, ""); print }' > keys.txt
+              ZIP=$(grep -i 'tuhfa.*\.zip$' keys.txt | head -1); aws s3 cp "s3://khayrukum-audio/$ZIP" t.zip --only-show-errors && unzip -q -o t.zip -d audio
+            fi
+          else
+            for p in m01 m05 m61; do aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "audio/$p.mp3" --only-show-errors; done
+          fi
           for m in ${{ steps.on.outputs.list }}; do aws s3 sync "s3://khayrukum-audio/models/$m" "models/$m" --only-show-errors; done
       - if: steps.on.outputs.list != ''
-        run: python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 --models "" --per-part 25 --out /dev/null --dump clips
+        run: python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 $( [ -f .github/asr-bench-tuhfa ] && echo --tuhfa audio/tuhfa ) --models "" --per-part 25 --out /dev/null --dump clips
       - if: steps.on.outputs.list != ''
         run: |
           for m in ${{ steps.on.outputs.list }}; do
