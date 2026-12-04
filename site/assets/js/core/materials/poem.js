@@ -4,8 +4,7 @@
 import { S } from '../strings.ar.js';
 import { SR } from '../strings.range.ar.js';
 import { esc, n } from '../fmt.js';
-import { loadTuhfa, loadTuhfaSharh, loadQuran, loadMeta, loadWordParts, loadWords } from '../content.js';
-import { refHtml } from '../render.js';
+import { loadTuhfa, loadTuhfaSharh, loadMeta, loadWordParts, loadWords } from '../content.js';
 import * as stage from '../stage.js';
 import * as R from '../range-logic.js';
 
@@ -44,19 +43,17 @@ export async function create(info, col, reciter) {
   let wd = null, wdAsked = false; const timed = (await loadWordParts()).includes(info.id);
   const lists = { C: parts.map(p => ({ n: p.ch.n, run: 1, from: p.entries[0].bayt, to: p.entries[p.entries.length - 1].bayt, part: p })), B: all.map(e => ({ n: e.bayt, run: 1, from: e.bayt, to: e.bayt })) };
   const chapterOf = b => T.chapters.find(c => b >= c.from && b <= c.to);
-  // STG-35: the explanation of a bayt in «وضع العرض» — ours, with its examples rendered from the Tanzil text
-  let sh = null, shAsked = false; const qs = new Map();
-  const corpus = { verse: (s, a) => qs.get(s)?.ayat[a - 1], bayt: () => undefined, review: () => undefined };
+  // STG-35: the explanation of a bayt in «وضع العرض» — ours; its examples' words were cut from the Tanzil text by
+  // tools/import-tuhfa-sharh.mjs (any sura, also one the site does not carry)
+  let sh = null, shAsked = false;
   function sharhOf(b) {
     const x = sh?.abyat?.[b]; if (!x) return '';
-    const ex = (x.ex || []).map(({ ref, note }) => { const [s, a] = ref.split(':').map(Number); return `<li>${refHtml(ref, corpus, { verseNums: false })}<small>${esc(P.exWhere(sh.meta.suras[s - 1].name, n(a)))} · ${esc(note)}</small></li>`; }).join('');
+    const ex = (x.ex || []).map(({ ref, w, note }) => { const [s, a] = ref.split(':').map(Number); return `<li><span class="qf">${esc(w)}</span><small>${esc(P.exWhere(sh.meta.suras[s - 1].name, n(a)))} · ${esc(note)}</small></li>`; }).join('');
     return `<p>${esc(x.m)}</p>${ex ? `<p class="st-exh">${esc(P.examples)}</p><ul class="st-ex">${ex}</ul>` : ''}`;
   }
   function askSharh() {
     if (shAsked || !SHARH[info.id]) return; shAsked = true;
-    Promise.all([SHARH[info.id](), loadMeta()]).then(async ([x, meta]) => {
-      const suras = [...new Set(Object.values(x.abyat).flatMap(y => (y.ex || []).map(e => +e.ref.split(':')[0])))];
-      await Promise.all(suras.map(s => loadQuran(s).then(q => qs.set(s, q))));
+    Promise.all([SHARH[info.id](), loadMeta()]).then(([x, meta]) => {
       sh = { ...x, meta }; for (const e of all) stage.setSharh(e.key, sharhOf(e.bayt));
     }).catch(() => { shAsked = false; });
   }

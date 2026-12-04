@@ -39,7 +39,7 @@ test('every reference in site/data resolves; the app resolver returns an exact s
   const { resolveRef } = await import(join(ROOT, 'site/assets/js/core/refs.js'));
   // every sura the site carries (the Tuhfa's explanation quotes several, STG-35)
   const qs = new Map(); const sura = s => { if (!qs.has(s)) { try { qs.set(s, read(`site/data/quran/${String(s).padStart(3, '0')}.json`)); } catch { qs.set(s, null); } } return qs.get(s); };
-  const corpus = { verse: (s, a) => sura(s)?.ayat[a - 1], bayt: b => abyat[b] };
+  const corpus = { verse: (s, a) => sura(s)?.ayat[a - 1] ?? tz.verses.get(s + ':' + a), bayt: b => abyat[b] };
   const refs = allDataRefs();
   const problems = []; let nq = 0, nt = 0;
   for (const r of refs) {
@@ -58,4 +58,10 @@ test('every reference in site/data resolves; the app resolver returns an exact s
   console.log(`# refs checked: ${refs.length} (Quran ${nq}, Tuhfa ${nt}); problems: ${problems.length}`);
   assert.deepEqual(problems, []);
   assert.ok(nq > 300 && nt > 150);
+});
+
+test('STG-35: every example of the Tuhfa explanation carries exactly the Tanzil words of its reference', () => {
+  const sh = read('site/data/tuhfa/sharh.json'); let n = 0; const bad = [];
+  for (const [b, x] of Object.entries(sh.abyat)) for (const e of x.ex || []) { n++; const t = resolve(e.ref, tz, abyat).map(p => p.text).join(' '); if (e.w !== t) bad.push(`${b} ${e.ref}: «${e.w}» ≠ «${t}»`); }
+  assert.deepEqual(bad, []); assert.ok(n >= 60);
 });

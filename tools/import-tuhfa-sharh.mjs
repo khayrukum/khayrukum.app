@@ -5,8 +5,9 @@
 //
 // The explanation of each bayt is ours (owner request 2026-12-04), shown as ours and «not reviewed» until reviewed.
 // Its examples are never typed Quran text: each is [verse, the words in plain spelling, what to notice]; the words
-// are found in the Tanzil text of that verse (site/data/quran) and written as a reference «sura:aya:from-to», which
-// the page renders from the Tanzil text. An example that is not found, or found twice, fails.
+// are found in the Tanzil text of that verse (data/source/quran-uthmani.txt, any sura — owner 2026-12-04: the
+// example of Yunus 51 had to be shown too) and written as a reference «sura:aya:from-to» with the words cut from
+// it (`w`). An example that is not found, or found twice, fails.
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, SITE, readJson, writeJson, sha256, ok, fail } from './lib/util.mjs';
@@ -17,7 +18,14 @@ const SRC = path.join(ROOT, 'data/source/tuhfa-sharh.json'), OUT = path.join(SIT
 const plain = w => w.replace(/[ً-ٰٟۖ-ۭـ]/g, '').replace(/[ٱأإآ]/g, 'ا').replace(/ى/g, 'ي');
 const raw = fs.readFileSync(SRC); const src = JSON.parse(raw.toString('utf8'));
 const abyat = readJson(path.join(SITE, 'data/tuhfa/abyat.json')).abyat;
-const suras = new Map(); const verse = (s, a) => { if (!suras.has(s)) { const f = path.join(SITE, 'data/quran', String(s).padStart(3, '0') + '.json'); suras.set(s, fs.existsSync(f) ? readJson(f) : null); } return suras.get(s)?.ayat[a - 1]; };
+// the Tanzil text, as tests/lib/tanzil.mjs reads it (the basmala prefixed to verse 1 is not part of it)
+const TZ = new Map(); let basm = null;
+for (const line of fs.readFileSync(path.join(ROOT, 'data/source/quran-uthmani.txt'), 'utf8').split('\n')) {
+  if (!line || line.startsWith('#')) continue; const [s, a, ...r] = line.replace(/\r$/, '').split('|'); let t = r.join('|');
+  if (s === '1' && a === '1') basm = t; if (a === '1' && s !== '1' && s !== '9' && basm && t.startsWith(basm + ' ')) t = t.slice(basm.length + 1);
+  TZ.set(`${s}:${a}`, t);
+}
+const verse = (s, a) => TZ.get(`${s}:${a}`);
 let bad = 0;
 const out = { schema: 'tuhfa-sharh', version: src.version, by: src.by, review: src.review, source: { file: 'data/source/tuhfa-sharh.json', sha256: sha256(raw) }, abyat: {} };
 for (let b = 1; b <= Object.keys(abyat).length; b++) {
@@ -25,13 +33,13 @@ for (let b = 1; b <= Object.keys(abyat).length; b++) {
   const ex = [];
   for (const [at, words, note] of e.ex || []) {
     const [s, a] = at.split(':').map(Number); const v = verse(s, a);
-    if (!v) { fail(`bayt ${b}: ${at} is not on the site (site/data/quran)`); bad++; continue; }
+    if (!v) { fail(`bayt ${b}: no verse ${at} in the Tanzil text`); bad++; continue; }
     const toks = tokens(v), idx = wordIndex(toks, 'q'), ws = idx.map(i => plain(toks[i])), want = words.split(' ').map(plain);
     const hits = [];
     for (let i = 0; i + want.length <= ws.length; i++) if (want.every((w, k) => ws[i + k] === w)) hits.push(i);
     if (hits.length !== 1) { fail(`bayt ${b}: «${words}» found ${hits.length} times in ${at}: ${ws.join(' ')}`); bad++; continue; }
     const f = hits[0] + 1, t = hits[0] + want.length;
-    ex.push({ ref: `${s}:${a}:${f === t ? f : `${f}-${t}`}`, note });
+    ex.push({ ref: `${s}:${a}:${f === t ? f : `${f}-${t}`}`, w: toks.slice(idx[hits[0]], idx[hits[0] + want.length - 1] + 1).join(' '), note }); // with any pause sign between the words, as in the Tanzil text
   }
   out.abyat[b] = ex.length ? { m: e.m, ex } : { m: e.m };
 }
