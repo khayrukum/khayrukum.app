@@ -18,16 +18,14 @@ items to *Done* with the commit hash.
 3. **Slow connections, the rest** (from the Claude pages): fetching the next part ~45 s ahead and retrying a failed
    load five times. The site already warms the next file and falls back to a blob (AUD-06/11). The audio is now on
    the trial address: waits for the owner to try it on a slow connection.
-4. **Voice recitation check** (owner request 2026-11-29; done on the site directly, `docs/RECITATION.md`): exams by
-   voice built (REC-01…05, c132ade); the browser export of the model is still being fixed before the trial.
-
-5. **History kept on the Claude account** (2026-11-29, Claude pages only): Chrome and Safari on iPhone forget what a
+4. **History kept on the Claude account** (2026-11-29, Claude pages only): Chrome and Safari on iPhone forget what a
    page inside claude.ai stores. Nothing to port: the site stores on the device (IndexedDB) as a first-party page.
 
 ## Done
 
 | Date | Item | Commit |
 |---|---|---|
+| 2026-12-04 | Voice recitation check (REC-01…07) on the trial address with the real model: exam and random exam, tap to change a mark, the «second opinion» for unclear reading, the answer in the reciter's voice; the Tuhfa waits (REC-06, measured 2026-12-03) | a700769 |
 | 2026-11-24 | Parts 60 and 61 of the recitation (An-Nazi'at … An-Nas): timings, cues, sura files 79–114 | 7ce34c4 |
 | 2026-11-24 | Alignment tools kept in the repo (`tools/audio/align/`) | 7ce34c4 |
 | 2026-11-24 | `meta.json` no longer carries the sentinel 115th sura row | 7ce34c4 |
