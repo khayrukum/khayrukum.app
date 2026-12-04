@@ -21,15 +21,11 @@ items to *Done* with the commit hash.
 4. **History kept on the Claude account** (2026-11-29, Claude pages only): Chrome and Safari on iPhone forget what a
    page inside claude.ai stores. Nothing to port: the site stores on the device (IndexedDB) as a first-party page.
 
-5. **«الشرح» of the Tuhfa in «وضع العرض»** (owner request 2026-12-04, STG-35): on the Claude pages since version 65;
-   built and tested on v1, to go to the trial address with the next batch. Ours and not reviewed: waits for the
-   owner's or a teacher's review before it loses the «لم يُراجَع بعد» note. The same day the Claude Tuhfa exam played
-   `audio/01.mp3` instead of `audio/t01.mp3` (403); fixed on the Claude page (the site was not affected).
-
 ## Done
 
 | Date | Item | Commit |
 |---|---|---|
+| 2026-12-04 | «الشرح» of the Tuhfa in «وضع العرض» (STG-35), on the owner's word «ودي كله عالسايت كمان» before the batch; still ours and not reviewed | (this commit) |
 | 2026-12-04 | Voice recitation check (REC-01…07) on the trial address with the real model: exam and random exam, tap to change a mark, the «second opinion» for unclear reading, the answer in the reciter's voice; the Tuhfa waits (REC-06, measured 2026-12-03) | a700769 |
 | 2026-11-24 | Parts 60 and 61 of the recitation (An-Nazi'at … An-Nas): timings, cues, sura files 79–114 | 7ce34c4 |
 | 2026-11-24 | Alignment tools kept in the repo (`tools/audio/align/`) | 7ce34c4 |
