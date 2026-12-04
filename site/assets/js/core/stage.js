@@ -32,7 +32,7 @@ function build() {
   el.innerHTML = `<div class="st-top"><span class="st-ctx" id="stCtx"></span><span class="st-tools fade"><button type="button" class="st-memo" data-st="memo" aria-pressed="false" hidden>${esc(T.memo)}</button><button type="button" class="st-memo" data-st="taf" aria-pressed="false" hidden>${esc(T.tafsir)}</button></span><button type="button" class="st-b fade" data-st="close" aria-label="${esc(T.close)}">✕</button></div>
   <button type="button" class="st-big" data-st="big" aria-label="${esc(T.play)}">▶</button>
   <div class="st-body" id="stBody"><div class="st-text" id="stText" lang="ar"></div></div>
-  <div class="st-taf" id="stTaf" lang="ar" hidden><small>${esc(T.tafsirBy)}</small><span></span></div>
+  <div class="st-taf" id="stTaf" lang="ar" hidden><small>${esc(T.tafsirBy)}</small><div></div></div>
   <div class="st-bot"><div class="st-sub"><span id="stNum"></span></div>
     <div class="st-bar" aria-hidden="true"><i></i></div>
     <div class="st-ctl fade"><button type="button" class="st-b" data-st="prev" aria-label="${esc(T.prev)}">→</button><button type="button" class="st-b pp" data-st="toggle" aria-label="${esc(T.play)}">▶</button><button type="button" class="st-b" data-st="next" aria-label="${esc(T.next)}">←</button><button type="button" class="st-b" data-st="loop" aria-pressed="false" aria-label="${esc(T.loop)}">↻</button></div></div>`;
@@ -151,18 +151,25 @@ export function show(v) {
   tx.classList.remove('in'); void tx.offsetWidth; tx.classList.add('in');
 }
 
-/** STG-30: «التفسير الميسر» under the verse, in small type, in its own scrolling box; the verse is fitted in what is left. */
+/** STG-30: «التفسير الميسر» under the verse, in small type, in its own scrolling box; the verse is fitted in what is left.
+ *  STG-35: for a bayt, our explanation with its examples (`tafHtml`, built from escaped text and the Tanzil text). */
 function paintTaf() {
-  const el = $('#stTaf'), b = $('[data-st=taf]'); const t = view?.kind === 'q' ? view.taf : '';
-  b.hidden = !t; b.setAttribute('aria-pressed', String(taf));
+  const el = $('#stTaf'), b = $('[data-st=taf]'); const q = view?.kind === 'q', t = q ? view.taf : view?.tafHtml || '';
+  b.hidden = !t; b.setAttribute('aria-pressed', String(taf)); b.textContent = q ? T.tafsir : T.sharh;
   const showIt = !!(taf && t);
-  if (showIt) { const sp = el.lastElementChild; if (sp.textContent !== t) { sp.textContent = t; el.scrollTop = 0; } }
+  if (showIt) {
+    el.firstElementChild.textContent = q ? T.tafsirBy : T.sharhBy;
+    const sp = el.lastElementChild, k = view.id + ':' + t.length;
+    if (sp.dataset.k !== k) { if (q) sp.textContent = t; else sp.innerHTML = t; sp.dataset.k = k; el.scrollTop = 0; }
+  }
   el.hidden = !showIt;
 }
 /** A view's tafsir arrived after it was shown (the file was still loading). */
 /** Measured word times of a view arrived after it was shown. */
 export function setWords(id, ev) { if (root && view && view.id === id) { view.ev = ev; word = -1; } }
 export function setTafsir(id, t) { if (root && view && view.id === id && !view.taf) { view.taf = t; paintTaf(); relayout(); } }
+/** STG-35: the explanation of a bayt arrived after it was shown. */
+export function setSharh(id, h) { if (root && view && view.id === id && !view.tafHtml) { view.tafHtml = h; paintTaf(); relayout(); } }
 const setSize = f => $('#stText').style.setProperty('--fs', f.toFixed(3) + 'rem');
 function fits() {
   const b = $('#stBody'), t = $('#stText');

@@ -379,6 +379,24 @@ test('AUD-38, RNG-21: a browser that still reports the old file\'s position afte
   assert.deepEqual(p.errors, []);
 });
 
+test('STG-35 (owner request 2026-12-04): a bayt that states a rule has examples from the Quran, rendered from the Tanzil text with sura and verse', async () => {
+  const sharh = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/tuhfa/sharh.json'), 'utf8')).abyat;
+  const MARKS = /^[\u06D6-\u06ED]+$/u; const words = ref => { const [s, a, w] = ref.split(':'); const v = JSON.parse(fs.readFileSync(path.join(ROOT, `site/data/quran/${s.padStart(3, '0')}.json`), 'utf8')).ayat[a - 1].split(' ').filter(t => !MARKS.test(t)); const [f, t] = w.split('-').map(Number); return v.slice(f - 1, t || f).join(' '); };
+  const { p } = await page({ viewport: { width: 390, height: 760 } });
+  await p.goto(BASE + 'range/?m=tuhfa'); await settle(p);
+  await p.click('[data-unit="B"]'); await p.selectOption('#rFrom', '7'); await p.selectOption('#rTo', '7'); // bayt 8
+  await p.click('#stageBtn'); await p.waitForSelector('#stText.in'); assert.equal(await p.textContent('#stNum'), 'البيت ٨');
+  await p.waitForFunction(() => !document.querySelector('[data-st="taf"]').hidden, null, { timeout: 5000 });
+  if ((await p.getAttribute('[data-st="taf"]', 'aria-pressed')) !== 'true') await p.click('[data-st="taf"]');
+  await p.waitForSelector('#stTaf .st-ex li');
+  assert.equal(await p.locator('#stTaf .st-ex li').count(), sharh[8].ex.length);
+  assert.equal(await p.textContent('#stTaf .st-ex li >> nth=0 >> .qf'), words(sharh[8].ex[0].ref));
+  assert.match(await p.textContent('#stTaf .st-ex li >> nth=0 >> small'), /^البقرة ٦٢ · /);
+  const box = await p.evaluate(() => { const f = document.querySelector('#stTaf'); return { h: f.getBoundingClientRect().height, vh: innerHeight, scroll: f.scrollHeight > f.clientHeight }; });
+  assert.ok(box.h <= box.vh * 0.36 + 2, JSON.stringify(box));
+  assert.deepEqual(p.errors, []);
+});
+
 test('STG-30/31, RNG-22, TAF-01/02: «التفسير الميسر» under the verse with its toggle, remembered; the tafsir is not in the precache; «?resume=1» opens on the last range with one large ▶', async () => {
   const taf = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/tafsir/muyassar/001.json'), 'utf8')).ayat;
   assert.equal(taf.length, Q1.ayat.length);
@@ -392,13 +410,13 @@ test('STG-30/31, RNG-22, TAF-01/02: «التفسير الميسر» under the ve
   const px0 = await p.$eval('#stText', e => parseFloat(getComputedStyle(e).fontSize));
   await tb.click();
   assert.equal(await tb.getAttribute('aria-pressed'), 'true');
-  assert.equal(await p.textContent('#stTaf span'), taf[0]);
+  assert.equal(await p.textContent('#stTaf > div'), taf[0]);
   assert.match(await p.textContent('#stTaf small'), /^التفسير الميسر/);
   const lay = await p.evaluate(() => { const b = document.querySelector('#stBody'), t = document.querySelector('#stText'), f = document.querySelector('#stTaf').getBoundingClientRect(), r = b.getBoundingClientRect(); return { fits: b.classList.contains('scroll') || t.scrollHeight <= b.clientHeight + 1, below: f.top >= r.bottom - 1, h: f.height, vh: innerHeight, px: parseFloat(getComputedStyle(t).fontSize), tpx: parseFloat(getComputedStyle(document.querySelector('#stTaf')).fontSize) }; });
   assert.ok(lay.fits && lay.below, 'the verse is fitted in the space left, the tafsir is under it');
   assert.ok(lay.h <= lay.vh * 0.36 + 2 && lay.tpx >= 15 && lay.px >= 22 && lay.px <= px0 + 0.01, JSON.stringify(lay));
   await p.click('[data-st="next"]'); await p.waitForFunction(() => document.querySelector('#stNum').textContent.startsWith('آية ٢'), null, { timeout: 5000 });
-  assert.equal(await p.textContent('#stTaf span'), taf[1]);
+  assert.equal(await p.textContent('#stTaf > div'), taf[1]);
   await tb.click(); assert.equal(await p.locator('#stTaf').isHidden(), true);
   await tb.click();
   await p.keyboard.press('Escape'); await p.waitForSelector('#stage', { state: 'detached' });
@@ -464,7 +482,14 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   assert.equal(await p.locator('#stText .w.on').count(), 1, 'the word of the bayt being heard is marked (STG-32)');
   const fit = await p.evaluate(() => { const b = document.querySelector('#stBody'), t = document.querySelector('#stText'); return { ok: t.scrollHeight <= b.clientHeight + 1 && [...t.querySelectorAll('.h')].every(h => h.scrollWidth <= h.clientWidth + 1), px: parseFloat(getComputedStyle(t).fontSize), family: getComputedStyle(t).fontFamily }; });
   assert.ok(fit.ok && fit.px >= 24, `the bayt fits at ${fit.px}px`); assert.match(fit.family, /Amiri/);
-  assert.equal(await p.locator('[data-st="memo"]').isHidden(), true); assert.equal(await p.locator('[data-st="taf"]').isHidden(), true);
+  assert.equal(await p.locator('[data-st="memo"]').isHidden(), true);
+  // STG-35: «الشرح» of the bayt — ours, said so — in the box of the tafsir
+  const sharh = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/tuhfa/sharh.json'), 'utf8')).abyat;
+  await p.waitForFunction(() => !document.querySelector('[data-st="taf"]').hidden, null, { timeout: 5000 });
+  assert.equal(await p.textContent('[data-st="taf"]'), 'الشرح');
+  await p.click('[data-st="taf"]'); assert.match(await p.textContent('#stTaf small'), /إعداد الموقع · لم يُراجَع بعد/);
+  assert.equal(await p.textContent('#stTaf > div > p'), sharh[4].m);
+  await p.click('[data-st="taf"]'); assert.equal(await p.locator('#stTaf').isHidden(), true);
   await p.click('[data-st="next"]'); await p.waitForFunction(() => document.querySelector('#stNum').textContent === 'البيت ٥', null, { timeout: 5000 });
   await p.click('[data-st="prev"]'); await p.waitForFunction(() => document.querySelector('#stNum').textContent === 'البيت ٤', null, { timeout: 5000 });
   await p.click('[data-st="toggle"]'); await playing(p); await p.waitForTimeout(2700); // heard long enough to count as a recent range (RNG-18)

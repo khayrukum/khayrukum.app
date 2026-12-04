@@ -10,6 +10,8 @@ const once = (k, f) => { if (!memo.has(k)) memo.set(k, f().catch(e => { memo.del
 export const loadIndex = () => once('index', () => getJson('data/exams/index.json'));
 export const loadRoundTypes = () => once('rt', () => getJson('data/round-types.json'));
 export const loadTuhfa = () => once('tuhfa', () => getJson('data/tuhfa/abyat.json'));
+// STG-35: our explanation of each bayt, with examples referenced in the Tanzil text
+export const loadTuhfaSharh = () => once('tsh', () => getJson('data/tuhfa/sharh.json'));
 export const loadQuran = (sura = 2) => once('q' + sura, () => getJson(`data/quran/${String(sura).padStart(3, '0')}.json`));
 // TAF-01; absent for a sura not imported yet
 export const loadTafsir = sura => once('taf' + sura, () => getJson(`data/tafsir/muyassar/${String(sura).padStart(3, '0')}.json`));

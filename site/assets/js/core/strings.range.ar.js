@@ -5,7 +5,7 @@ export const SR = {
     material: 'المادة', matQuran: 'القرآن الكريم', matSoon: list => `لم يُضَف صوتها إلى الموقع بعد: ${list}.`,
     text: 'نص المدى', textWait: 'يُحمَّل النص…', readT: t => `نص ${t}`,
     poem: {
-      units: { C: 'بالباب', B: 'بالبيت' }, kicker: 'منظومة الشيخ سليمان الجمزوري · ٦١ بيتًا · ١٠ أبواب',
+      units: { C: 'بالباب', B: 'بالبيت' }, examples: 'أمثلة من القرآن:', exWhere: (sura, a) => `${sura} ${a}`, kicker: 'منظومة الشيخ سليمان الجمزوري · ٦١ بيتًا · ١٠ أبواب',
       optC: (n, name) => `${n} · ${name}`, optB: (n, h) => `بيت ${n} · ${h}`, bayt: n => `بيت ${n}`, rec: (title, range) => `${title} · ${range}`,
       sum: { C: (k, d) => `عدد الأبواب: ${k} · المدة ${d}`, B: (k, d) => `عدد الأبيات: ${k} · المدة ${d}` },
       label: (chapter, b) => `${chapter} · بيت ${b}`, sub: (h, loop) => `${h}${loop ? ' · يتكرر' : ''}`,

@@ -37,8 +37,9 @@ test('Tuhfa abyat are byte-equal to data/source/tuhfa-tashkeel.json (LIC-10)', (
 
 test('every reference in site/data resolves; the app resolver returns an exact substring of the claimed Tanzil verse', async () => {
   const { resolveRef } = await import(join(ROOT, 'site/assets/js/core/refs.js'));
-  const q2 = read('site/data/quran/002.json');
-  const corpus = { verse: (s, a) => (s === 2 ? q2.ayat[a - 1] : undefined), bayt: b => abyat[b] };
+  // every sura the site carries (the Tuhfa's explanation quotes several, STG-35)
+  const qs = new Map(); const sura = s => { if (!qs.has(s)) { try { qs.set(s, read(`site/data/quran/${String(s).padStart(3, '0')}.json`)); } catch { qs.set(s, null); } } return qs.get(s); };
+  const corpus = { verse: (s, a) => sura(s)?.ayat[a - 1], bayt: b => abyat[b] };
   const refs = allDataRefs();
   const problems = []; let nq = 0, nt = 0;
   for (const r of refs) {

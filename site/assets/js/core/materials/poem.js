@@ -4,12 +4,13 @@
 import { S } from '../strings.ar.js';
 import { SR } from '../strings.range.ar.js';
 import { esc, n } from '../fmt.js';
-import { loadTuhfa, loadWordParts, loadWords } from '../content.js';
+import { loadTuhfa, loadTuhfaSharh, loadQuran, loadMeta, loadWordParts, loadWords } from '../content.js';
+import { refHtml } from '../render.js';
 import * as stage from '../stage.js';
 import * as R from '../range-logic.js';
 
 // the text of each poem collection; a new poem adds its loader here
-const LOADERS = { tuhfa: loadTuhfa };
+const LOADERS = { tuhfa: loadTuhfa }, SHARH = { tuhfa: loadTuhfaSharh };
 const rowOf = (T, b) => ({ n: n(b), head: T.chapters.find(c => b >= c.from && b <= c.to).name, html: `<span class="bayt both"><span class="h">${esc(T.abyat[b][0])}</span><span class="h">${esc(T.abyat[b][1])}${T.review?.[b] && T.review[b] !== 'verified' ? `<span class="review">${esc(S.reviewNote)}</span>` : ''}</span></span>` });
 
 /**
@@ -43,6 +44,22 @@ export async function create(info, col, reciter) {
   let wd = null, wdAsked = false; const timed = (await loadWordParts()).includes(info.id);
   const lists = { C: parts.map(p => ({ n: p.ch.n, run: 1, from: p.entries[0].bayt, to: p.entries[p.entries.length - 1].bayt, part: p })), B: all.map(e => ({ n: e.bayt, run: 1, from: e.bayt, to: e.bayt })) };
   const chapterOf = b => T.chapters.find(c => b >= c.from && b <= c.to);
+  // STG-35: the explanation of a bayt in «وضع العرض» — ours, with its examples rendered from the Tanzil text
+  let sh = null, shAsked = false; const qs = new Map();
+  const corpus = { verse: (s, a) => qs.get(s)?.ayat[a - 1], bayt: () => undefined, review: () => undefined };
+  function sharhOf(b) {
+    const x = sh?.abyat?.[b]; if (!x) return '';
+    const ex = (x.ex || []).map(({ ref, note }) => { const [s, a] = ref.split(':').map(Number); return `<li>${refHtml(ref, corpus, { verseNums: false })}<small>${esc(P.exWhere(sh.meta.suras[s - 1].name, n(a)))} · ${esc(note)}</small></li>`; }).join('');
+    return `<p>${esc(x.m)}</p>${ex ? `<p class="st-exh">${esc(P.examples)}</p><ul class="st-ex">${ex}</ul>` : ''}`;
+  }
+  function askSharh() {
+    if (shAsked || !SHARH[info.id]) return; shAsked = true;
+    Promise.all([SHARH[info.id](), loadMeta()]).then(async ([x, meta]) => {
+      const suras = [...new Set(Object.values(x.abyat).flatMap(y => (y.ex || []).map(e => +e.ref.split(':')[0])))];
+      await Promise.all(suras.map(s => loadQuran(s).then(q => qs.set(s, q))));
+      sh = { ...x, meta }; for (const e of all) stage.setSharh(e.key, sharhOf(e.bayt));
+    }).catch(() => { shAsked = false; });
+  }
   let sel = null;
 
   const list = () => lists[sel.unit];
@@ -92,7 +109,7 @@ export async function create(info, col, reciter) {
     sub: (e, loop) => P.sub(T.abyat[e.bayt][0], loop),
     media: e => ({ title: T.abyat[e.bayt][0], place: P.label(chapterOf(e.bayt).name, n(e.bayt)) }),
     prepare() { if (!timed || wdAsked) return; wdAsked = true; loadWords(info.id).then(w => { wd = w; for (const e of all) if (w['b' + e.bayt]) stage.setWords(e.key, w['b' + e.bayt]); }).catch(() => {}); },
-    view(e) { const c = chapterOf(e.bayt); return { id: e.key, kind: 't', hems: T.abyat[e.bayt], note: T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? S.reviewNote : '', ctx: S.listen.stageCtx(n(c.n), c.name), num: S.listen.stageNum(n(e.bayt)), times: [0], t0: e.s, t1: e.end, ev: wd?.['b' + e.bayt] || null }; },
+    view(e) { const c = chapterOf(e.bayt); return { id: e.key, kind: 't', hems: T.abyat[e.bayt], note: T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? S.reviewNote : '', ctx: S.listen.stageCtx(n(c.n), c.name), num: S.listen.stageNum(n(e.bayt)), times: [0], t0: e.s, t1: e.end, ev: wd?.['b' + e.bayt] || null, tafHtml: (askSharh(), sharhOf(e.bayt)) }; },
     text: e => rowOf(T, e.bayt),
     coverage: () => P.kicker
   };

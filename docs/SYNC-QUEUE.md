@@ -21,6 +21,11 @@ items to *Done* with the commit hash.
 4. **History kept on the Claude account** (2026-11-29, Claude pages only): Chrome and Safari on iPhone forget what a
    page inside claude.ai stores. Nothing to port: the site stores on the device (IndexedDB) as a first-party page.
 
+5. **«الشرح» of the Tuhfa in «وضع العرض»** (owner request 2026-12-04, STG-35): on the Claude pages since version 65;
+   built and tested on v1, to go to the trial address with the next batch. Ours and not reviewed: waits for the
+   owner's or a teacher's review before it loses the «لم يُراجَع بعد» note. The same day the Claude Tuhfa exam played
+   `audio/01.mp3` instead of `audio/t01.mp3` (403); fixed on the Claude page (the site was not affected).
+
 ## Done
 
 | Date | Item | Commit |
