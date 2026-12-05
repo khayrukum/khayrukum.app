@@ -950,64 +950,95 @@
    ]
   },
   {
-   "id": "baqarah-4/lookalikes/01",
-   "type": "lookalikes",
-   "prompt": [
-    {
-     "ref": "2:134:1-4",
-     "dots": "after"
-    }
-   ],
-   "answer": [
-    {
-     "ref": "2:134"
+     "id": "baqarah-4/lookalikes/01",
+     "type": "lookalikes",
+     "prompt": [
+      {
+       "ref": "2:134:1-4",
+       "dots": "after"
+      }
+     ],
+     "answer": [
+      {
+       "ref": "2:134"
+      },
+      {
+       "ref": "2:141"
+      }
+     ],
+     "tip": "آيتان متطابقتان: خاتمة وصية يعقوب (١٣٤)، وخاتمة الرد على أهل الكتاب (١٤١).",
+     "books": [
+      {
+       "book": "iskafi",
+       "n": 11,
+       "page": 288
+      }
+     ]
     },
-    {
-     "ref": "2:141"
-    }
-   ],
-   "tip": "آيتان متطابقتان: خاتمة وصية يعقوب (١٣٤)، وخاتمة الرد على أهل الكتاب (١٤١)."
-  },
   {
-   "id": "baqarah-4/lookalikes/02",
-   "type": "lookalikes",
-   "prompt": [
-    {
-     "ref": "2:123:1-8",
-     "dots": "after"
-    }
-   ],
-   "answer": [
-    {
-     "ref": "2:48",
-     "outOfRange": "lookalike"
+     "id": "baqarah-4/lookalikes/02",
+     "type": "lookalikes",
+     "prompt": [
+      {
+       "ref": "2:123:1-8",
+       "dots": "after"
+      }
+     ],
+     "answer": [
+      {
+       "ref": "2:48",
+       "outOfRange": "lookalike"
+      },
+      {
+       "ref": "2:123"
+      }
+     ],
+     "tip": "في ٤٨ «[[q:2:48:9-16]]»، وفي ١٢٣ «[[q:2:123:9-15]]».",
+     "books": [
+      {
+       "book": "kirmani",
+       "n": 14,
+       "page": 71
+      },
+      {
+       "book": "kirmani",
+       "n": 25,
+       "page": 78
+      },
+      {
+       "book": "iskafi",
+       "n": 2,
+       "page": 226
+      }
+     ]
     },
-    {
-     "ref": "2:123"
-    }
-   ],
-   "tip": "في ٤٨ «[[q:2:48:9-16]]»، وفي ١٢٣ «[[q:2:123:9-15]]»."
-  },
   {
-   "id": "baqarah-4/lookalikes/03",
-   "type": "lookalikes",
-   "prompt": [
-    {
-     "ref": "2:122:1-4",
-     "dots": "after"
-    }
-   ],
-   "answer": [
-    {
-     "ref": "2:47",
-     "outOfRange": "lookalike"
+     "id": "baqarah-4/lookalikes/03",
+     "type": "lookalikes",
+     "prompt": [
+      {
+       "ref": "2:122:1-4",
+       "dots": "after"
+      }
+     ],
+     "answer": [
+      {
+       "ref": "2:47",
+       "outOfRange": "lookalike"
+      },
+      {
+       "ref": "2:122"
+      }
+     ],
+     "tip": "الآيتان متطابقتان، والفرق في الآية التي بعد كل منهما (٤٨ و١٢٣).",
+     "books": [
+      {
+       "book": "kirmani",
+       "n": 25,
+       "page": 78
+      }
+     ]
     },
-    {
-     "ref": "2:122"
-    }
-   ],
-   "tip": "الآيتان متطابقتان، والفرق في الآية التي بعد كل منهما (٤٨ و١٢٣)."
-  },
   {
    "id": "baqarah-4/lookalikes/04",
    "type": "lookalikes",
@@ -1174,6 +1205,105 @@
    ],
    "tip": "ثلاث آيات تبدأ بـ«[[q:2:108:1-1]]»: ١٠٨ و١٣٣ و١٤٠."
   },
+    {
+     "id": "baqarah-4/lookalikes/66",
+     "type": "lookalikes",
+     "ask": "قارنها بموضعها في الآية ١٤٥: ما الفرق؟",
+     "prompt": [
+      {
+       "ref": "2:120:19-23",
+       "dots": "both"
+      }
+     ],
+     "answer": [
+      {
+       "ref": "2:120:17-25"
+      },
+      {
+       "ref": "2:145:21-30",
+       "outOfRange": "lookalike"
+      }
+     ],
+     "tip": "في ١٢٠ «[[q:2:120:19-21]]» لأن العلم فيها هو العلم الكامل بالله وأن الهدى هداه، وفي ١٤٥ «[[q:2:145:23-26]]».",
+     "books": [
+      {
+       "book": "kirmani",
+       "n": 24,
+       "page": 77
+      },
+      {
+       "book": "iskafi",
+       "n": 9,
+       "page": 270
+      }
+     ]
+    },
+    {
+     "id": "baqarah-4/lookalikes/67",
+     "type": "lookalikes",
+     "ask": "قارنها بموضعها في سورة ابراهيم: ما الفرق؟",
+     "prompt": [
+      {
+       "ref": "2:126:6-8",
+       "dots": "both"
+      }
+     ],
+     "answer": [
+      {
+       "ref": "2:126:4-10"
+      },
+      {
+       "ref": "14:35:4-10",
+       "outOfRange": "lookalike"
+      }
+     ],
+     "tip": "في البقرة «[[q:2:126:7-7]]» نكرة: دعا قبل أن يصير المكان بلدًا، وفي إبراهيم «[[q:14:35:7-7]]» معرفة: دعا بعد أن صار بلدًا.",
+     "books": [
+      {
+       "book": "kirmani",
+       "n": 26,
+       "page": 78
+      },
+      {
+       "book": "iskafi",
+       "n": 10,
+       "page": 282
+      }
+     ]
+    },
+    {
+     "id": "baqarah-4/lookalikes/68",
+     "type": "lookalikes",
+     "ask": "قارنها بموضعها في سورة آل عمران: ما الفرق؟",
+     "prompt": [
+      {
+       "ref": "2:136:4-6",
+       "dots": "both"
+      }
+     ],
+     "answer": [
+      {
+       "ref": "2:136:2-8"
+      },
+      {
+       "ref": "3:84:2-8",
+       "outOfRange": "lookalike"
+      }
+     ],
+     "tip": "في البقرة «[[q:2:136:6-6]]» لأن الخطاب للأمة «[[q:2:136:1-1]]»، وفي آل عمران «[[q:3:84:6-6]]» لأن الخطاب للنبي ﷺ «[[q:3:84:1-1]]».",
+     "books": [
+      {
+       "book": "kirmani",
+       "n": 27,
+       "page": 79
+      },
+      {
+       "book": "iskafi",
+       "n": 12,
+       "page": 298
+      }
+     ]
+    },
   {
    "id": "baqarah-4/mid-verse/01",
    "type": "mid-verse",

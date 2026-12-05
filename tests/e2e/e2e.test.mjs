@@ -65,20 +65,20 @@ test('text at 200 % at 375 px and 320 px at 400 % zoom-equivalent: no horizontal
   await ctx.close();
 });
 
-test('HUB-02 AC: grading 3 of baqarah-1 (2 ok) shows «٣ من ٥٩ · ٦٧٪ صحيح»; sticky round bar (EX-03)', async () => {
+test('HUB-02 AC: grading 3 of baqarah-1 (2 ok) shows «٣ من ٦٤ · ٦٧٪ صحيح»; sticky round bar (EX-03)', async () => {
   const { ctx, p } = await page();
   await p.goto(BASE + 'exam/?id=baqarah-1'); await settle(p);
   await p.click('.rt[data-round="next"]');
   const ok = p.locator('button.g.ok'), bad = p.locator('button.g.bad');
   await ok.nth(0).click(); await ok.nth(1).click(); await bad.nth(2).click();
-  assert.match(await p.textContent('#score'), /✓ ٢ · متردد ٠ · ✗ ١ · من ٥٩ سؤال/);
+  assert.match(await p.textContent('#score'), /✓ ٢ · متردد ٠ · ✗ ١ · من ٦٤ سؤال/);
   assert.match(await p.textContent('#slips'), /خطأ/);
   await p.click('[data-open]'); assert.equal(await p.locator('.ans').count(), 1);
   await p.evaluate(() => window.scrollTo(0, 2000)); await p.waitForTimeout(100);
   const top = await p.evaluate(() => document.getElementById('rounds').getBoundingClientRect().top);
   assert.ok(top >= -1 && top < 60, 'round bar stays visible');
   await p.goto(BASE); await settle(p);
-  assert.match(await p.textContent('[data-prg="exam:baqarah-1"]'), /٣ من ٥٩ · ٦٧٪ صحيح/);
+  assert.match(await p.textContent('[data-prg="exam:baqarah-1"]'), /٣ من ٦٤ · ٦٧٪ صحيح/);
   // reload restores (EX-14, EX-17)
   await p.goto(BASE + 'exam/?id=baqarah-1'); await settle(p);
   assert.match(await p.textContent('#rintro'), /تابعتَ من حيث توقفت: ٣ من ١٣/);

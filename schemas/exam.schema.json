@@ -21,8 +21,19 @@
       "type": "string",
       "pattern": "^[a-z0-9-]+$"
     },
-    "by": { "enum": ["ours"], "description": "CNT-01: written by the project" },
-    "review": { "enum": ["unreviewed", "reviewed"], "description": "CNT-01: shown as not reviewed until the owner or a teacher has" },
+    "by": {
+      "enum": [
+        "ours"
+      ],
+      "description": "CNT-01: written by the project"
+    },
+    "review": {
+      "enum": [
+        "unreviewed",
+        "reviewed"
+      ],
+      "description": "CNT-01: shown as not reviewed until the owner or a teacher has"
+    },
     "ported": {
       "type": "object"
     },
@@ -219,6 +230,33 @@
         },
         "tip": {
           "type": "string"
+        },
+        "books": {
+          "type": "array",
+          "description": "EX-33: where the explanation comes from — the mutashabihat references (CLAUDE.md rule 6)",
+          "items": {
+            "type": "object",
+            "required": [
+              "book",
+              "n",
+              "page"
+            ],
+            "properties": {
+              "book": {
+                "enum": [
+                  "kirmani",
+                  "iskafi"
+                ]
+              },
+              "n": {
+                "type": "integer"
+              },
+              "page": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false

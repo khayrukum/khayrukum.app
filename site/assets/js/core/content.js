@@ -24,13 +24,15 @@ export const loadPlan = () => once('plan', () => getJson('data/plan/baqarah.json
 
 /** Corpus accessor used by refs.resolveRef. Missing texts resolve to undefined. */
 export async function loadCorpus(kinds = ['quran', 'tuhfa']) {
-  const [q, t] = await Promise.all([
+  const [q, t, x] = await Promise.all([
     kinds.includes('quran') ? loadQuran(2).catch(() => null) : null,
-    kinds.includes('tuhfa') ? loadTuhfa().catch(() => null) : null
+    kinds.includes('tuhfa') ? loadTuhfa().catch(() => null) : null,
+    // EX-33: the verses of other suras the look-alike questions compare with
+    kinds.includes('quran') ? getJson('data/quran/extra.json').catch(() => null) : null
   ]);
   return {
     quran: q, tuhfa: t,
-    verse: (s, a) => (s === 2 && q ? q.ayat[a - 1] : undefined),
+    verse: (s, a) => (s === 2 && q ? q.ayat[a - 1] : x?.ayat[`${s}:${a}`]),
     bayt: b => (t ? t.abyat[b] : undefined),
     review: b => (t ? t.review?.[b] : undefined),
     chapters: t ? t.chapters : []

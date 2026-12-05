@@ -8,12 +8,12 @@
 // phrase): the word being heard is then marked (STG-32).
 // Text is never cut: the type shrinks to fit, and a verse too long for one screen is shown whole at a comfortable
 // size and scrolls, keeping the phrase being recited in the middle (STG-27).
-import { S } from './strings.ar.js';
+import { SST } from './strings.stage.ar.js';
 import { esc } from './fmt.js';
 import * as platform from './platform.js';
 import * as store from './store.js';
 
-const T = S.stage;
+const T = SST;
 // rem — Quran never below NFR-TYP-02
 const MIN = { q: 1.375, t: 1.1, x: 1.1 };
 // STG-23: as large as the screen allows

@@ -152,11 +152,13 @@ for (const m of quranCollections) {
 }
 
 // ---------- exams (DATA-20…24, LIC-04) ----------
+const qx = fs.existsSync(path.join(SITE, 'data/quran/extra.json')) ? readJson(path.join(SITE, 'data/quran/extra.json')) : null;
 const corpus = {
-  verse: (s, a) => (s === 2 && q2 ? q2.ayat[a - 1] : undefined), // exams are about Al-Baqarah only
+  // exams are about Al-Baqarah; the verses of other suras they compare with are in extra.json (EX-33)
+  verse: (s, a) => (s === 2 && q2 ? q2.ayat[a - 1] : qx?.ayat[`${s}:${a}`]),
   bayt: b => tuhfa?.abyat[b]
 };
-const EXPECT = { 'baqarah-1': { total: 59, pages: 8, next: 13, 'topic-end': 7, 'repeated-word': 9, lookalikes: 9, 'mid-verse': 8, chain: 5 }, 'baqarah-2': { total: 61 }, tuhfa: { total: 86 } };
+const EXPECT = { 'baqarah-1': { total: 64, pages: 8, next: 13, 'topic-end': 7, 'repeated-word': 9, lookalikes: 14, 'mid-verse': 8, chain: 5 }, 'baqarah-2': { total: 69 }, tuhfa: { total: 86 } }; // + EX-33 (porting-log)
 const pageStart = p => meta?.pages?.[p - 1];
 const allIds = new Set();
 for (const e of idx?.exams || []) {

@@ -153,8 +153,8 @@ test('IA-05: a directory URL without the trailing slash ends in «/» also when 
   await ctx.close();
 });
 
-test('every Quran fragment the exam pages render is an exact substring of a Tanzil verse of Al-Baqarah (LIC-02, EX-16)', async () => {
-  const tz = loadTanzil(); const verses = []; for (let a = 1; a <= 286; a++) verses.push(tz.verses.get('2:' + a));
+test('every Quran fragment the exam pages render is an exact substring of a Tanzil verse (LIC-02, EX-16; EX-33 compares with other suras)', async () => {
+  const tz = loadTanzil(); const verses = [...tz.verses.values()];
   const { ctx, p } = await launch(profile());
   let n = 0; const bad = [];
   for (const id of ['baqarah-1', 'baqarah-2', 'tuhfa']) {
