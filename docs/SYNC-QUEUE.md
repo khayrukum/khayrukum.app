@@ -25,6 +25,7 @@ items to *Done* with the commit hash.
 
 | Date | Item | Commit |
 |---|---|---|
+| 2026-12-05 | Independent review fixes (owner answers of the same day): unique prompts, distinct order cards, the call question, sharh 12/43/57 and quotes from the sources, ours/unreviewed marking, durable cache for read-once files, requirements — Claude pages version 67 the same day | b3c3c15 |
 | 2026-12-04 | «الشرح» of the Tuhfa in «وضع العرض» (STG-35), on the owner's word «ودي كله عالسايت كمان» before the batch; still ours and not reviewed | (this commit) |
 | 2026-12-04 | Voice recitation check (REC-01…07) on the trial address with the real model: exam and random exam, tap to change a mark, the «second opinion» for unclear reading, the answer in the reciter's voice; the Tuhfa waits (REC-06, measured 2026-12-03) | a700769 |
 | 2026-11-24 | Parts 60 and 61 of the recitation (An-Nazi'at … An-Nas): timings, cues, sura files 79–114 | 7ce34c4 |
