@@ -14,7 +14,10 @@ Standing requirements from the owner — they apply to every change:
 5. **No audio is committed or published** before the reciter's written permission (الشيخ أحمد مهدي).
    The owner's own trial address (`trial.khayrukum.pages.dev`, DEP-11) may carry it; production and Git may not
    (owner decision, 2026-11-30).
-6. Mutashabihat and topic drills wait for a verified source (owner decision, 2026-11-11).
+6. Mutashabihat: the references are «درة التنزيل وغرة التأويل» (الخطيب الإسكافي) and «البرهان في توجيه متشابه
+   القرآن» (الكرماني) (owner decision, 2026-12-05: «خد أشهر ٢»). Which verses resemble each other is computed from the
+   Tanzil text; what tells them apart is taken from these two books and cited. Topic drills still wait for a verified
+   source (owner decision, 2026-11-11).
 7. The GitHub account has been suspended by spam detection three times: batch changes and push / deploy once
    per piece of work, not after every edit.
 8. The owner tries changes on the Claude pages first. They are collected in `docs/SYNC-QUEUE.md` and ported to
