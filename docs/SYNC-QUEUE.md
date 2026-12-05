@@ -18,6 +18,10 @@ items to *Done* with the commit hash.
 3. **Slow connections, the rest** (from the Claude pages): fetching the next part ~45 s ahead and retrying a failed
    load five times. The site already warms the next file and falls back to a blob (AUD-06/11). The audio is now on
    the trial address: waits for the owner to try it on a slow connection.
+5. **«خطة تثبيت البقرة» removed** (owner 2026-12-05, «عايز اشيلها دلوقتي»): the card is gone from the Claude hub
+   (version 71); remove the hub card and `/plan/` link on the site, keeping the saved `plan:baqarah` data. A general
+   memorization plan (new / near / far review, grounded in research) replaces it: design in `docs/MEMORIZATION-PLAN.md`,
+   waits for the owner's answers.
 4. **History kept on the Claude account** (2026-11-29, Claude pages only): Chrome and Safari on iPhone forget what a
    page inside claude.ai stores. Nothing to port: the site stores on the device (IndexedDB) as a first-party page.
 
