@@ -212,8 +212,11 @@ function follow() {
 const wLen = w => 1 + w.replace(/[^\u0621-\u064A\u0671]/g, '').length + 1.5 * (w.split('\u0653').length - 1) + 0.5 * (w.split('\u0651').length - 1);
 function wordAt(k, t) {
   // STG-34: measured word times win over the estimate; a word number may go back (words repeated after a breath)
-  if (view.ev && t != null) { let w = view.ev[1]; for (let i = 0; i < view.ev.length && view.ev[i] - 0.05 <= t; i += 2) w = view.ev[i + 1]; return w; }
+  // nothing is marked before the first word is heard, also when «التالي» / «السابق» park the player at a verse's start
+  // (owner 2026-12-05: «أول كلمة بتبقى ملونة حتى لو لم تقرأ بعد»)
+  if (view.ev && t != null) { let w = -1; for (let i = 0; i < view.ev.length && (i ? view.ev[i] - 0.05 <= t : view.ev[i] + 0.05 < t); i += 2) w = view.ev[i + 1]; return w; }
   const [a, b] = view.spans[k]; const p0 = (k && view.times?.[k]) || view.t0, p1 = view.times?.[k + 1] ?? view.t1;
+  if (t != null && t <= p0 + 0.05) return -1;
   if (t == null || !(p1 > p0)) return a;
   const ws = view.words.filter(x => x.w >= a && x.w <= b);
   let f = Math.max(0, Math.min(0.9999, (t - p0) / Math.max(0.2, p1 - p0))) * ws.reduce((m, x) => m + wLen(x.t), 0);

@@ -708,6 +708,12 @@ others (1, 4, 10, 12, 13) were not asked separately and take the recommendation 
 the map, the session, the settings, the hub card; the plan is also kept on the viewer's Claude account. Not yet in
 phase 1: «وضع الشريك» (marks on the text), probes from exams, the voice check on pages, the new-page scaffolds.
 
+**Site, 2026-12-05 (owner: «ضيف كمان التسميع في الموقع»):** phase 1 is on the site at `/plan/` (REQUIREMENTS §3.2,
+PLN-01…24) with the voice check on every page (PLN-21). Measured on whole recited pages (asr-bench --pages, 18 pages
+of the Minshawi recitation): the 30-second windows leave a median 1.7 % of a correct page's words marked (90th
+percentile 9.7 %); a verse left out is caught on 17 of 18 pages; a single word cut out of a page is not told apart.
+The page grade (`core/recite-page.js`) is set from these numbers; the reader corrects a wrong mark by tapping the word.
+
 1. **Main unit?**
    a) **Page of the Madinah mushaf, shown grouped by rub' and juz' (recommended)** · b) rub' as today ·
    c) the reader chooses.

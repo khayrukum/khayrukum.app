@@ -34,7 +34,7 @@ export function html(id, ws, R) {
   return h + `<button type="button" class="btn mic${me && live.phase === 'rec' ? ' on' : ''}" data-rec="${esc(id)}"${me && live.phase !== 'rec' ? ' disabled' : ''}>${esc(me && live.phase === 'rec' ? L.stop : R?.s ? L.again : L.go)}</button></div>`;
 }
 
-/** A tap on the card's button: start reciting, or stop and check. host: { get(), set(R), grade(g), render() }. */
+/** A tap: record, or stop and check. host: { get, set, grade, render, max? (ms), gradeOf? } */
 export async function tap(id, ws, host) {
   const E = SREC; const fail = err => { live = null; host.set({ ...(host.get() || {}), err }); host.render(); };
   if (live?.id === id && live.phase === 'rec') {
@@ -45,7 +45,7 @@ export async function tap(id, ws, host) {
       const marks = r.words.map(x => x.state[0]).join(''); live = null;
       // heard little of it (a weak microphone, a noise): the marks are shown, no grade is set
       if (marks.length >= 4 && [...marks].filter(c => c === 'm').length >= 0.6 * marks.length) { host.set({ s: marks, heard: r.heard, err: E.unclear }); host.render(); }
-      else { host.set({ s: marks, heard: r.heard }); host.grade(r.grade); }
+      else { host.set({ s: marks, heard: r.heard }); host.grade((host.gradeOf || rec.gradeOf)(marks)); }
     } catch (e) { fail(e?.message === 'silence' ? E.noSound : e?.message === 'quiet' ? E.quiet(n(Math.round(100 * e.level))) : E.failed + (e?.message ? ` (${String(e.message).slice(0, 60)})` : '')); }
     ui.$(`[data-rec="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return;
   }
@@ -61,14 +61,14 @@ export async function tap(id, ws, host) {
   if (live.stopAsked) { tap(id, ws, host); return; }
   const tick = () => { const el = ui.$('#recLvl'); if (!live || live.id !== id || live.phase !== 'rec' || !el) return; el.style.inlineSize = Math.round(100 * Math.min(1, live.R.level() * 2)) + '%'; requestAnimationFrame(tick); };
   host.render(); tick();
-  setTimeout(() => { if (live?.id === id && live.phase === 'rec') tap(id, ws, host); }, 120000);
+  setTimeout(() => { if (live?.id === id && live.phase === 'rec') tap(id, ws, host); }, host.max || 12e4);
 }
 
 /** A tap on a word of the result: its mark moves on, and the grade is set again from the marks. */
 export function retag(id, i, host) {
   const R = host.get(); if (!R?.s || i >= R.s.length) return;
   const next = { o: 'n', n: 'w', w: 'm', m: 'o' }[R.s[i]]; const s = R.s.slice(0, i) + next + R.s.slice(i + 1);
-  host.set({ ...R, s, fixed: true, err: undefined }); host.grade(rec.gradeOf(s));
+  host.set({ ...R, s, fixed: true, err: undefined }); host.grade((host.gradeOf || rec.gradeOf)(s));
   ui.$(`[data-rw="${i}"][data-for="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
 

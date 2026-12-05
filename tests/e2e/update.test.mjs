@@ -115,7 +115,7 @@ test('TST-24b: a proxy serves one stale file from build A → B does not install
   let s = await swState(p);
   assert.ok(staleHits >= 2, `the stale file is retried once after 5 s (hits: ${staleHits})`);
   assert.equal(s.waiting, false, 'B must not reach the waiting state with a mismatching file');
-  assert.deepEqual(s.caches, [cacheA], 'only A\'s cache remains');
+  assert.deepEqual(s.caches.filter(k => k !== 'khayr-data-v1'), [cacheA], 'only A\'s cache remains');
   assert.equal(await versionSeen(p), '9.0.1', 'A keeps serving online');
   await ctx.setOffline(true);
   for (const u of ['', 'plan/', 'exam/?id=tuhfa', 'random/', 'history/', 'range/', 'settings/', 'about/', 'privacy/']) {
@@ -129,7 +129,7 @@ test('TST-24b: a proxy serves one stale file from build A → B does not install
   await checkUpdate(p);
   await p.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting, null, { timeout: 30000 });
   s = await swState(p);
-  assert.deepEqual(s.caches, [cacheA, 'khayr-app-' + hashOf(DIRS.b)].sort());
+  assert.deepEqual(s.caches.filter(k => k !== 'khayr-data-v1'), [cacheA, 'khayr-app-' + hashOf(DIRS.b)].sort()); // the suras the plan reads are kept apart (PLN-20)
   await ctx.close();
 });
 
@@ -140,7 +140,7 @@ test('OFF-02a.5: a failed install of a re-deploy with the SAME content hash leav
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await open(ctx, ''); await controlled(p);
   const cacheA = 'khayr-app-' + hashOf(DIRS.a);
-  assert.deepEqual((await swState(p)).caches, [cacheA]);
+  assert.deepEqual((await swState(p)).caches.filter(k => k !== 'khayr-data-v1'), [cacheA]);
   // the re-deploy is reachable for sw.js, but one asset fails (flaky network during the update)
   use(DIRS.a2, { intercept: (req, res, u) => { if (u.pathname !== '/assets/css/app.css') return false; res.writeHead(503); res.end(); return true; } });
   await checkUpdate(p);
@@ -148,9 +148,9 @@ test('OFF-02a.5: a failed install of a re-deploy with the SAME content hash leav
   await installSettled(p);
   const s = await swState(p);
   assert.equal(s.waiting, false);
-  assert.deepEqual(s.caches, [cacheA], 'the cache of the worker that is still in control must not be deleted by the failed install');
+  assert.deepEqual(s.caches.filter(k => k !== 'khayr-data-v1'), [cacheA], 'the cache of the worker that is still in control must not be deleted by the failed install');
   await ctx.setOffline(true);
   await p.goto(BASE + 'plan/').catch(() => {});
-  assert.match(await p.title(), /خطة التثبيت/, 'the controlling worker still serves pages offline');
+  assert.match(await p.title(), /خطة الحفظ/, 'the controlling worker still serves pages offline');
   await ctx.close();
 });

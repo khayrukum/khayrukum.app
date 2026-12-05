@@ -11,7 +11,8 @@ import { loadIndex, loadExam } from '../core/content.js';
 import { isGradable } from '../core/registry.js';
 import { attemptTally, live } from '../core/stats.js';
 import { collection, cachedCount } from '../core/audio-cache.js';
-import { planTotals } from '../core/plan-logic.js';
+import { summary, today } from '../core/hifz-logic.js';
+import { H } from '../core/strings.hifz.ar.js';
 import { dueNow } from '../core/srs.js';
 
 const main = ui.$('#main');
@@ -91,10 +92,10 @@ async function progress(idx) {
     put('history', `<span>${esc(SH.histLine(n(ev.length), npct(ok, ev.length), when(last)))}</span>`);
   } else put('history', '');
   // HUB-05: plan card
-  const plan = await store.get('plan:baqarah');
-  if (plan?.week) {
-    const { x, y } = planTotals(plan);
-    bar(put('plan', `<span class="bar"><i></i></span><span>${esc(SH.planLine(n(x), n(y)))}</span>`), x / 20);
+  const plan = await store.get('plan:hifz');
+  if (plan?.pages) {
+    const sm = summary(plan, today());
+    bar(put('plan', `<span class="bar"><i></i></span><span>${esc(SH.planLine(H.pages(n(sm.pages), sm.pages), n(Math.round(sm.strength * 100))))}</span>`), sm.strength);
   } else put('plan', '');
 }
 

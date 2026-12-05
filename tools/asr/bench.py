@@ -154,12 +154,60 @@ def tuhfa_cases(folder, rng, nrng):
     return cases
 
 
+def page_cases(pid, wave, words, verses, item, sura, rng, nrng, limit):
+    """Whole pages of the Madinah mushaf in this part (PLN-21): the plan checks a page recited in one go. Cases: as
+    recited, over a phone, one middle word cut out (k), one middle verse left out (gap: its word indices)."""
+    meta = json.load(open(os.path.join(ROOT, 'site/data/quran/meta.json'), encoding='utf-8'))
+    starts = [tuple(p) for p in meta['pages']]
+    page_of = {}
+    for i, v in enumerate(verses):
+        if ':' not in v[0]:
+            continue
+        s, n = map(int, v[0].split(':')); p = sum(1 for x in starts if x <= (s, n)); page_of.setdefault(p, []).append(i)
+    out = []
+    pages = sorted(page_of)
+    rng.shuffle(pages)
+    for p in pages:
+        idx = page_of[p]
+        keys = [verses[i][0] for i in idx]
+        s0, n0 = map(int, keys[0].split(':'))
+        if (s0, n0) != starts[p - 1] or p == len(starts):
+            continue  # the part does not hold the page from its start
+        nxt = starts[p]
+        last = verses[idx[-1]]; s1, n1 = map(int, last[0].split(':'))
+        if (sura(s1)['ayat'] and n1 != len(sura(s1)['ayat']) and (s1, n1 + 1) != nxt) or idx[-1] + 1 >= len(verses):
+            continue  # the part ends inside the page
+        if any(k not in words for k in keys):
+            continue
+        t0 = verses[idx[0]][2]; t1 = verses[idx[-1] + 1][1]
+        if not 40 <= t1 - t0 <= 240:
+            continue
+        ws, spans = [], []
+        for i, k in zip(idx, keys):
+            s, n = map(int, k.split(':')); w = words_of(sura(s)['ayat'][n - 1]); spans.append((len(ws), len(ws) + len(w), i)); ws += w
+        clip = lambda a, b: wave[int(a * SR):int(b * SR)]
+        full = clip(t0, t1); key = f'page {p}'
+        out.append(dict(part=pid, key=key, case='ok', k=None, expected=ws, audio=full))
+        out.append(dict(part=pid, key=key, case='phone', k=None, expected=ws, audio=phone(full, nrng)))
+        mid = spans[len(spans) // 2]; ev = words[verses[mid[2]][0]]; pairs = [(ev[j], ev[j + 1]) for j in range(0, len(ev), 2)]
+        if len(pairs) >= 3 and [w for _t, w in pairs] == list(range(1, mid[1] - mid[0] + 1)):
+            j = rng.randrange(1, len(pairs) - 1)
+            out.append(dict(part=pid, key=key, case='del', k=mid[0] + j, expected=ws, audio=np.concatenate([clip(t0, pairs[j][0]), clip(pairs[j + 1][0], t1)])))
+        if len(spans) >= 3:
+            g = spans[len(spans) // 2]; a0 = verses[g[2]][1]; a1 = verses[g[2] + 1][1]
+            out.append(dict(part=pid, key=key, case='skipv', k=None, gap=[g[0], g[1]], expected=ws, audio=np.concatenate([clip(t0, a0), clip(a1, t1)])))
+        if len(out) >= 4 * limit:
+            break
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--audio'); ap.add_argument('--parts'); ap.add_argument('--models'); ap.add_argument('--out')
     ap.add_argument('--per-part', type=int, default=30)
     ap.add_argument('--known', action='store_true', help='also score the known text word by word (teacher forcing): rows get `known`')
     ap.add_argument('--tuhfa', help='the Tuhfa recitation folder (chapter/NN.mp3): its abyat instead of the Quran parts (REC-06)')
+    ap.add_argument('--pages', type=int, default=0, help='whole mushaf pages instead of verses (PLN-21): up to N pages per part, as recited, over a phone, a word cut, a verse left out')
     ap.add_argument('--dump', help='also write the clips as <dir>/<n>.wav and <dir>/cases.json (for tools/asr/node-check.mjs)')
     a = ap.parse_args()
     rng = random.Random(7); nrng = np.random.default_rng(7)
@@ -189,6 +237,9 @@ def main():
             end = verses[i + 1][1] if i + 1 < len(verses) else (item.get('end') or item['dur'])
             if 4 <= len(ws) <= 30 and nums == list(range(1, len(ws) + 1)) and end - v[2] < 28:
                 pool.append((key, ws, pairs, v[2], end))
+        if a.pages:
+            cases += page_cases(pid, wave, words, verses, item, sura, rng, nrng, a.pages)
+            continue
         rng.shuffle(pool)
         donors = [(p[0], p[2]) for p in pool]
         for key, ws, pairs, start, end in pool[:a.per_part]:

@@ -121,6 +121,16 @@ jobs:
             node tools/asr/score.mjs "js-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
             node tools/asr/combine.mjs "js-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
           done
+      # PLN-21: whole pages, as the memorization plan checks them (no Tuhfa)
+      - if: steps.on.outputs.list != '' && hashFiles('.github/asr-bench-tuhfa') == ''
+        run: |
+          python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 --pages 6 --models "" --out /dev/null --dump pages
+          for m in ${{ steps.on.outputs.list }}; do
+            node tools/asr/node-check.mjs "models/$m" pages > "pages-$m.json"
+            echo "### Whole pages: $m" >> "$GITHUB_STEP_SUMMARY"
+            node tools/asr/score.mjs "pages-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            node tools/asr/page-grade.mjs "pages-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
       - if: steps.on.outputs.list != ''
         uses: actions/upload-artifact@v4
-        with: { name: asr-bench-js, path: 'js-*.json' }
+        with: { name: asr-bench-js, path: '*-*.json' }

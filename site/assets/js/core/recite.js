@@ -7,10 +7,11 @@ let info, worker = null, ready = null, seq = 0, loaded = false;
 /** The model is in this page already (no download to show). */
 export const isReady = () => loaded;
 const waiting = new Map(), progress = new Set(), fail = new Set();
+const AudioCtx = () => window.AudioContext || window.webkitAudioContext;
 
 /** { model, bytes } when this build can check a recitation and this browser can record, else null. */
 export async function available() {
-  if (info === undefined) info = !navigator.mediaDevices?.getUserMedia || !window.Worker || !(window.AudioContext || window.webkitAudioContext) ? null : await fetch(href('data/asr.json')).then(r => r.json()).then(j => (j.model ? j : null), () => null);
+  if (info === undefined) info = !navigator.mediaDevices?.getUserMedia || !window.Worker || !AudioCtx() ? null : await fetch(href('data/asr.json')).then(r => r.json()).then(j => (j.model ? j : null), () => null);
   return info;
 }
 
@@ -31,7 +32,7 @@ export function prepare(onProgress) {
   if (!ready) ready = new Promise((ok, no) => {
     fail.add(no);
     // a download or a model start that stops moving for a minute fails (and can be tried again), never hangs
-    let dog; const pet = () => { clearTimeout(dog); dog = setTimeout(() => { worker?.terminate(); worker = null; ready = null; progress.delete(pet); no(new Error('stalled')); }, 60000); };
+    let dog; const pet = () => { clearTimeout(dog); dog = setTimeout(() => { worker?.terminate(); worker = null; ready = null; progress.delete(pet); no(new Error('stalled')); }, 6e4); };
     const f = ({ data: m }) => { if (m.type === 'ready') { done(); loaded = true; ok(); } else if (m.type === 'error' && !m.id) { done(); ready = null; no(new Error(m.message)); } };
     const done = () => { clearTimeout(dog); progress.delete(pet); worker?.removeEventListener('message', f); };
     progress.add(pet); pet(); worker.addEventListener('message', f); worker.postMessage({ type: 'load', model: info.model });
@@ -42,9 +43,9 @@ export function prepare(onProgress) {
 /** Starts recording; → { level() 0…1, stop() → Promise<Float32Array 16 kHz> , cancel() }. Rejects when the microphone is refused. */
 export async function record() {
   // iPhone Safari: an audio context made after an `await` is outside the tap and stays suspended (a flat level meter)
-  const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC(); ac.resume?.().catch(() => {});
+  const ac = new (AudioCtx())(); ac.resume?.().catch(() => {});
   // the microphone: the reader may take a moment to allow it; a request that never answers fails
-  let stream; try { stream = await Promise.race([navigator.mediaDevices.getUserMedia({ audio: true }), new Promise((_, no) => setTimeout(() => no(new Error('mic')), 30000))]); } catch (e) { ac.close().catch(() => {}); throw e; }
+  let stream; try { stream = await Promise.race([navigator.mediaDevices.getUserMedia({ audio: true }), new Promise((_, no) => setTimeout(() => no(new Error('mic')), 3e4))]); } catch (e) { ac.close().catch(() => {}); throw e; }
   ac.resume?.().catch(() => {});
   // the samples themselves, from the audio graph (no MediaRecorder: on iPhone its file could not always be read back)
   const src = ac.createMediaStreamSource(stream); const proc = ac.createScriptProcessor(4096, 1, 1); const mute = ac.createGain(); mute.gain.value = 0;
@@ -78,18 +79,19 @@ export async function record() {
 // reciter's audio does not have — to be tuned on the readers' own recordings.
 export const KNOWN_TH = -1;
 
-/** What the model heard → { words: [{ w, state, heard }], extra, score, heard, grade: 'ok'|'mid'|'bad' }. */
+/** What the model heard → { words: [{ w, state, heard }], extra, score, heard } (the grade: gradeOf). */
 export async function check(audio, expected) {
   await prepare(); const id = ++seq;
   const m = await new Promise((ok, no) => {
-    const t = setTimeout(() => { waiting.delete(id); no(new Error('timeout')); }, 180000);
+    // PLN-21: a page takes longer
+    const t = setTimeout(() => { waiting.delete(id); no(new Error('timeout')); }, 18e4 + audio.length / 8);
     waiting.set(id, { ok: x => { clearTimeout(t); ok(x); }, no: e => { clearTimeout(t); no(e); } }); worker.postMessage({ type: 'hear', id, audio, words: expected, model: info.model }, [audio.buffer]);
   });
   const r = compare(expected, m.text);
   // the second opinion (rec/known.js): a word marked wrong or missing that the model, asked about the known word
   // itself, finds likely enough was said, unclearly — it is let off as «near» (threshold: tools/asr/combine.mjs)
   if (m.known) r.words.forEach((x, i) => { if ((x.state === 'wrong' || x.state === 'missing') && m.known[i]?.[1] >= KNOWN_TH) r.words[i] = { ...x, state: 'near', why: 'known' }; });
-  return { ...r, heard: m.text, grade: gradeOf(r.words.map(x => x.state[0]).join('')) };
+  return { ...r, heard: m.text };
 }
 
 /** The grade of a line of word marks (o right, n near, w wrong, m missing): also after the reader changed one. */

@@ -24,7 +24,9 @@ before(async () => {
   fs.writeFileSync(path.join(REC, 'data/asr.json'), JSON.stringify({ model: 'test', bytes: 1000 }));
   fs.writeFileSync(path.join(REC, 'assets/js/rec/worker.js'), `self.onmessage = ({ data: m }) => {
     if (m.type === 'load') { self.postMessage({ type: 'progress', loaded: 500, total: 1000 }); setTimeout(() => self.postMessage({ type: 'ready' }), 300); }
-    if (m.type === 'hear') self.postMessage({ type: 'heard', id: m.id, text: ${JSON.stringify(heard)}, ms: 5 });
+    // a whole page of the plan (PLN-21) is "heard" as written; an answer with one word left out
+    const plain = w => w.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/ٱ/g, 'ا');
+    if (m.type === 'hear') self.postMessage({ type: 'heard', id: m.id, text: m.words && m.words.length !== ${verse.length} ? m.words.map(plain).join(' ') : ${JSON.stringify(heard)}, ms: 5 });
   };`);
   srvR = createServer(REC); await new Promise(r => srvR.listen(0, r)); BASER = `http://localhost:${srvR.address().port}/`;
   browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
@@ -164,3 +166,23 @@ test('REC-01: without a speech model in the build there is no microphone button'
   assert.equal(await p.locator('[data-rec]').count(), 0);
   await ctx.close();
 });
+
+test('PLN-21: a whole page of the plan recited by voice: every word marked, «متقن» set as a full-weight grade', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, permissions: ['microphone'] });
+  const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
+  await p.goto(BASER + 'plan/'); await p.waitForLoadState('networkidle');
+  await p.click('[data-quick="s2"]'); await p.click('[data-act="begin"]'); await p.waitForSelector('.q.hz [data-rec]');
+  const card = p.locator('.q.hz:has([data-sec="far"])').first(); const id = await card.getAttribute('id');
+  assert.match(await card.locator('[data-rec]').textContent(), /سمّع الصفحة بصوتك/);
+  await card.locator('[data-rec]').click(); await p.locator(`#${id} [data-rec].on`).waitFor();
+  await p.waitForTimeout(1200); await p.locator(`#${id} [data-rec]`).click();
+  await p.locator(`#${id} .rec-w`).waitFor({ timeout: 10000 });
+  const marks = await p.locator(`#${id} .rec-w .rw`).evaluateAll(x => x.map(e => e.className.split(' ')[1]));
+  assert.ok(marks.length > 20 && marks.every(c => c === 'o'), 'every word of the page right: ' + marks.join(''));
+  assert.equal(await p.locator(`#${id} .g.ok`).getAttribute('aria-pressed'), 'true');
+  const st = await p.evaluate(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('plan:hifz'); g.onsuccess = () => res(g.result); }; }));
+  const pg = id.slice(3); assert.equal(st.log.at(-1).src, 'voice'); assert.equal(st.log.at(-1).w, 1); assert.equal(st.pages[pg].ext, true);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+

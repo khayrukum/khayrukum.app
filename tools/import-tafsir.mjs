@@ -16,8 +16,10 @@ const check = process.argv.includes('--check');
 const SRC = path.join(ROOT, 'data/source/tafsir/muyassar'), OUT = path.join(SITE, 'data/tafsir/muyassar');
 const MARK = '[التفسير]';
 let n = 0, bad = 0;
-// every sura whose text is on the site has its tafsir: a sura added with new recitation parts must not be left without
-for (const f of fs.readdirSync(path.join(SITE, 'data/quran')).filter(x => /^\d{3}\.json$/.test(x))) if (!fs.existsSync(path.join(SRC, f))) { fail(`${f}: the sura is on the site but data/source/tafsir/muyassar/${f} is missing (see the source in the header)`); bad++; }
+// every sura of the recitation collections has its tafsir (the reading view shows it): a sura added with new recitation
+// parts must not be left without. Since v2.8 every sura's text is on the site (PLN-20); those are the precached ones.
+const withAudio = new Set(readJson(path.join(SITE, 'data/quran/source.json')).precache || []);
+for (const f of fs.readdirSync(path.join(SITE, 'data/quran')).filter(x => /^\d{3}\.json$/.test(x) && (!withAudio.size || withAudio.has(+x.slice(0, 3))))) if (!fs.existsSync(path.join(SRC, f))) { fail(`${f}: the sura is on the site but data/source/tafsir/muyassar/${f} is missing (see the source in the header)`); bad++; }
 for (const f of fs.readdirSync(SRC).filter(x => /^\d{3}\.json$/.test(x)).sort()) {
   const sura = +f.slice(0, 3); const raw = fs.readFileSync(path.join(SRC, f));
   const rows = JSON.parse(raw.toString('utf8')); const q = readJson(path.join(SITE, 'data/quran', f));

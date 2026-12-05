@@ -10,6 +10,7 @@
 > v2.6.2 (2026-11-30): owner on his iPhone, on the released site: pause marks drawn among the letters of the line above (STG-33); the word being heard is marked, not the phrase, for verses and abyat, so a verse without phrase cues is no longer left unmarked (STG-32, was queue item 6); a trial deployment on a Cloudflare preview address carries every recitation in the bucket, the Tuhfa included, by the owner's decision, production unchanged (DEP-11); the build drops code indentation (NFR-PERF-03 headroom).
 > v2.6.3 (2026-11-30): measured word times (STG-34). Owner on his iPhone: harakat and pause marks ran into the line above in «وضع العرض» — the Quran text was set tighter than its font's own line; every Quran text now uses 2.45 (NFR-TYP-07) and STG-33 no longer moves pause marks.
 > v2.7 (2026-12-02, owner: «الاختبار كله ممكن يكون أوتوماتد»): reciting by voice, stage 2 of `docs/RECITATION.md` — «سمّع الإجابة» on exam questions whose answer is Quran text, checked on the phone by a speech model chosen by measurement (REC-01…06, TST-76). Listening-page strings moved to their own module (NFR-PERF-03).
+> v2.8 (2026-12-05, owner: «خطة حفظ علمية … بتهاندل الذاكرة البعيدة و القريبة و الجديدة», «ضيف كمان التسميع في الموقع»): «خطة تثبيت البقرة» (PL-01…15, HUB-05, DATA-30) is replaced by «خطة الحفظ» (§3.2, PLN-01…24): new, near and far review a page at a time with a per-page memory model, the old plan offered as the starting point, and the whole page recited by voice (PLN-21). Every sura's Tanzil text is shipped (PLN-20). Design and evidence: `docs/MEMORIZATION-PLAN.md`.
 
 | | |
 |---|---|
@@ -127,7 +128,7 @@ Never in scope without an explicit owner decision: ads, tracking, third-party lo
 2. «اختبار شامل»:
    - «الاختبار العشوائي», with «أسئلة مختلطة من جميع الاختبارات، تتغيّر في كل مرة»;
    - «سجلي», with «نقاط قوّتك، وما تحتاج إلى مراجعته، وجميع إجاباتك».
-3. «الخطة»: «خطة تثبيت البقرة», with «ربعان في الأسبوع يُكرَّران ٢٠ مرة، مع مراجعة بقية السورة».
+3. «الخطة»: «خطة الحفظ», with «الجديد والقريب والبعيد: وِرد كل يوم بحسب قوة كل صفحة» (PLN-18).
 4. «اختبارات البقرة»:
    - one card per published Baqarah exam, built from `index.json`, with its `card` sub-line (e.g. «الربعان الأول والثاني · ص ٢–٧»);
    - the line «الاختبار القادم: <card>» for each exam with status `soon`, hidden when there is none.
@@ -166,7 +167,7 @@ Never in scope without an explicit owner decision: ads, tracking, third-party lo
   - *AC:* grading 3 of baqarah-1's 59 questions, 2 of them ok, shows «٣ من ٥٩ · ٦٧٪ صحيح».
 - **HUB-03** MUST: The random card shows «اختبار جارٍ: السؤال <i> من <n> · <d> مُقيَّم» while a set is unfinished, «آخر اختبار: <ok> صحيح من <n>» after a set is finished, and nothing when there is no set.
 - **HUB-04** MUST: The history card shows «<n> إجابة · <pct>٪ صحيح · آخر مراجعة <when>». `<when>` is the weekday name if the last event was within 6 days, otherwise the date (e.g. «٣ نوفمبر»).
-- **HUB-05** MUST: The plan card shows a bar and «هذا الأسبوع: <x> من ٢٠ مرة · <y> من ٢٠ ربعًا ثُبِّتت». `x` and `y` are defined by PL-03 and PL-08.
+- ~~**HUB-05**~~ retired in v2.8: replaced by PLN-18.
 - **HUB-06** SHOULD: When all Tuhfa audio is cached, the listening card shows «الصوت محفوظ للعمل دون إنترنت ✓». (OFF-23 is merged into this requirement.)
 - **HUB-07** MUST: When not running standalone, the hub shows an install card «أضِف الموقع إلى شاشتك الرئيسية». It can be dismissed for 30 days.
   - Android and Chromium: an install button driven by `beforeinstallprompt`.
@@ -175,61 +176,35 @@ Never in scope without an explicit owner decision: ads, tracking, third-party lo
 - **HUB-09** MUST: The hub shows «جاهز للعمل دون إنترنت» after precaching completes (OFF-03).
 - ~~HUB-10~~ Merged into 2.2 item 4.
 
-### 3.2 Plan `/plan/` (PL)
-- **PL-01** MUST: The plan covers the 20 rub' of Al-Baqarah in 10 weeks. Week p covers rub' 2p−1 and 2p. Boundaries and opening phrases come from Quran metadata (DATA-11, DATA-13).
-  - *AC:* week 1 = 1–25 and 26–43; week 10 = 272–282 and 283–286.
-- **PL-02** MUST: The header shows:
-  - «أسبوع التثبيت <p> من ١٠»;
-  - the two opening phrases, each prefixed with «۞». The rub'-el-hizb sign from the source text is not rendered in labels (DATA-12).
-  - the ring «<x> من ٢٠ مرة».
-- **PL-03** MUST: Day tabs and repetitions.
-  - Seven day tabs from السبت to الجمعة. Below 360 px they use short names (سبت … جمعة). Today's tab is selected on load and labelled «اليوم».
-  - Targets are 3 per day from Saturday to Thursday («الصباح», «الظهر أو العصر», «الليل») and 2 on Friday («وحدك», «تسميع مع شريكك»).
-  - Tapping repetition button j sets reps to j+1. Tapping an already-filled button j sets reps to j.
-  - `x` = Σ min(reps[d], target[d]), with a maximum of 20.
-  - A day is done when reps ≥ target and every one of that day's task checkboxes (`week.checks`) is ticked. A done day shows a dot on its tab and «أتممتَ يومك ✓» in its header.
-- **PL-04** MUST: Saturday to Thursday each show:
-  - the checkbox task «اقرأ موضع الربط بين الربعين مرة إضافية», sub-line «آخر صفحة من «…» وأول صفحة من «…»»;
-  - «مرة واحدة على الأقل دون مصحف».
-  Thursday also shows the hint about a slow night reading from the mushaf.
-- **PL-05** MUST: Review section «المراجعة», tag «٣ أرباع».
-  - Day d (Saturday to Thursday) shows items 3d to 3d+2 from the 18 rub' that are not in the current pair.
-  - Each item is a checkbox showing the opening phrase in Quran typography and «الربع <n> · آية <a>–<b>».
-- **PL-06** MUST: Friday shows «جلسة التسميع».
-  - Three checkbox tasks:
-    - «الربعان دون مصحف», sub-line «يعلّم شريكك على كل خطأ أو تردّد»;
-    - «اختبار عشوائي», sub-line «يقرأ لك أول آية من أي موضع، وتكمل أنت نصف صفحة»;
-    - «وتسمّع له أنت بالطريقة نفسها».
-  - The question «هل كان التسميع متقنًا؟» with two chips, «نعم، خطأ أو خطآن» and «لا، يحتاج إلى عمل». A second tap on the selected chip resets the answer to none.
-  - The note «بعد الجلسة سجّل الأخطاء في الأسفل، وابدأ بها يوم السبت».
-- **PL-07** MUST: «أخطاء أراجعها», tag «تظهر يوم السبت».
-  - Add a mistake with the text field (placeholder «مثال: آية ١٧٧ – ترتيب «والصابرين»») and «أضف».
-  - «×» deletes one mistake (no confirmation, GEN-07).
-  - Empty state: «لا توجد أخطاء مسجّلة.».
-  - While the list is not empty, Saturday shows the task «ابدأ بأخطاء الأسبوع الماضي», sub-line = the mistakes joined by « · ».
-  - Mistakes are stored as `{id, text, deleted, updatedAt}` (DATA-44) and rendered escaped.
-- **PL-08** MUST: «خريطة التثبيت»: 20 cells, each showing the rub' number and its verse range.
-  - States: «هذا الأسبوع», «ثُبِّت» and «قادم». «هذا الأسبوع» takes precedence when a cell qualifies for both.
-  - Count «<y> من ٢٠ ربع», where y = 2 × |done| and `done` is the set of distinct completed pairs. This is the same y as HUB-05.
-- **PL-09** MUST: «أتممتَ الأسبوع؟ ابدأ الأسبوع التالي» opens an inline confirmation:
-  - text: «سيُسجَّل الربعان <a> و<b> مثبَّتَين، ويبدأ الأسبوع الجديد بالربعين <c> و<d>.»;
-  - buttons: «ابدأ الأسبوع الجديد» and «تراجع».
-  On confirm:
-  - add the pair to `done`;
-  - append `{pair, clean, endedAt}` to the plan history;
-  - move to the next pair (10 wraps to 1);
-  - reset the week;
-  - select Saturday.
-- **PL-10** MUST: If the last recorded week was marked «لا، يحتاج إلى عمل», show a banner suggesting the same pair be repeated (see PL-12).
-- **PL-11** MUST: After all 10 pairs are done, show «الحمد لله، أتممتَ تثبيت سورة البقرة كلها…» and hide the next-week button.
-- **PL-12** MUST: «الإعدادات» (a disclosure) contains a selector for the active pair. Changing the pair keeps the mistakes list.
-- **PL-13** MUST: The 4 baseline rules are shown at the bottom.
-- **PL-14** MUST: The plan structure comes from `data/plan/baqarah.json` (DATA-30).
-- **PL-15** MUST (D-4): Saturday suggestion.
-  - When: today is Saturday, and the current week has any Friday activity (reps[6] > 0, or a Friday checkbox ticked, or `clean` set).
-  - What: the banner «بدأ أسبوع جديد. إن أتممتَ أسبوعك فسجّله وابدأ التالي». Its button scrolls to and opens the PL-09 confirmation.
-  - Dismissing it hides it until the next Saturday.
-  - The week never advances without confirmation.
+### 3.2 Plan «خطة الحفظ» `/plan/` (PLN) — v2.8, owner request 2026-12-05
+PL-01…15 («خطة تثبيت البقرة») are retired in v2.8 and replaced by this section. The design, the evidence and the
+owner's answers are in `docs/MEMORIZATION-PLAN.md`; logic in `core/hifz-logic.js`, strings in `core/strings.hifz.ar.js`.
+Its model constants are provisional (§3.6 of the design) until fitted on the readers' own grades.
+
+- **PLN-01** MUST: The plan works on any pages of the Madinah mushaf (604 pages, `meta.json`); the unit is the page. No sura is named in its code.
+- **PLN-02** MUST: «إعداد الخطة» on the first visit: what is memorized (quick «جزء عمّ» / «سورة البقرة», or a sura, a juz' or a page range) with a strength each («متقن» / «متوسط» / «ضعيف»), a pace (PLN-15), the time of day, the next new page, the session day and whether there is a partner. The first review of every page is spread over its cycle in mushaf order (a few pages a day).
+- **PLN-03** MUST: When the old plan `plan:baqarah` exists, the set-up starts from it: Al-Baqarah by rub' pairs, a pair confirmed and clean «متقن», the others «متوسط», its open mistakes carried over. `plan:baqarah` is never changed.
+- **PLN-04** MUST: Pages can be added to a running plan from «الإعدادات».
+- **PLN-05** MUST: «اليوم» lists «القريب», «الجديد» and «البعيد», each with its count and estimated minutes; far review comes in runs of consecutive pages, most fragile first within the day's minutes; «راجِع أكثر» adds pages; what does not fit is spread over the next days.
+- **PLN-06** MUST: A page row shows the page's opening words from the Tanzil text (or page and verse numbers until the sura's text is loaded), «ص <n> · <sura> <from>–<to>», its strength or day in «القريب», and the grade buttons «متقن», «متردد», «ضعيف».
+- **PLN-07** MUST: A grade updates the page's strength (FSRS-style stability and difficulty, design §3.6); the first grade of a day counts, another replaces it, the same grade tapped again clears it. A far page graded «ضعيف» by a partner or the voice (or twice by the reader) goes back to «القريب» for a short repair.
+- **PLN-08** MUST (owner 2026-12-05): The partner's grade and the voice check (PLN-21) count fully, the reader's own grade half; the reader's grades alone never move a page to «البعيد» and stop its stability at 45 days.
+- **PLN-09** MUST: «القريب»: daily for seven days after a page is learned, then at gaps up to a week; it moves to «البعيد» after 30 days with eight clean recalls, the last three clean, and one clean full-weight check.
+- **PLN-10** MUST: Every far page comes at least every 14 days while it is being consolidated (two clean far reviews) and every 30 days after (owner 2026-12-05); earlier when the model says it is fading.
+- **PLN-11** MUST: The gate on new pages (owner: advise, do not lock): open; «أتممتَ جديد هذا الأسبوع»; «أكمل ما بدأت» when the near or far review is behind; a consolidation day after three days away, a failed morning recall, or weak near pages. «احفظ جديدًا على أي حال» is always offered and recorded.
+- **PLN-12** MUST: A new page: the steps (listen, chunk by chunk, link, recite the page, before sleep) as a checklist; the next morning it is recited first and moves to «القريب» unless «ضعيف». After the end of the mushaf (Juz' Amma) the next page is the first page of the juz' before.
+- **PLN-13** MUST: «الجلسة» (marked on the session day): this week's new pages as one run with the two pages before, the ten weakest far pages, three starts from weak far pages. With a partner the grades there are the partner's.
+- **PLN-14** MUST: «الخريطة»: the plan's juz' as page cells coloured by track and strength (with a legend); a tap shows the page, its track, strength, last recitation and open mistakes.
+- **PLN-15** MUST: Pace presets «خفيف» (20 min, 1 new page a week), «معتدل» (40, 2 — the default, owner 2026-12-05), «مكثّف» (75, 5), «مراجعة فقط» (20, 0); minutes, new pages a week, session day, partner, time of day and the next page can be changed.
+- **PLN-16** MUST: Mistakes are recorded per page, shown on the page while open and close after three clean recitations of it, or by «×». The old plan's mistakes show at the top of «اليوم» until closed.
+- **PLN-17** MUST: The plan is kv `plan:hifz` (DATA-51), in the backup with its own shape check; on import the newer copy wins.
+- **PLN-18** MUST (replaces HUB-05): The hub card «خطة الحفظ» shows a bar of the memorized pages' strength and «محفوظك <n> صفحة · قوته <p>٪».
+- **PLN-19** MUST (NFR-FEEL): A grade updates the page, the ring and the sticky «التالي» at once; the page the reader acted on keeps its place on the screen; on opening, the first undone item is brought into view.
+- **PLN-20** MUST (owner 2026-12-05: the whole Quran's text now): every sura's Tanzil text is in the build (`import-tanzil.mjs`); the suras of the recitation collections, Al-Fatiha and Al-Baqarah are precached, the others are kept once read (OFF-05a), and the plan fetches the suras of its pages when it opens so that they work offline.
+- **PLN-21** MUST (owner 2026-12-05: «ضيف كمان التسميع»): every page row has «سمّع الصفحة بصوتك» (REC-01…05) when a model is in the build: up to five minutes recorded, heard in 30-second windows with 5 s overlap (the second opinion of REC-03 only fits one window), every word marked; the page grade is `gradeOfPage` (`core/recite-page.js`): «متقن» up to 4 % of the words marked, «ضعيف» only above 15 % or with a run of five missing words (a verse left out) above 8 %, else «متردد». Measured by `asr-bench --pages` 2026-12-05 (TST-81): on pages recited correctly the windows leave a median 1.7 % of the words marked (90th percentile 9.7 %); a verse left out is caught (a run of missing words) on 17 of 18 pages; one word cut out of a whole page is not told apart (it is on one verse). The reader corrects a wrong mark by tapping the word (REC-05).
+- **PLN-22** SHOULD (phase 2 of the design): «وضع الشريك» (marks on the text), exam answers as probes of the page, page drills, look-alike verses on the page card, the scaffolds of a new page.
+- **PLN-23** MUST: The plan's guidance is marked «الخطة من إعداد الموقع · لم تُراجَع بعد» (CNT-01).
+- **PLN-24** MUST: Everything works offline (rule 2).
 
 ### 3.3 Exams `/exam/?id=…` (EX)
 - **EX-01** MUST: The header shows the exam's title, its sub-line (e.g. «سورة البقرة · الآيات ١–٤٣ · من ص ٢ إلى ٧ في مصحف المدينة»), and the usage line «يصلح للمراجعة وحدك أو مع غيرك: يمسك السائلُ المصحف، ويجيب المُسمِّع. بعد كل سؤال اكشف الإجابة وقيّم نفسك.». The Tuhfa exam says «المتن» instead of «المصحف».
@@ -466,7 +441,7 @@ One view, `core/stage.js`, used by the range player and by the listening page. I
 - **EX-32** MUST (independent review 2026-12-05): In «رتّب الآيات» the cards show at least six opening words, more until no two cards of the window read the same (2:68–70 share six words). Test: `tests/unit/order-openings.test.mjs`.
 - **EX-33** MUST (CLAUDE.md rule 6; owner 2026-12-05: «خدها مرجع في أسئلة الامتحان، خصوصًا المتشابهات، ودايمًا في كل الامتحانات»): The look-alike round of every Quran exam draws on the two references — «البرهان في توجيه متشابه القرآن» (الكرماني) and «درة التنزيل وغرة التأويل» (الإسكافي). Every place one of them discusses whose al-Baqarah verse lies in an exam's range is a question of that exam: the phrase, the places it is compared with (found in the Tanzil text, never typed), a tip that summarises the book in our words, and `books` (book, entry, printed page), shown under the tip as «ملخّص من إعداد الموقع عن: <الكتاب>، ص <n>». Source: `data/source/mutashabihat/baqarah.json`; writer and check: `tools/import-mutashabihat.mjs` (`npm run validate` fails when an exam differs, or when a tip types Quran words by hand). A new exam adds its sura's entries the same way. The books' text is fetched for reading (OpenITI copies of the Shamela editions) and never committed.
 - **STG-31** MUST (v2.5): The view can be opened *ready* (RNG-22): the text of the current verse is dimmed and one large ▶ (≥ 7.5 rem, centred) starts the range; the first press on ▶ of any kind ends the ready state. No full screen is requested in this state (there is no user gesture yet).
-- **STG-32** MUST (v2.6.2, owner request 2026-11-29/30): In «وضع العرض» the **word** being heard is marked (colour only), for a verse and for a bayt (whose words are rendered one by one); nothing else is marked. No word timings exist: the time of a phrase (its cue to the next cue; the last phrase to the start of the next verse; a bayt from its start to its end) is shared among its words by length (letters, more for a madd sign and a shadda). A verse without phrase cues is one phrase and is marked the same way. «تسميع» still reveals by phrase (STG-28). A pause mark takes the colour of its word.
+- **STG-32** MUST (v2.6.2, owner request 2026-11-29/30): In «وضع العرض» the **word** being heard is marked (colour only), for a verse and for a bayt (whose words are rendered one by one); nothing else is marked. No word timings exist: the time of a phrase (its cue to the next cue; the last phrase to the start of the next verse; a bayt from its start to its end) is shared among its words by length (letters, more for a madd sign and a shadda). A verse without phrase cues is one phrase and is marked the same way. «تسميع» still reveals by phrase (STG-28). A pause mark takes the colour of its word. No word is marked before the first word of the verse or bayt is heard (owner 2026-12-05: «أول كلمة بتبقى ملونة حتى لو لم تقرأ بعد»).
   - *AC:* at any moment of playback exactly one word is marked; after «التالي» the first word of the next verse is marked at once.
 - **STG-33** MUST (v2.6.2, revised v2.6.3): A pause mark stands above the end of its own word, where the font draws it, and never among the letters of another line (NFR-TYP-07). (v2.6.2 moved the mark down instead of giving the line its height; on an iPhone that put it among the harakat.)
 - **STG-34** MUST (v2.6.3, owner request: «ليه معملتهاش بالموديل؟»): Where the word times of a part have been **measured** (forced alignment of the site's text to the sound, `tools/audio/align/wordalign.py`, imported by `tools/audio/import-words.mjs` into `data/audio/words/<part>.json`, listed in `data/audio/words.json`), the marked word follows them instead of the estimate of STG-32; a word number may go back (the reciter repeats words after a breath). A part without measured times keeps the estimate. The file of a part is fetched when a range of that part is chosen and kept for offline use once read (as TAF-02); it is not in the precache.
@@ -663,7 +638,7 @@ Non-consecutive chains, such as «كل «وإذ» في الربعين بالتر
   `bytes`, `dur`, `sha256` and `chapterOffsets` are written by `check-audio.mjs --write` (AUD-30).
 
 ### 4.7 Plan definition
-- **DATA-30** `data/plan/baqarah.json` = `{ sura, rubs:[1,20], perWeek:2, targets:[3,3,3,3,3,3,2], repLabels, reviewPerDay:3, dayTasks, fridayTasks, rules, weekStart:"saturday" }`.
+- ~~**DATA-30**~~ retired in v2.8 (`data/plan/baqarah.json` stays for reading old data). The plan's state: PLN-17 and the comment at the top of `core/hifz-logic.js`.
 
 ### 4.8 Storage (one namespace)
 - **DATA-50** MUST: All state lives in the IndexedDB database `khayrukum`, in two stores:
@@ -680,6 +655,7 @@ Non-consecutive chains, such as «كل «وإذ» في الربعين بالتر
 | `random:prefs` | `{src:[examId], n, ranges:{quran2:[a,b], tuhfa:[a,b]}, updatedAt}` |
 | `random:current` | `{set:[qid], idx, grades:[g], session, startedAt, done, updatedAt}` |
 | `plan:baqarah` | `{pair, week:{reps[7], checks{}, clean, satBannerDismissed}, mistakes:[{id,text,deleted,updatedAt}], done:[pair], history:[{pair,clean,endedAt}], updatedAt}` |
+| `plan:hifz` | «خطة الحفظ» (PLN-17): `{v:1, set, pages:{[page]:{t,S,D,last,learned,n,ext,C,fc,hist,mis,prov,rep}}, next, cur, curSteps, gmis, day, log, ov, at}` (`core/hifz-logic.js`) |
 | `listen:prefs` | `{sel:[n], rate, loop, open:{}, updatedAt}` |
 | `range:prefs` | `{unit:'P'\|'Q'\|'A', P:[from,to], Q:[from,to], A:{sura,from,to}, loop, rate, tune:{<part>/<key>/<s\|e>: seconds}, pos:{k,p}, updatedAt}` (RNG-10) |
 | `ui:install`, `ui:inapp`, `ui:standaloneHint` | `{dismissedAt}` |
@@ -1101,6 +1077,8 @@ CI runs Playwright on Chromium (Pixel 7 profile), WebKit (iPhone 14 profile; rea
 | TST-74 | v2.5: a stale position after a file change does not skip the next clip, quick «التالي / السابق» (AUD-38, RNG-21); tafsir toggle, layout, persistence, not precached; the «resume» link (STG-30/31, RNG-22, TAF-01/02) — e2e on the synthetic site; tafsir files match the importer (`import-tafsir.mjs --check`) | `tests/e2e/range.test.mjs`, validate |
 | TST-75 | v2.6: one listening page: the poem by chapter and by bayt on synthetic tones, own choice per material, recent ranges across materials, «نص المدى» (marked row, tap to go), `/listen/` and `?m=` land on the material, a material without audio is disabled, pre-material preferences migrate; TST-21 (speed, early `ended`, slider) runs on `/range/` | Playwright (`tests/e2e/range.test.mjs`) | MAT-01…06, AUD-07/09/12 |
 | TST-76 | v2.7: «سمّع الإجابة» with Chromium's fake microphone and a stand-in worker: recording, the marks (a word left out is «لم تُقرأ»), the grade set and changeable, all kept after a reload; no microphone without a model; the comparison's unit tests (mushaf spelling, a skipped word, joined words, a real transcript) | Playwright (`tests/e2e/recite.test.mjs`), node (`tests/unit/recite-check.test.mjs`) | REC-01…05 |
+| TST-80 | v2.8: «خطة الحفظ» logic (`tests/unit/hifz.test.mjs`): the page table, the migration of the old plan, the first-review spread, new → near → far with the weights, the repair, the gate, the next page after Juz' Amma, the session, the page grade. |
+| TST-81 | v2.8: e2e — set-up, a page graded, a mistake, a new page, the hub line (`e2e.test.mjs`); kept after a reload and a browser restart (`persistence.test.mjs`); the opening words are Tanzil text; a whole page recited by voice with the stand-in worker (`recite.test.mjs`). `asr-bench --pages` measures the page grade on whole recited pages (as recited, over a phone, a word cut, a verse left out). |
 | TST-40 | Backup: export → import into a clean profile gives identical state; second import adds nothing; pasted-text path; invalid file rejected | Playwright | SET-04, DATA-60/61 |
 | TST-50 | Manual on real devices: iPhone (current and previous iOS major; Safari and home-screen app) and Android (Chrome and Samsung Internet). M-01 first tap plays. M-02 silent switch on still plays. M-03 lock-screen controls and artwork. M-04 selection continues with screen locked; listener confirms the gap ≤ 300 ms. M-05 airplane mode: cached bayt plays and seeks. M-06 download all survives a restart. M-07 install steps correct for the current iOS; HUB-08 shown. M-08 speeds 0.5× and 3× keep pitch. M-09 seek drag does not pan. M-10 link opened from WhatsApp. M-11 fonts and marks render correctly on 2:2 and 2:21. | manual | AUD-*, OFF-*, HUB-07/08, NFR-BRW-01, AUD-16 |
 | TST-61 | `release-check.mjs` (was a second TST-60): LIC-11 verified (or the owner accepted «قيد المراجعة»); LIC-20 granted (or audio disabled); Quran notice present; CI green | node | LIC-11/20, DEP-09 |

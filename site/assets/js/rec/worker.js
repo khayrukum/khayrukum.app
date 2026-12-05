@@ -59,9 +59,12 @@ self.onmessage = async ({ data: m }) => {
   } else if (m.type === 'hear') {
     try {
       await load(m.model); const t = performance.now();
-      const r = await asr(m.audio, { language: 'arabic', task: 'transcribe' }).catch(() => asr(m.audio));
+      // PLN-21: a whole page is longer than the model's 30 s window: heard in overlapping windows; the second opinion
+      // (teacher forcing on the whole text) only fits one window
+      const long = m.audio.length > 30 * 16000 ? { chunk_length_s: 30, stride_length_s: 5 } : null;
+      const r = await asr(m.audio, { language: 'arabic', task: 'transcribe', ...long }).catch(() => asr(m.audio, long || undefined));
       const text = String(r.text || '').trim(); let known;
-      if (m.words?.length && compare(m.words, text).words.some(x => /^[wm]/.test(x.state))) known = await knownScores(asr, m.audio, m.words).catch(() => null);
+      if (!long && m.words?.length && compare(m.words, text).words.some(x => /^[wm]/.test(x.state))) known = await knownScores(asr, m.audio, m.words).catch(() => null);
       post({ type: 'heard', id: m.id, text, known, ms: Math.round(performance.now() - t) });
     } catch (e) { post({ type: 'error', id: m.id, message: String(e?.message || e) }); }
   }

@@ -67,7 +67,7 @@ if (!detected.pauseMarks) { fail('The Uthmani file has no pause marks. Download 
 if (!U.notice) { fail('The Uthmani file has no Tanzil notice block (# comment lines). Use the unmodified download.'); process.exit(1); }
 
 const basmala = U.suras.get(1)[0];
-// Suras shipped as text: Al-Baqarah (exams, plan) and the suras the Quran recitation collections cover
+// Suras precached (OFF-05): Al-Baqarah (exams, plan) and the suras the Quran recitation collections cover
 // («مشغّل المدى» and «وضع العرض», RNG-01/STG-10): read from the parts in data/source/recitation/*-timings.json.
 const SURAS = (() => {
   const set = new Set([1, 2]);
@@ -97,9 +97,11 @@ writeJson(path.join(OUT, 'source.json'), {
   file: 'data/source/quran-uthmani.txt', sha256: sha256(rawU),
   simpleClean: { file: 'data/source/quran-simple-clean.txt', sha256: sha256(fs.readFileSync(QURAN_SRC.simple)), shipped: false },
   metadata: { file: 'data/source/quran-data.js', sha256: sha256(fs.readFileSync(QURAN_SRC.meta)) },
-  options: detected, notice: U.notice
+  options: detected, notice: U.notice,
+  // PLN-20 (owner 2026-12-05: «كله دلوقتي»): every sura is shipped; these are precached, the others are kept once read
+  precache: SURAS
 });
-for (const n of SURAS) {
+for (let n = 1; n <= 114; n++) {
   const t = suraText(n);
   writeJson(path.join(OUT, String(n).padStart(3, '0') + '.json'), { schema: 'quran-sura', version: '1.1', sura: n, basmala, basmalaPrefixed: t.prefixed, ayat: t.ayat, notice: U.notice });
   ok(`${String(n).padStart(3, '0')}.json: ${t.ayat.length} verses (Uthmani, byte-exact)`);

@@ -38,6 +38,8 @@ const KV_SHAPE = {
   'random:prefs': v => opt(v.src, arrOf(isStr)) && opt(v.n, x => isNum(x) && x >= 1 && x <= 200) && opt(v.ranges, isObj),
   'random:current': v => arrOf(isStr)(v.set) && Array.isArray(v.grades) && v.grades.length === v.set.length && v.grades.every(g => g === null || GRADE(g)) && Number.isInteger(v.idx) && v.idx >= 0 && v.idx < Math.max(1, v.set.length) && opt(v.done, x => typeof x === 'boolean'),
   'review:current': v => KV_SHAPE['random:current'](v),
+  // PLN-17: the memorization plan (core/hifz-logic.js)
+  'plan:hifz': v => v.v === 1 && isObj(v.pages) && isObj(v.set) && opt(v.log, Array.isArray) && opt(v.gmis, arrOf(isObj)),
   plan: v => opt(v.pair, x => Number.isInteger(x) && x >= 1) && opt(v.week, w => isObj(w) && opt(w.reps, arrOf(isNum)) && opt(w.checks, isObj)) && opt(v.mistakes, arrOf(isObj)) && opt(v.done, arrOf(isNum)) && opt(v.history, arrOf(isObj)),
   // MAT-04: one choice per material under `sel`; the fields at the top level are the shape before materials (still accepted, migrated on load)
   'range:prefs': v => opt(v.m, x => x === null || typeof x === 'string') && opt(v.sel, s => isObj(s) && Object.values(s).every(isObj)) && opt(v.recent, arrOf(isObj)) && opt(v.text, x => typeof x === 'boolean') && opt(v.unit, x => ['P', 'Q', 'S', 'A'].includes(x)) && opt(v.P, arrOf(isNum)) && opt(v.Q, arrOf(isNum)) && opt(v.A, isObj) && opt(v.rate, x => isNum(x) && x > 0 && x <= 4) && opt(v.loop, x => typeof x === 'boolean') && opt(v.tune, t => isObj(t) && Object.values(t).every(isNum)) && opt(v.pos, x => x === null || isObj(x)),
@@ -67,13 +69,13 @@ export function parseBackup(text) {
   return { ok: errors.length === 0, data, errors };
 }
 
-const ts = v => (v && typeof v === 'object' ? v.updatedAt || 0 : 0);
+const ts = v => (v && typeof v === 'object' ? v.updatedAt || v.at || 0 : 0);
 
 /** DATA-44 merge of one kv value. Plans merge mistakes per id (tombstones win by updatedAt) and `done` as a union. */
 export function mergeKv(key, local, incoming) {
   if (local == null) return incoming;
   if (incoming == null) return local;
-  if (key.startsWith('plan:')) {
+  if (key === 'plan:baqarah') {
     const base = ts(incoming) > ts(local) ? { ...incoming } : { ...local };
     const m = new Map();
     for (const x of [...(local.mistakes || []), ...(incoming.mistakes || [])]) { const c = m.get(x.id); if (!c || (x.updatedAt || 0) > (c.updatedAt || 0)) m.set(x.id, x); }

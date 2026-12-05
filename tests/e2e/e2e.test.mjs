@@ -23,6 +23,7 @@ before(async () => {
 });
 after(async () => { await browser?.close(); srv?.close(); srvA?.close(); });
 
+const kv = (p, key) => p.evaluate(k => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get(k); g.onsuccess = () => { q.result.close(); res(g.result); }; }; }), key);
 async function page(ctxOpts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, ...ctxOpts });
   const p = await ctx.newPage();
@@ -123,18 +124,25 @@ test('canonical URLs, unknown and soon exams, #q= (IA-01/03/06)', async () => {
   await ctx.close();
 });
 
-test('plan: reps, week confirmation, mistakes (PL-03/07/09)', async () => {
+test('plan: set-up, a page graded, a mistake, a new page; the hub shows the plan (PLN-02/05/07/12, HUB-05)', async () => {
   const { ctx, p } = await page();
   await p.goto(BASE + 'plan/'); await settle(p);
-  await p.click('#tab-0'); // a weekday with three repetitions (Friday has two), so the test does not depend on today
-  await p.locator('.rep').nth(2).click();
-  assert.equal(await p.textContent('#ringNum'), '٣');
-  await p.fill('#mInput', 'آية ٥ <b>'); await p.click('#mForm button');
-  assert.match(await p.textContent('#mList'), /آية ٥ <b>/, 'escaped');
-  await p.click('[data-next="ask"]'); await p.click('[data-next="yes"]');
-  assert.match(await p.textContent('#weekLabel'), /٢ من ١٠/);
-  assert.match(await p.textContent('#mapCount'), /٢ من ٢٠/);
-  await p.click('#mList button'); assert.match(await p.textContent('#mList'), /لا توجد أخطاء/);
+  assert.match(await p.textContent('#hzSub'), /إعداد الخطة/);
+  await p.click('[data-quick="s2"]'); await p.click('[data-act="begin"]'); await p.waitForSelector('.q.hz');
+  assert.match(await p.textContent('#hzSub2'), /٤٨ صفحة/);
+  const card = p.locator('.q.hz:has([data-sec="far"])').first(); const id = await card.getAttribute('id');
+  await card.locator('.g.ok').click();
+  assert.equal(await p.locator(`#${id} .g.ok`).getAttribute('aria-pressed'), 'true');
+  assert.match(await p.locator('#hzRingT').textContent(), /^١\//);
+  await p.locator(`#${id} [data-mopen]`).click(); await p.fill(`#${id} input[type=text]`, 'آية ٥ <b>'); await p.press(`#${id} input[type=text]`, 'Enter');
+  assert.match(await p.locator(`#${id} .mlist`).innerText(), /آية ٥ <b>/, 'escaped');
+  await p.click('[data-act="startnew"]'); await p.waitForSelector('#pc-new');
+  await p.locator('#pc-new [data-step="s4"]').check(); await p.locator('#pc-new [data-step="s5"]').check();
+  const st = await kv(p, 'plan:hifz');
+  assert.equal(st.cur, 50); assert.deepEqual([st.curSteps.s4, st.curSteps.s5], [true, true]); assert.equal(Object.values(st.day.g)[0], 'ok');
+  await p.click('[data-tab="map"]'); assert.equal(await p.locator('.hz-cell.hz-new').count(), 1);
+  await p.goto(BASE); await settle(p); assert.match(await p.locator('[data-prg="plan"]').innerText(), /محفوظك ٤٨ صفحة/);
+  assert.deepEqual(p.errors, []);
   await ctx.close();
 });
 

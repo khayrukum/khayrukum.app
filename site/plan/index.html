@@ -7,7 +7,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#f2f4f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111714" media="(prefers-color-scheme: dark)">
-<title>خطة التثبيت</title>
+<title>خطة الحفظ</title>
 <link rel="canonical" href="https://khayrukum.app/plan/">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" type="image/png" href="../assets/icons/icon-192.png">
@@ -20,9 +20,11 @@
 <body>
 <div class="wrap" id="app">
 <nav class="homelink" id="homelink"></nav>
-<header class="intro" id="head"><h1 id="title">خطة التثبيت</h1></header>
+<header class="hz-head" id="head"><div class="txt"><h1 id="title">خطة الحفظ</h1><span class="muted small" id="hzSub"></span><span class="muted small" id="hzSub2"></span></div><div class="hz-ring" id="hzRing" role="img" hidden><span id="hzRingT"></span></div></header>
+<nav class="chips scroll hz-tabs" id="hzTabs" aria-label="خطة الحفظ" hidden></nav>
 <main id="main" class="stack"></main>
 <footer id="footer"></footer>
 </div>
+<div class="hz-bar" id="hzBar" hidden><div class="in"><span id="hzBarT"></span><button type="button" class="btn small primary" id="hzBarB">انتقل ←</button></div></div>
 </body>
 </html>

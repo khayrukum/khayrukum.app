@@ -485,7 +485,7 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   await p.click('#stageBtn'); await p.waitForSelector('#stText.in');
   assert.deepEqual(await p.$$eval('#stText .bayt.both .h', h => h.map(x => x.textContent)), abyat[4]);
   assert.equal(await p.textContent('#stNum'), 'البيت ٤'); assert.match(await p.textContent('#stCtx'), /^تحفة الأطفال · الباب ١ · /);
-  assert.equal(await p.locator('#stText .w.on').count(), 1, 'the word of the bayt being heard is marked (STG-32)');
+  assert.equal(await p.locator('#stText .w.on').count(), 0, 'held at the start of the bayt, before its first word is heard: no word is marked yet (STG-32, owner 2026-12-05)');
   const fit = await p.evaluate(() => { const b = document.querySelector('#stBody'), t = document.querySelector('#stText'); return { ok: t.scrollHeight <= b.clientHeight + 1 && [...t.querySelectorAll('.h')].every(h => h.scrollWidth <= h.clientWidth + 1), px: parseFloat(getComputedStyle(t).fontSize), family: getComputedStyle(t).fontFamily }; });
   assert.ok(fit.ok && fit.px >= 24, `the bayt fits at ${fit.px}px`); assert.match(fit.family, /Amiri/);
   assert.equal(await p.locator('[data-st="memo"]').isHidden(), true);

@@ -15,9 +15,11 @@ const read = f => { const b = fs.readFileSync(f); const n = (b.length - 44) / 2;
 const out = [];
 for (const c of cases) {
   const t = Date.now();
-  const r = await asr(read(path.join(clips, c.wav)), { language: 'arabic', task: 'transcribe' }).catch(() => asr(read(path.join(clips, c.wav))));
+  // PLN-21: longer than the model's 30 s window → in windows, as the page's worker does
+  const long = c.secs > 30 ? { chunk_length_s: 30, stride_length_s: 5 } : {};
+  const r = await asr(read(path.join(clips, c.wav)), { language: 'arabic', task: 'transcribe', ...long }).catch(() => asr(read(path.join(clips, c.wav)), long));
   const row = { ...c, model: 'js/' + path.basename(dir), took: (Date.now() - t) / 1000, heard: r.text.trim() };
-  if (KNOWN) row.known = { diac: await knownScores(asr, read(path.join(clips, c.wav)), c.expected), plain: await knownScores(asr, read(path.join(clips, c.wav)), c.expected.map(plain)) };
+  if (KNOWN && c.secs <= 30) row.known = { diac: await knownScores(asr, read(path.join(clips, c.wav)), c.expected), plain: await knownScores(asr, read(path.join(clips, c.wav)), c.expected.map(plain)) };
   out.push(row);
 }
 process.stdout.write(JSON.stringify(out));

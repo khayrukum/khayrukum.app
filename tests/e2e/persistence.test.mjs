@@ -53,10 +53,12 @@ test('exam, random exam, plan and history survive a reload and a browser restart
   const rg = (async g => { if (await p.locator('#rq .choice').count()) await p.locator('#rq .choice').first().click(); else await p.click('#rq button.g.' + g); }); /* a multiple-choice question is answered by its first choice */ await rg('ok'); await p.waitForTimeout(100); await p.click('#next'); await p.waitForTimeout(100); await rg('bad'); await p.waitForTimeout(100); await p.click('#next'); await p.waitForTimeout(200);
   const setBefore = (await kv(p, 'random:current')).set;
   assert.equal(new Set(setBefore).size, setBefore.length, 'no duplicate question in a run');
-  // plan: reps, a checkbox, a mistake
+  // plan: set up, a page graded, a mistake
   await p.goto(BASE + 'plan/'); await settle(p);
-  await p.click('[data-rep="1"]'); await p.locator('#day input[type=checkbox]').first().check(); await p.fill('#mInput', 'خطأ للاختبار'); await p.press('#mInput', 'Enter'); await p.waitForTimeout(200);
-  const planBefore = await kv(p, 'plan:baqarah');
+  await p.click('[data-quick="s2"]'); await p.click('[data-act="begin"]'); await p.waitForSelector('.q.hz');
+  const pc = await p.locator('.q.hz:has([data-sec="far"])').first().getAttribute('id');
+  await p.click(`#${pc} .g.mid`); await p.click(`#${pc} [data-mopen]`); await p.fill(`#${pc} input[type=text]`, 'خطأ للاختبار'); await p.press(`#${pc} input[type=text]`, 'Enter'); await p.waitForTimeout(200);
+  const planBefore = await kv(p, 'plan:hifz');
 
   const check = async label => {
     await p.goto(BASE + 'exam/?id=baqarah-1'); await settle(p); await p.waitForTimeout(400);
@@ -76,9 +78,10 @@ test('exam, random exam, plan and history survive a reload and a browser restart
     assert.match(await p.locator('#play .banner').innerText(), /تابعتَ من حيث توقفت · ٢ من/, label + ': RND-08 note');
     assert.deepEqual((await kv(p, 'random:current')).set, setBefore, label + ': same set');
     await p.goto(BASE + 'plan/'); await settle(p);
-    const pl = await kv(p, 'plan:baqarah');
-    assert.deepEqual([pl.week.reps, pl.week.checks, pl.mistakes.map(m => m.text)], [planBefore.week.reps, planBefore.week.checks, ['خطأ للاختبار']], label + ': plan');
-    assert.match(await p.locator('#mList').innerText(), /خطأ للاختبار/);
+    const pl = await kv(p, 'plan:hifz');
+    assert.deepEqual([pl.day.g, Object.keys(pl.pages).length, pl.pages[pc.slice(3)].mis.map(m => m.text)], [planBefore.day.g, 48, ['خطأ للاختبار']], label + ': plan');
+    assert.equal(await p.getAttribute(`#${pc} .g.mid`, 'aria-pressed'), 'true');
+    assert.match(await p.locator(`#${pc} .mlist`).innerText(), /خطأ للاختبار/);
     await p.goto(BASE + 'history/'); await settle(p);
     assert.equal(await p.locator('.evline').count(), 6, label + ': 6 history lines');
     const ev = (await events(p)).filter(e => !e.deleted);
@@ -114,7 +117,8 @@ test('offline after the first visit: every page, reloads and URL variants work; 
   const sw = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8');
   const list = JSON.parse(/const PRECACHE = (\[.*?\]);/s.exec(sw)[1]).map(e => e.url);
   const walk = (d, a = []) => { for (const f of fs.readdirSync(d)) { const x = path.join(d, f); fs.statSync(x).isDirectory() ? walk(x, a) : a.push(path.relative(DIST, x)); } return a; };
-  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/') && !f.startsWith('data/tafsir/')); // licence texts are documents; the tafsir is kept on first use (TAF-02)
+  const QPRE = new Set(JSON.parse(fs.readFileSync(path.join(DIST, 'data/quran/source.json'), 'utf8')).precache);
+  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/') && !f.startsWith('data/tafsir/') && !(/^data\/quran\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(11, 14)))); // licence texts are documents; the tafsir (TAF-02) and the suras outside the recitation collections (PLN-20) are kept on first use
   assert.deepEqual(notPre.sort(), ['CNAME', 'robots.txt', 'sw.js'], 'everything a page can request is precached');
   assert.ok(fs.existsSync(path.join(DIST, 'data/tafsir/muyassar/001.json')), 'the tafsir is in the build');
   assert.equal(walk(DIST).filter(f => /\.(mp3|mp4|m4a|ogg|wav|opus|aac|flac)$/i.test(f)).length, 0, 'no audio file in dist (AUD-40)');
@@ -127,7 +131,7 @@ test('offline after the first visit: every page, reloads and URL variants work; 
   const cached = await p.evaluate(async () => { const k = (await caches.keys()).find(x => x.startsWith('khayr-app-')); return (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname.slice(1)); });
   assert.deepEqual(list.filter(u => !cached.includes(u)), [], 'every precache entry is in the app cache');
   await ctx.setOffline(true);
-  const pages = { '': 'خيركم من تعلّمه', 'plan/': 'خطة التثبيت', 'exam/?id=baqarah-1': 'اختبار ١ · الربعان ١–٢', 'exam/?id=baqarah-2': 'اختبار ٢ · الربعان ٣–٤', 'exam/?id=tuhfa': 'اختبار تحفة الأطفال',
+  const pages = { '': 'خيركم من تعلّمه', 'plan/': 'خطة الحفظ', 'exam/?id=baqarah-1': 'اختبار ١ · الربعان ١–٢', 'exam/?id=baqarah-2': 'اختبار ٢ · الربعان ٣–٤', 'exam/?id=tuhfa': 'اختبار تحفة الأطفال',
     'random/': 'الاختبار العشوائي', 'history/': 'سجلي', 'listen/': 'الاستماع والتكرار', 'range/': 'الاستماع والتكرار', 'settings/': 'الإعدادات', 'about/': 'عن التطبيق', 'privacy/': 'سياسة الخصوصية', '404.html': 'الصفحة غير موجودة', 'no-such-page/': 'الصفحة غير موجودة',
     '?source=pwa': 'خيركم من تعلّمه', 'exam/index.html?id=tuhfa&x=1': 'اختبار تحفة الأطفال' };
   for (const [u, h1] of Object.entries(pages)) {
@@ -166,8 +170,9 @@ test('every Quran fragment the exam pages render is an exact substring of a Tanz
       for (const f of frags) { n++; if (!verses.some(v => v.includes(f))) bad.push(`${id}/${round}: «${f.slice(0, 60)}»`); }
     }
   }
-  await p.goto(BASE + 'plan/'); await settle(p);
-  for (const f of await p.$$eval('.task .main.qf', els => els.map(e => e.textContent.trim()))) { n++; if (!verses.some(v => v.includes(f))) bad.push('plan: ' + f); }
+  await p.goto(BASE + 'plan/'); await settle(p); await p.click('[data-quick="s2"]'); await p.click('[data-act="begin"]'); await p.waitForSelector('.q.hz');
+  // PLN: a page's opening runs across short verses (joined by ۝) and ends with «…»
+  for (const f of await p.$$eval('.q.hz .frag.qf, .hz-run .qf', els => els.map(e => e.textContent.trim()))) for (const part of f.replace(/ …$/, '').split(' ۝ ')) { n++; if (!verses.some(v => v.includes(part))) bad.push('plan: ' + part); }
   console.log(`# rendered Quran fragments checked: ${n}`);
   assert.ok(n > 400, 'fragments found: ' + n);
   assert.deepEqual(bad, []);
