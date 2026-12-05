@@ -18,11 +18,6 @@ items to *Done* with the commit hash.
 3. **Slow connections, the rest** (from the Claude pages): fetching the next part ~45 s ahead and retrying a failed
    load five times. The site already warms the next file and falls back to a blob (AUD-06/11). The audio is now on
    the trial address: waits for the owner to try it on a slow connection.
-5. **«خطة تثبيت البقرة» removed** (owner 2026-12-05, «عايز اشيلها دلوقتي»): the card is gone from the Claude hub
-   (version 71); remove the hub card and `/plan/` link on the site, keeping the saved `plan:baqarah` data. A general
-   memorization plan (new / near / far review, grounded in research) replaces it: design in `docs/MEMORIZATION-PLAN.md`,
-   owner answered 2026-12-05 (§8); phase 1 is on the Claude pages as `hifz.html` (version 72): port it to the site as
-   `/plan/` per §5.3 (PLN-*), with the migration of `plan:baqarah` (§5.4).
 4. **History kept on the Claude account** (2026-11-29, Claude pages only): Chrome and Safari on iPhone forget what a
    page inside claude.ai stores. Nothing to port: the site stores on the device (IndexedDB) as a first-party page.
 
@@ -30,6 +25,7 @@ items to *Done* with the commit hash.
 
 | Date | Item | Commit |
 |---|---|---|
+| 2026-12-05 | «خطة الحفظ» on the site ahead of the batch (owner: «ضيف كمان التسميع في الموقع»): new / near / far review per page, the voice check of a whole page (PLN-01…24); «خطة تثبيت البقرة» retired; every sura's text; the reading view marks no word before it is heard (Claude pages v73–74) | 091106b |
 | 2026-12-05 | Independent review fixes (owner answers of the same day): unique prompts, distinct order cards, the call question, sharh 12/43/57 and quotes from the sources, ours/unreviewed marking, durable cache for read-once files, requirements — Claude pages version 67 the same day | b3c3c15 |
 | 2026-12-04 | «الشرح» of the Tuhfa in «وضع العرض» (STG-35), on the owner's word «ودي كله عالسايت كمان» before the batch; still ours and not reviewed | (this commit) |
 | 2026-12-04 | Voice recitation check (REC-01…07) on the trial address with the real model: exam and random exam, tap to change a mark, the «second opinion» for unclear reading, the answer in the reciter's voice; the Tuhfa waits (REC-06, measured 2026-12-03) | a700769 |
