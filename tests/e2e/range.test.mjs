@@ -71,6 +71,11 @@ test('RNG-01/03/04: the hub links to the page; only covered units are offered; �
   assert.deepEqual(await p.$$eval('#rGroup option', o => o.map(x => x.textContent)), ['الفاتحة', 'البقرة']);
   await p.selectOption('#rGroup', '2');
   assert.equal(await p.locator('#rFrom option').count(), 25, 'Al-Baqarah offers its 25 covered verses only');
+  // RNG-04 (owner 2026-12-05): each verse is listed with its opening words, from the Tanzil text
+  const q2 = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/quran/002.json'), 'utf8')).ayat;
+  await p.waitForFunction(() => /·/.test(document.querySelector('#rFrom option').textContent), null, { timeout: 5000 });
+  const o1 = await p.textContent('#rFrom option >> nth=1'); const w = q2[1].split(' ').filter(t => !/^[\u06D6-\u06ED]+$/u.test(t)).slice(0, 4).join(' ').replace(/\u0671/g, '\u0627').replace(/[\u06D6-\u06ED\u0670\u0640]/g, '');
+  assert.equal(o1, `آية ٢ · ${w}…`);
   await p.selectOption('#rFrom', '2'); await p.selectOption('#rTo', '4');
   assert.match(await p.textContent('#sum'), /^عدد الآيات: ٣ · المدة ٠:٠[٨٩] · البقرة ٣ ← البقرة ٥$/);
   await p.click('#speedBtn'); await p.click('[data-rate="1.5"]'); await p.click('#loop');
@@ -539,7 +544,7 @@ test('MAT-01, MAT-06: a material whose audio is not in the build (as tools/build
   assert.equal(await p.textContent('#matSoon'), 'لم يُضَف صوتها إلى الموقع بعد: تحفة الأطفال.');
   assert.equal(await p.getAttribute('[data-unit="A"]', 'aria-pressed'), 'true');
   assert.equal(await p.inputValue('#rGroup'), '2');
-  assert.match(await p.textContent('#rFrom option:checked'), /^آية ٣$/); assert.match(await p.textContent('#rTo option:checked'), /^آية ٥$/);
+  assert.match(await p.textContent('#rFrom option:checked'), /^آية ٣( · .+…)?$/); assert.match(await p.textContent('#rTo option:checked'), /^آية ٥( · .+…)?$/);
   assert.equal(await p.getAttribute('#loop', 'aria-pressed'), 'false'); assert.match(await p.textContent('#speedBtn'), /١٫٢٥|1\.25/);
   assert.deepEqual(await p.$$eval('#recentChips button', b => b.map(x => x.textContent)), ['ص ٣ ← ص ٤']);
   // the sura is named above its verses in «نص المدى»

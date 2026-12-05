@@ -1,6 +1,8 @@
 # خيركم من تعلّمه — standing rules for anyone working on this repo
 
-Read `docs/REQUIREMENTS.md` (the requirements) and `docs/LEARNING-PLAN.md` (the roadmap) first.
+Read `docs/REQUIREMENTS.md` (the requirements) and `docs/LEARNING-PLAN.md` (the roadmap) first. How we work is written
+as skills in `.claude/skills/`: `khayrukum-dev-workflow` (rules, Claude pages first, testing, one push), 
+`quran-content-from-sources` (Quran and Tuhfa content), `quran-speech-pipeline` (recitation audio and the voice check).
 
 Standing requirements from the owner — they apply to every change:
 

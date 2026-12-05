@@ -13,7 +13,7 @@ export const SR = {
     },
     unit: 'الوحدة', units: { P: 'بالصفحة', Q: 'بالربع', S: 'بالسورة', A: 'بالآية' },
     sura: 'السورة', from: 'من', to: 'إلى',
-    optP: (n, sura, aya) => `ص ${n} · ${sura} ${aya}`, optQ: (n, sura, aya) => `الربع ${n} · ${sura} ${aya}`, optA: n => `آية ${n}`, optS: sura => `سورة ${sura}`,
+    optP: (n, sura, aya) => `ص ${n} · ${sura} ${aya}`, optQ: (n, sura, aya) => `الربع ${n} · ${sura} ${aya}`, optA: n => `آية ${n}`, optAw: (n, w, more) => `آية ${n} · ${w}${more ? '…' : ''}`, optS: sura => `سورة ${sura}`,
     extra: { 'dua-khatm': 'دعاء ختم القرآن' }, rub: n => `الربع ${n}`,
     wrap: '↻ يدور من آخر القائمة إلى أولها',
     recent: 'آخر ما استمعت إليه', shPrev: '→ المدى السابق', shNext: 'المدى التالي ←',

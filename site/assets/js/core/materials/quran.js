@@ -66,7 +66,14 @@ export async function create(info, col, reciter) {
     views.set(e.key, v); return v;
   }
 
-  return {
+  const asked = new Set();
+  function optA(a) {
+    const su = sel.A.sura, q = texts.get(su);
+    if (!q) { if (!asked.has(su)) { asked.add(su); loadQuran(su).then(t => { texts.set(su, t); self.onOpts?.(); }).catch(() => {}); } return L.optA(n(a)); }
+    const w = tokens(q.ayat[a - 1] || '').filter(t => !isMarkToken(t));
+    return L.optAw(n(a), plain(w.slice(0, 4).join(' ')), w.length > 4);
+  }
+  const self = {
     id: info.id, title: L.matQuran, album: info.title, artist: reciter?.name || '', credit: S.credit[reciter?.credit?.replace(/^credit\./, '')] || '', notes: ['quran'],
     words: { prev: L.prev, next: L.next, prevT: L.prevT, nextT: L.nextT },
     init(saved) {
@@ -84,7 +91,9 @@ export async function create(info, col, reciter) {
     setGroup(v) { const su = lists.A.find(x => x.sura === +v); sel.A = { sura: su.sura, from: su.ayas[0].n, to: su.ayas[su.ayas.length - 1].n }; },
     list, picked, setPicked,
     key() { const { l, a, b } = picked(); return `${sel.unit}:${idOf(l[a], 'from')}-${idOf(l[b], 'to')}`; },
-    opt: x => (x.extra ? L.extra[x.extra.id] : sel.unit === 'S' ? L.optS(suraName(x.n)) : sel.unit === 'A' ? L.optA(n(x.n)) : L[sel.unit === 'P' ? 'optP' : 'optQ'](n(x.n), suraName(x.from[0]), n(x.from[1]))),
+    // RNG-04 (owner 2026-12-05: «حاول توضح بداية الآية»): a verse is listed with its opening words once its sura's text is here
+    onOpts: null,
+    opt: x => (x.extra ? L.extra[x.extra.id] : sel.unit === 'S' ? L.optS(suraName(x.n)) : sel.unit === 'A' ? optA(x.n) : L[sel.unit === 'P' ? 'optP' : 'optQ'](n(x.n), suraName(x.from[0]), n(x.from[1]))),
     endName: (x, end) => (x.extra ? L.extra[x.extra.id] : L.verse(suraName(x[end][0]), n(x[end][1]))),
     sum: (count, dur) => L.sum[sel.unit](count, dur),
     /** The selection as a record that survives new parts being added: unit + the `n` of both ends (+ the sura for verses). */
@@ -126,4 +135,5 @@ export async function create(info, col, reciter) {
       }).join(L.listSep)) + ' ' + L.accuracy;
     }
   };
+  return self;
 }

@@ -89,6 +89,7 @@ function useMaterial(id, { silent } = {}) {
   const x = mats.find(y => y.id === id && y.m) || mats.find(y => y.m);
   if (!silent && mine(audio.state())) audio.stop();
   M = x.m; prefs.m = M.id; prefs.sel[M.id] = M.init(prefs.sel[M.id]);
+  if ('onOpts' in M) M.onOpts = () => { if (M === x.m) fill(); }; // RNG-04: the verses' opening words arrived
   ui.setNotes(M.notes);
   audio.setNav(() => step(-1), () => step(1));
 }
