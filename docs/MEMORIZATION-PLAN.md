@@ -702,6 +702,12 @@ Behaviour:
 
 ## 8. Open questions for the owner (recommendation first)
 
+**Owner's answers (2026-12-05):** questions 2, 3, 5, 6, 7, 8, 9 and 11 answered with the recommendation (a). The
+others (1, 4, 10, 12, 13) were not asked separately and take the recommendation (a). Phase 1 is on the Claude pages
+(`hifz.html`, version 72): set-up with migration of «خطة تثبيت البقرة», «اليوم» with the three tracks and grade chips,
+the map, the session, the settings, the hub card; the plan is also kept on the viewer's Claude account. Not yet in
+phase 1: «وضع الشريك» (marks on the text), probes from exams, the voice check on pages, the new-page scaffolds.
+
 1. **Main unit?**
    a) **Page of the Madinah mushaf, shown grouped by rub' and juz' (recommended)** · b) rub' as today ·
    c) the reader chooses.

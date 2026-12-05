@@ -21,7 +21,8 @@ items to *Done* with the commit hash.
 5. **«خطة تثبيت البقرة» removed** (owner 2026-12-05, «عايز اشيلها دلوقتي»): the card is gone from the Claude hub
    (version 71); remove the hub card and `/plan/` link on the site, keeping the saved `plan:baqarah` data. A general
    memorization plan (new / near / far review, grounded in research) replaces it: design in `docs/MEMORIZATION-PLAN.md`,
-   waits for the owner's answers.
+   owner answered 2026-12-05 (§8); phase 1 is on the Claude pages as `hifz.html` (version 72): port it to the site as
+   `/plan/` per §5.3 (PLN-*), with the migration of `plan:baqarah` (§5.4).
 4. **History kept on the Claude account** (2026-11-29, Claude pages only): Chrome and Safari on iPhone forget what a
    page inside claude.ai stores. Nothing to port: the site stores on the device (IndexedDB) as a first-party page.
 
