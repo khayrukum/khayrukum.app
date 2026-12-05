@@ -1,6 +1,8 @@
 {
  "schema": "exam",
  "version": "1.0.0",
+ "by": "ours",
+ "review": "unreviewed",
  "id": "baqarah-3",
  "summary": [
   {
@@ -434,12 +436,7 @@
   {
    "id": "baqarah-3/next/02",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:77:-4",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:77:-8","dots":"before"}],
    "answer": [
     {
      "ref": "2:78"
@@ -479,12 +476,7 @@
   {
    "id": "baqarah-3/next/05",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:82:-6",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:82:-7","dots":"before"}],
    "answer": [
     {
      "ref": "2:83"
@@ -525,12 +517,7 @@
   {
    "id": "baqarah-3/next/08",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:92:-6",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:92:-8","dots":"before"}],
    "answer": [
     {
      "ref": "2:93"
@@ -541,12 +528,7 @@
   {
    "id": "baqarah-3/next/09",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:94:-5",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:94:-9","dots":"before"}],
    "answer": [
     {
      "ref": "2:95"
@@ -556,12 +538,7 @@
   {
    "id": "baqarah-3/next/10",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:95:-3",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:95:-8","dots":"before"}],
    "answer": [
     {
      "ref": "2:96"
@@ -616,12 +593,7 @@
   {
    "id": "baqarah-3/next/14",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:104:-3",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:104:-4","dots":"before"}],
    "answer": [
     {
      "ref": "2:105"

@@ -61,6 +61,9 @@ test('TST-24: build A → build B: toast in both tabs, «حدّث الآن», ea
   await t2.click('.rt[data-round="next"]'); await t2.locator('button.g.ok').first().click(); await t2.waitForTimeout(200);
   assert.equal(await versionSeen(t1), '9.0.1');
   assert.deepEqual((await swState(t1)).caches, ['khayr-app-' + hashOf(DIRS.a)]);
+  // OFF-05a (independent review 2026-12-05): a file kept once read (here a tafsir file) survives the update
+  assert.equal(await t1.evaluate(async () => (await fetch('data/tafsir/muyassar/002.json')).ok), true);
+  await t1.waitForFunction(async () => !!(await (await caches.open('khayr-data-v1')).match(new URL('data/tafsir/muyassar/002.json', location.href).href)), null, { timeout: 5000 });
 
   use(DIRS.b);
   const l1 = t1.loads, l2 = t2.loads;
@@ -78,7 +81,7 @@ test('TST-24: build A → build B: toast in both tabs, «حدّث الآن», ea
   await t1.waitForTimeout(2500);  // leave room for a second (wrong) reload
   assert.equal(t1.loads, l1 + 1, 'tab 1 reloads exactly once'); assert.equal(t2.loads, l2 + 1, 'tab 2 reloads exactly once');
   assert.equal(await versionSeen(t1), '9.0.2'); assert.equal(await versionSeen(t2), '9.0.2');
-  assert.deepEqual((await swState(t1)).caches, ['khayr-app-' + hashOf(DIRS.b)], 'the old app cache is deleted on activate (OFF-11)');
+  assert.deepEqual((await swState(t1)).caches.filter(k => k !== 'khayr-data-v1'), ['khayr-app-' + hashOf(DIRS.b)], 'the old app cache is deleted on activate (OFF-11)');
   // the second tab works after the reload and kept its attempt
   await t2.waitForSelector('button.g.ok[aria-pressed="true"]', { timeout: 5000 });
   assert.equal(await t2.locator('button.g[aria-pressed="true"]').count(), 1);
@@ -89,6 +92,7 @@ test('TST-24: build A → build B: toast in both tabs, «حدّث الآن», ea
   await ctx.setOffline(true);
   await t2.reload(); await t2.waitForSelector('#score');
   assert.match(await t2.textContent('#score'), /✓ ١ · متردد ١/);
+  assert.equal(await t2.evaluate(async () => { try { return (await fetch('/data/tafsir/muyassar/002.json')).ok; } catch { return false; } }), true, 'OFF-05a: the tafsir read before the update is there offline');
   assert.deepEqual(t1.errors.concat(t2.errors), []);
   await ctx.close();
 });

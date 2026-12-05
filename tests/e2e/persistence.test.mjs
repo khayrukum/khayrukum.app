@@ -92,7 +92,7 @@ test('exam, random exam, plan and history survive a reload and a browser restart
   // DATA-50 AC
   assert.deepEqual(await p.evaluate(() => Object.keys(localStorage).filter(k => k !== 'khayrukum.theme')), []);
   assert.deepEqual(await p.evaluate(async () => (await indexedDB.databases()).map(d => d.name)), ['khayrukum']);
-  assert.deepEqual((await p.evaluate(() => caches.keys())).filter(k => !/^khayr-app-[0-9a-f]+$/.test(k) && k !== 'khayr-audio-v1'), [], 'OFF-02: only the two caches');
+  assert.deepEqual((await p.evaluate(() => caches.keys())).filter(k => !/^khayr-app-[0-9a-f]+$/.test(k) && !['khayr-audio-v1', 'khayr-asr-v1', 'khayr-data-v1'].includes(k)), [], 'OFF-02: only the app, audio, model and data caches');
   assert.deepEqual(p.errors, []);
   await ctx.close();
 });

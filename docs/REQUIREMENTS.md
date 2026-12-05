@@ -39,11 +39,12 @@ These are settled defaults. The owner may overturn any of them, but none blocks 
 ## 1. Purpose, users, scope
 
 ### 1.1 Purpose
-Help a small group memorize Surat Al-Baqarah gradually, two rub' per week, and review the tajweed poem «تحفة الأطفال» (61 abyat in 10 chapters). The site provides:
+Help a small group memorize the Quran (starting with Surat Al-Baqarah, two rub' per week) and review the tajweed poem «تحفة الأطفال» (61 abyat in 10 chapters). The site provides:
 - self-graded exams;
 - a weekly consolidation plan;
 - one personal history across all tools;
-- listening with repeat, using verified texts and the recitation of الشيخ أحمد مهدي.
+- listening with repeat, using verified texts: the Quran in the recitation of الشيخ محمد صديق المنشاوي (OWNER-9), the Tuhfa in the voice of الشيخ أحمد مهدي (on the owner's trial address only, until his written permission — CLAUDE.md rule 5);
+- checking a recited answer by voice, on the phone (REC).
 
 Everything works offline on a phone.
 
@@ -112,7 +113,7 @@ Never in scope without an explicit owner decision: ads, tracking, third-party lo
   - *AC:* a variant URL shows the same state as the canonical URL, and the address bar shows the canonical URL.
 - **IA-02** MUST: Tool state is keyed by logical ID, never by URL.
 - **IA-03** MUST: An unknown or missing `id` shows «لم نجد هذا الاختبار» with a link to the hub. An exam with status `soon` shows «هذا الاختبار لم يُنشر بعد».
-- **IA-04** MUST: Every page except `/` has a home link «→ خيركم من تعلّمه» at the top. Every footer links to «الإعدادات», «عن الموقع» and «الخصوصية».
+- **IA-04** MUST: Every page except `/` has a home link «→ خيركم من تعلّمه» at the top. Every footer links to «الإعدادات», «عن التطبيق» and «الخصوصية» (the app's wording since v2; independent review 2026-12-05).
 - **IA-05** MUST: Directory URLs end in `/`.
 - **IA-06** SHOULD: `/exam/?id=…#q=<qid>` opens that question's round and scrolls to the question.
 - **IA-07** MUST: `www.khayrukum.app` redirects to the apex domain (DEP-04).
@@ -448,7 +449,7 @@ One view, `core/stage.js`, used by the range player and by the listening page. I
 - **STG-10** MUST (Quran): The verse shown is the Uthmani text of the site's Tanzil-derived sura files (DATA-12), never typed; the basmala before a sura comes from the same files. The isti'adha is shown only as the label «الاستعاذة». The verse number is shown as «﴿n﴾».
 - **STG-11** MUST (Quran): The verse advances with `verses[].start` of the collection (AUD-34). The verse shown must be the one being recited.
 - **STG-12** MUST (Quran): The phrase being recited is softly marked (by colour only: no change of layout, nothing drawn over neighbouring lines) using the collection's cues. Marking may be approximate (the cues come from speech recognition); a verse with a single phrase is not marked.
-- **STG-20** MUST (Tuhfa): On `/listen/` the view shows the bayt being heard, from a single bayt, a selection, a chapter clip or the whole poem (AUD-15), as two hemistichs laid out as elsewhere (NFR-TYP-03), with «قيد المراجعة» where DATA-17 applies.
+- **STG-20** MUST (Tuhfa): On `/range/` (formerly `/listen/`) the view shows the bayt being heard, from a single bayt, a selection, a chapter clip or the whole poem (AUD-15), as two hemistichs laid out as elsewhere (NFR-TYP-03), with «قيد المراجعة» where DATA-17 applies.
 - **STG-21** MUST (Tuhfa): Previous / next move to the neighbouring bayt: inside a selection its previous / next item; inside a chapter clip or the whole poem a seek to that bayt; otherwise the single bayt is played.
 - **STG-22** MUST: The view never creates a second media element (AUD-03).
 - **STG-23** MUST (v2.3): The text takes the largest size at which it fits the screen (up to 10 rem), not a fixed cap; STG-05 still gives the minimum and the paging.
@@ -460,6 +461,9 @@ One view, `core/stage.js`, used by the range player and by the listening page. I
 - **STG-29** MUST (v2.4): A pause mark never wraps away from its word (a no-break space inside the mark's element).
 - **STG-30** MUST (v2.5): «التفسير» (a toggle, `aria-pressed`, Quran verses only, remembered on the device with «تسميع»): the «التفسير الميسر» of the verse being recited (TAF-01) is shown under the verse in small type (≥ 0.95 rem), headed by its credit (LIC-24), in its own box of at most 36 % of the screen height that scrolls by itself; the verse is fitted in the space left (STG-27 still holds). Not shown for the basmala, the Tuhfa and extras. When the sura's file is not on the device the toggle is not offered.
 - **STG-35** MUST (owner request 2026-12-04: «زود حاجة زي التفسير … تشرح معنى البيت وأمثلة للحكم»): For a bayt of the Tuhfa the same toggle is «الشرح»: a plain explanation of the bayt and, where it states a rule, examples from the Quran, each with its sura and verse and what to notice, in the same box as STG-30. The explanation is **ours** (`data/source/tuhfa-sharh.json`) and is headed «شرح مبسّط من إعداد الموقع · لم يُراجَع بعد» until the owner or a teacher has reviewed it. The examples are never typed: `tools/import-tuhfa-sharh.mjs` finds their words in the Tanzil text and writes references (`site/data/tuhfa/sharh.json`), rendered from the Tanzil text; `npm run validate` fails when the file and its source differ or an example is not found exactly once. The file and the suras it quotes are fetched when the stage first shows a bayt and kept for offline use.
+- **CNT-01** MUST (CLAUDE.md rule 4; independent review 2026-12-05): Text written by the project — titles of topics, summaries, tips, explanations — says so until reviewed. An exam carries `"by": "ours", "review": "unreviewed"`; its summary then starts with «عناوين الموضوعات والملخص والتنبيهات من إعداد الموقع، ولم تُراجَع بعد.» and every tip ends with «من إعداد الموقع · لم يُراجَع بعد». The Tuhfa explanation does the same (STG-35). Quran words and words of the poem inside such text are never typed: they are drawn from Tanzil or the poem text by the tools (`tools/import-tuhfa-sharh.mjs` fails on a quotation typed by hand).
+- **EX-31** MUST (independent review 2026-12-05; owner: «أطوّل السؤال»): In «أكمل بعد الآية», «نهاية الموضوع» and «الصفحات», the words shown occur once in the whole Quran (compared without diacritics), so only one answer is right; a prompt is lengthened, into the verse before when a whole verse repeats. Test: `tests/unit/prompt-unique.test.mjs`.
+- **EX-32** MUST (independent review 2026-12-05): In «رتّب الآيات» the cards show at least six opening words, more until no two cards of the window read the same (2:68–70 share six words). Test: `tests/unit/order-openings.test.mjs`.
 - **STG-31** MUST (v2.5): The view can be opened *ready* (RNG-22): the text of the current verse is dimmed and one large ▶ (≥ 7.5 rem, centred) starts the range; the first press on ▶ of any kind ends the ready state. No full screen is requested in this state (there is no user gesture yet).
 - **STG-32** MUST (v2.6.2, owner request 2026-11-29/30): In «وضع العرض» the **word** being heard is marked (colour only), for a verse and for a bayt (whose words are rendered one by one); nothing else is marked. No word timings exist: the time of a phrase (its cue to the next cue; the last phrase to the start of the next verse; a bayt from its start to its end) is shared among its words by length (letters, more for a madd sign and a shadda). A verse without phrase cues is one phrase and is marked the same way. «تسميع» still reveals by phrase (STG-28). A pause mark takes the colour of its word.
   - *AC:* at any moment of playback exactly one word is marked; after «التالي» the first word of the next verse is marked at once.
@@ -549,11 +553,11 @@ Non-consecutive chains, such as «كل «وإذ» في الربعين بالتر
   ```json
   { "source": "Tanzil Quran Text", "edition": "Uthmani", "version": "1.1",
     "url": "https://tanzil.net", "retrieved": "YYYY-MM-DD", "sha256": "…",
-    "options": { "pauseMarks": true, "sajdah": false, "rubElHizb": false,
+    "options": { "pauseMarks": true, "sajdah": true, "rubElHizb": true,
                  "superscriptAlefTatweel": false, "basmala": "separate" },
     "notice": "<verbatim Tanzil notice>" }
   ```
-  `options` records the exact download options, so TST-11 can reproduce the byte check.
+  `options` records the exact download options, so TST-11 can reproduce the byte check. (Independent review 2026-12-05: the text said `sajdah` and `rubElHizb` were off; the imported text has both signs, so «۞» shows in answers — the requirement now states what ships.)
 - **DATA-11** `data/quran/meta.json` holds:
   - `suras`;
   - `pages` (604 Madinah page starts);
@@ -798,8 +802,8 @@ Measured format: MP3, 128 kbps, 44.1 kHz, stereo. Total ≈ 31.7 MB.
 
 ### 5.x Multi-collection audio from the same reciter (v2.1, owner input 2026-11-07)
 The owner states that الشيخ أحمد مهدي will also provide **Quran recitation** and **lessons (دروس)**, not only the Tuhfa abyat.
-- **AUD-30** MUST: The audio manifest is collection-based: `collections[]` each with `id`, `type` (`poem` | `quran` | `lesson`), `reciter` (reference to a `reciters[]` entry with name and credit string), `items[]`, and optional `segments` (per bayt / per ayah / chapters with timings). The Tuhfa is one collection of type `poem`. v1 ships only this collection; adding a Quran or lesson collection is data-only plus audio files (TST: add a fixture `quran` collection with 2 ayat and a `lesson` with 2 chapters; pages that list collections pick them up without code changes).
-- **AUD-31** MUST: Quran recitation items are addressable by `surah:ayah` (and optionally by page and rub'), so exams can attach "listen to this ayah" to any Quran question later. In v1 this button stays hidden unless a `quran` collection containing that ayah exists.
+- **AUD-32** MUST (was a second AUD-30): The audio manifest is collection-based: `collections[]` each with `id`, `type` (`poem` | `quran` | `lesson`), `reciter` (reference to a `reciters[]` entry with name and credit string), `items[]`, and optional `segments` (per bayt / per ayah / chapters with timings). The Tuhfa is one collection of type `poem`. v1 ships only this collection; adding a Quran or lesson collection is data-only plus audio files (TST: add a fixture `quran` collection with 2 ayat and a `lesson` with 2 chapters; pages that list collections pick them up without code changes).
+- **AUD-33** MUST (was a second AUD-31): Quran recitation items are addressable by `surah:ayah` (and optionally by page and rub'), so exams can attach "listen to this ayah" to any Quran question later. In v1 this button stays hidden unless a `quran` collection containing that ayah exists.
 - **AUD-32** SHOULD (later phase, not v1): a lessons page listing `lesson` collections (title, duration, chapters, speed, resume position per lesson, offline download per lesson).
 - **AUD-33** MUST: Credit and permission are tracked per collection (`permission: {granted: bool, date, scope: ["web","apps","offline","segmenting","speed"]}`); a collection with `granted:false` is never served or committed (the release check enforces this per collection, extending the audio gate).
 - **AUD-34** MUST (v2.2): A `quran` collection may consist of **part files** that each hold many verses. Its manifest has items of kind `part` (`src`, `bytes`, `dur`, `sha256`, `from`, `to` = first and last verse, `end` = where the recitation ends in the file) and `segments[<part id>] = { verses: [key, boundary, start(, q)], cues: [time, key, word] }` (schema `recitation-segments`):
@@ -822,9 +826,12 @@ The owner states that الشيخ أحمد مهدي will also provide **Quran rec
   - `start_url` "/?source=pwa", `scope` "/", `display` "standalone";
   - theme and background colours;
   - icons: 192, 512 and 512 maskable, plus a 180 apple-touch-icon. The icons are derived from `group-icon-baqarah.png` and total at most 150 KB. The 672 KB original is not shipped.
-- **OFF-02** MUST: `/sw.js` with scope `/`. It uses exactly two caches:
-  - `khayr-app-<buildHash>`: all HTML, CSS, JS, fonts, icons, `/data/**` and `config.json`;
-  - `khayr-audio-v1`: audio files, kept independent of the app version.
+- **OFF-02** MUST: `/sw.js` with scope `/`. It uses exactly four caches (independent review 2026-12-05: the text said two, the code had three):
+  - `khayr-app-<buildHash>`: all precached HTML, CSS, JS, fonts, icons, `/data/**` and `config.json`;
+  - `khayr-audio-v1`: audio files, kept independent of the app version;
+  - `khayr-asr-v1`: the speech model (REC-03), kept across versions;
+  - `khayr-data-v1`: files kept once read (OFF-05a), kept across versions.
+- **OFF-05a** MUST (independent review 2026-12-05): The files too large for the precache that are kept once read — the tafsir (TAF-02), the word times (STG-34) and the speech runtime (REC-03) — live in `khayr-data-v1`, which no deploy deletes; served from it at once and refreshed in the background when the network answers. Before, they were in the versioned app cache, so each update emptied it and the voice check stopped working offline. Test: TST-24 reads a tafsir file under build A and reads it offline under build B.
 - **OFF-02a** MUST (B2, precache integrity):
   1. The build **inlines** `BUILD_HASH` and the precache list (`[{url, sha256, bytes}]`) into `sw.js`. Every deploy that changes any file therefore changes the bytes of `sw.js`.
   2. The SW is registered with `updateViaCache:'none'`.
@@ -927,7 +934,7 @@ jumpier or less direct is a regression even if every functional test passes.
 
 ### 7.3 RTL and typography (NFR-TYP)
 - **NFR-TYP-01** MUST: Fonts by role:
-  - headings: Reem Kufi 500/700;
+  - headings: the body face, bold (Reem Kufi was dropped from the build; independent review 2026-12-05);
   - UI text: IBM Plex Sans Arabic 400/500/600, at least 16 px;
   - abyat: Amiri 400/700;
   - Quran: Amiri Quran, which supports the Tanzil Uthmani encoding.
@@ -985,7 +992,7 @@ jumpier or less direct is a regression even if every functional test passes.
 - **LIC-05** MUST: Every baseline question is ported through DATA-25 (alignment table with 0 unexplained mismatches) and DATA-26 (porting log).
 - **LIC-10** MUST: Tuhfa text comes from `tuhfa-tashkeel.json`, byte for byte.
 - **LIC-11** MUST: Release gate with a fallback.
-  - The gate: a qualified person checks abyat **26** («…وَرَمْزُهَا فَعِ»), **28** («وَاللَّامَ الُاولَى… الُاخْرَى…») and **57** («…الْأَرْبَعْ عَشَرْ… قَطَعَكْ…») against a named printed edition, and records edition, page, verifier and date in `review` and in `source.verifiedAgainst`.
+  - The gate: a qualified person checks abyat **26** («…وَرَمْزُهَا فَعِ»), **28** («وَاللَّامَ الُاولَى… الُاخْرَى…») and **57** («…الْأَرْبَعْ عَشَرْ… قَطَعْكَ…», as the owner-checked text has it) against a named printed edition, and records edition, page, verifier and date in `review` and in `source.verifiedAgainst`.
   - The fallback: if verification is still pending at launch and the owner agrees (OWNER-2), v1 ships with those abyat marked «قيد المراجعة» (DATA-17), and «عن الموقع» states the status.
   - SHOULD: spot-check the remaining abyat against the same edition.
 - **LIC-20** MUST: Release gate with a fallback.
@@ -1095,7 +1102,7 @@ CI runs Playwright on Chromium (Pixel 7 profile), WebKit (iPhone 14 profile; rea
 | TST-76 | v2.7: «سمّع الإجابة» with Chromium's fake microphone and a stand-in worker: recording, the marks (a word left out is «لم تُقرأ»), the grade set and changeable, all kept after a reload; no microphone without a model; the comparison's unit tests (mushaf spelling, a skipped word, joined words, a real transcript) | Playwright (`tests/e2e/recite.test.mjs`), node (`tests/unit/recite-check.test.mjs`) | REC-01…05 |
 | TST-40 | Backup: export → import into a clean profile gives identical state; second import adds nothing; pasted-text path; invalid file rejected | Playwright | SET-04, DATA-60/61 |
 | TST-50 | Manual on real devices: iPhone (current and previous iOS major; Safari and home-screen app) and Android (Chrome and Samsung Internet). M-01 first tap plays. M-02 silent switch on still plays. M-03 lock-screen controls and artwork. M-04 selection continues with screen locked; listener confirms the gap ≤ 300 ms. M-05 airplane mode: cached bayt plays and seeks. M-06 download all survives a restart. M-07 install steps correct for the current iOS; HUB-08 shown. M-08 speeds 0.5× and 3× keep pitch. M-09 seek drag does not pan. M-10 link opened from WhatsApp. M-11 fonts and marks render correctly on 2:2 and 2:21. | manual | AUD-*, OFF-*, HUB-07/08, NFR-BRW-01, AUD-16 |
-| TST-60 | `release-check.mjs`: LIC-11 verified (or the owner accepted «قيد المراجعة»); LIC-20 granted (or audio disabled); Quran notice present; CI green | node | LIC-11/20, DEP-09 |
+| TST-61 | `release-check.mjs` (was a second TST-60): LIC-11 verified (or the owner accepted «قيد المراجعة»); LIC-20 granted (or audio disabled); Quran notice present; CI green | node | LIC-11/20, DEP-09 |
 
 **Definition of done for v1:** every MUST passes its test; TST-50 is signed off on one iPhone and one Android phone; TST-60 is green; the owner has reviewed the فصحى strings once.
 

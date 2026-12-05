@@ -203,7 +203,8 @@ for (const e of idx?.exams || []) {
       if (!q.page && !q.ask) E(`${q.id}: pages question needs page or ask`);
       if (q.page && meta && !meta.provisional) { // LIC-04: page fields vs meta.pages
         const ans = parseRef(q.answer[0].ref || q.answer[0].refs[0]);
-        const pr = parseRef(q.prompt[0].ref || q.prompt[0].refs[0]);
+        // forward: the end of the page is the prompt's last item (EX-31 may put the verse before it first)
+        const pr = parseRef(q.page.dir === 'forward' ? (q.prompt[q.prompt.length - 1].ref || q.prompt[q.prompt.length - 1].refs[0]) : (q.prompt[0].ref || q.prompt[0].refs[0]));
         if (q.page.dir === 'forward') {
           const st = pageStart(q.page.to);
           if (!st || st[0] !== 2 || st[1] !== ans.aya) E(`${q.id}: page ${q.page.to} starts at ${st}, answer is 2:${ans.aya}`);

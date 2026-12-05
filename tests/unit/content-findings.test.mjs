@@ -63,7 +63,7 @@ test('exam facts derived from Tanzil metadata: `pages` questions, `next`/`next-b
   const first = it => { const r = it.ref || it.refs?.[0]; return r; };
   for (const id of ['baqarah-1', 'baqarah-2']) for (const q of read(`site/data/exams/${id}.json`).questions) {
     if (!['pages', 'next', 'topic-end'].includes(q.type)) continue;
-    const pv = +first(q.prompt[0]).split(':')[1], av = +first(q.answer[0]).split(':')[1];
+    const pv = +first(q.prompt[q.prompt.length - 1]).split(':')[1], av = +first(q.answer[0]).split(':')[1];
     if (q.type === 'pages' && q.page) {
       const { from, to, dir } = q.page;
       if (dir === 'back') { // prompt = first verse of page `from`, answer = last verse of page `to`

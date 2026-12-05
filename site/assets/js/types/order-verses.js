@@ -21,13 +21,21 @@ export function shownOrder(start, seed) {
   do o = shuffle(nums.slice(), rnd); while (o.every((x, i) => x === nums[i]));
   return o;
 }
-/** Opening words of a verse/bayt (the first hemistich for a bayt), pause marks dropped. */
-export function opening(corpus, kind, num) {
-  const text = kind === 'tuhfa' ? (corpus.bayt(num) || [''])[0] : corpus.verse(2, num);
-  const w = letterTokens(text || '', kind === 'tuhfa' ? 't' : 'q').filter(t => !t.mark).map(t => t.word);
-  return w.slice(0, OPEN_WORDS).join(' ') + (w.length > OPEN_WORDS ? ' …' : '');
+const words = (corpus, kind, num) => { const text = kind === 'tuhfa' ? (corpus.bayt(num) || [''])[0] : corpus.verse(2, num); return letterTokens(text || '', kind === 'tuhfa' ? 't' : 'q').filter(t => !t.mark).map(t => t.word); };
+/** How many opening words tell the verses of a window apart (independent review 2026-12-05: 2:68–70 share their
+ *  first six words, so the cards were identical): at least six, more until no two cards read the same. */
+export function openWords(corpus, kind, start) {
+  const ws = Array.from({ length: SPAN }, (_, i) => words(corpus, kind, start + i)); let k = OPEN_WORDS;
+  const max = Math.max(...ws.map(w => w.length));
+  while (k < max && new Set(ws.map(w => w.slice(0, k).join(' '))).size < SPAN) k++;
+  return k;
+}
+/** Opening words of a verse/bayt (the first hemistich for a bayt), pause marks dropped; `k` words (openWords). */
+export function opening(corpus, kind, num, k = OPEN_WORDS) {
+  const w = words(corpus, kind, num);
+  return w.slice(0, k).join(' ') + (w.length > k ? ' …' : '');
 }
 export default makeType('order-verses', { exam: false, random: true }, {
-  render(q, ctx) { return `<ol class="ord" type="I">${shownOrder(q.number, 'srs').map(x => `<li class="ord-i">${esc(opening(ctx.corpus, q.kind, x))}</li>`).join('')}</ol>`; },
-  answerView(q, ctx) { return `<ol class="ord">${Array.from({ length: SPAN }, (_, i) => q.number + i).map(x => `<li class="ord-i"><b>${n(x)}</b> ${esc(opening(ctx.corpus, q.kind, x))}</li>`).join('')}</ol>`; }
+  render(q, ctx) { const k = openWords(ctx.corpus, q.kind, q.number); return `<ol class="ord" type="I">${shownOrder(q.number, 'srs').map(x => `<li class="ord-i">${esc(opening(ctx.corpus, q.kind, x, k))}</li>`).join('')}</ol>`; },
+  answerView(q, ctx) { const k = openWords(ctx.corpus, q.kind, q.number); return `<ol class="ord">${Array.from({ length: SPAN }, (_, i) => q.number + i).map(x => `<li class="ord-i"><b>${n(x)}</b> ${esc(opening(ctx.corpus, q.kind, x, k))}</li>`).join('')}</ol>`; }
 });

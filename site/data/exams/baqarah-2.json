@@ -74,14 +74,14 @@
       "id": "baqarah-2/pages/03",
       "type": "pages",
       "page": {"from":8,"to":9,"dir":"forward"},
-      "prompt": [{"ref":"2:57:-6","dots":"before"}],
+      "prompt": [{"ref":"2:57:-14","dots":"before"}],
       "answer": [{"ref":"2:58"}]
     },
     {
       "id": "baqarah-2/pages/04",
       "type": "pages",
       "page": {"from":9,"to":10,"dir":"forward"},
-      "prompt": [{"ref":"2:61:-5","dots":"before"}],
+      "prompt": [{"ref":"2:61:-6","dots":"before"}],
       "answer": [{"ref":"2:62"}]
     },
     {
@@ -102,7 +102,7 @@
       "id": "baqarah-2/pages/07",
       "type": "pages",
       "page": {"from":10,"to":9,"dir":"back"},
-      "prompt": [{"ref":"2:62:1-5","dots":"after"}],
+      "prompt": [{"ref":"2:62:1-6","dots":"after"}],
       "answer": [{"ref":"2:61:-23","dots":"before"}],
       "tip": "الآية ٦١ أطول آيات الربعين، فحاول قراءتها كاملة."
     },
@@ -134,7 +134,7 @@
     {
       "id": "baqarah-2/next/04",
       "type": "next",
-      "prompt": [{"ref":"2:49:-6","dots":"before"}],
+      "prompt": [{"ref":"2:49:-10","dots":"before"}],
       "answer": [{"ref":"2:50"}]
     },
     {
@@ -153,7 +153,7 @@
     {
       "id": "baqarah-2/next/07",
       "type": "next",
-      "prompt": [{"ref":"2:59:-6","dots":"before"}],
+      "prompt": [{"ref":"2:59:-7","dots":"before"}],
       "answer": [{"ref":"2:60"}]
     },
     {
@@ -207,7 +207,7 @@
       "id": "baqarah-2/topic-end/03",
       "type": "topic-end",
       "ask": "من نعمة المن والسلوى إلى …؟",
-      "prompt": [{"ref":"2:57:-6","dots":"before"}],
+      "prompt": [{"ref":"2:57:-14","dots":"before"}],
       "answer": [{"ref":"2:58"}],
       "tip": "الموضوع الجديد: دخول القرية وتبديل القول"
     },
@@ -223,7 +223,7 @@
       "id": "baqarah-2/topic-end/05",
       "type": "topic-end",
       "ask": "من طلب البقل والعدس إلى …؟",
-      "prompt": [{"ref":"2:61:-5","dots":"before"}],
+      "prompt": [{"ref":"2:61:-6","dots":"before"}],
       "answer": [{"ref":"2:62"}],
       "tip": "الموضوع الجديد: جزاء من آمن وعمل صالحا"
     },
@@ -231,7 +231,7 @@
       "id": "baqarah-2/topic-end/06",
       "type": "topic-end",
       "ask": "من جزاء المؤمنين إلى …؟",
-      "prompt": [{"ref":"2:62:-10","dots":"before"}],
+      "prompt": [{"ref":"2:62:-11","dots":"before"}],
       "answer": [{"ref":"2:63"}],
       "tip": "الموضوع الجديد: أخذ الميثاق ورفع الطور"
     },

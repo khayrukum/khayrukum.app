@@ -62,7 +62,7 @@
       "id": "baqarah-1/pages/01",
       "type": "pages",
       "page": {"from":2,"to":3,"dir":"forward"},
-      "prompt": [{"ref":"2:5:-3","dots":"before"}],
+      "prompt": [{"ref":"2:4:-3","dots":"before"},{"ref":"2:5"}],
       "answer": [{"ref":"2:6"}]
     },
     {
@@ -104,7 +104,7 @@
       "id": "baqarah-1/pages/07",
       "type": "pages",
       "page": {"from":6,"to":5,"dir":"back"},
-      "prompt": [{"ref":"2:30:1-4","dots":"after"}],
+      "prompt": [{"ref":"2:30:1-6","dots":"after"}],
       "answer": [{"ref":"2:29"}]
     },
     {
@@ -117,7 +117,7 @@
     {
       "id": "baqarah-1/next/01",
       "type": "next",
-      "prompt": [{"ref":"2:3:-3","dots":"before"}],
+      "prompt": [{"ref":"2:3:-5","dots":"before"}],
       "answer": [{"ref":"2:4"}]
     },
     {
@@ -172,13 +172,13 @@
     {
       "id": "baqarah-1/next/10",
       "type": "next",
-      "prompt": [{"ref":"2:35:-7","dots":"before"}],
+      "prompt": [{"ref":"2:35:-10","dots":"before"}],
       "answer": [{"ref":"2:36"}]
     },
     {
       "id": "baqarah-1/next/11",
       "type": "next",
-      "prompt": [{"ref":"2:38:-6","dots":"before"}],
+      "prompt": [{"ref":"2:38:-7","dots":"before"}],
       "answer": [{"ref":"2:39"}]
     },
     {
@@ -197,7 +197,7 @@
       "id": "baqarah-1/topic-end/01",
       "type": "topic-end",
       "ask": "من صفات المؤمنين إلى …؟",
-      "prompt": [{"ref":"2:5:-3","dots":"before"}],
+      "prompt": [{"ref":"2:4:-3","dots":"before"},{"ref":"2:5"}],
       "answer": [{"ref":"2:6"}],
       "tip": "الموضوع الجديد: الكافرون، في آيتين (٦–٧)"
     },
@@ -245,7 +245,7 @@
       "id": "baqarah-1/topic-end/07",
       "type": "topic-end",
       "ask": "من قصة آدم إلى …؟",
-      "prompt": [{"ref":"2:39:-6","dots":"before"}],
+      "prompt": [{"ref":"2:39:-7","dots":"before"}],
       "answer": [{"ref":"2:40"}],
       "tip": "الموضوع الجديد: نداء بني إسرائيل"
     },
@@ -315,8 +315,8 @@
     {
       "id": "baqarah-1/repeated-word/09",
       "type": "repeated-word",
-      "ask": "النداءات: أكمل بعد كل نداء",
-      "prompt": [{"ref":"2:21:1-1","dots":"after"}],
+      "ask": "كل نداء بـ«يا» في المدى (٤ مواضع): أكمل بعد كل نداء",
+      "prompt": [{"ref":"2:21:1-1","dots":"after"},{"ref":"2:33:2-2","dots":"both"},{"ref":"2:35:2-2","dots":"both"},{"ref":"2:40:1-1","dots":"after"}],
       "answer": [{"ref":"2:21:1-4"},{"ref":"2:33:1-4"},{"ref":"2:35:1-6"},{"ref":"2:40:1-4"}]
     },
     {

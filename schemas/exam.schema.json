@@ -21,6 +21,8 @@
       "type": "string",
       "pattern": "^[a-z0-9-]+$"
     },
+    "by": { "enum": ["ours"], "description": "CNT-01: written by the project" },
+    "review": { "enum": ["unreviewed", "reviewed"], "description": "CNT-01: shown as not reviewed until the owner or a teacher has" },
     "ported": {
       "type": "object"
     },

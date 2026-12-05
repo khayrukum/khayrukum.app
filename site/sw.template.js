@@ -6,6 +6,10 @@ const AUDIO_MANIFESTS = __AUDIO_MANIFESTS__; // data/audio/*.json collection man
 const APP_CACHE = 'khayr-app-' + BUILD_HASH;
 const AUDIO_CACHE = 'khayr-audio-v1';
 const ASR_CACHE = 'khayr-asr-v1'; // REC-03: the speech model, kept across versions (its folder is named after it)
+// OFF-05a (independent review 2026-12-05): files kept once read — the tafsir, the word times, the speech runtime — in a
+// cache that outlives a deploy; before, they were in the versioned app cache, so each update emptied it and the voice
+// check stopped working offline. Refreshed in the background whenever the network answers.
+const DATA_CACHE = 'khayr-data-v1';
 const SCOPE = self.registration.scope;
 const abs = u => new URL(u, SCOPE).href;
 
@@ -65,7 +69,7 @@ self.addEventListener('activate', event => {
 
 /** OFF-07: answer a Range request from a cached full body. */
 async function rangeResponse(cached, rangeHeader) {
-  const buf = await cached.arrayBuffer(); const total = buf.byteLength;
+  const buf = await cached.blob(); const total = buf.size; // a Blob: the part asked for is sliced, not the whole file copied
   const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
   let s, e;
   if (m && m[1] === '' && m[2] !== '') { const n = +m[2]; s = Math.max(0, total - n); e = total - 1; if (n === 0) s = total; }
@@ -125,9 +129,10 @@ self.addEventListener('fetch', event => {
     // TAF-02, STG-34, REC-03: the tafsir, the word times and the speech runtime are too large for the precache (OFF-05);
     // a file is kept once it has been read
     if (url.pathname.includes('/data/tafsir/') || url.pathname.includes('/data/audio/words/') || url.pathname.includes('/assets/asr/')) {
-      const r = await fetch(req);
-      if (r.ok && r.status === 200) app.put(clean, r.clone()).catch(() => {});
-      return r;
+      const dc = await caches.open(DATA_CACHE); const kept = await dc.match(clean);
+      const fresh = fetch(req).then(r => { if (r.ok && r.status === 200) dc.put(clean, r.clone()).catch(() => {}); return r; });
+      if (kept) { event.waitUntil(fresh.catch(() => {})); return kept; }
+      return fresh;
     }
     return fetch(req);
   })());

@@ -1,6 +1,8 @@
 {
  "schema": "exam",
  "version": "1.0.0",
+ "by": "ours",
+ "review": "unreviewed",
  "id": "baqarah-4",
  "summary": [
   {
@@ -209,12 +211,7 @@
     "to": 18,
     "dir": "forward"
    },
-   "prompt": [
-    {
-     "ref": "2:112:-6",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:112:-7","dots":"before"}],
    "answer": [
     {
      "ref": "2:113"
@@ -269,12 +266,7 @@
     "to": 21,
     "dir": "forward"
    },
-   "prompt": [
-    {
-     "ref": "2:134:-5",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:133:-1","dots":"before"},{"ref":"2:134"}],
    "answer": [
     {
      "ref": "2:135"
@@ -302,12 +294,7 @@
    "id": "baqarah-4/pages/07",
    "type": "pages",
    "ask": "ربطًا بالاختبار القادم: هذا آخر صفحة ٢١، فما أول صفحة ٢٢؟",
-   "prompt": [
-    {
-     "ref": "2:141:-5",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:140:-1","dots":"before"},{"ref":"2:141"}],
    "answer": [
     {
      "ref": "2:142:1-11",
@@ -400,12 +387,7 @@
   {
    "id": "baqarah-4/next/01",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:106:-5",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:106:-7","dots":"before"}],
    "answer": [
     {
      "ref": "2:107"
@@ -415,12 +397,7 @@
   {
    "id": "baqarah-4/next/02",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:107:-5",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:107:-10","dots":"before"}],
    "answer": [
     {
      "ref": "2:108"
@@ -430,12 +407,7 @@
   {
    "id": "baqarah-4/next/03",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:109:-6",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:109:-7","dots":"before"}],
    "answer": [
     {
      "ref": "2:110"
@@ -445,12 +417,7 @@
   {
    "id": "baqarah-4/next/04",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:110:-5",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:110:-6","dots":"before"}],
    "answer": [
     {
      "ref": "2:111"
@@ -460,12 +427,7 @@
   {
    "id": "baqarah-4/next/05",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:114:-6",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:114:-10","dots":"before"}],
    "answer": [
     {
      "ref": "2:115"
@@ -490,12 +452,7 @@
   {
    "id": "baqarah-4/next/07",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:116:-4",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:116:-7","dots":"before"}],
    "answer": [
     {
      "ref": "2:117"
@@ -505,12 +462,7 @@
   {
    "id": "baqarah-4/next/08",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:117:-5",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:117:-8","dots":"before"}],
    "answer": [
     {
      "ref": "2:118"
@@ -566,12 +518,7 @@
   {
    "id": "baqarah-4/next/12",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:130:-6",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:130:-8","dots":"before"}],
    "answer": [
     {
      "ref": "2:131"
@@ -611,12 +558,7 @@
   {
    "id": "baqarah-4/next/15",
    "type": "next",
-   "prompt": [
-    {
-     "ref": "2:136:-5",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:136:-11","dots":"before"}],
    "answer": [
     {
      "ref": "2:137"
@@ -791,12 +733,7 @@
    "id": "baqarah-4/topic-end/08",
    "type": "topic-end",
    "ask": "من وصية يعقوب لبنيه إلى …؟",
-   "prompt": [
-    {
-     "ref": "2:134",
-     "dots": "before"
-    }
-   ],
+   "prompt": [{"ref":"2:133:-1","dots":"before"},{"ref":"2:134"}],
    "answer": [
     {
      "ref": "2:135"

@@ -16,7 +16,7 @@ import { parseRef } from '../core/refs.js';
 import { numberChoices, shuffle } from '../core/choices.js';
 import { lettersHtml } from '../types/first-letters.js';
 import { hideHtml, STAGES } from '../types/progressive-hide.js';
-import { SPAN, windows, shownOrder, opening } from '../types/order-verses.js';
+import { SPAN, windows, shownOrder, opening, openWords } from '../types/order-verses.js';
 import { pageOf } from '../core/pages.js';
 import * as rc from '../core/rec-card.js';
 import * as aa from '../core/answer-audio.js';
@@ -66,7 +66,8 @@ function tabs() {
 }
 
 function summaryHtml() {
-  let h = '';
+  // CLAUDE.md rule 4 (independent review 2026-12-05): titles, summaries and tips written by the project say so
+  let h = ex.review === 'unreviewed' ? `<p class="muted small" role="note">${esc(E.oursSummary)}</p>` : '';
   let chap = 0;
   for (const b of ex.summary || []) {
     if (b.kind === 'outline') {
@@ -199,13 +200,13 @@ async function pmapPick(field, v) {
 function orderRound() {
   const t = ex.kind === 'tuhfa'; const d = drillState('order');
   if (!d.queue.length) return batchScreen(d, { batch: E.orBatch, all: E.orAll, allT: E.orAll, missed: E.orMissed, left: E.orLeft });
-  const start = d.queue[0]; const shown = shownOrder(start, d.seed + (d.tries[start] || 0)); const done = d.picked.length === SPAN;
+  const start = d.queue[0]; const shown = shownOrder(start, d.seed + (d.tries[start] || 0)); const done = d.picked.length === SPAN; const k = openWords(corpus, ex.kind, start);
   const ok = done && d.picked.every((x, i) => x === start + i);
   let h = `<article class="q drill${done ? (ok ? ' r-ok' : ' r-bad') : ''}"><div class="qtags"><span class="qtag">${esc(E.orRange(n(start), n(start + SPAN - 1), unit()))}</span><span class="qn">${esc(E.drillInBatch(n(d.queue.length)))}</span></div>`;
   h += `<div class="ask">${esc(t ? E.orAskT : E.orAsk)}</div><div class="ord">${shown.map(x => {
     const pos = d.picked.indexOf(x);
     const cls = pos < 0 ? '' : done ? (x === start + pos ? ' right' : ' wrong') : ' on';
-    return `<button type="button" class="ord-i${cls}" data-ord="${x}"${pos >= 0 ? ' aria-pressed="true"' : ''}${done ? ' disabled' : ''}><span class="ord-n">${pos >= 0 ? n(pos + 1) : ''}</span><span class="ord-t">${esc(opening(corpus, ex.kind, x))}</span>${done ? `<b class="ord-r">${n(x)}</b>` : ''}</button>`;
+    return `<button type="button" class="ord-i${cls}" data-ord="${x}"${pos >= 0 ? ' aria-pressed="true"' : ''}${done ? ' disabled' : ''}><span class="ord-n">${pos >= 0 ? n(pos + 1) : ''}</span><span class="ord-t">${esc(opening(corpus, ex.kind, x, k))}</span>${done ? `<b class="ord-r">${n(x)}</b>` : ''}</button>`;
   }).join('')}</div>`;
   if (done) h += `<p class="banner ${ok ? 'good' : 'warn'}" role="status">${esc(ok ? E.orRight : t ? E.orWrongT : E.orWrong)}</p><div class="row"><button type="button" class="btn primary" data-act="orNext">${esc(E.drillNext)}</button></div>`;
   else if (d.picked.length) h += `<div class="row"><button type="button" class="btn" data-act="orUndo">${esc(E.orUndo)}</button></div>`;
@@ -220,7 +221,7 @@ async function orderTap(x) {
       const g = d.picked.every((y, i) => y === start + i) ? 'ok' : 'bad'; d.first[start] = g;
       const t = ex.kind === 'tuhfa'; const refs = Array.from({ length: SPAN }, (_, i) => (t ? `t:${start + i}` : `2:${start + i}`));
       writeGrade({ session, qid: `${entry.id}/order-verses/${start}`, g, tool: 'exam', src: entry.id, type: 'order-verses',
-        snap: makeSnap({ ask: t ? E.orAskT : E.orAsk, prompt: refs.map(r => opening(corpus, ex.kind, +r.split(':').pop())).join(' / '), answerRefs: refs, answer: E.orRange(n(start), n(start + SPAN - 1), unit()), unit: unit() }) });
+        snap: makeSnap({ ask: t ? E.orAskT : E.orAsk, prompt: refs.map(r => opening(corpus, ex.kind, +r.split(':').pop(), openWords(corpus, ex.kind, start))).join(' / '), answerRefs: refs, answer: E.orRange(n(start), n(start + SPAN - 1), unit()), unit: unit() }) });
     }
   }
   renderRound(); tabs(); await save();
@@ -473,6 +474,7 @@ function notFound(msg) {
     ui.$('#rintro').appendChild(note);
     setTimeout(() => document.getElementById(qDom(nx.id))?.scrollIntoView({ block: 'center' }), 50);
   });
-  ui.onRefresh(async () => { const fresh = await store.get(key); if (fresh && fresh.updatedAt > st.updatedAt) { Object.assign(st, fresh, { session }); render(); } });
+  // another tab on the same exam saved: take its grades, keep this tab's round and open answers (review 2026-12-05)
+  ui.onRefresh(async () => { const fresh = await store.get(key); if (fresh && fresh.updatedAt > st.updatedAt) { Object.assign(st, fresh, { session, round: st.round, open: st.open }); render(); } });
 })();
 
