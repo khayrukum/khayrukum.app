@@ -19,10 +19,10 @@ def text_of(page):
 book, a, b, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
 res = {}
 for p in range(a, b + 1):
-    for tries in range(4):
+    for tries in range(2):
         try:
             req = urllib.request.Request(f'https://shamela.ws/book/{book}/{p}', headers={'User-Agent': 'Mozilla/5.0 (khayrukum.app reference fetch)'})
-            res[p] = text_of(urllib.request.urlopen(req, timeout=30).read().decode('utf-8', 'replace')); break
+            res[p] = text_of(urllib.request.urlopen(req, timeout=20).read().decode('utf-8', 'replace')); break
         except Exception as e:
             time.sleep(3 * (tries + 1)); res[p] = {'error': str(e)}
     time.sleep(0.7)

@@ -13,7 +13,11 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tools/books/fetch_shamela.py 3580 1 258 kirmani.json
-      - run: python3 tools/books/fetch_shamela.py 1340 1 1400 iskafi.json
-      - uses: actions/upload-artifact@v4
+      - run: sh tools/books/probe.sh
+      - if: hashFiles('.github/books-probe-only') == ''
+        run: python3 tools/books/fetch_shamela.py 3580 1 258 kirmani.json
+      - if: hashFiles('.github/books-probe-only') == ''
+        run: python3 tools/books/fetch_shamela.py 1340 1 1400 iskafi.json
+      - if: hashFiles('.github/books-probe-only') == ''
+        uses: actions/upload-artifact@v4
         with: { name: books, path: '*.json', retention-days: 30 }
