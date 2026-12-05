@@ -1,0 +1,63 @@
+# Deploys dist/ to Cloudflare Pages (project "khayrukum", domain khayrukum.app). Same gates as deploy.yml.
+# Needs the repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+# Audio: the collections that permission.json allows, when their files are in the R2 bucket (AUD-40/41/42).
+# Also needs R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (bucket khayrukum-audio).
+name: deploy-cloudflare
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: cloudflare-pages, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/validate-data.mjs
+      - run: node tools/port/align.mjs --check
+      - run: node tools/content-lint.mjs
+      - run: node --test tests/unit/*.test.mjs
+      - run: node tools/check-audio.mjs
+      - name: Release gate (TST-60)
+        run: node tools/release-check.mjs
+        env:
+          OWNER_ACCEPTS_REVIEW: ${{ vars.OWNER_ACCEPTS_REVIEW }}
+      # AUD-42: the part files of a published recitation come from the private R2 bucket (written by the
+      # audio-import workflow). Nothing there yet = a build without audio.
+      - name: Fetch the recitation from R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          mkdir -p local-audio/minshawi
+          if [ -n "$AWS_ACCESS_KEY_ID" ]; then aws s3 sync s3://khayrukum-audio/minshawi local-audio/minshawi --only-show-errors; fi
+          ls -la local-audio/minshawi
+      # The end-to-end tests run on dist/ built WITHOUT audio (TST-36 checks exactly that; they make their own audio
+      # build). What is published is a second build, with the recitation, in dist-cf/.
+      - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --strict --version "${GITHUB_REF_NAME#v}"
+      - run: node --test --test-concurrency=1 tests/e2e/*.test.mjs
+      - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --strict --audio auto --audio-dir local-audio --out dist-cf --version "${GITHUB_REF_NAME#v}"
+      - run: rm -f dist-cf/CNAME
+      - name: Create the Pages project (no-op if it exists)
+        uses: cloudflare/wrangler-action@v3
+        continue-on-error: true
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create khayrukum --production-branch=main
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist-cf --project-name=khayrukum --branch=main

@@ -1,0 +1,349 @@
+// «الاستماع والتكرار» «/range/» (MAT-01…05, RNG-01…22): pick a material, then a range in its own units, and hear it
+// continuously, with «وضع العرض» (STG-*). The page is generic: what a material is (verses, abyat, their text and
+// labels) lives in its adapter (core/materials.js); adding a material changes data, not this page.
+import { S } from '../core/strings.ar.js';
+import { SR } from '../core/strings.range.ar.js';
+import { esc, n, clock, rate as fmtRate, mb, dec } from '../core/fmt.js';
+import { href } from '../core/base.js';
+import * as store from '../core/store.js';
+import * as ui from '../core/ui.js';
+import * as audio from '../core/audio.js';
+import { cachedCount, totalBytes, downloadAll } from '../core/audio-cache.js';
+import { loadMaterials } from '../core/materials.js';
+import * as R from '../core/range-logic.js';
+import { seekbar } from '../core/seekbar.js';
+import * as stage from '../core/stage.js';
+
+const L = SR;
+// read before the address is made canonical (IA-01)
+const QUERY = new URLSearchParams(location.search);
+const RESUME = QUERY.get('resume') === '1', WANT = QUERY.get('m');
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+const main = ui.$('#main');
+let mats = [], M = null, prefs, clips = [], items = [], flat = [], total = 0, resume = 0, bar = null, lastSave = 0, busy = false, jump = null;
+
+const savePrefs = () => { prefs.updatedAt = Date.now(); return store.set('range:prefs', prefs); };
+const rangeKey = () => `${M.id}|${M.key()}`;
+
+function rebuild() {
+  clips = M.build(prefs.tune);
+  items = clips.map((c, i) => ({ key: 'range:' + i, it: c.part.it, start: c.start, end: c.end, title: M.label(c.first), artist: M.artist, album: M.album }));
+  flat = R.flatEntries(clips); total = R.totalDur(clips);
+  M.prepare(flat, () => { sync(audio.state()); textUi(); });
+}
+
+// ---------- playback ----------
+const mine = s => !!s.item && items.includes(s.item);
+const pos = s => (mine(s) ? R.rangePos(clips, s.idx, s.abs) : resume);
+function current(s) {
+  if (!clips.length) return null;
+  if (mine(s)) return { i: s.idx, e: R.entryAt(clips[s.idx], s.abs), t: s.abs };
+  const at = R.locate(clips, resume); return { i: at.i, e: R.entryAt(clips[at.i], at.t), t: at.t };
+}
+function play(p = 0) {
+  if (!clips.length) return;
+  const at = R.locate(clips, p);
+  audio.setRate(prefs.rate); audio.setLoop(!!prefs.loop);
+  // AUD-05: inside the tap
+  audio.playSequence(items, { start: at.i, from: at.t - clips[at.i].start });
+}
+function toggle() { const s = audio.state(); if (mine(s)) audio.toggle(); else { remember(); play(resume); } }
+function seekTo(p) {
+  const s = audio.state(); p = Math.max(0, Math.min(p, Math.max(0, total - 0.1)));
+  if (!mine(s)) { resume = p; sync(s); return; }
+  const at = R.locate(clips, p);
+  if (at.i === s.idx) audio.seek(at.t - clips[at.i].start);
+  else { play(p); if (!s.playing) audio.pause(); }
+}
+/** Position in the range just before the first sound of flat entry k. */
+const posOf = k => { const x = flat[k]; return k === 0 ? 0 : R.rangePos(clips, x.i, Math.max(clips[x.i].start, x.e.s - 0.1)); };
+/** «previous / next» verse or bayt — on the page, in «وضع العرض» and from the lock screen. */
+function step(dir) {
+  const s = audio.state(); const c = current(s); if (!c) return;
+  let k = flat.findIndex(x => x.i === c.i && x.e === c.e);
+  // RNG-21: a jump still under way counts from its target — the audio may not have reached it yet (slow connection)
+  if (jump && jump.key === rangeKey() && Date.now() < jump.until && Math.abs(pos(s) - jump.p) < 1.5) k = jump.k; else jump = null;
+  if (dir < 0 && !jump && c.t - c.e.s > 2) { /* restart this one */ } else k += dir;
+  if (k >= flat.length) { if (!prefs.loop) return; k = 0; }
+  k = Math.max(0, k);
+  const p = posOf(k);
+  jump = { k, p, key: rangeKey(), until: Date.now() + 8000 };
+  seekTo(p);
+}
+function setLoop(on) { prefs.loop = on; audio.setLoop(on); savePrefs(); audio.refreshMeta(); const b = ui.$('#loop'); if (b) b.setAttribute('aria-pressed', String(on)); sync(audio.state()); }
+/** The range changed (selection or fine-tune): keep playing if it was playing, from `p`. */
+function apply(p = 0) {
+  const s = audio.state(); const was = mine(s), playing = was && s.playing;
+  rebuild(); resume = typeof p === 'function' ? p() : p; p = resume; prefs.pos = null;
+  if (playing) { play(p); rememberSoon(); } else if (was) audio.stop();
+  summary(); tuneUi(); dlState(); textUi(); sync(audio.state());
+}
+function openStage(opener, opts) {
+  stage.open({ opener, onToggle: toggle, onPrev: () => step(-1), onNext: () => step(1), onLoop: () => setLoop(!prefs.loop) }, opts);
+  sync(audio.state());
+}
+
+// ---------- the material (MAT-01) ----------
+/** Make material `id` the current one: its own saved choice comes back (MAT-04). */
+function useMaterial(id, { silent } = {}) {
+  const x = mats.find(y => y.id === id && y.m) || mats.find(y => y.m);
+  if (!silent && mine(audio.state())) audio.stop();
+  M = x.m; prefs.m = M.id; prefs.sel[M.id] = M.init(prefs.sel[M.id]);
+  if ('onOpts' in M) M.onOpts = () => { if (M === x.m) fill(); }; // RNG-04: the verses' opening words arrived
+  ui.setNotes(M.notes);
+  audio.setNav(() => step(-1), () => step(1));
+}
+
+// ---------- rendering ----------
+function head() {
+  ui.$('#head').innerHTML = `<h1 id="title">${esc(S.titles.range)}</h1><span class="muted small">${esc(L.usage)}</span><span class="muted small" id="credit"></span>`;
+}
+function fill() {
+  ui.$$('[data-mat]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.mat === M.id)));
+  ui.$('#units').innerHTML = M.units().map(u => `<button type="button" class="chip" data-unit="${u.id}" aria-pressed="${u.id === M.unit}"${u.disabled ? ' disabled' : ''}>${esc(u.label)}</button>`).join('');
+  const g = M.group(); ui.$('#groupBox').hidden = !g;
+  if (g) { ui.$('#groupL').textContent = g.label; ui.$('#rGroup').innerHTML = g.options.map(o => `<option value="${esc(o.v)}"${o.v === g.value ? ' selected' : ''}>${esc(o.t)}</option>`).join(''); }
+  const { l, a, b } = M.picked();
+  const opts = sel => l.map((x, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(M.opt(x))}</option>`).join('');
+  ui.$('#rFrom').innerHTML = opts(a); ui.$('#rTo').innerHTML = opts(b);
+  ui.$('#credit').textContent = M.credit; ui.$('#cover').textContent = M.coverage();
+  ui.$('#prevV').textContent = M.words.prevT; ui.$('#prevV').setAttribute('aria-label', M.words.prev);
+  ui.$('#nextV').textContent = M.words.nextT; ui.$('#nextV').setAttribute('aria-label', M.words.next);
+}
+function summary() {
+  const { l, a, b } = M.picked();
+  ui.$('#sum').textContent = `${M.sum(n(R.selCount(l, a, b)), clock(total))} · ${L.span(M.endName(l[a], 'from'), M.endName(l[b], 'to'))}${b < a ? ' · ' + L.wrap : ''}`;
+  shiftUi(); recentUi();
+}
+// ---------- quick selection (RNG-18, RNG-19) ----------
+const selRecord = () => ({ m: M.id, ...M.record() });
+const sameSel = (x, y) => x.m === y.m && x.u === y.u && x.a === y.a && x.b === y.b && x.s === y.s;
+const recLabel = r => mats.find(x => x.id === r.m)?.m?.recLabel(r) || null;
+/** A range that is played goes to the front of «آخر ما استمعت إليه» (8 kept, all materials together). */
+function remember() {
+  const r = selRecord(); if (prefs.recent[0] && sameSel(prefs.recent[0], r)) return;
+  prefs.recent = [r, ...prefs.recent.filter(x => !sameSel(x, r))].slice(0, 8); savePrefs(); recentUi();
+}
+/** A range chosen while something is playing counts once it has been heard for a moment (not every step of choosing). */
+let remT = 0;
+function rememberSoon() { clearTimeout(remT); remT = setTimeout(() => { const s = audio.state(); if (mine(s) && s.playing) remember(); }, 2500); }
+function recentUi() {
+  const box = ui.$('#recent'); if (!box) return; const cur = selRecord();
+  const chips = prefs.recent.map((r, i) => ({ r, i, t: recLabel(r) })).filter(x => x.t);
+  box.hidden = !chips.length;
+  ui.$('#recentChips').innerHTML = chips.map(x => `<button type="button" class="chip" data-recent="${x.i}" aria-pressed="${sameSel(x.r, cur)}">${esc(x.t)}</button>`).join('');
+}
+function useRecent(i) {
+  const r = prefs.recent[i]; if (!r || !recLabel(r)) return;
+  if (r.m !== M.id) useMaterial(r.m);
+  M.useRecord(r);
+  fill(); apply(0); savePrefs(); clearTimeout(remT); remember(); if (!(mine(audio.state()) && audio.state().playing)) play(0);
+  toPlayer();
+}
+/** RNG-20: once the range is chosen («إلى», or a recent range), the player comes into view by itself. */
+function toPlayer() {
+  const el = ui.$('#pp')?.parentElement; if (!el) return; const r = el.getBoundingClientRect();
+  if (r.top >= 0 && r.bottom <= innerHeight) return;
+  el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: r.height > innerHeight ? 'start' : 'center' });
+}
+/** «المدى السابق / التالي»: the same number of items, just before or after, inside the same run. */
+function shifted(dir) {
+  const { l, a, b } = M.picked(); if (b < a) return null;
+  const len = b - a + 1; let lo = a, hi = b; while (lo > 0 && l[lo - 1].run === l[a].run) lo--; while (hi < l.length - 1 && l[hi + 1].run === l[b].run) hi++;
+  if (dir < 0 ? a === lo : b === hi) return null;
+  return dir < 0 ? [Math.max(lo, a - len), Math.max(lo, a - len) + len - 1] : [Math.min(hi, b + len) - len + 1, Math.min(hi, b + len)];
+}
+function shiftUi() { const p = ui.$('#shPrev'), q = ui.$('#shNext'); if (!p) return; p.disabled = !shifted(-1); q.disabled = !shifted(1); }
+function shift(dir) { const x = shifted(dir); if (!x) return; M.setPicked(x[0], x[1]); fill(); apply(0); savePrefs(); }
+
+// ---------- «نص المدى» (MAT-05): what was chosen, as text; the one being heard is marked, a tap goes to it ----------
+let textKey = '';
+/** Rows of text under the name of their group (sura, chapter), printed where it changes. */
+const rowsHtml = (rows, open, tag) => rows.map((t, i) => `${t.head && t.head !== rows[i - 1]?.head ? `<h3 class="tx-h">${esc(t.head)}</h3>` : ''}<${open(i)} class="tx"><span class="n">${esc(t.n)}</span>${t.html}</${tag}>`).join('');
+/** MAT-06: the text of every material whose recitation is not in this build. */
+const readHtml = () => mats.filter(x => x.read).map(x => `<details class="panel" data-read="${esc(x.id)}"${x.id === WANT ? ' open' : ''}><summary>${esc(L.readT(x.title))}</summary><div class="txs">${rowsHtml(x.read(), () => 'div', 'div')}</div></details>`).join('');
+function textUi(force) {
+  const box = ui.$('#text'); if (!box) return;
+  if (!ui.$('#textBox').open) { box.innerHTML = ''; textKey = ''; return; }
+  const rows = flat.map((x, k) => ({ k, t: M.text(x.e) })).filter(x => x.t);
+  const key = rangeKey() + '/' + rows.length; if (!force && key === textKey) return; textKey = key;
+  box.innerHTML = rows.length ? rowsHtml(rows.map(x => x.t), i => `button type="button" data-go="${rows[i].k}"`, 'button') : `<p class="muted small">${esc(L.textWait)}</p>`;
+  markText(current(audio.state()));
+}
+function markText(c) {
+  const box = ui.$('#text'); if (!box || !box.firstChild || !c) return;
+  const k = flat.findIndex(x => x.i === c.i && x.e === c.e);
+  const on = box.querySelector('.tx.on'); if (on && +on.dataset.go === k) return;
+  on?.classList.remove('on'); box.querySelector(`.tx[data-go="${k}"]`)?.classList.add('on');
+}
+
+function render() {
+  // RNG-12: no audio in this build — say so, and offer the next step (NFR-FEEL-04)
+  if (!M) {
+    const K = L.noneLinks;
+    main.innerHTML = `<p class="banner" id="none">${esc(L.none)}</p><div class="panel"><p>${esc(L.noneWhy)}</p><div class="row">
+      <a class="btn primary" href="${href('random/?due=1')}">${esc(K.due)}</a><a class="btn" href="${href('random/')}">${esc(K.random)}</a><a class="btn" href="${href('')}">${esc(K.home)}</a></div></div>${readHtml()}`;
+    return;
+  }
+  const soon = mats.filter(x => !x.m);
+  main.innerHTML = `
+  <section class="panel" id="recent" hidden aria-label="${esc(L.recent)}"><span class="muted small">${esc(L.recent)}</span><div class="chips scroll" id="recentChips"></div></section>
+  <section class="panel" aria-label="${esc(S.titles.range)}">
+    <span class="muted small" id="matL">${esc(L.material)}</span>
+    <div class="chips" role="group" aria-labelledby="matL">${mats.map(x => `<button type="button" class="chip" data-mat="${esc(x.id)}" aria-pressed="false"${x.m ? '' : ' disabled'}>${esc(x.m ? x.m.title : x.title)}</button>`).join('')}</div>
+    ${soon.length ? `<span class="muted small" id="matSoon">${esc(L.matSoon(soon.map(x => x.title).join(L.listSep)))}</span>` : ''}
+    <span class="muted small" id="unitL">${esc(L.unit)}</span>
+    <div class="chips" id="units" role="group" aria-labelledby="unitL"></div>
+    <div class="rng" id="groupBox" hidden><label for="rGroup" id="groupL"></label><select id="rGroup" class="grow"></select></div>
+    <div class="rng"><label for="rFrom">${esc(L.from)}</label><select id="rFrom" class="grow"></select></div>
+    <div class="rng"><label for="rTo">${esc(L.to)}</label><select id="rTo" class="grow"></select></div>
+    <div class="row"><button type="button" class="btn grow" id="shPrev">${esc(L.shPrev)}</button><button type="button" class="btn grow" id="shNext">${esc(L.shNext)}</button></div>
+    <span class="muted small" id="sum"></span>
+  </section>
+  <div class="nowbar"><div class="now">
+    <button class="ctl" type="button" id="pp" aria-label="${esc(L.play)}">▶</button>
+    <div class="t"><b id="nowT">${esc(L.idleT)}</b><span class="sub" id="nowS"></span>
+      <div class="seekrow"><button type="button" class="skip" id="back5" aria-label="${esc(S.listen.back5)}">${esc(S.listen.back5t)}</button>
+        <div id="seek" class="track" role="slider" tabindex="0" aria-label="${esc(S.listen.seek)}" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext=""><i class="fill"></i><i class="knob"></i></div>
+        <button type="button" class="skip" id="fwd5" aria-label="${esc(S.listen.fwd5)}">${esc(S.listen.fwd5t)}</button></div>
+      <div class="times"><span id="tCur">${clock(0)}</span><span id="tDur">${clock(0)}</span></div></div>
+    <div class="side"><button class="btn" type="button" id="loop" aria-pressed="${!!prefs.loop}">${esc(S.listen.loop)}</button><button class="btn" type="button" id="speedBtn" aria-expanded="false" aria-controls="speeds" aria-label="${esc(S.listen.speedBtn + ' ' + fmtRate(prefs.rate))}">${esc(fmtRate(prefs.rate))}</button></div>
+  </div><div class="speeds" id="speeds" hidden><span>${esc(S.listen.speed)}</span>${SPEEDS.map(r => `<button type="button" class="chip" data-rate="${r}" aria-pressed="${r === prefs.rate}">${esc(fmtRate(r))}</button>`).join('')}</div></div>
+  <div class="row"><button type="button" class="btn primary grow" id="stageBtn">${esc(L.stage)}</button><button type="button" class="btn" id="prevV"></button><button type="button" class="btn" id="nextV"></button></div>
+  <details class="panel" id="textBox"><summary>${esc(L.text)}</summary><div id="text" class="txs"></div></details>
+  <details class="panel" id="tune"><summary>${esc(L.tune)}</summary><p class="muted small">${esc(L.tuneHint)}</p>
+    ${[['s', L.tuneStart], ['e', L.tuneEnd]].map(([k, t]) => `<div class="kv"><span>${esc(t)}: <b id="tv-${k}"></b></span><span class="row"><button type="button" class="btn small" data-tune="${k}" data-d="-1" aria-label="${esc(L.earlier(t))}">${esc(L.minus)}</button><button type="button" class="btn small" data-tune="${k}" data-d="1" aria-label="${esc(L.later(t))}">${esc(L.plus)}</button></span></div>`).join('')}
+    <div class="row"><button type="button" class="btn small" id="tuneReset">${esc(L.tuneReset)}</button></div></details>
+  <div id="dl" class="small"></div>
+  <p class="muted small" id="cover"></p>${readHtml()}`;
+  ui.$('#textBox').open = !!prefs.text;
+  fill(); summary(); tuneUi(); dlState(); textUi();
+  bar = seekbar(ui.$('#seek'), {
+    now: () => ({ active: clips.length > 0, time: pos(audio.state()), dur: total }),
+    seek: seekTo, skip: d => seekTo(pos(audio.state()) + d), text: (t, d) => S.listen.timeOf(clock(t), clock(d)),
+    onPaint: (t, d) => { ui.$('#tCur').textContent = clock(t); ui.$('#tDur').textContent = clock(d); }
+  });
+  sync(audio.state());
+}
+function tuneUi() {
+  const c0 = clips[0], c1 = clips[clips.length - 1]; if (!c0 || !ui.$('#tv-s')) return;
+  const show = d => (d ? L.tuneVal((d > 0 ? '+' : '−') + dec(Math.abs(d))) : L.tuneZero);
+  ui.$('#tv-s').textContent = show(prefs.tune[c0.startKey] || 0); ui.$('#tv-e').textContent = show(prefs.tune[c1.endKey] || 0);
+  ui.$('#tuneReset').disabled = !prefs.tune[c0.startKey] && !prefs.tune[c1.endKey];
+}
+async function dlState(progress) {
+  const el = ui.$('#dl'); if (!el || busy && !progress) return;
+  const parts = [...new Set(clips.map(c => c.part.it))];
+  if (progress) { el.textContent = L.dlBusy(n(progress.k), n(progress.n)); return; }
+  const key = rangeKey(); const k = await cachedCount(parts); if (key !== rangeKey()) return;
+  el.innerHTML = k === parts.length ? esc(L.dlDone) : `<button type="button" class="linkbtn" id="dlBtn">${esc(L.dl(mb(totalBytes(parts))))}</button>`;
+}
+async function download() {
+  if (busy) return; busy = true;
+  const parts = [...new Set(clips.map(c => c.part.it))];
+  dlState({ k: 0, n: parts.length });
+  const r = await downloadAll(parts, { onProgress: p => dlState(p) }).catch(() => ({ failed: 1 }));
+  busy = false;
+  if (r.error === 'space') ui.toast(L.dlSpace, { error: true }); else if (r.failed) ui.toast(L.dlFail, { error: true });
+  dlState();
+}
+
+/** Now-playing bar, «وضع العرض», «نص المدى» and the lock-screen title follow the audio (RNG-08). */
+function sync(s) {
+  if (!M || !ui.$('#pp')) return;
+  const on = mine(s), playing = on && s.playing, c = current(s), p = pos(s);
+  const pp = ui.$('#pp'); const sym = playing ? '⏸' : '▶';
+  if (pp.textContent !== sym) { pp.textContent = sym; pp.setAttribute('aria-label', playing ? L.pause : L.play); }
+  const text = c ? M.label(c.e) : '';
+  const title = !c ? L.idleT : playing ? L.nowT(text) : on || p > 0 ? L.pausedT(text) : L.idleT;
+  if (ui.$('#nowT').textContent !== title) ui.$('#nowT').textContent = title;
+  const sub = c ? M.sub(c.e, prefs.loop) : '';
+  if (ui.$('#nowS').textContent !== sub) ui.$('#nowS').textContent = sub;
+  bar?.paint(p, total);
+  // the lock screen and a car show the opening words of the verse, and where it is (when its text is loaded)
+  const md = c && M.media?.(c.e); const mt = md ? md.title : text, ma = md ? md.place : M.artist;
+  if (on && c && (s.item.title !== mt || s.item.artist !== ma)) { s.item.title = mt; s.item.artist = ma; audio.refreshMeta(); }
+  if (c?.e.bayt) ui.setTuhfaContext(c.e.bayt);
+  markText(c);
+  if (stage.isOpen() && c) { const v = M.view(c.e); stage.show(v); stage.tick({ playing, loop: prefs.loop, frac: total ? p / total : 0, phrase: R.phraseAt(v.times, c.t), t: c.t }); }
+  if (on) { resume = p; if (!s.playing || Date.now() - lastSave > 5000) keep(); }
+}
+/** Remember where the reader is in this range (NFR-FEEL-04). */
+function keep() { const v = { k: rangeKey(), p: Math.round(resume * 10) / 10 }; if (prefs.pos?.k === v.k && prefs.pos.p === v.p) return; lastSave = Date.now(); prefs.pos = v; savePrefs(); }
+
+function bind() {
+  main.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (b.id === 'pp') return toggle();
+    if (d.recent) return useRecent(+d.recent);
+    if (d.mat) { if (d.mat === M.id) return; useMaterial(d.mat); fill(); apply(); savePrefs(); return; }
+    // MAT-05
+    if (d.go) { const k = +d.go; jump = null; seekTo(posOf(k)); if (!mine(audio.state())) { remember(); play(resume); } return; }
+    if (b.id === 'shPrev') return shift(-1);
+    if (b.id === 'shNext') return shift(1);
+    if (b.id === 'back5') return seekTo(pos(audio.state()) - 5);
+    if (b.id === 'fwd5') return seekTo(pos(audio.state()) + 5);
+    if (b.id === 'prevV') return step(-1);
+    if (b.id === 'nextV') return step(1);
+    if (b.id === 'loop') return setLoop(!prefs.loop);
+    if (b.id === 'stageBtn') return openStage(b);
+    if (b.id === 'speedBtn') { const sp = ui.$('#speeds'); sp.hidden = !sp.hidden; b.setAttribute('aria-expanded', String(!sp.hidden)); return; }
+    if (d.rate) { prefs.rate = +d.rate; audio.setRate(prefs.rate); ui.$('#speedBtn').textContent = fmtRate(prefs.rate); ui.$('#speedBtn').setAttribute('aria-label', S.listen.speedBtn + ' ' + fmtRate(prefs.rate)); ui.$$('[data-rate]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.rate === prefs.rate))); savePrefs(); return; }
+    if (d.unit) { if (d.unit === M.unit) return; M.setUnit(d.unit); fill(); apply(); savePrefs(); return; }
+    // RNG-09: ±1 s on the start or the end of the range; hear the result at once
+    if (d.tune) {
+      const key = d.tune === 's' ? clips[0].startKey : clips[clips.length - 1].endKey;
+      const v = Math.max(-10, Math.min(10, (prefs.tune[key] || 0) + +d.d));
+      if (v) prefs.tune[key] = v; else delete prefs.tune[key];
+      // playing: replay the edge that moved
+      const s = audio.state(); const held = mine(s) && s.playing ? null : pos(s);
+      apply(() => (held != null ? Math.min(held, Math.max(0, total - 0.1)) : d.tune === 's' ? 0 : Math.max(0, total - 3)));
+      savePrefs(); sync(audio.state()); return;
+    }
+    if (b.id === 'tuneReset') { delete prefs.tune[clips[0].startKey]; delete prefs.tune[clips[clips.length - 1].endKey]; apply(0); savePrefs(); return; }
+    if (b.id === 'dlBtn') return download();
+  });
+  main.addEventListener('change', e => {
+    const t = e.target;
+    if (t.id === 'rGroup') { M.setGroup(t.value); fill(); apply(); savePrefs(); return; }
+    if (t.id !== 'rFrom' && t.id !== 'rTo') return;
+    // RNG-04: the end the reader did not touch moves so that the range stays ordered and without a gap
+    // (owner 2026-12-05: «لما أختار من، خلّي إلى تبقى زي من»): a new «من» starts a new range — «إلى» becomes the same
+    const from = +ui.$('#rFrom').value, to = t.id === 'rFrom' ? from : +ui.$('#rTo').value;
+    const [a, b] = R.linkEnds(M.list(), from, to, t.id === 'rFrom' ? 'from' : 'to');
+    ui.$('#rFrom').value = String(a); ui.$('#rTo').value = String(b);
+    M.setPicked(a, b); apply(); savePrefs(); if (t.id === 'rTo') toPlayer();
+  });
+  main.addEventListener('toggle', e => { if (e.target.id !== 'textBox') return; prefs.text = e.target.open; savePrefs(); textUi(true); }, true);
+}
+
+/** Preferences written before materials existed (v2.5 and earlier): one Quran choice at the top level. */
+function migrate(saved) {
+  if (!saved || saved.sel) return saved || {};
+  const { unit, P, Q, S: Su, A, recent, ...rest } = saved; const first = mats.find(x => x.type === 'quran')?.id;
+  if (!first || !unit) return rest;
+  return { ...rest, m: first, sel: { [first]: { unit, P, Q, S: Su, A } }, recent: (recent || []).map(r => ({ m: first, ...r })), pos: rest.pos ? { ...rest.pos, k: `${first}|${rest.pos.k}` } : null };
+}
+
+(async () => {
+  await ui.initPage({ notes: [] });
+  try {
+    mats = await loadMaterials();
+    prefs = Object.assign({ m: null, sel: {}, recent: [], loop: true, rate: 1, tune: {}, pos: null, text: false }, migrate(await store.get('range:prefs')));
+    if (!Array.isArray(prefs.recent)) prefs.recent = [];
+    head();
+    const toRead = () => ui.$('details[data-read][open]')?.scrollIntoView();
+    if (!mats.some(x => x.m)) { render(); toRead(); return; }
+    // a first visit starts with the Quran
+    useMaterial(mats.some(x => x.id === WANT && x.m) ? WANT : prefs.m || mats.find(x => x.type === 'quran' && x.m)?.id, { silent: true });
+    rebuild();
+    if (prefs.pos && prefs.pos.k === rangeKey()) resume = Math.min(prefs.pos.p || 0, Math.max(0, total - 0.1));
+    render(); bind(); toRead();
+    audio.setRate(prefs.rate); audio.setLoop(!!prefs.loop);
+    audio.on('change', sync); audio.on('time', sync);
+    audio.on('ended', () => { resume = 0; keep(); sync(audio.state()); });
+    addEventListener('pagehide', () => { if (mine(audio.state())) keep(); });
+    // RNG-22: «…/range/?resume=1» (a phone automation, a home-screen shortcut) opens straight on the last range with one large ▶
+    if (RESUME && clips.length) openStage(ui.$('#stageBtn'), { ready: true });
+  } catch (e) { console.error(e); main.innerHTML = `<p class="banner warn">${esc(S.loadError)}</p>`; }
+})();

@@ -1,0 +1,69 @@
+// Checking a recitation that was heard by a speech recogniser against the text that was expected (REC-01…03).
+// The recogniser writes ordinary spelling without marks and makes mistakes of its own, so the comparison is forgiving
+// in what cannot be a mistake of the reader (spelling of the mushaf, long vowels, hamza seats, joined or split words)
+// and strict in the rest: every expected word ends as heard, close, different or not heard.
+// Pure functions: no DOM, no audio. The text itself is never changed (LIC-01); only a copy is simplified to compare.
+
+
+/** Skeleton of a word for comparison: marks dropped, forms of a letter that sound the same made one. */
+export function skeleton(w) {
+  return w
+    // dagger alef is a long a
+    .replace(/\u0670/g, '\u0627')
+    .replace(/[\u0671\u0623\u0625\u0622]/g, '\u0627').replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647').replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A').replace(/\u0621/g, '')
+    .replace(/[^\u0621-\u063F\u0641-\u064A]/g, '');
+}
+
+// A long vowel written or not is spelling, not recitation: cheap to add or drop.
+const WEAK = new Set(['\u0627', '\u0648', '\u064A']);
+/** Distance between two skeletons, 0 = the same, 1 = nothing in common. */
+export function distance(a, b) {
+  if (a === b) return 0;
+  const n = a.length, m = b.length; if (!n || !m) return 1;
+  let prev = new Array(m + 1), cur = new Array(m + 1);
+  const cost = c => (WEAK.has(c) ? 0.3 : 1);
+  prev[0] = 0; for (let j = 1; j <= m; j++) prev[j] = prev[j - 1] + cost(b[j - 1]);
+  for (let i = 1; i <= n; i++) {
+    cur[0] = prev[0] + cost(a[i - 1]);
+    for (let j = 1; j <= m; j++) cur[j] = Math.min(prev[j] + cost(a[i - 1]), cur[j - 1] + cost(b[j - 1]), prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    [prev, cur] = [cur, prev];
+  }
+  return Math.min(1, prev[m] / Math.max(n, m));
+}
+
+export const OK = 0.12, NEAR = 0.34, JOIN = 0.15;
+
+/**
+ * Compare the expected words (as stored, with marks) with what was heard (plain text).
+ * → { words: [{ w, state: 'ok'|'near'|'wrong'|'missing', heard }], extra: [heard words that fit nowhere], score 0…1 }
+ * A heard word may stand for two expected words and the other way round (the recogniser joins and splits freely).
+ */
+export function compare(expected, heardText) {
+  const E = expected.map(skeleton), H = heardText.split(/\s+/).map(skeleton).filter(Boolean);
+  const n = E.length, m = H.length, MISS = 1, EXTRA = 0.6;
+  const D = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(Infinity)), B = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(null));
+  D[0][0] = 0;
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+    const d = D[i][j]; if (d === Infinity) continue;
+    const go = (i2, j2, c, how) => { if (d + c < D[i2][j2]) { D[i2][j2] = d + c; B[i2][j2] = [i, j, how, c]; } };
+    if (i < n) go(i + 1, j, MISS, 'miss');
+    if (j < m) go(i, j + 1, EXTRA, 'extra');
+    if (i < n && j < m) go(i + 1, j + 1, distance(E[i], H[j]), 'one');
+    // two expected words heard as one: only when it is plainly both of them — a looser rule would hide a skipped word
+    if (i + 1 < n && j < m) { const d2 = distance(E[i] + E[i + 1], H[j]); if (d2 <= JOIN) go(i + 2, j + 1, 2 * d2 + 0.05, 'two-one'); }
+    // one expected word heard as two: no word can hide there
+    if (i < n && j + 1 < m) go(i + 1, j + 2, distance(E[i], H[j] + H[j + 1]) + 0.05, 'one-two');
+  }
+  const words = expected.map(w => ({ w, state: 'missing', heard: '' })), extra = [];
+  const state = d => (d <= OK ? 'ok' : d <= NEAR ? 'near' : 'wrong');
+  for (let i = n, j = m; i || j;) {
+    const [pi, pj, how, c] = B[i][j];
+    if (how === 'extra') extra.unshift(H[pj]);
+    else if (how === 'one') words[pi] = { w: expected[pi], state: state(c), heard: H[pj] };
+    else if (how === 'two-one') { const s = state((c - 0.05) / 2); words[pi] = { w: expected[pi], state: s, heard: H[pj] }; words[pi + 1] = { w: expected[pi + 1], state: s, heard: H[pj] }; }
+    else if (how === 'one-two') words[pi] = { w: expected[pi], state: state(c - 0.05), heard: H[pj] + ' ' + H[pj + 1] };
+    i = pi; j = pj;
+  }
+  const good = words.filter(x => x.state === 'ok' || x.state === 'near').length;
+  return { words, extra, score: n ? good / n : 0 };
+}

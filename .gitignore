@@ -1,0 +1,18 @@
+# Audio is never committed: the Tuhfa until the written permission (AUD-41, LIC-20); a published recitation is fetched at build time (AUD-42).
+*.mp3
+*.mp4
+*.m4a
+site/audio/
+local-audio/
+# build output and tooling
+dist/
+dist-*/
+node_modules/
+test-results/
+playwright-report/
+site/config.local.json
+.DS_Store
+__pycache__/
+site/assets/asr/
+dist-rec/
+local-models/
