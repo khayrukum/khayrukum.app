@@ -227,7 +227,8 @@ function wordAt(k, t) {
 function mark(k, t) {
   if (!root || !view || !view.spans) return;
   const span = view.spans[k] || view.spans[0]; if (!span) return; if (!view.spans[k]) k = 0;
-  const w = wordAt(k, t);
+  // paused on a view whose words were not heard yet (a jump, «التالي» / «السابق», verse or bayt): no word is marked
+  const w = !playing && word < 0 ? -1 : wordAt(k, t);
   if (k === phrase && w === word) return; phrase = k; word = w;
   const tx = $('#stText'); const ws = [...tx.querySelectorAll('.w')];
   let last = 0;
