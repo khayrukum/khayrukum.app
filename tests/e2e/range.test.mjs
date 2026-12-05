@@ -64,7 +64,8 @@ test('RNG-01/03/04: the hub links to the page; only covered units are offered; �
   await p.selectOption('#rTo', '3'); await p.selectOption('#rTo', '1');
   assert.equal(await p.inputValue('#rFrom'), '2', 'choosing «إلى» before «من» keeps «من»: a closed loop (RNG-16)');
   assert.match(await p.textContent('#sum'), /^عدد الصفحات: ٤ · .* · البقرة ٦ ← البقرة ٥ · ↻ يدور من آخر القائمة إلى أولها$/);
-  await p.selectOption('#rFrom', '1'); await p.selectOption('#rTo', '1');
+  await p.selectOption('#rTo', '3'); await p.selectOption('#rFrom', '1');
+  assert.equal(await p.inputValue('#rTo'), '1', 'RNG-04 (owner 2026-12-05): a new «من» sets «إلى» to the same');
   await p.click('[data-unit="Q"]');
   assert.deepEqual(await p.$$eval('#rFrom option', o => o.map(x => x.textContent)), ['الربع ١ · الفاتحة ١']);
   await p.click('[data-unit="A"]');

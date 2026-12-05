@@ -308,7 +308,9 @@ function bind() {
     if (t.id === 'rGroup') { M.setGroup(t.value); fill(); apply(); savePrefs(); return; }
     if (t.id !== 'rFrom' && t.id !== 'rTo') return;
     // RNG-04: the end the reader did not touch moves so that the range stays ordered and without a gap
-    const [a, b] = R.linkEnds(M.list(), +ui.$('#rFrom').value, +ui.$('#rTo').value, t.id === 'rFrom' ? 'from' : 'to');
+    // (owner 2026-12-05: «لما أختار من، خلّي إلى تبقى زي من»): a new «من» starts a new range — «إلى» becomes the same
+    const from = +ui.$('#rFrom').value, to = t.id === 'rFrom' ? from : +ui.$('#rTo').value;
+    const [a, b] = R.linkEnds(M.list(), from, to, t.id === 'rFrom' ? 'from' : 'to');
     ui.$('#rFrom').value = String(a); ui.$('#rTo').value = String(b);
     M.setPicked(a, b); apply(); savePrefs(); if (t.id === 'rTo') toPlayer();
   });
