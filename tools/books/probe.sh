@@ -1,5 +1,7 @@
 #!/bin/sh
-# Which hosts answer from GitHub Actions (books-fetch): status, size and the first characters of the text.
-for u in "https://shamela.ws/book/3580/4" "https://read.shamela.ws/book/3580/4" "https://old.shamela.ws/index.php/book/3580" "https://www.islamweb.net/ar/library/content/" "https://al-maktaba.org/book/3580/4" "https://archive.org/advancedsearch.php?q=%D8%A7%D9%84%D8%A8%D8%B1%D9%87%D8%A7%D9%86+%D9%81%D9%8A+%D8%AA%D9%88%D8%AC%D9%8A%D9%87+%D9%85%D8%AA%D8%B4%D8%A7%D8%A8%D9%87&fl[]=identifier&fl[]=title&rows=20&output=json" "https://archive.org/advancedsearch.php?q=%D8%AF%D8%B1%D8%A9+%D8%A7%D9%84%D8%AA%D9%86%D8%B2%D9%8A%D9%84&fl[]=identifier&fl[]=title&rows=20&output=json"; do
-  echo "== $u"; curl -sSL -m 30 -A "Mozilla/5.0" -o /tmp/p -w "%{http_code} %{size_download}\n" "$u"; head -c 1500 /tmp/p | tr '\n' ' '; echo
+# archive.org copies of the two mutashabihat references (shamela.ws answers bots with a challenge, which is not bypassed).
+for q in 'title:(البرهان متشابه)' 'title:(أسرار التكرار)' 'title:(اسرار التكرار)' 'title:(درة التنزيل)' 'title:(درة التنزيل وغرة التأويل)' 'الكرماني متشابه القرآن' 'الإسكافي درة التنزيل'; do
+  echo "== $q"
+  curl -sSG -m 30 'https://archive.org/advancedsearch.php' --data-urlencode "q=$q" --data-urlencode 'fl[]=identifier' --data-urlencode 'fl[]=title' --data-urlencode 'rows=30' --data-urlencode 'output=json' \
+    | python3 -c "import sys,json; [print(d['identifier'],'|',d.get('title')) for d in json.load(sys.stdin)['response']['docs']]"
 done
