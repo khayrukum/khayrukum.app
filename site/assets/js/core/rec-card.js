@@ -29,7 +29,7 @@ export function html(id, ws, R) {
   let h = '<div class="rec">';
   if (me) h += `<p class="muted small" id="recMsg" aria-live="polite">${esc(msg())}</p>${live.phase === 'rec' ? '<div class="meter"><span id="recLvl"></span></div>' : ''}`;
   // REC-05: a word's mark can be changed by tapping it (right → near → wrong → missing → right); the grade follows
-  else if (R?.s) h += `<p class="rec-w">${R.s.split('').map((c, i) => `<button type="button" class="rw ${c}" data-rw="${i}" data-for="${esc(id)}" aria-label="${esc(`${ws[i] || ''}: ${L.legend['onwm'.indexOf(c)]}`)}">${esc(ws[i] || '')}</button>`).join(' ')}</p><p class="muted small">${esc(L.tapHint)}</p><p class="small rec-key">${L.legend.map((x, i) => `<span class="rw ${'onwm'[i]}">${esc(x)}</span>`).join(' · ')}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p>`;
+  else if (R?.s) h += `<p class="rec-w">${R.s.split('').map((c, i) => `<button type="button" class="rw ${c}" data-rw="${i}" data-for="${esc(id)}" aria-label="${esc(`${ws[i] || ''}: ${L.legend['onwm'.indexOf(c)]}`)}">${esc(ws[i] || '')}</button>`).join(' ')}</p><p class="muted small">${esc(L.tapHint)}</p><p class="small rec-key">${L.legend.map((x, i) => `<span class="rw ${'onwm'[i]}">${esc(x)}</span>`).join(' – ')}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p>`;
   if (R?.err && !me) h += `<p class="small" role="alert">${esc(R.err)}</p>`;
   return h + `<button type="button" class="btn mic${me && live.phase === 'rec' ? ' on' : ''}" data-rec="${esc(id)}"${me && live.phase !== 'rec' ? ' disabled' : ''}>${esc(me && live.phase === 'rec' ? L.stop : R?.s ? L.again : L.go)}</button></div>`;
 }

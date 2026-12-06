@@ -151,5 +151,5 @@ export function expandChain(item) {
     chain.push({ ref: `${key}:1-${w}` });
     if (a === t.aya) break;
   }
-  return { chain, sep: item.sep || ' · ' };
+  return { chain, sep: item.sep || ' – ' };
 }

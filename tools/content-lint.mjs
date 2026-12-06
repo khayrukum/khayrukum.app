@@ -41,6 +41,9 @@ for (const f of files.filter(f => f.startsWith('data/exams/') && f !== 'data/exa
   }
 }
 
+// ---------- GEN-03a: the middle dot is never a separator (it reads as an Arabic zero beside numbers) ----------
+for (const f of files.filter(f => /\.(js|json|html)$/.test(f) && !f.startsWith('data/tafsir/'))) if (read(f).includes('\u00b7')) E(`${f}: «\u00b7» as a separator; use « – » (GEN-03a)`);
+
 // ---------- GEN-02: <title>/<h1> equal strings; no Arabic literals in JS outside strings.ar.js ----------
 const titles = new Set(Object.values(S.titles));
 // a page added later names itself in its own strings file (`pageTitle`), so the shared strings stay small

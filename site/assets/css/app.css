@@ -447,9 +447,12 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
 .mt-h::before,.mt-h::after{content:"";flex:1;block-size:1px;background:var(--gold)}
 .mt-t{text-align:center;font-family:var(--f-display);line-height:1.6}.mt-t b{font-size:1.4em}
 .mt-nav{justify-content:space-between;flex-wrap:nowrap}
-.mt-imm #head,.mt-imm .homelink,.mt-imm .field,.mt-imm .mu-nav,.mt-imm #footer{display:none}
-@media (min-width:47.5em),(min-aspect-ratio:11/10){.mt-pg.alt{display:flex}.mt-imm .wrap{max-inline-size:none}}
-@media (min-width:47.5em) and (min-height:43.75em){.mt-pg{max-inline-size:calc((100dvh - 15rem)*.64)}.mt-imm .mt-pg{max-inline-size:calc((100dvh - 5rem)*.64)}}
+.mt-imm{overflow:hidden}
+.mt-imm .mt-sp{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;align-items:safe center;padding:env(safe-area-inset-top,0) 0 3.6rem}
+.mt-imm .mt-nav,.mt-imm #mtSh{position:fixed;inset-inline:0;inset-block-end:0;z-index:41;margin:0;padding:.4rem max(.6rem,env(safe-area-inset-left,0)) calc(.4rem + env(safe-area-inset-bottom,0));background:var(--bg)}
+.mt-imm #mtSh{inset-block-end:3.6rem;padding-block:0;max-block-size:45vh;overflow-y:auto}
+@media (min-width:47.5em),(min-aspect-ratio:11/10){.mt-pg.alt{display:flex}}
+@media (min-width:47.5em) and (min-height:43.75em){.mt-pg{max-inline-size:calc((100dvh - 15rem)*.64)}.mt-imm .mt-pg{max-inline-size:calc((100dvh - 3.8rem)*.64)}}
 .mu{--pa:#fbf5df;--pe:#e4d9b4;--fr:#b8975a;--f2:#2c7a73;--bd:#dcebe2;--qi:#0b0b0b;--hl:#f1dc9c;--pa:light-dark(#fbf5df,#1b211e);--pe:light-dark(#e4d9b4,#2c332f);--fr:light-dark(#b8975a,#8a7244);--f2:light-dark(#2c7a73,#3f8f86);--bd:light-dark(#dcebe2,#1d3731);--qi:light-dark(#0b0b0b,#ece7d8);--hl:light-dark(#f1dc9c,#3d3420)}
 .mu .mt-pg{padding:calc(var(--pw,22rem)*.042) calc(var(--pw,22rem)*.055) calc(var(--pw,22rem)*.02);border-radius:.3rem}
 .mu .r{padding-inline-start:max(calc(var(--pw,22rem)*.125),3.1rem);background:linear-gradient(to left,var(--pa) 92%,var(--pe))}
@@ -466,3 +469,4 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
 .mu .l .mu-r{inset-inline:calc(100% + 3cqw + 1.05rem) auto}
 .mu-r b{font:400 1.7em/1 var(--f-quran);color:var(--fr)}.mu-r i{font-style:normal;font-weight:600}
 .mu-pl{border-radius:62rem;padding:0 .6em;font-size:.75rem}.mu-nav{flex-wrap:nowrap}.mu-nav>*{flex:1 1 0;min-inline-size:0}
+@media (max-width:47.49em) and (max-aspect-ratio:11/10){.mt-imm .mt-pg{aspect-ratio:auto;min-block-size:calc(100dvh - 3.6rem - env(safe-area-inset-top,0))}.mt-imm .mt-sp{align-items:stretch}}

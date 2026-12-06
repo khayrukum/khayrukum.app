@@ -49,7 +49,7 @@ test('item rendering: gapped, note, label, showRef', () => {
   const h = itemHtml({ ref: '2:7:-3', dots: 'before', note: 'الكافرين' }, corpus);
   assert.match(h, /class="dots">…<\/span> <span class="frag qf"/);
   assert.match(h, /\(الكافرين\)/);
-  assert.match(itemHtml({ text: 'الكتاب', note: 'قمرية · «[[t:25:2:2-5]]»' }, corpus), /frag t/);
+  assert.match(itemHtml({ text: 'الكتاب', note: 'قمرية – «[[t:25:2:2-5]]»' }, corpus), /frag t/);
   assert.match(itemHtml({ ref: '2:49:2-2', showRef: true }, corpus), /\(٤٩\)/);
   assert.match(itemHtml({ label: 'الإدغام', ref: 't:9:2:2' }, corpus), /<b>الإدغام<\/b>: /);
   // DATA-17: the note follows the review status, whatever the real data currently says

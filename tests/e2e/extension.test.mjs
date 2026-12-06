@@ -50,13 +50,13 @@ test('TST-30: a published baqarah-3 fixture appears on the hub, in the random ex
   await p.goto(BASE); await settle();
   const card = p.locator('a[href*="exam/?id=baqarah-3"]');
   assert.equal(await card.count(), 1, 'hub card for baqarah-3');
-  assert.match(await card.innerText(), /اختبار ٣ · الربعان ٥–٦/);
+  assert.match(await card.innerText(), /اختبار ٣ – الربعان ٥–٦/);
   assert.match(await card.innerText(), /البقرة ٧٥–١٠٥/);
   assert.doesNotMatch(await p.locator('#main').innerText(), /الاختبار القادم/);
 
   // exam page renders from the fixture and grades
   await card.click(); await settle();
-  assert.equal(await p.locator('h1').innerText(), 'اختبار ٣ · الربعان ٥–٦');
+  assert.equal(await p.locator('h1').innerText(), 'اختبار ٣ – الربعان ٥–٦');
   assert.deepEqual(await p.$$eval('.rt', t => t.map(x => x.dataset.round)), ['summary', 'next', 'mid-verse', 'random-number']);
   await p.click('.rt[data-round="next"]');
   assert.equal(await p.locator('article.q').count(), 2);
@@ -64,11 +64,11 @@ test('TST-30: a published baqarah-3 fixture appears on the hub, in the random ex
   const verse76 = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/quran/002.json'), 'utf8')).ayat[75];
   assert.ok((await p.locator('.ans .frag.qf').first().innerText()).includes(verse76.split(' ').slice(0, 3).join(' ')), 'answer shows 2:76 from the corpus');
   await p.locator('button.g.bad').first().click(); await p.waitForTimeout(200);
-  assert.match(await p.textContent('#score'), /✗ ١ · من ٣ سؤال/);
+  assert.match(await p.textContent('#score'), /✗ ١ – من ٣ سؤال/);
 
   // hub progress for the new exam
   await p.goto(BASE); await settle();
-  assert.match(await p.locator('a[href*="exam/?id=baqarah-3"]').innerText(), /١ من ٣ · ٠٪ صحيح/);
+  assert.match(await p.locator('a[href*="exam/?id=baqarah-3"]').innerText(), /١ من ٣ – ٠٪ صحيح/);
 
   // random exam: source chip, covered range 1–105, rub' 5 and 6 quick ranges, pool from the new exam
   await p.goto(BASE + 'random/'); await settle(); if (await p.locator('#ctl:not([open]) > summary').count()) { await p.click('#ctl > summary'); await p.waitForTimeout(100); } /* the range settings are folded while a set is running */

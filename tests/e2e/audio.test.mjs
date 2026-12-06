@@ -64,7 +64,7 @@ test('TST-25: download all — size, progress, «أوقف», leaving the page st
   delayMp3 = 120;
   await p.click('#dlAll');
   await p.waitForSelector('#dlStop'); await p.waitForFunction(() => +document.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow') >= 6, null, { timeout: 20000 });
-  assert.match(await p.locator('#audioBox p').innerText(), /^[٠-٩]+ من ٧٢ ملفًا · [٠-٩٫]+ م\.ب$/);
+  assert.match(await p.locator('#audioBox p').innerText(), /^[٠-٩]+ من ٧٢ ملفًا – [٠-٩٫]+ م\.ب$/);
   await p.click('#dlStop');
   await p.waitForSelector('#dlAll'); const k1 = await count();
   assert.ok(k1 >= 6 && k1 < 72, `stopped part-way (${k1} of 72)`);

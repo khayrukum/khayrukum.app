@@ -7,6 +7,7 @@ import { getJson, config, url } from '../core/base.js';
 import { loadMeta } from '../core/content.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
+import * as platform from '../core/platform.js';
 import { strength, today } from '../core/hifz-logic.js';
 import { NP, chunkOf, juzOfPage, pageOfJuz, spreadOf, hizbOf, suraOfPage } from '../core/mushaf-logic.js';
 
@@ -29,8 +30,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   main.innerHTML = `<div class="row mu-nav"><select id="muSu" aria-label="${esc(MU.sura)}">${meta.suras.map(s => `<option value="${s.n}">${esc(MU.suOpt(n(s.n), s.name))}</option>`).join('')}</select><select id="muJz" aria-label="${esc(MU.juzSel)}">${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">${esc(MU.juz(n(i + 1)))}</option>`).join('')}</select><input id="muPg" type="number" inputmode="numeric" min="1" max="${NP}" aria-label="${esc(MU.pageSel)}"></div>
     <p class="muted small center" id="muLoad" role="status" hidden>${esc(MU.loading)}</p>
     <div class="mt-sp mu" id="muSp"></div>
-    <div class="row mt-nav"><button type="button" class="btn" id="muPrev" aria-label="${esc(MU.prev)}">${MU.back}</button><span class="muted small" id="muInfo" aria-live="polite"></span><button type="button" class="btn" id="muFull">${esc(MU.full)}</button><button type="button" class="btn primary" id="muNext" aria-label="${esc(MU.next)}">${MU.fwd}</button></div>
-    <p class="muted small center">${esc(MU.note)}</p>`;
+    <div class="row mt-nav"><button type="button" class="btn" id="muPrev" aria-label="${esc(MU.prev)}">${MU.back}</button><span class="muted small" id="muInfo" aria-live="polite"></span><button type="button" class="btn" id="muFull">${esc(MU.full)}</button><button type="button" class="btn primary" id="muNext" aria-label="${esc(MU.next)}">${MU.fwd}</button></div>`;
   const sp = ui.$('#muSp'), $su = ui.$('#muSu'), $jz = ui.$('#muJz'), $pg = ui.$('#muPg');
 
   // MSH-07: the print's own font of a page and the lines of its 50 pages, each fetched once (the service worker keeps them)
@@ -106,8 +106,11 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   sp.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   sp.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx > 0 ? 1 : -1); }, { passive: true });
   addEventListener('keydown', e => { if (e.target.closest('select,input')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
-  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); ui.$('#muFull').textContent = on ? MU.exit : MU.full; save(); if (on) scrollTo(0, 0); return render(); };
-  ui.$('#muFull').onclick = () => imm(!st.imm);
+  // MSH-09: «ملء الشاشة» is the whole screen, as «وضع العرض»
+  let wasFull = false;
+  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); ui.$('#muFull').textContent = on ? MU.exit : MU.full; save(); return render(); };
+  ui.$('#muFull').onclick = () => { const on = !st.imm; imm(on); if (on) platform.enterFullscreen(document.documentElement); else platform.exitFullscreen(); };
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!platform.fullscreenElement() && st.imm && wasFull) imm(false); wasFull = !!platform.fullscreenElement(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { fit(); ui.$('#muInfo').textContent = info(); }, 120); });
   await (st.imm ? imm(true) : render());
 })();

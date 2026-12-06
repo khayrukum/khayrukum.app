@@ -69,7 +69,7 @@ function card(p, { sec, src = 'self', sub = '', hint = '' }) {
   const g = s.day.g[p], o = opening(p), ws = voice ? words(p) : null;
   let h = `<article class="q hz${g ? ' r-' + g : ''}" id="pc-${p}">`;
   if (o) h += `<p class="frag qf">${esc(o)}</p>`;
-  h += `<p class="muted small">${esc(H.pg(n(p), label(p) + (sub ? ' · ' + sub : '')))}</p>`;
+  h += `<p class="muted small">${esc(H.pg(n(p), label(p) + (sub ? ' – ' + sub : '')))}</p>`;
   if (hint) h += `<p class="muted small">${esc(hint)}</p>`;
   h += gradeRow(p, src, sec);
   if (g === 'bad') h += `<p class="small">${esc(H.fixNow)}</p>`;
@@ -134,7 +134,7 @@ function vMap() {
   let h = `<div class="panel"><p>${esc(H.sub2(H.pages(n(sm.pages), sm.pages), n(Math.round(sm.strength * 100))))}</p><div class="legend">${Object.entries(H.legend).map(([k, t]) => `<span><i class="hz-${k}"></i>${esc(t)}</span>`).join('')}</div></div>`;
   if (mapSel && s.pages[mapSel]) {
     const p = mapSel, x = pg(p), d = x.last != null ? T - x.last : null;
-    h += `<div class="panel" id="mapSel"><p class="muted small">${esc(H.pg(n(p), label(p)))}</p>${opening(p) ? `<p class="frag qf">${esc(opening(p))}</p>` : ''}<p class="muted small">${esc(`${H.track[x.t]} · ${H.strNow[L.strength(x, T)]}${d != null && d >= 0 ? ' · ' + (H.lastSaid(d) || H.lastAgo(n(d))) : ''}`)}</p>${mistBlock(p)}</div>`;
+    h += `<div class="panel" id="mapSel"><p class="muted small">${esc(H.pg(n(p), label(p)))}</p>${opening(p) ? `<p class="frag qf">${esc(opening(p))}</p>` : ''}<p class="muted small">${esc(`${H.track[x.t]} – ${H.strNow[L.strength(x, T)]}${d != null && d >= 0 ? ' – ' + (H.lastSaid(d) || H.lastAgo(n(d))) : ''}`)}</p>${mistBlock(p)}</div>`;
   }
   for (const j of js) h += `<section class="stack"><h2>${esc(H.juzN(n(j)))}</h2><div class="hz-grid">${L.juzPages(tbl, j).map(p => { const x = s.pages[p]; const c = !x ? '' : x.t === 'new' ? 'hz-new' : x.t === 'near' ? 'hz-near' : 'hz-' + L.strength(x, T); return `<button type="button" class="hz-cell ${c}" data-cell="${p}" aria-label="${esc(H.pageN(n(p)))}">${n(p)}</button>`; }).join('')}</div></section>`;
   return h;
@@ -144,7 +144,7 @@ const sel = (id, opts, v, aria) => `<select id="${id}"${aria ? ` aria-label="${e
 const chipSet = (attr, list, v) => `<div class="chips">${list.map(([k, t, sub]) => `<button type="button" class="chip" data-${attr}="${k}" aria-pressed="${String(v) === String(k)}">${esc(t)}${sub ? `<span class="sub"><br>${esc(sub)}</span>` : ''}</button>`).join('')}</div>`;
 const strChips = (attr, v) => chipSet(attr, Object.entries(H.str).map(([k, t]) => [k, t]), v);
 function addForm() {
-  const a = add; const v = a.kind === 'sura' ? sel('addV', meta.suras.map(x => [x.n, `${n(x.n)} · ${x.name}`]), a.v, H.kind.sura) : a.kind === 'juz' ? sel('addV', Array.from({ length: 30 }, (_, i) => [i + 1, H.juzN(n(i + 1))]), a.v, H.kind.juz) : `<input type="text" id="addV" inputmode="numeric" aria-label="${esc(H.kind.pages)}" placeholder="${esc(H.pagesPh)}" value="${typeof a.v === 'string' ? esc(a.v) : ''}">`;
+  const a = add; const v = a.kind === 'sura' ? sel('addV', meta.suras.map(x => [x.n, `${n(x.n)} – ${x.name}`]), a.v, H.kind.sura) : a.kind === 'juz' ? sel('addV', Array.from({ length: 30 }, (_, i) => [i + 1, H.juzN(n(i + 1))]), a.v, H.kind.juz) : `<input type="text" id="addV" inputmode="numeric" aria-label="${esc(H.kind.pages)}" placeholder="${esc(H.pagesPh)}" value="${typeof a.v === 'string' ? esc(a.v) : ''}">`;
   return `<div class="addrow">${sel('addKind', Object.entries(H.kind), a.kind, H.addTitle)}${v}</div><div class="field"><label>${esc(H.strQ)}</label>${strChips('astr', a.str)}</div><div><button type="button" class="btn small primary" data-act="add">${esc(H.add)}</button></div>`;
 }
 const toEn = x => String(x).replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660);

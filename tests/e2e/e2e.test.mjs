@@ -66,20 +66,20 @@ test('text at 200 % at 375 px and 320 px at 400 % zoom-equivalent: no horizontal
   await ctx.close();
 });
 
-test('HUB-02 AC: grading 3 of baqarah-1 (2 ok) shows «٣ من ٦٤ · ٦٧٪ صحيح»; sticky round bar (EX-03)', async () => {
+test('HUB-02 AC: grading 3 of baqarah-1 (2 ok) shows «٣ من ٦٥ – ٦٧٪ صحيح»; sticky round bar (EX-03)', async () => {
   const { ctx, p } = await page();
   await p.goto(BASE + 'exam/?id=baqarah-1'); await settle(p);
   await p.click('.rt[data-round="next"]');
   const ok = p.locator('button.g.ok'), bad = p.locator('button.g.bad');
   await ok.nth(0).click(); await ok.nth(1).click(); await bad.nth(2).click();
-  assert.match(await p.textContent('#score'), /✓ ٢ · متردد ٠ · ✗ ١ · من ٦٤ سؤال/);
+  assert.match(await p.textContent('#score'), /✓ ٢ – متردد ٠ – ✗ ١ – من ٦٥ سؤال/);
   assert.match(await p.textContent('#slips'), /خطأ/);
   await p.click('[data-open]'); assert.equal(await p.locator('.ans').count(), 1);
   await p.evaluate(() => window.scrollTo(0, 2000)); await p.waitForTimeout(100);
   const top = await p.evaluate(() => document.getElementById('rounds').getBoundingClientRect().top);
   assert.ok(top >= -1 && top < 60, 'round bar stays visible');
   await p.goto(BASE); await settle(p);
-  assert.match(await p.textContent('[data-prg="exam:baqarah-1"]'), /٣ من ٦٤ · ٦٧٪ صحيح/);
+  assert.match(await p.textContent('[data-prg="exam:baqarah-1"]'), /٣ من ٦٥ – ٦٧٪ صحيح/);
   // reload restores (EX-14, EX-17)
   await p.goto(BASE + 'exam/?id=baqarah-1'); await settle(p);
   assert.match(await p.textContent('#rintro'), /تابعتَ من حيث توقفت: ٣ من ١٣/);
@@ -132,7 +132,7 @@ test('mushaf: a page in its own font, two faces, sura / juz\' / page, a verse ma
   await ctx.route('**/assets/mushaf/*', r => r.fulfill({ body: stand, contentType: 'font/woff2' }));
   await ctx.route('**/data/mushaf/*', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'site/data/mushaf', r.request().url().split('/').pop().split('?')[0])), contentType: 'application/json' }));
   await p.goto(BASE); await settle(p); await p.click('a.card[href$="mushaf/"]'); await p.waitForSelector('.mu-l .w');
-  assert.match(await p.textContent('#muInfo'), /ص ١ · الوجه الأيمن/);
+  assert.match(await p.textContent('#muInfo'), /ص ١ – الوجه الأيمن/);
   assert.equal(await p.locator('.mt-pg:not(.alt) .mu-h').count(), 1, 'the heading of Al-Fatiha');
   assert.equal(await p.inputValue('#muSu'), '1');
   await p.fill('#muPg', '121'); await p.press('#muPg', 'Enter'); await p.waitForSelector('.mt-pg[data-p="121"]:not(.alt) .w');
@@ -140,8 +140,8 @@ test('mushaf: a page in its own font, two faces, sura / juz\' / page, a verse ma
   assert.equal(await p.locator('.mt-pg[data-p="121"] .mu-l').count(), 15); assert.equal(await p.inputValue('#muJz'), '7'); assert.equal(await p.inputValue('#muSu'), '5');
   assert.equal(await p.evaluate(() => [...document.querySelectorAll('.mt-pg:not(.alt) .mu-l')].every(l => l.scrollWidth <= l.clientWidth + 1) && document.documentElement.scrollWidth <= innerWidth), true, 'no line is cut');
   await p.locator('.mt-pg[data-p="121"] .w').first().click();
-  assert.match(await p.textContent('#muInfo'), /المائدة ٧٨ · ص ١٢١/); assert.ok(await p.locator('.w.on').count() > 3);
-  await p.click('#muNext'); await p.waitForSelector('.mt-pg[data-p="122"]:not(.alt) .w'); assert.match(await p.textContent('#muInfo'), /ص ١٢٢ · الوجه الأيسر/);
+  assert.match(await p.textContent('#muInfo'), /المائدة ٧٨ – ص ١٢١/); assert.ok(await p.locator('.w.on').count() > 3);
+  await p.click('#muNext'); await p.waitForSelector('.mt-pg[data-p="122"]:not(.alt) .w'); assert.match(await p.textContent('#muInfo'), /ص ١٢٢ – الوجه الأيسر/);
   await p.selectOption('#muJz', '30'); await p.waitForSelector('.mt-pg[data-p="582"]:not(.alt) .mu-r'); assert.match(await p.textContent('.mt-pg[data-p="582"] .mu-r'), /الحزب\s*٥٩/);
   await p.selectOption('#muSu', '114'); await p.waitForSelector('.mt-pg[data-p="604"]:not(.alt) .w'); assert.equal(await p.isDisabled('#muNext'), true);
   await p.reload(); await p.waitForSelector('.mt-pg[data-p="604"]:not(.alt) .w');
@@ -163,13 +163,16 @@ test('matn: the whole poem in fixed pages, the explanation of a bayt, the page k
   assert.ok([...a, ...b].every(x => x[1]), 'no hemistich is cut');
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await p.click('.mt-b[data-b="6"]'); await p.waitForSelector('#mtBox .st-ex li');
-  assert.match(await p.textContent('#mtBox'), /البيت ٦ · من إعداد الموقع · لم يُراجَع بعد/);
+  assert.match(await p.textContent('#mtBox'), /البيت ٦ – من إعداد الموقع – لم يُراجَع بعد/);
   assert.equal(await p.getAttribute('.mt-b[data-b="6"]', 'aria-pressed'), 'true');
-  await p.click('#mtNext'); assert.match(await p.textContent('#mtInfo'), /ص ٢ · الوجه الأيسر/);
+  await p.click('#mtNext'); assert.match(await p.textContent('#mtInfo'), /ص ٢ – الوجه الأيسر/);
   assert.equal(await p.locator('.mt-pg:not(.alt) .mt-b').first().getAttribute('data-b'), '10');
   await p.selectOption('#mtCh', '10'); assert.match(await p.textContent('#mtInfo'), /ص ٦/);
   assert.equal(await p.isDisabled('#mtNext'), true);
   await p.reload(); await p.waitForSelector('.mt-pg:not(.alt) .mt-b'); assert.match(await p.textContent('#mtInfo'), /ص ٦/, 'the page is kept');
+  await p.click('#mtFull'); await p.waitForFunction(() => document.body.classList.contains('mt-imm'));
+  assert.deepEqual(await p.evaluate(() => { const r = document.querySelector('#mtSp').getBoundingClientRect(); return [r.left, r.top, Math.round(r.width) === innerWidth, Math.round(r.height) === innerHeight, getComputedStyle(document.querySelector('#head')).visibility, document.elementFromPoint(5, 5).closest('#mtSp') !== null]; }), [0, 0, true, true, 'visible', true], 'the pages cover the whole screen (MTN-07)');
+  await p.click('#mtFull'); await p.waitForFunction(() => !document.body.classList.contains('mt-imm'));
   await p.goto(BASE + 'matn/?b=30'); await p.waitForSelector('#mtBox'); assert.match(await p.textContent('#mtBox'), /البيت ٣٠/);
   await p.setViewportSize({ width: 844, height: 390 }); await p.waitForFunction(() => document.querySelectorAll('.mt-pg').length === 2 && getComputedStyle(document.querySelector('.mt-pg.alt')).display !== 'none');
   await ctx.close();

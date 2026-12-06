@@ -35,7 +35,7 @@ export function inlineText(str, corpus) {
   return splitInline(str).map(p => (p.text != null ? p.text : p.refs.map(r => refText(r, corpus)).join(' … '))).join('');
 }
 export function refText(ref, corpus) {
-  try { const r = resolveRef(ref, corpus); return r.parts.map(p => p.text).join(r.kind === 't' ? ' · ' : ' '); } catch { return ref; }
+  try { const r = resolveRef(ref, corpus); return r.parts.map(p => p.text).join(r.kind === 't' ? ' – ' : ' '); } catch { return ref; }
 }
 
 /** Number shown before an answer line, e.g. «٦» or «٥٤». */
@@ -62,7 +62,7 @@ export function itemHtml(it, corpus) {
   return body;
 }
 export function itemText(it, corpus) {
-  if (it.chain) return it.chain.map(c => itemText(c, corpus)).join(it.sep || ' · ');
+  if (it.chain) return it.chain.map(c => itemText(c, corpus)).join(it.sep || ' – ');
   let s = it.ref ? refText(it.ref, corpus) : it.refs ? it.refs.map(r => refText(r, corpus)).join(' … ') : inlineText(it.text || '', corpus);
   if (it.dots === 'before' || it.dots === 'both') s = '… ' + s;
   if (it.dots === 'after' || it.dots === 'both') s += ' …';
@@ -71,7 +71,7 @@ export function itemText(it, corpus) {
   return s;
 }
 function chainHtml(it, corpus) {
-  return it.chain.map(c => itemHtml(c, corpus)).join(`<span class="dots">${esc(it.sep || ' · ')}</span>`);
+  return it.chain.map(c => itemHtml(c, corpus)).join(`<span class="dots">${esc(it.sep || ' – ')}</span>`);
 }
 
 /** Prompt items → HTML block. */

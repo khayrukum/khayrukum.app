@@ -112,7 +112,7 @@ function fill() {
 }
 function summary() {
   const { l, a, b } = M.picked();
-  ui.$('#sum').textContent = `${M.sum(n(R.selCount(l, a, b)), clock(total))} · ${L.span(M.endName(l[a], 'from'), M.endName(l[b], 'to'))}${b < a ? ' · ' + L.wrap : ''}`;
+  ui.$('#sum').textContent = `${M.sum(n(R.selCount(l, a, b)), clock(total))} – ${L.span(M.endName(l[a], 'from'), M.endName(l[b], 'to'))}${b < a ? ' – ' + L.wrap : ''}`;
   shiftUi(); recentUi();
 }
 // ---------- quick selection (RNG-18, RNG-19) ----------

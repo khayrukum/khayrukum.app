@@ -31,7 +31,7 @@ def part_name(n, a, b):
         left = A if a[1] == 1 else '%s %s' % (A, str(a[1]).translate(AR))
         right = B if b[1] == cnt[b[0]] else '%s %s' % (B, str(b[1]).translate(AR))
         rng = '%s – %s' % (left, right)
-    return 'الجزء %s · %s' % (num, rng)
+    return 'الجزء %s – %s' % (num, rng)
 
 def parse_original(fn, loose=False):
     """'12- سورة النساء (131-176) وسورة المائدة (1-5).mp3' -> (12, (4,131), (5,5)); None when the name is not understood."""

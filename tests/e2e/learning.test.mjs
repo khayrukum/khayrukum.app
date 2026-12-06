@@ -193,7 +193,7 @@ test('«خريطة الصفحة»: page and position checked against the page ta
     await p.click(`#qs [data-pp="${pick}"]`); await p.click('#qs [data-ppos="mid"]'); await p.waitForTimeout(80);
     assert.deepEqual(await p.locator('#qs [data-pp]').evaluateAll(bs => bs.map(b => +b.dataset.pp)), pages, 'same page choices after answering');
     const banner = await p.locator('#qs .banner').innerText();
-    const [, aya, pg] = banner.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/الآية (\d+) · صفحة (\d+)/).map(Number);
+    const [, aya, pg] = banner.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/الآية (\d+) – صفحة (\d+)/).map(Number);
     const truth = pageOf(meta, 2, aya); assert.equal(pg, truth.page, 'the stated page matches the table');
     const want = (pick === truth.page) + (truth.pos === 'mid') === 2 ? 'r-ok' : (pick === truth.page) || truth.pos === 'mid' ? 'r-mid' : 'r-bad';
     assert.match(await p.locator('#qs article').getAttribute('class'), new RegExp(want));

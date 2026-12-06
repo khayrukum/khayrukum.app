@@ -24,6 +24,7 @@ const A = P.about;
       ${item(A.quranH, `<p>${esc(A.quran)} <a href="https://tanzil.net" rel="noopener">${esc(A.tanzil)} (tanzil.net)</a></p>${src ? `<details class="more"><summary>${esc(A.notice)}</summary><pre class="notice" lang="en" dir="ltr">${esc(src.notice)}</pre></details>` : ''}`)}
       ${item(A.poemH, `<p>${esc(A.poem)}${review ? ' ' + esc(review) : ''}</p>`)}
       ${item(A.audioH, `<p>${esc(S.credit.audio)}. ${esc(audioOn ? A.audioPermission : A.audioPending)}</p>${audioOn ? `<p class="muted small"><b>${esc(A.limitH)}:</b> ${esc(A.limit)}</p>` : ''}`)}
+      ${cfg.mushaf?.enabled ? item(A.mushafH, `<p>${esc(A.mushaf)}</p>`) : ''}
       ${item(A.fontsH, `<p>${esc(A.fonts)}</p>`)}
       ${item(A.licH, `<ul>${A.lic.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p><a href="${esc(cfg.repo || '')}" rel="noopener">${esc(A.repo)}</a></p>`)}
     </section>

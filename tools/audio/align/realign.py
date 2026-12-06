@@ -24,7 +24,7 @@ CHUNK, CTX = 30 * SR, 2 * SR            # emissions in 30 s pieces, 2 s of conte
 
 
 def emissions(model, wave, torch):
-    """Log-probabilities of the whole recording, frame f covering samples f·HOP … f·HOP+WIN (exact across pieces)."""
+    """Log-probabilities of the whole recording, frame f covering samples f–HOP … f–HOP+WIN (exact across pieces)."""
     n = wave.numel(); total = (n - WIN) // HOP + 1; out = []
     for a in range(0, total * HOP, CHUNK):
         lo = max(0, a - CTX); hi = min(n, a + CHUNK + CTX + WIN)

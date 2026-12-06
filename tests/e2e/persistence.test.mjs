@@ -75,7 +75,7 @@ test('exam, random exam, plan and history survive a reload and a browser restart
     assert.deepEqual(await p.$$eval('[data-src]', b => b.map(x => x.getAttribute('aria-pressed'))), ['false', 'true', 'true', 'true', 'true'], label + ': sources');
     assert.deepEqual([await p.inputValue('#from-tuhfa'), await p.inputValue('#to-tuhfa')], ['6', '16'], label + ': range');
     assert.match(await p.locator('#rq .qn').innerText(), /سؤال ٣ من/, label + ': position in the set');
-    assert.match(await p.locator('#play .banner').innerText(), /تابعتَ من حيث توقفت · ٢ من/, label + ': RND-08 note');
+    assert.match(await p.locator('#play .banner').innerText(), /تابعتَ من حيث توقفت – ٢ من/, label + ': RND-08 note');
     assert.deepEqual((await kv(p, 'random:current')).set, setBefore, label + ': same set');
     await p.goto(BASE + 'plan/'); await settle(p);
     const pl = await kv(p, 'plan:hifz');
@@ -132,7 +132,7 @@ test('offline after the first visit: every page, reloads and URL variants work; 
   assert.deepEqual(list.filter(u => !cached.includes(u)), [], 'every precache entry is in the app cache');
   await ctx.setOffline(true);
   // «المصحف» is not in this list: a page of it reads offline once it was opened (MSH-07), not after a first visit elsewhere
-  const pages = { '': 'خيركم من تعلّمه', 'plan/': 'خطة الحفظ', 'exam/?id=baqarah-1': 'اختبار ١ · الربعان ١–٢', 'exam/?id=baqarah-2': 'اختبار ٢ · الربعان ٣–٤', 'exam/?id=tuhfa': 'اختبار تحفة الأطفال',
+  const pages = { '': 'خيركم من تعلّمه', 'plan/': 'خطة الحفظ', 'exam/?id=baqarah-1': 'اختبار ١ – الربعان ١–٢', 'exam/?id=baqarah-2': 'اختبار ٢ – الربعان ٣–٤', 'exam/?id=tuhfa': 'اختبار تحفة الأطفال',
     'random/': 'الاختبار العشوائي', 'history/': 'سجلي', 'listen/': 'الاستماع والتكرار', 'range/': 'الاستماع والتكرار', 'matn/': 'متن تحفة الأطفال', 'settings/': 'الإعدادات', 'about/': 'عن التطبيق', 'privacy/': 'سياسة الخصوصية', '404.html': 'الصفحة غير موجودة', 'no-such-page/': 'الصفحة غير موجودة',
     '?source=pwa': 'خيركم من تعلّمه', 'exam/index.html?id=tuhfa&x=1': 'اختبار تحفة الأطفال' };
   for (const [u, h1] of Object.entries(pages)) {

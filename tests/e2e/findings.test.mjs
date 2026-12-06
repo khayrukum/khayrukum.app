@@ -36,8 +36,8 @@ test('HIS-08: «انسخ الملخص» lists the verse / bayt NUMBER of each it
   await p.goto(BASE + 'history/'); await settle(p);
   await p.click('#copy'); await p.waitForTimeout(150);
   const text = await p.evaluate(() => navigator.clipboard.readText());
-  assert.match(text, /تحفة الأطفال · الرموز والحروف · بيت ١٠(\n|$)/, 'Tuhfa item names bayt 10:\n' + text);
-  assert.match(text, /الربعان ١–٢ · الكلمة المتكررة · آية ٢٠، ٢٥(\n|$)/, 'Baqarah item names verses 20 and 25:\n' + text);
+  assert.match(text, /تحفة الأطفال – الرموز والحروف – بيت ١٠(\n|$)/, 'Tuhfa item names bayt 10:\n' + text);
+  assert.match(text, /الربعان ١–٢ – الكلمة المتكررة – آية ٢٠، ٢٥(\n|$)/, 'Baqarah item names verses 20 and 25:\n' + text);
 });
 
 test('GEN-03: the history page shows no Western digits for a graded random-number question', async () => {

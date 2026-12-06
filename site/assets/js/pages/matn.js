@@ -6,6 +6,7 @@ import { esc, n } from '../core/fmt.js';
 import { loadTuhfa, loadTuhfaSharh, loadMeta } from '../core/content.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
+import * as platform from '../core/platform.js';
 import { paginate, pageOfBayt, typeSize } from '../core/matn-logic.js';
 
 const KEY = 'ui:matn', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
@@ -16,7 +17,7 @@ const P = SR.poem || SR;
   const main = ui.$('#main'); ui.$('#app').classList.add('mt-wide');
   const T = await loadTuhfa(), pages = paginate(T), NP = pages.length;
   const st = { p: 1, imm: false, ...((await store.get(KEY)) || {}) };
-  let sel = null, sh = null, ems = null;
+  let sel = null, sh = null, ems = null; let wasFull = false;
   const hb = +new URLSearchParams(location.search).get('b');
   if (T.abyat[hb]) { st.p = pageOfBayt(pages, hb); sel = hb; }
   if (!(st.p >= 1 && st.p <= NP)) st.p = 1;
@@ -27,7 +28,7 @@ const P = SR.poem || SR;
   main.innerHTML = `<div class="field"><select id="mtCh" aria-label="${esc(M.chapter)}">${T.chapters.map(c => `<option value="${c.n}">${esc(M.chOpt(n(c.n), c.name))}</option>`).join('')}</select></div>
     <div class="mt-sp" id="mtSp"></div>
     <div class="row mt-nav"><button type="button" class="btn" id="mtPrev" aria-label="${esc(M.prev)}">${M.back}</button><span class="muted small" id="mtInfo" aria-live="polite"></span><button type="button" class="btn" id="mtFull">${esc(M.full)}</button><button type="button" class="btn primary" id="mtNext" aria-label="${esc(M.next)}">${M.fwd}</button></div>
-    <div id="mtSh"></div><p class="muted small center">${esc(M.note)}</p>`;
+    <div id="mtSh"></div>`;
   const sp = ui.$('#mtSp'), chs = ui.$('#mtCh');
 
   const row = r => {
@@ -83,8 +84,11 @@ const P = SR.poem || SR;
   sp.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   sp.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx > 0 ? 1 : -1); }, { passive: true });
   addEventListener('keydown', e => { if (e.target.closest('select,input')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
-  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); ui.$('#mtFull').textContent = on ? M.exit : M.full; render(); save(); if (on) scrollTo(0, 0); };
-  ui.$('#mtFull').onclick = () => imm(!st.imm);
+  // MTN-07: «ملء الشاشة» is the whole screen, as «وضع العرض»: only the pages and the page buttons, and the browser's
+  // own full screen where it has one
+  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); ui.$('#mtFull').textContent = on ? M.exit : M.full; render(); save(); };
+  ui.$('#mtFull').onclick = () => { const on = !st.imm; imm(on); if (on) platform.enterFullscreen(document.documentElement); else platform.exitFullscreen(); };
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!platform.fullscreenElement() && st.imm && wasFull) imm(false); wasFull = !!platform.fullscreenElement(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 120); });
   if (st.imm) imm(true); else render();
   document.fonts?.ready.then(fit); document.fonts?.addEventListener?.('loadingdone', fit);

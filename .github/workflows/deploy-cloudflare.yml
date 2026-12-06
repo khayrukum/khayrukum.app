@@ -46,7 +46,14 @@ jobs:
       # build). What is published is a second build, with the recitation, in dist-cf/.
       - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --strict --version "${GITHUB_REF_NAME#v}"
       - run: node --test --test-concurrency=1 tests/e2e/*.test.mjs
-      - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --strict --audio auto --audio-dir local-audio --out dist-cf --version "${GITHUB_REF_NAME#v}"
+      # MSH-07, LIC-25 (owner decision 2026-12-06: «عايزه في الموقع الرسمي كمان»): the page fonts of «المصحف», outside
+      # Git, from the pinned commit named in tools/mushaf/qpc2.json. The tested build above has no «المصحف».
+      - uses: actions/cache@v4
+        with:
+          path: local-mushaf-cf
+          key: mushaf-${{ hashFiles('tools/mushaf/qpc2.json') }}
+      - run: node tools/mushaf/fetch-fonts.mjs --dir local-mushaf-cf
+      - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --strict --audio auto --audio-dir local-audio --mushaf local-mushaf-cf --out dist-cf --version "${GITHUB_REF_NAME#v}"
       - run: rm -f dist-cf/CNAME
       - name: Create the Pages project (no-op if it exists)
         uses: cloudflare/wrangler-action@v3

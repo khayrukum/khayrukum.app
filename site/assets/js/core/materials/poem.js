@@ -48,7 +48,7 @@ export async function create(info, col, reciter) {
   let sh = null, shAsked = false;
   function sharhOf(b) {
     const x = sh?.abyat?.[b]; if (!x) return '';
-    const ex = (x.ex || []).map(({ ref, w, note }) => { const [s, a] = ref.split(':').map(Number); return `<li><span class="qf">${esc(w)}</span><small>${esc(P.exWhere(sh.meta.suras[s - 1].name, n(a)))} · ${esc(note)}</small></li>`; }).join('');
+    const ex = (x.ex || []).map(({ ref, w, note }) => { const [s, a] = ref.split(':').map(Number); return `<li><span class="qf">${esc(w)}</span><small>${esc(P.exWhere(sh.meta.suras[s - 1].name, n(a)))} – ${esc(note)}</small></li>`; }).join('');
     return `<p>${esc(x.m)}</p>${ex ? `<p class="st-exh">${esc(P.examples)}</p><ul class="st-ex">${ex}</ul>` : ''}`;
   }
   function askSharh() {

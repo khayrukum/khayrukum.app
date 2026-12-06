@@ -56,7 +56,7 @@ export async function create(info, col, reciter) {
       let w = 0; const words = tokens(e.bas ? q.basmala : q.ayat[e.aya - 1]).map(t => (isMarkToken(t) ? { t, w: 0 } : { t, w: ++w }));
       const ph = R.phraseSpans(idx.parts[e.part].cues.get(e.key), w);
       v = e.bas ? { id: e.key, kind: 'q', words, spans: ph.spans, times: ph.times, ctx: L.optS(suraName(e.bas)), num: L.basmala(suraName(e.bas)) }
-        : { id: e.key, kind: 'q', sura: e.sura, aya: e.aya, taf: tafs.get(e.sura)?.ayat[e.aya - 1] || '', words, spans: ph.spans, times: ph.times, vnum: `﴿${n(e.aya)}﴾`, ctx: L.optS(suraName(e.sura)), num: `${L.optA(n(e.aya))} · ${L.page(n(pageOf(meta, e.sura, e.aya).page))}` };
+        : { id: e.key, kind: 'q', sura: e.sura, aya: e.aya, taf: tafs.get(e.sura)?.ayat[e.aya - 1] || '', words, spans: ph.spans, times: ph.times, vnum: `﴿${n(e.aya)}﴾`, ctx: L.optS(suraName(e.sura)), num: `${L.optA(n(e.aya))} – ${L.page(n(pageOf(meta, e.sura, e.aya).page))}` };
     }
     // STG-32: where its sound starts and ends in the part file
     const nx = idx.parts[e.part].entries[e.i + 1]; v.t0 = e.s; v.t1 = nx ? nx.s : idx.parts[e.part].end;

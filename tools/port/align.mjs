@@ -49,7 +49,7 @@ const overrides = tryJson(path.join(PORT, 'align-overrides.json')) || {};
 const patches = tryJson(path.join(PORT, 'patches.json')) || {};
 const roundTypes = readJson(path.join(SITE, 'data/round-types.json')).types;
 
-const table = []; // qid · field · baseline phrase · ref · normalized source phrase · status · reason
+const table = []; // qid – field – baseline phrase – ref – normalized source phrase – status – reason
 const log = [];   // porting log entries
 const summaryRows = {};
 
@@ -181,7 +181,7 @@ export function pageAsk(p) {
 
 function chainDraft(raw, q, corpus) {
   const text = raw.a[0][1];
-  const entries = text.split(' · ').map(s => s.trim());
+  const entries = text.split(' – ').map(s => s.trim());
   const nums = numbersIn(raw.ask || '');
   let seq = null;
   if (nums.length >= 2) {
@@ -227,7 +227,7 @@ function convertQuestion(exam, cfg, roundId, type, raw, idx) {
   else if (typeof raw.p === 'object') {
     const { bayt, part } = raw.p;
     promptDraft = [part === 0 ? { ref: `t:${bayt}` } : part === 1 ? { ref: `t:${bayt}:1`, dots: 'after' } : { ref: `t:${bayt}:2`, dots: 'before' }];
-  } else if (raw.p.includes('«') || (type === 'chain' && !(raw.a.length === 1 && raw.a[0][1] && raw.a[0][1].includes(' · ')))) {
+  } else if (raw.p.includes('«') || (type === 'chain' && !(raw.a.length === 1 && raw.a[0][1] && raw.a[0][1].includes(' – ')))) {
     promptDraft = [{ text: raw.p }];
   } else if (type === 'chain') {
     const head = raw.p.split('←')[0].trim();
@@ -247,21 +247,21 @@ function convertQuestion(exam, cfg, roundId, type, raw, idx) {
   // answer
   let answerDraft;
   if (raw.answerItems) answerDraft = raw.answerItems;
-  else if (type === 'chain' && raw.a.length === 1 && raw.a[0][1] && raw.a[0][1].includes(' · ')) {
-    answerDraft = [{ chain: chainDraft(raw, q, C), sep: ' · ' }];
+  else if (type === 'chain' && raw.a.length === 1 && raw.a[0][1] && raw.a[0][1].includes(' – ')) {
+    answerDraft = [{ chain: chainDraft(raw, q, C), sep: ' – ' }];
   } else {
     answerDraft = raw.a.map(([n, t]) => {
       if (t == null) return { ref: isQ ? `2:${n}` : `t:${n}` };
       if (type === 'quran-to-tuhfa' || !isQ) {
         const m = /^(.+?):\s*(.+?)\s*\((.+)\)$/.exec(t); // «الكتاب: قمرية (ابغ حجك وخف عقيمه)»
-        if (m) return { text: m[1], note: `${m[2]} · «${m[3]}»`, in: [n], noteCorpus: 't' };
+        if (m) return { text: m[1], note: `${m[2]} – «${m[3]}»`, in: [n], noteCorpus: 't' };
       }
       return phraseDraft(t, C, [n]);
     });
   }
 
   const conv = (drafts, field) => drafts.map((d, i) => {
-    if (d.chain) return { chain: d.chain.map((c, j) => draftToItem({ ...ctx, hints: c.in || [] }, c, `${field}[${i}].chain[${j}]`)), sep: d.sep || ' · ' };
+    if (d.chain) return { chain: d.chain.map((c, j) => draftToItem({ ...ctx, hints: c.in || [] }, c, `${field}[${i}].chain[${j}]`)), sep: d.sep || ' – ' };
     return draftToItem({ ...ctx, hints: d.in || ctx.hints }, d, `${field}[${i}]`);
   });
   const mm = { v: false };

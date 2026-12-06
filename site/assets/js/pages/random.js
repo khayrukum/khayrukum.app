@@ -84,7 +84,7 @@ function controls() {
   const c = covered();
   const fams = [...new Set(exams.filter(e => prefs.src.includes(e.entry.id)).map(fam))];
   const active = !!(cur && cur.set.length);
-  const sum = fams.map(f => `${f === 'tuhfa' ? R.famTuhfa : R.famQuran} ${n(prefs.ranges[f][0])}–${n(prefs.ranges[f][1])}`).join(' · ');
+  const sum = fams.map(f => `${f === 'tuhfa' ? R.famTuhfa : R.famQuran} ${n(prefs.ranges[f][0])}–${n(prefs.ranges[f][1])}`).join(' – ');
   let h = active ? `<details class="panel" id="ctl"${ctlOpen ? ' open' : ''}><summary><span>${esc(R.settings)} <span class="muted small">${esc(sum)}</span></span></summary>` : `<section class="panel">`;
   h += `<h2${active ? ' class="sr-only"' : ''}>${esc(R.sources)}</h2><div class="chips">${exams.map(e => `<button type="button" class="chip" data-src="${e.entry.id}" aria-pressed="${prefs.src.includes(e.entry.id)}">${esc(e.entry.short)} <span class="sub">${esc(e.entry.sub)}</span></button>`).join('')}</div>`;
   for (const f of fams) {
@@ -107,7 +107,7 @@ function controls() {
 
 function snapOf(q) {
   const unit = q.kind === 'tuhfa' ? S.units.tuhfa : S.units.quran;
-  return makeSnap({ ask: q.ask ? inlineText(q.ask, corpus) : '', prompt: q.type === 'random-number' ? n(q.number) : (q.prompt || []).map(it => itemText(it, corpus)).join(' '), answerRefs: answerRefs(q), answer: (q.answer || []).map(it => itemText(it, corpus)).join(' · '), unit });
+  return makeSnap({ ask: q.ask ? inlineText(q.ask, corpus) : '', prompt: q.type === 'random-number' ? n(q.number) : (q.prompt || []).map(it => itemText(it, corpus)).join(' '), answerRefs: answerRefs(q), answer: (q.answer || []).map(it => itemText(it, corpus)).join(' – '), unit });
 }
 
 function questionView() {
@@ -118,7 +118,7 @@ function questionView() {
   const g = cur.grades[i] || '';
   let h = '';
   if (resumedNote && !DUE) h += `<p class="banner">${esc(R.resumed(n(cur.grades.filter(Boolean).length), n(N)))}</p>`;
-  h += `<article class="q${g ? ' r-' + g : ''}" id="rq"><div class="qtags"><span class="qtag">${esc(e ? `${e.entry.short} · ${e.entry.sub}` : q.src)}</span><span class="qtag alt">${esc(round?.title || (t.choice ? (q.kind === 'tuhfa' ? R.whichTitleT : R.whichTitleQ) : q.type))}</span><span class="qn">${esc(R.qOf(n(i + 1), n(N)))}</span>${g ? `<span class="gradetag">· ${esc(S.grades[g])}</span>` : ''}</div>`;
+  h += `<article class="q${g ? ' r-' + g : ''}" id="rq"><div class="qtags"><span class="qtag">${esc(e ? `${e.entry.short} – ${e.entry.sub}` : q.src)}</span><span class="qtag alt">${esc(round?.title || (t.choice ? (q.kind === 'tuhfa' ? R.whichTitleT : R.whichTitleQ) : q.type))}</span><span class="qn">${esc(R.qOf(n(i + 1), n(N)))}</span>${g ? `<span class="gradetag">– ${esc(S.grades[g])}</span>` : ''}</div>`;
   h += `<div class="ask">${q.ask ? inlineHtml(q.ask, corpus) : esc(round?.intro || '')}</div>`;
   h += t.render(q, { corpus });
   if (t.choice) {

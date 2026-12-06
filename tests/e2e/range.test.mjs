@@ -57,28 +57,28 @@ test('RNG-01/03/04: the hub links to the page; only covered units are offered; �
   await card.click(); await settle(p);
   assert.equal(await p.locator('h1').innerText(), 'الاستماع والتكرار');
   assert.match(await p.locator('#head').innerText(), /تلاوة الشيخ محمد صديق المنشاوي/);
-  assert.deepEqual(await p.$$eval('#rFrom option', o => o.map(x => x.textContent)), ['ص ١ · الفاتحة ١', 'ص ٢ · البقرة ١', 'ص ٣ · البقرة ٦', 'ص ٤ · البقرة ١٧'], 'pages 1–4 are covered; page 5 (2:25–29) is not');
-  assert.match(await p.textContent('#sum'), /^عدد الصفحات: ١ · المدة ٠:٢[٠١] · الفاتحة ١ ← الفاتحة ٧$/);
+  assert.deepEqual(await p.$$eval('#rFrom option', o => o.map(x => x.textContent)), ['ص ١ – الفاتحة ١', 'ص ٢ – البقرة ١', 'ص ٣ – البقرة ٦', 'ص ٤ – البقرة ١٧'], 'pages 1–4 are covered; page 5 (2:25–29) is not');
+  assert.match(await p.textContent('#sum'), /^عدد الصفحات: ١ – المدة ٠:٢[٠١] – الفاتحة ١ ← الفاتحة ٧$/);
   await p.selectOption('#rFrom', '2');
   assert.equal(await p.inputValue('#rTo'), '2', 'choosing «من» after «إلى» moves «إلى» with it');
   await p.selectOption('#rTo', '3'); await p.selectOption('#rTo', '1');
   assert.equal(await p.inputValue('#rFrom'), '2', 'choosing «إلى» before «من» keeps «من»: a closed loop (RNG-16)');
-  assert.match(await p.textContent('#sum'), /^عدد الصفحات: ٤ · .* · البقرة ٦ ← البقرة ٥ · ↻ يدور من آخر القائمة إلى أولها$/);
+  assert.match(await p.textContent('#sum'), /^عدد الصفحات: ٤ – .* – البقرة ٦ ← البقرة ٥ – ↻ يدور من آخر القائمة إلى أولها$/);
   await p.selectOption('#rTo', '3'); await p.selectOption('#rFrom', '1');
   assert.equal(await p.inputValue('#rTo'), '1', 'RNG-04 (owner 2026-12-05): a new «من» sets «إلى» to the same');
   await p.click('[data-unit="Q"]');
-  assert.deepEqual(await p.$$eval('#rFrom option', o => o.map(x => x.textContent)), ['الربع ١ · الفاتحة ١']);
+  assert.deepEqual(await p.$$eval('#rFrom option', o => o.map(x => x.textContent)), ['الربع ١ – الفاتحة ١']);
   await p.click('[data-unit="A"]');
   assert.deepEqual(await p.$$eval('#rGroup option', o => o.map(x => x.textContent)), ['الفاتحة', 'البقرة']);
   await p.selectOption('#rGroup', '2');
   assert.equal(await p.locator('#rFrom option').count(), 25, 'Al-Baqarah offers its 25 covered verses only');
   // RNG-04 (owner 2026-12-05): each verse is listed with its opening words, from the Tanzil text
   const q2 = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/quran/002.json'), 'utf8')).ayat;
-  await p.waitForFunction(() => /·/.test(document.querySelector('#rFrom option').textContent), null, { timeout: 5000 });
+  await p.waitForFunction(() => /–/.test(document.querySelector('#rFrom option').textContent), null, { timeout: 5000 });
   const o1 = await p.textContent('#rFrom option >> nth=1'); const w = q2[1].split(' ').filter(t => !/^[\u06D6-\u06ED]+$/u.test(t)).slice(0, 4).join(' ').replace(/\u0671/g, '\u0627').replace(/[\u06D6-\u06ED\u0670\u0640]/g, '');
-  assert.equal(o1, `آية ٢ · ${w}…`);
+  assert.equal(o1, `آية ٢ – ${w}…`);
   await p.selectOption('#rFrom', '2'); await p.selectOption('#rTo', '4');
-  assert.match(await p.textContent('#sum'), /^عدد الآيات: ٣ · المدة ٠:٠[٨٩] · البقرة ٣ ← البقرة ٥$/);
+  assert.match(await p.textContent('#sum'), /^عدد الآيات: ٣ – المدة ٠:٠[٨٩] – البقرة ٣ ← البقرة ٥$/);
   await p.click('#speedBtn'); await p.click('[data-rate="1.5"]'); await p.click('#loop');
   await p.waitForTimeout(300);
   const saved = await prefs(p);
@@ -97,16 +97,16 @@ test('RNG-15/16/18/19: by sura; a closed loop plays to the end of the list and r
   // by sura: only Al-Fatiha is complete in the fixture
   await p.click('[data-unit="S"]');
   assert.deepEqual(await p.$$eval('#rFrom option', o => o.map(x => x.textContent)), ['سورة الفاتحة']);
-  assert.match(await p.textContent('#sum'), /^عدد السور: ١ · .* · الفاتحة ١ ← الفاتحة ٧$/);
+  assert.match(await p.textContent('#sum'), /^عدد السور: ١ – .* – الفاتحة ١ ← الفاتحة ٧$/);
   assert.deepEqual([await p.isDisabled('#shPrev'), await p.isDisabled('#shNext')], [true, true]);
   // closed loop by page: page 4, then round to page 1
   await p.click('[data-unit="P"]');
   await p.selectOption('#rFrom', '3'); await p.selectOption('#rTo', '0');
-  assert.match(await p.textContent('#sum'), /^عدد الصفحات: ٢ · .* · البقرة ١٧ ← الفاتحة ٧ · ↻ يدور من آخر القائمة إلى أولها$/);
-  await p.click('#pp'); await playing(p); await nowT(p, /البقرة · آية ١٧/);
+  assert.match(await p.textContent('#sum'), /^عدد الصفحات: ٢ – .* – البقرة ١٧ ← الفاتحة ٧ – ↻ يدور من آخر القائمة إلى أولها$/);
+  await p.click('#pp'); await playing(p); await nowT(p, /البقرة – آية ١٧/);
   assert.match(await au(p, a => a.currentSrc), /f2\./);
   await au(p, (a, t) => { a.currentTime = t; }, start(19) - 1.2); // just before the end of 2:24
-  await nowT(p, /الفاتحة · آية ١/);
+  await nowT(p, /الفاتحة – آية ١/);
   assert.match(await au(p, a => a.currentSrc), /f1\./, 'after the last page comes the first');
   assert.deepEqual(await p.$$eval('#recentChips .chip', c => c.map(x => x.textContent + '|' + x.getAttribute('aria-pressed'))), ['ص ٤ ← ص ١|true']);
   // «المدى التالي»: the same length, just after; and it is remembered because it is playing
@@ -115,14 +115,14 @@ test('RNG-15/16/18/19: by sura; a closed loop plays to the end of the list and r
   await p.click('#shNext');
   assert.deepEqual([await p.inputValue('#rFrom'), await p.inputValue('#rTo')], ['2', '3']);
   assert.equal(await p.isDisabled('#shNext'), true, 'the end of the covered pages');
-  await playing(p); await nowT(p, /البقرة · آية ٦/);
+  await playing(p); await nowT(p, /البقرة – آية ٦/);
   const chips = () => p.$$eval('#recentChips .chip', c => c.map(x => x.textContent));
   // a range chosen during playback is remembered once it has played for a moment; the steps of choosing are not
   await p.waitForFunction(() => document.querySelectorAll('#recentChips .chip').length === 2, null, { timeout: 8000 });
   assert.deepEqual(await chips(), ['ص ٣ ← ص ٤', 'ص ٤ ← ص ١']);
   await p.click('#pp'); await p.waitForFunction(() => document.querySelector('audio').paused);
   // a chip selects its range and plays it; the list survives a reload
-  await p.click('#recentChips .chip:nth-child(2)'); await playing(p); await nowT(p, /البقرة · آية ١٧/);
+  await p.click('#recentChips .chip:nth-child(2)'); await playing(p); await nowT(p, /البقرة – آية ١٧/);
   assert.deepEqual([await p.inputValue('#rFrom'), await p.inputValue('#rTo')], ['3', '0']);
   assert.deepEqual(await chips(), ['ص ٤ ← ص ١', 'ص ٣ ← ص ٤']);
   await p.click('#pp'); await p.waitForTimeout(400);
@@ -144,8 +144,8 @@ test('RNG-05…08: a range plays as clips cut inside the pauses, crosses to the 
   assert.ok(t0 >= start(7) - 0.31 && t0 < start(7) + 1.5, `starts 0.3 s before the basmala of Al-Baqarah (${t0})`);
   await nowT(p, /^يُقرأ الآن: بسملة سورة البقرة$/);
   await au(p, (a, t) => { a.currentTime = t; }, start(9) + 0.2);
-  await nowT(p, /^يُقرأ الآن: سورة البقرة · آية ٢$/);
-  assert.equal(await p.textContent('#nowS'), 'ص ٢ · يتكرر');
+  await nowT(p, /^يُقرأ الآن: سورة البقرة – آية ٢$/);
+  assert.equal(await p.textContent('#nowS'), 'ص ٢ – يتكرر');
   assert.equal(await p.textContent('#pp'), '⏸');
   // near the end of the last verse in f1 → the next clip is in the other file, at 2:6 (its isti'adha skipped)
   await au(p, (a, t) => { a.currentTime = t; }, start(13) - 1.2);
@@ -153,7 +153,7 @@ test('RNG-05…08: a range plays as clips cut inside the pauses, crosses to the 
   const t1 = await au(p, a => a.currentTime);
   assert.ok(t1 >= start(0) - 0.31 && t1 < start(0) + 1.5, `the second clip starts just before 2:6 (${t1})`);
   await nowT(p, /آية ٦$/);
-  assert.equal(await p.textContent('#nowS'), 'ص ٣ · يتكرر');
+  assert.equal(await p.textContent('#nowS'), 'ص ٣ – يتكرر');
   const cur = await p.getAttribute('#seek', 'aria-valuenow'), max = await p.getAttribute('#seek', 'aria-valuemax');
   assert.ok(+cur >= 15 && +cur <= 18 && +max >= 48 && +max <= 50, `the bar shows the place in the whole range (${cur} of ${max})`);
   // the end of the range wraps to its start (loop is on by default)
@@ -178,7 +178,7 @@ test('RNG-05…08: a range plays as clips cut inside the pauses, crosses to the 
   await p.keyboard.press('Home'); await p.waitForTimeout(400);
   assert.match(await au(p, a => a.currentSrc), /f1\.wav$/);
   await p.click('#nextV'); await p.click('#nextV'); await p.waitForTimeout(300);
-  assert.match(await p.textContent('#nowT'), /^متوقف عند: سورة البقرة · آية ٢$/);
+  assert.match(await p.textContent('#nowT'), /^متوقف عند: سورة البقرة – آية ٢$/);
   await p.click('#prevV'); await p.waitForTimeout(300);
   assert.match(await p.textContent('#nowT'), /آية ١$/);
   assert.deepEqual(await p.evaluate(() => window.__csp), []); assert.deepEqual(p.errors, []);
@@ -203,7 +203,7 @@ test('RNG-09/10: ±1 s fine-tune is saved on the device and moves the range; the
   await p.reload(); await settle(p);
   assert.equal(await p.textContent('#tv-s'), '−١ ث');
   assert.ok(Math.abs(+(await p.getAttribute('#seek', 'aria-valuenow')) - at) <= 1, 'the bar shows where the reader stopped');
-  assert.match(await p.textContent('#nowT'), /^متوقف عند: سورة البقرة · آية [٨٩]$/);
+  assert.match(await p.textContent('#nowT'), /^متوقف عند: سورة البقرة – آية [٨٩]$/);
   await p.click('#pp'); await playing(p);
   assert.ok((await au(p, a => a.currentTime)) > start(2) - 2, 'playback resumes there, not at the start');
   await p.click('#pp'); await p.click('#tune > summary'); await p.click('#tuneReset');
@@ -223,14 +223,14 @@ test('STG (Quran): opens over the page, shows the verse being recited from the s
   assert.equal(await p.evaluate(() => document.getElementById('app').inert), true);
   // idle: the first verse of the range, ready to play
   assert.equal(await stageText(p), Q1.ayat[0]);
-  assert.equal(await p.textContent('#stCtx'), 'سورة الفاتحة'); assert.equal(await p.textContent('#stNum'), 'آية ١ · ص ١');
+  assert.equal(await p.textContent('#stCtx'), 'سورة الفاتحة'); assert.equal(await p.textContent('#stNum'), 'آية ١ – ص ١');
   assert.equal(await p.textContent('#stText .vnum'), '﴿١﴾');
   await p.click('[data-st="toggle"]'); await playing(p);
   assert.equal((await p.evaluate(() => window.__plays))[0], 'click');
   await p.waitForFunction(() => window.__wake.includes('on'), null, { timeout: 5000 });
   // follows the time: verse 5, first phrase then second phrase
   await au(p, (a, t) => { a.currentTime = t; }, start(4) + 0.1);
-  await p.waitForFunction(() => document.querySelector('#stNum').textContent === 'آية ٥ · ص ١', null, { timeout: 5000 });
+  await p.waitForFunction(() => document.querySelector('#stNum').textContent === 'آية ٥ – ص ١', null, { timeout: 5000 });
   assert.equal(await stageText(p), Q1.ayat[4]);
   const words = Q1.ayat[4].split(' ');
   // STG-32: one word is marked, the one being heard: the first word of the first phrase, then a word of the second phrase, then its last word
@@ -271,10 +271,10 @@ test('STG (Quran): opens over the page, shows the verse being recited from the s
   const small = await p.$$eval('#stage button', b => b.map(x => x.getBoundingClientRect()).filter(r => r.width > 0 && (r.width < 44 || r.height < 44)).length);
   assert.equal(small, 0, 'targets ≥ 44 px');
   // Escape closes; focus and scroll position are where they were
-  const shown = (await p.textContent('#stNum')).split(' · ')[0]; // «آية N» (it kept playing while the controls faded)
+  const shown = (await p.textContent('#stNum')).split(' – ')[0]; // «آية N» (it kept playing while the controls faded)
   await p.keyboard.press('Escape'); await p.waitForSelector('#stage', { state: 'detached' });
   assert.deepEqual([await p.evaluate(() => document.activeElement.id), await p.evaluate(() => scrollY), await p.evaluate(() => document.getElementById('app').inert)], ['stageBtn', y0, false]);
-  assert.equal(await p.textContent('#nowT'), 'متوقف عند: سورة الفاتحة · ' + shown, 'the page shows the same place');
+  assert.equal(await p.textContent('#nowT'), 'متوقف عند: سورة الفاتحة – ' + shown, 'the page shows the same place');
   // the browser's back button closes it too, and stays on the page
   await p.click('#stageBtn'); await p.waitForSelector('#stage');
   await p.goBack(); await p.waitForSelector('#stage', { state: 'detached' });
@@ -397,7 +397,7 @@ test('STG-35 (owner request 2026-12-04): a bayt that states a rule has examples 
   await p.waitForSelector('#stTaf .st-ex li');
   assert.equal(await p.locator('#stTaf .st-ex li').count(), sharh[8].ex.length);
   assert.equal(await p.textContent('#stTaf .st-ex li >> nth=0 >> .qf'), words(sharh[8].ex[0].ref));
-  assert.match(await p.textContent('#stTaf .st-ex li >> nth=0 >> small'), /^البقرة ٦٢ · /);
+  assert.match(await p.textContent('#stTaf .st-ex li >> nth=0 >> small'), /^البقرة ٦٢ – /);
   const box = await p.evaluate(() => { const f = document.querySelector('#stTaf'); return { h: f.getBoundingClientRect().height, vh: innerHeight, scroll: f.scrollHeight > f.clientHeight }; });
   assert.ok(box.h <= box.vh * 0.36 + 2, JSON.stringify(box));
   assert.deepEqual(p.errors, []);
@@ -455,36 +455,36 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   assert.deepEqual(await p.$$eval('[data-unit]', b => b.map(x => [x.textContent, x.getAttribute('aria-pressed')])), [['بالباب', 'true'], ['بالبيت', 'false']]);
   assert.equal(await p.locator('#groupBox').isHidden(), true);
   assert.equal(await p.locator('#rFrom option').count(), 10);
-  assert.match(await p.textContent('#rFrom option >> nth=0'), /^١ · /);
+  assert.match(await p.textContent('#rFrom option >> nth=0'), /^١ – /);
   assert.equal(await p.textContent('#nextV'), 'البيت ←'); assert.equal(await p.getAttribute('#nextV', 'aria-label'), 'البيت التالي');
   assert.match(await p.textContent('#credit'), /الشيخ أحمد مهدي/);
-  assert.match(await p.textContent('#sum'), new RegExp(`^عدد الأبواب: ١ · المدة ٠:${String(Math.floor(1 + BAYT * 5 + 0.5)).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}`)); // a chapter is its whole clip
+  assert.match(await p.textContent('#sum'), new RegExp(`^عدد الأبواب: ١ – المدة ٠:${String(Math.floor(1 + BAYT * 5 + 0.5)).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}`)); // a chapter is its whole clip
   // by chapter: the second chapter follows from its own file
   await p.selectOption('#rTo', '1');
   await p.click('#pp'); await playing(p);
   assert.match(await au(p, a => a.currentSrc), /tuhfa\/c1\.wav/);
-  await nowT(p, /· بيت ١$/);
+  await nowT(p, /– بيت ١$/);
   await au(p, (a, t) => { a.currentTime = t; }, 1 + BAYT * 5 - 0.4);
   await p.waitForFunction(() => /tuhfa\/c2\.wav/.test(document.querySelector('audio').currentSrc), null, { timeout: 8000 });
-  await nowT(p, /· بيت ٦$/);
+  await nowT(p, /– بيت ٦$/);
   // by bayt: from the start of the first bayt to the end of the last
   await p.click('[data-unit="B"]'); await p.selectOption('#rFrom', '1'); await p.selectOption('#rTo', '4'); // abyat 2–5
   await playing(p);
   const t0 = await au(p, a => a.currentTime); assert.ok(t0 >= 1 + BAYT - 0.05 && t0 < 1 + BAYT + 1.5, `starts at bayt 2 (${t0})`);
-  assert.match(await p.textContent('#sum'), /^عدد الأبيات: ٤ · /);
+  assert.match(await p.textContent('#sum'), /^عدد الأبيات: ٤ – /);
   // «نص المدى» (MAT-05): rows of the chosen range, the one heard is marked, a tap goes there
   await p.click('#textBox > summary'); await p.waitForSelector('#text .tx');
   assert.deepEqual(await p.$$eval('#text .tx .n', x => x.map(e => e.textContent)), ['٢', '٣', '٤', '٥']);
   assert.deepEqual(await p.$$eval('#text .tx-h', x => x.map(e => e.textContent)), ['المقدمة'], 'a range that starts inside a chapter still names it');
   assert.deepEqual(await p.$$eval('#text .tx >> nth=1 >> .h', h => h.map(x => x.textContent.replace(/يُراجَع.*$/, ''))).then(h => h.map((x, i) => x.startsWith(abyat[3][i]))), [true, true]);
   assert.equal(await p.textContent('#text .tx.on .n'), '٢');
-  await p.click('#text .tx >> nth=2'); await nowT(p, /· بيت ٤$/);
+  await p.click('#text .tx >> nth=2'); await nowT(p, /– بيت ٤$/);
   await p.click('#pp'); await p.waitForFunction(() => document.querySelector('audio').paused); // hold it on this bayt
   assert.equal(await p.textContent('#text .tx.on .n'), '٤');
   // «وضع العرض» on the bayt being heard
   await p.click('#stageBtn'); await p.waitForSelector('#stText.in');
   assert.deepEqual(await p.$$eval('#stText .bayt.both .h', h => h.map(x => x.textContent)), abyat[4]);
-  assert.equal(await p.textContent('#stNum'), 'البيت ٤'); assert.match(await p.textContent('#stCtx'), /^تحفة الأطفال · الباب ١ · /);
+  assert.equal(await p.textContent('#stNum'), 'البيت ٤'); assert.match(await p.textContent('#stCtx'), /^تحفة الأطفال – الباب ١ – /);
   assert.equal(await p.locator('#stText .w.on').count(), 0, 'held at the start of the bayt, before its first word is heard: no word is marked yet (STG-32, owner 2026-12-05)');
   const fit = await p.evaluate(() => { const b = document.querySelector('#stBody'), t = document.querySelector('#stText'); return { ok: t.scrollHeight <= b.clientHeight + 1 && [...t.querySelectorAll('.h')].every(h => h.scrollWidth <= h.clientWidth + 1), px: parseFloat(getComputedStyle(t).fontSize), family: getComputedStyle(t).fontFamily }; });
   assert.ok(fit.ok && fit.px >= 24, `the bayt fits at ${fit.px}px`); assert.match(fit.family, /Amiri/);
@@ -493,7 +493,7 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   const sharh = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/tuhfa/sharh.json'), 'utf8')).abyat;
   await p.waitForFunction(() => !document.querySelector('[data-st="taf"]').hidden, null, { timeout: 5000 });
   assert.equal(await p.textContent('[data-st="taf"]'), 'الشرح');
-  await p.click('[data-st="taf"]'); assert.match(await p.textContent('#stTaf small'), /إعداد الموقع · لم يُراجَع بعد/);
+  await p.click('[data-st="taf"]'); assert.match(await p.textContent('#stTaf small'), /إعداد الموقع – لم يُراجَع بعد/);
   assert.equal(await p.textContent('#stTaf > div > p'), sharh[4].m);
   await p.click('[data-st="taf"]'); assert.equal(await p.locator('#stTaf').isHidden(), true);
   await p.click('[data-st="next"]'); await p.waitForFunction(() => document.querySelector('#stNum').textContent === 'البيت ٥', null, { timeout: 5000 });
@@ -508,10 +508,10 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   await p.click('[data-mat="minshawi"]');
   assert.match(await p.textContent('#rFrom option:checked'), /^ص ٢ /);
   assert.equal(await au(p, a => a.paused), true, 'changing the material stops the other one');
-  assert.deepEqual(await p.$$eval('#recentChips button', b => b.map(x => x.textContent)), ['تحفة الأطفال · بيت ٢ ← بيت ٥', 'تحفة الأطفال · المقدمة ← أحكام النون الساكنة والتنوين']);
+  assert.deepEqual(await p.$$eval('#recentChips button', b => b.map(x => x.textContent)), ['تحفة الأطفال – بيت ٢ ← بيت ٥', 'تحفة الأطفال – المقدمة ← أحكام النون الساكنة والتنوين']);
   await p.click('#recentChips button >> nth=0'); await playing(p);
   assert.deepEqual(await mats().then(m => m.map(x => x[1])), ['true', 'false'], 'a recent range brings its material back');
-  assert.match(await p.textContent('#sum'), /^عدد الأبيات: ٤ · /);
+  assert.match(await p.textContent('#sum'), /^عدد الأبيات: ٤ – /);
   await p.click('#pp');
   // the choice and the material survive a reload
   await p.waitForTimeout(300); await p.reload(); await settle(p);
@@ -545,7 +545,7 @@ test('MAT-01, MAT-06: a material whose audio is not in the build (as tools/build
   assert.equal(await p.textContent('#matSoon'), 'لم يُضَف صوتها إلى الموقع بعد: تحفة الأطفال.');
   assert.equal(await p.getAttribute('[data-unit="A"]', 'aria-pressed'), 'true');
   assert.equal(await p.inputValue('#rGroup'), '2');
-  assert.match(await p.textContent('#rFrom option:checked'), /^آية ٣( · .+…)?$/); assert.match(await p.textContent('#rTo option:checked'), /^آية ٥( · .+…)?$/);
+  assert.match(await p.textContent('#rFrom option:checked'), /^آية ٣( – .+…)?$/); assert.match(await p.textContent('#rTo option:checked'), /^آية ٥( – .+…)?$/);
   assert.equal(await p.getAttribute('#loop', 'aria-pressed'), 'false'); assert.match(await p.textContent('#speedBtn'), /١٫٢٥|1\.25/);
   assert.deepEqual(await p.$$eval('#recentChips button', b => b.map(x => x.textContent)), ['ص ٣ ← ص ٤']);
   // the sura is named above its verses in «نص المدى»
@@ -650,11 +650,11 @@ test('AUD-14 (owner request 2026-12-02): the lock screen and a car display show 
   const { p } = await page();
   await p.goto(BASE + 'range/'); await settle(p);
   await p.click('#pp'); await playing(p);
-  const md = () => p.evaluate(() => { const m = navigator.mediaSession.metadata; return m && [m.title.replace(/ · يتكرر$/, ''), m.artist]; }); // the range repeats by default
+  const md = () => p.evaluate(() => { const m = navigator.mediaSession.metadata; return m && [m.title.replace(/ – يتكرر$/, ''), m.artist]; }); // the range repeats by default
   const plain = t => t.replace(/ٱ/g, 'ا').replace(/[ۖ-ٰۭـ]/g, '');
   const w = Q1.ayat[0].split(' ');
   await p.waitForFunction(() => /آية ١$/.test(navigator.mediaSession.metadata?.artist || ''), null, { timeout: 5000 });
-  assert.deepEqual(await md(), [plain(w.slice(0, 4).join(' ')), 'سورة الفاتحة · آية ١']);
+  assert.deepEqual(await md(), [plain(w.slice(0, 4).join(' ')), 'سورة الفاتحة – آية ١']);
   await au(p, a => { a.currentTime = 8.2; });
   await p.waitForFunction(() => /آية ٣$/.test(navigator.mediaSession.metadata?.artist || ''), null, { timeout: 5000 });
   assert.equal((await md())[0], plain(Q1.ayat[2]), 'a short verse whole, without «…»');

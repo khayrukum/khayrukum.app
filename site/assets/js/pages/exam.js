@@ -98,7 +98,7 @@ function questionHtml(q, i) {
   const g = st.grades[q.id] || '';
   const open = !!st.open[q.id];
   const ctx = { corpus, exam: ex };
-  let h = `<article class="q${g ? ' r-' + g : ''}" id="${qDom(q.id)}"><div class="qtop"><span class="qn">${esc(E.q(n(i + 1)))}</span>${g ? `<span class="gradetag">· ${esc(S.grades[g])}</span>` : ''}${q.ask ? `<span class="ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>`;
+  let h = `<article class="q${g ? ' r-' + g : ''}" id="${qDom(q.id)}"><div class="qtop"><span class="qn">${esc(E.q(n(i + 1)))}</span>${g ? `<span class="gradetag">– ${esc(S.grades[g])}</span>` : ''}${q.ask ? `<span class="ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>`;
   h += t.render(q, ctx);
   if (open) {
     h += `<div class="ans"><div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}`;
@@ -338,7 +338,7 @@ async function resetAttempt() {
 function snapOf(q) {
   const ask = q.ask ? inlineText(q.ask, corpus) : '';
   const prompt = q.type === 'random-number' ? n(q.number) : (q.prompt || []).map(it => itemText(it, corpus)).join(' ');
-  const answer = (q.answer || []).map(it => itemText(it, corpus)).join(' · ');
+  const answer = (q.answer || []).map(it => itemText(it, corpus)).join(' – ');
   return makeSnap({ ask, prompt, answerRefs: answerRefs(q), answer, unit: unit() });
 }
 

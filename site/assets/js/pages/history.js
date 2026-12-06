@@ -35,9 +35,9 @@ function reviewItem(r) {
     const s = e.snap || {};
     body = `${s.ask ? `<div class="ask">${esc(s.ask)}</div>` : ''}${s.prompt ? `<div>${esc(s.prompt)}</div>` : ''}${s.answer ? `<div class="ans"><div class="al"><span class="ref">${esc(refsText(s.answerRefs))}</span><span class="tx">${/random-number/.test(r.qid) && s.answerRefs?.[0] ? refHtml(s.answerRefs[0], corpus) : esc(s.answer)}</span></div></div>` : ''}`;
   }
-  const link = q && !old ? ` · <a href="${href(`exam/?id=${encodeURIComponent(e.src)}#q=${encodeURIComponent(r.qid)}`)}">${esc(H.open)}</a>` : '';
+  const link = q && !old ? ` – <a href="${href(`exam/?id=${encodeURIComponent(e.src)}#q=${encodeURIComponent(r.qid)}`)}">${esc(H.open)}</a>` : '';
   return `<div class="rv"><div class="qtags"><span class="qtag">${esc(srcName(e.src))}</span><span class="qtag alt">${esc(typeName(e.type, e.src))}</span>${old ? `<span class="qtag">${esc(H.old)}</span>` : ''}${getType(e.type)?.choice ? `<span class="qtag">${esc(H.auto)}</span>` : ''}</div>
-    <span class="muted small">${esc(H.lastTime(S.grades[e.g], fullDate(e.t)))} · ${esc(H.tally(n(r.counts.ok), n(r.counts.mid), n(r.counts.bad)))}${link}</span>${body}</div>`;
+    <span class="muted small">${esc(H.lastTime(S.grades[e.g], fullDate(e.t)))} – ${esc(H.tally(n(r.counts.ok), n(r.counts.mid), n(r.counts.bad)))}${link}</span>${body}</div>`;
 }
 
 async function render() {
@@ -53,7 +53,7 @@ async function render() {
   const t = tiles(ev);
   h += `<div class="tiles"><div class="tile"><b>${n(t.n)}</b><span>${esc(H.answers('').trim())}</span></div><div class="tile"><b>${npct(t.ok, t.n)}٪</b><span>${esc(S.grades.ok)}</span></div><div class="tile"><b>${n(t.mastered)}</b><span>${esc(H.mastered('').trim())}</span></div><div class="tile"><b>${n(t.days)}</b><span>${esc(H.days(n(t.days)).replace(n(t.days), '').trim())}</span></div></div>`;
   const st = strengths(ev);
-  h += `<section class="panel"><h2>${esc(H.strengths)}</h2>${st.length ? `<ul class="slips">${st.map(x => `<li><span class="qtag">${esc(srcName(x.src))}</span><span>${esc(typeName(x.type, x.src))} · ${n(Math.round(x.rate * 100))}٪ · ${n(x.n)}</span></li>`).join('')}</ul>` : `<p class="muted small">${esc(H.strengthsEmpty)}</p>`}</section>`;
+  h += `<section class="panel"><h2>${esc(H.strengths)}</h2>${st.length ? `<ul class="slips">${st.map(x => `<li><span class="qtag">${esc(srcName(x.src))}</span><span>${esc(typeName(x.type, x.src))} – ${n(Math.round(x.rate * 100))}٪ – ${n(x.n)}</span></li>`).join('')}</ul>` : `<p class="muted small">${esc(H.strengthsEmpty)}</p>`}</section>`;
   const rv = needsReview(ev);
   h += `<section class="panel"><div class="panel-head"><h2>${esc(H.review)}</h2><span class="tag">${esc(H.reviewCount(n(rv.length)))}</span></div>`;
   h += rv.length ? rv.slice(0, 30).map(reviewItem).join('') + (rv.length > 30 ? `<p class="muted small">${esc(H.reviewMore)}</p>` : '') : `<p>${esc(H.reviewNone)}</p>`;
@@ -61,11 +61,11 @@ async function render() {
   const bt = byType(ev);
   h += `<section class="panel"><h2>${esc(H.byType)}</h2><div class="legend"><span><i class="sw ok"></i>${esc(S.grades.ok)}</span><span><i class="sw mid"></i>${esc(S.grades.mid)}</span><span><i class="sw bad"></i>${esc(S.grades.bad)}</span></div>`;
   for (const [src, rows] of bt) {
-    h += `<h3>${esc(srcName(src))}</h3>` + rows.map(r => `<div class="trow"><span class="lbl">${esc(typeName(r.type, src))}</span><span class="stack-bar" role="img" aria-label="${esc(`${S.grades.ok} ${n(r.ok)} · ${S.grades.mid} ${n(r.mid)} · ${S.grades.bad} ${n(r.bad)}`)}"><i class="ok" data-w="${(r.ok / r.n) * 100}"></i><i class="mid" data-w="${(r.mid / r.n) * 100}"></i><i class="bad" data-w="${(r.bad / r.n) * 100}"></i></span><span class="small">${esc(H.typeRow(n(Math.round(r.rate * 100)), n(r.n)))}</span></div>`).join('');
+    h += `<h3>${esc(srcName(src))}</h3>` + rows.map(r => `<div class="trow"><span class="lbl">${esc(typeName(r.type, src))}</span><span class="stack-bar" role="img" aria-label="${esc(`${S.grades.ok} ${n(r.ok)} – ${S.grades.mid} ${n(r.mid)} – ${S.grades.bad} ${n(r.bad)}`)}"><i class="ok" data-w="${(r.ok / r.n) * 100}"></i><i class="mid" data-w="${(r.mid / r.n) * 100}"></i><i class="bad" data-w="${(r.bad / r.n) * 100}"></i></span><span class="small">${esc(H.typeRow(n(Math.round(r.rate * 100)), n(r.n)))}</span></div>`).join('');
   }
   h += '</section>';
   const days = byDay(ev);
-  h += `<section class="panel"><h2>${esc(H.full)}</h2>${days.map((d, i) => `<details class="daygroup"${i === 0 ? ' open' : ''}><summary><b>${esc(fullDate(d.t))}</b><span class="muted small">${esc(H.dayHead(n(d.events.length), npct(d.ok, d.events.length)))}</span></summary>${d.events.map(e => { const s = e.snap || {}; const line = (s.ask || s.prompt || '').slice(0, 70); return `<div class="evline"><span class="gl ${e.g}">${esc(S.grades[e.g])}</span><span class="muted">${esc(time(e.t))}</span><span>${esc(srcName(e.src))} · ${esc(typeName(e.type, e.src))}</span><span class="grow">${esc(line)}</span></div>`; }).join('')}</details>`).join('')}</section>`;
+  h += `<section class="panel"><h2>${esc(H.full)}</h2>${days.map((d, i) => `<details class="daygroup"${i === 0 ? ' open' : ''}><summary><b>${esc(fullDate(d.t))}</b><span class="muted small">${esc(H.dayHead(n(d.events.length), npct(d.ok, d.events.length)))}</span></summary>${d.events.map(e => { const s = e.snap || {}; const line = (s.ask || s.prompt || '').slice(0, 70); return `<div class="evline"><span class="gl ${e.g}">${esc(S.grades[e.g])}</span><span class="muted">${esc(time(e.t))}</span><span>${esc(srcName(e.src))} – ${esc(typeName(e.type, e.src))}</span><span class="grow">${esc(line)}</span></div>`; }).join('')}</details>`).join('')}</section>`;
   h += `<div class="row"><button type="button" class="btn" id="copy">${esc(H.copy)}</button><button type="button" class="btn danger" id="clear">${esc(H.clear)}</button></div><div id="clearBox"></div>`;
   main.innerHTML = h;
   main.querySelectorAll('[data-w]').forEach(i => i.style.setProperty('--w', (+i.dataset.w).toFixed(1) + '%')); // CSSOM only (NFR-PRV-04)
@@ -74,7 +74,7 @@ async function render() {
 
 function summaryText(ev) {
   const t = tiles(ev); const st = strengths(ev); const rv = needsReview(ev).slice(0, 30);
-  return [H.sumLine1(n(t.n), npct(t.ok, t.n)), H.sumLine2(st.map(x => `${srcName(x.src)} · ${typeName(x.type, x.src)}`).join('، ') || '—'), H.sumLine3,
+  return [H.sumLine1(n(t.n), npct(t.ok, t.n)), H.sumLine2(st.map(x => `${srcName(x.src)} – ${typeName(x.type, x.src)}`).join('، ') || '—'), H.sumLine3,
     ...rv.map(r => H.sumItem(srcName(r.last.src), typeName(r.last.type, r.last.src), unitOf(r.last), refsText(r.last.snap?.answerRefs)))].join('\n');
 }
 

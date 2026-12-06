@@ -158,7 +158,7 @@ const corpus = {
   verse: (s, a) => (s === 2 && q2 ? q2.ayat[a - 1] : qx?.ayat[`${s}:${a}`]),
   bayt: b => tuhfa?.abyat[b]
 };
-const EXPECT = { 'baqarah-1': { total: 64, pages: 8, next: 13, 'topic-end': 7, 'repeated-word': 9, lookalikes: 14, 'mid-verse': 8, chain: 5 }, 'baqarah-2': { total: 69 }, tuhfa: { total: 86 } }; // + EX-33 (porting-log)
+const EXPECT = { 'baqarah-1': { total: 65, pages: 8, next: 13, 'topic-end': 7, 'repeated-word': 9, lookalikes: 15, 'mid-verse': 8, chain: 5 }, 'baqarah-2': { total: 69 }, tuhfa: { total: 86 } }; // + EX-33 (porting-log)
 const pageStart = p => meta?.pages?.[p - 1];
 const allIds = new Set();
 for (const e of idx?.exams || []) {

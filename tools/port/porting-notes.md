@@ -37,6 +37,6 @@
 - `baqarah-1/pages/08`: the ask is generated from the `page` template (DATA-21):
   «بالعكس: هذه أول صفحة ٧، فما الآية التي قبلها؟» → «بالعكس: هذه أول صفحة ٧، فما آخر صفحة ٦؟». Same answer (2:37).
 - `baqarah-2/pages/01` keeps its explicit ask («ربطًا بالاختبار السابق…») because it bridges two rub', not two pages.
-- `tuhfa/quran-to-tuhfa/10`: the answer «الكتاب: قمرية (ابغ حجك وخف عقيمه)» is `{"text":"الكتاب","note":"قمرية · «[[t:25:2:2-5]]»"}` as in §4.2.
+- `tuhfa/quran-to-tuhfa/10`: the answer «الكتاب: قمرية (ابغ حجك وخف عقيمه)» is `{"text":"الكتاب","note":"قمرية – «[[t:25:2:2-5]]»"}` as in §4.2.
 
 No question was split or merged. Counts: baqarah-1 59, baqarah-2 61, tuhfa 86 (DATA-24).
