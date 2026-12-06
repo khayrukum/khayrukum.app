@@ -15,8 +15,9 @@ items to *Done* with the commit hash.
    (`tools/mushaf/build_layout.py`, old 1405 print by default, the newer print selectable — they differ on 25 page
    starts and most line breaks), the words from Tanzil, the odd page on the right; on a phone one page at a time with
    its binding edge and «الوجه الأيمن/الأيسر»; swipe right goes forward; sura / juz' / page; a tap marks a verse; the
-   plan's strength badge. Waits for the owner to say which print matches his mushaf (e.g. page 121 starts at المائدة ٧٧
-   in the old print, ٧٨ in the new).
+   plan's strength badge. Owner 2026-12-06: his mushaf is the newer print (page 121 starts at المائدة ٧٨), so it is the
+   default (v77), and the plan's page table follows it (25 page starts differ from `meta.json`, which is the old print):
+   on the site, `meta.json` pages (plan, exam page ranges «ص ٢–٧») must move to the newer print with the port.
 0b. **Bug found 2026-12-06: suras 95 and 97 keep the basmala in verse 1** on the site: Tanzil writes it «بِّسْمِ» (with
    the shadda of idgham) there, and `import-tanzil.mjs` only strips the exact basmala of 1:1. The word timings of
    95:1 and 97:1 (m61) were aligned with it, so the fix must shift them (drop words 1–4, renumber).
