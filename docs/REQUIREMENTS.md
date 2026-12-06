@@ -101,6 +101,7 @@ Never in scope without an explicit owner decision: ads, tracking, third-party lo
 | `/plan/` | «خطة تثبيت البقرة» | plan.html |
 | `/matn/` | «متن تحفة الأطفال» (MTN) | — |
 | `/mushaf/` | «المصحف» (MSH) | — |
+| `/admin/` | «مراجعة المالك» (ADM), not linked | — |
 | `/exam/?id=baqarah-1` | «اختبار ١ · البقرة ١–٤٣» | exam-1.html (and older `baqarah-exam-public*` copies) |
 | `/exam/?id=baqarah-2` | «اختبار ٢ · البقرة ٤٤–٧٤» | exam-2.html |
 | `/exam/?id=tuhfa` | «اختبار تحفة الأطفال» | tuhfa-exam.html (separate artifact today) |
@@ -226,6 +227,18 @@ Owner, on the Claude pages the same day: «حط التحفة كمان» (beside 
 - **MTN-06** MUST: The last page and «ملء الشاشة» are kept on the device (`ui:matn`).
 - **MTN-07** MUST (owner 2026-12-06: «ليه ملء الشاشة في الصفحات تحفة و قرءان مش بتملا الشاشة كلها زي شاشة العرض؟»): «ملء الشاشة» is the whole screen, as «وضع العرض»: the pages cover everything (and the browser's own full screen is entered where it has one), only the page buttons stay at the foot, and a tapped bayt's explanation opens above them. On a phone held upright the page takes the whole height. «صغّر العرض» (or leaving the browser's full screen) brings the page back.
 - **MTN-08** MUST: Works offline (rule 2): the poem and its explanation are in the precache.
+
+### 3.2d «مراجعة المالك» `/admin/` (ADM) — v2.9, owner request 2026-12-06
+
+Owner: «في الويب سايت اعمل صفحة ادمن ليا انا بس فيها لينكات لاي حاجة مشكوك فيها و اراجعها انا من هناك و اديك فيدياك علطول ب باسوورد»; asked how his notes should reach the developer, he chose «زرار انسخ وألصقه هنا».
+
+- **ADM-01** MUST: `/admin/` is the owner's page. The hub does not link to it and it asks not to be indexed. It opens after a password whose SHA-256 is `config.json` `admin.hash`; a device that entered it stays in (`admin:open`). The site has no server: the password keeps the page from the group, it is not a store of secrets, and nothing on the page is secret.
+- **ADM-02** MUST: What is listed comes from `data/review.json` (`tools/review-list.mjs`, checked by `npm run validate`): every verse start of the recitation that is less certain (`q` = fallback, amb, nopause), those of `data/source/review/priority.json` first and the others on demand; every bayt's «الشرح» (a link to `/matn/?b=N`); every look-alike tip summarised from the two books (EX-33), shown whole with its source.
+- **ADM-03** MUST: A verse start is checked by ear on the page: «ما قبلها» plays the four seconds that end exactly at the start, «من بدايتها» plays six seconds from it; ± 0.1 s and ± 0.5 s move the start and play it again, until the first word is heard whole and nothing before it. The words on each side of the start are shown from the site's text.
+- **ADM-04** MUST: Verdicts: a verse start — «صحيحة», «صحّحتُها بالإزاحة» (with the shift), «لا أستطيع تحديدها»; a sharh or a tip — «صحيح», «فيه ملاحظة»; a free note on every item. They are kept on the device (`admin:review`) and the page says how many items were reviewed.
+- **ADM-05** MUST: «انسخ الملاحظات» copies every verdict as one line each (`verse m21 9:11: shift +0.4 «…»`, `sharh 3: ok`, `tip baqarah-1/lookalikes/55: note «…»`) for the owner to paste to the developer. Nothing is sent anywhere by the page.
+- **ADM-06** MUST: Works offline for what is on the device (rule 2); a part's sound plays as on the listening page (the cache, AUD-06).
+- **ADM-07** MUST: All text is فصحى (rule 3); part ids and the copied lines are for the developer and stay as they are.
 
 ### 3.2c «المصحف» `/mushaf/` (MSH) — v2.9, owner request 2026-12-06
 
@@ -1124,6 +1137,7 @@ CI runs Playwright on Chromium (Pixel 7 profile), WebKit (iPhone 14 profile; rea
 | TST-82 | v2.9: `matn.test.mjs` — every bayt once and in order on six pages, no chapter title at the foot of a page, the type size rule; e2e — the poem text as in the file, equal hemistich widths, the explanation, page turning, the chapter select, the page kept, `?b=`, two pages on a wide view (`e2e.test.mjs`); a11y, offline and title lists include `/matn/`. |
 | TST-83 | v2.9: `mushaf.test.mjs` — 604 pages of at most 15 lines, each starting where `meta.json` says, every verse in order, 114 headings, the places of the juz' and rub', a pinned font for every page; e2e with a stand-in font (`e2e.test.mjs`): page 121 starts at 5:78, 15 lines none cut, sura / juz' / page, a verse marked, the margin note, the page kept, two faces on a wide view; the trial deploy opens page 121 in WebKit and checks its font is loaded (`tests/smoke/live.mjs`). |
 | TST-84 | v2.9: no «·» in any shipped file (`content-lint.mjs`); «ملء الشاشة» covers the viewport and hides everything but the pages and their buttons, on both book pages (`e2e.test.mjs`). |
+| TST-85 | v2.9: `/admin/` (`e2e.test.mjs`) — not linked from the hub, nothing shown before the password, a wrong password refused, the verses to check first, the shift, verdicts kept after a reload, the copied text, the other verse starts on demand; `review-list.mjs --check` in `npm run validate`. |
 | TST-40 | Backup: export → import into a clean profile gives identical state; second import adds nothing; pasted-text path; invalid file rejected | Playwright | SET-04, DATA-60/61 |
 | TST-50 | Manual on real devices: iPhone (current and previous iOS major; Safari and home-screen app) and Android (Chrome and Samsung Internet). M-01 first tap plays. M-02 silent switch on still plays. M-03 lock-screen controls and artwork. M-04 selection continues with screen locked; listener confirms the gap ≤ 300 ms. M-05 airplane mode: cached bayt plays and seeks. M-06 download all survives a restart. M-07 install steps correct for the current iOS; HUB-08 shown. M-08 speeds 0.5× and 3× keep pitch. M-09 seek drag does not pan. M-10 link opened from WhatsApp. M-11 fonts and marks render correctly on 2:2 and 2:21. | manual | AUD-*, OFF-*, HUB-07/08, NFR-BRW-01, AUD-16 |
 | TST-61 | `release-check.mjs` (was a second TST-60): LIC-11 verified (or the owner accepted «قيد المراجعة»); LIC-20 granted (or audio disabled); Quran notice present; CI green | node | LIC-11/20, DEP-09 |

@@ -125,7 +125,7 @@ test('canonical URLs, unknown and soon exams, #q= (IA-01/03/06)', async () => {
 });
 
 test('mushaf: a page in its own font, two faces, sura / juz\' / page, a verse marked, the page kept (MSH-01…10)', async () => {
-  const { ctx, p } = await page();
+  const { ctx, p } = await page({ serviceWorkers: 'block' });   // config, fonts and lines are stood in for below
   // the page fonts are outside Git (MSH-07): this build may not have them, so a stand-in font is served for each
   const stand = fs.readFileSync(path.join(ROOT, 'site/assets/fonts/amiri-400.woff2'));
   await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
@@ -148,6 +148,36 @@ test('mushaf: a page in its own font, two faces, sura / juz\' / page, a verse ma
   await p.setViewportSize({ width: 844, height: 390 }); await p.waitForFunction(() => getComputedStyle(document.querySelector('.mt-pg.alt')).display !== 'none');
   await p.waitForFunction(() => /ص ٦٠٣–٦٠٤/.test(document.querySelector('#muInfo').textContent));
   await ctx.unroute('**/config.json'); await p.goto(BASE + 'mushaf/'); await settle(p);
+  await ctx.close();
+});
+
+test('admin: the review page of the owner behind its password; verdicts are kept and copied as one text (ADM-01…07)', async () => {
+  const { ctx, p } = await page({ serviceWorkers: 'block' });   // the config is stood in for below: no worker may answer in its place
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // the password of this test, not the owner's: its hash is put in the config the page reads
+  const hash = require('node:crypto').createHash('sha256').update('كلمة-الاختبار').digest('hex');
+  await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.admin = { hash }; r.fulfill({ json: x }); });
+  await p.goto(BASE); await settle(p); assert.equal(await p.locator('a[href*="admin"]').count(), 0, 'the hub does not link to it');
+  await p.goto(BASE + 'admin/'); await p.waitForSelector('#gate');
+  assert.equal(await p.locator('[data-id]').count(), 0, 'nothing is shown before the password');
+  await p.fill('#pw', 'خطأ'); await p.click('#gate button'); await p.waitForFunction(() => document.querySelector('#gateMsg').textContent.length > 0);
+  await p.fill('#pw', 'كلمة-الاختبار'); await p.click('#gate button'); await p.waitForSelector('[data-k="v"]');
+  const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/review.json'), 'utf8'));
+  assert.equal(await p.locator('[data-k="v"]').count(), R.verses.filter(v => v[6]).length, 'the verses to check first; the others open on demand');
+  const first = p.locator('[data-k="v"]').first(); const id = await first.getAttribute('data-id');
+  await p.waitForFunction(() => document.querySelector('[data-k="v"] [data-txt]').textContent.length > 10);
+  await first.locator('[data-nudge="0.5"]').click(); await first.locator('[data-nudge="-0.1"]').click();
+  assert.match(await first.locator('[data-off]').textContent(), /\+٠٫٤/);
+  await first.locator('[data-v="shift"]').click(); await first.locator('[data-note]').fill('أول الكلمة مقطوع'); await first.locator('[data-note]').blur();
+  await p.locator('[data-id="sharh 3"] [data-v="ok"]').click();
+  assert.match(await p.textContent('#prog'), /راجعتَ ٢ من/);
+  await p.click('#copy'); await p.waitForFunction(() => /نُسخت ٢/.test(document.body.textContent));
+  assert.equal(await p.evaluate(() => navigator.clipboard.readText()), `${id}: shift +0.4 «أول الكلمة مقطوع»\nsharh 3: ok`);
+  await p.reload(); await p.waitForSelector('[data-k="v"]'); assert.equal(await p.locator('#gate').count(), 0, 'this device stays in');
+  assert.equal(await p.locator('[data-k="v"]').first().locator('[data-v="shift"]').getAttribute('aria-pressed'), 'true');
+  await p.click('#more > summary'); await p.waitForFunction(k => document.querySelectorAll('[data-k="v"]').length === k, R.verses.length);
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.deepEqual(p.errors || [], []);
   await ctx.close();
 });
 
