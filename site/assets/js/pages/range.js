@@ -9,6 +9,8 @@ import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as audio from '../core/audio.js';
 import { session } from '../core/audio-session.js';
+// AUD-47: how early a clip is ended on a device that was not measured (seconds); the owner's phone gave the value
+const TAIL = 0;
 import { cachedCount, totalBytes, downloadAll } from '../core/audio-cache.js';
 import { loadMaterials } from '../core/materials.js';
 import * as R from '../core/range-logic.js';
@@ -93,6 +95,7 @@ function useMaterial(id, { silent } = {}) {
   if ('onOpts' in M) M.onOpts = () => { if (M === x.m) fill(); }; // RNG-04: the verses' opening words arrived
   ui.setNotes(M.notes);
   audio.useSession(session);
+  store.get('ui:tail').then(v => audio.setTail(v ?? TAIL)).catch(() => {});
   audio.setNav(() => step(-1), () => step(1));
   // AUD-43: the lock screen and a car count the time of the range, not of the file it is read from
   audio.setClock(() => { const s = audio.state(); return mine(s) && total ? { time: pos(s), dur: total } : null; }, seekTo);

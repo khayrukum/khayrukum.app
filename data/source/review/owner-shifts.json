@@ -1,5 +1,5 @@
 {
- "_note": "Verse starts the owner set by ear on /admin/ (2026-12-06): where each was, and where he put it. Kept as the measure for tools/audio/align/snap.py.",
+ "_note": "Verse starts the owner set by ear on /admin/ (2026-12-06): where each was, and where he put it. Kept as the measure for tools/audio/align/snap.py. «kept»: owner = his start stands (the sound agrees); measured = the start is the first sound after the pause, measured in 0.1 s steps of level: he had moved it because the player let a little of it be heard at the end of the stretch before (the phone goes on sounding a moment after a pause), which is the player's to mend (AUD-47), not the timings'.",
  "verses": [
   {
    "part": "m21",
@@ -8,7 +8,8 @@
    "boundaryWas": 221.06,
    "q": "fallback",
    "shift": -14.4,
-   "start": 207.26
+   "start": 207.26,
+   "kept": "owner"
   },
   {
    "part": "m01",
@@ -17,7 +18,9 @@
    "boundaryWas": 56.19,
    "q": "fallback",
    "shift": -1.0,
-   "start": 55.79
+   "start": 55.79,
+   "kept": "measured",
+   "measured": 56.79
   },
   {
    "part": "m09",
@@ -26,7 +29,9 @@
    "boundaryWas": 9.74,
    "q": "amb",
    "shift": -0.5,
-   "start": 10.01
+   "start": 10.01,
+   "kept": "measured",
+   "measured": 10.51
   },
   {
    "part": "m09",
@@ -35,7 +40,8 @@
    "boundaryWas": 486.2,
    "q": "nopause",
    "shift": 1.6,
-   "start": 487.8
+   "start": 487.8,
+   "kept": "owner"
   },
   {
    "part": "m13",
@@ -44,7 +50,8 @@
    "boundaryWas": 995.98,
    "q": "nopause",
    "shift": 1.1,
-   "start": 997.08
+   "start": 997.08,
+   "kept": "owner"
   },
   {
    "part": "m15",
@@ -53,7 +60,9 @@
    "boundaryWas": 9.83,
    "q": "amb",
    "shift": -1.0,
-   "start": 9.62
+   "start": 9.62,
+   "kept": "measured",
+   "measured": 10.62
   },
   {
    "part": "m16",
@@ -62,7 +71,9 @@
    "boundaryWas": 10.98,
    "q": "amb",
    "shift": -1.0,
-   "start": 10.92
+   "start": 10.92,
+   "kept": "measured",
+   "measured": 11.92
   },
   {
    "part": "m16",
@@ -71,7 +82,8 @@
    "boundaryWas": 257.94,
    "q": "fallback",
    "shift": 0.3,
-   "start": 258.36
+   "start": 258.36,
+   "kept": "owner"
   },
   {
    "part": "m16",
@@ -80,7 +92,9 @@
    "boundaryWas": 710.5,
    "q": "fallback",
    "shift": -1.0,
-   "start": 709.96
+   "start": 709.96,
+   "kept": "measured",
+   "measured": 710.36
   },
   {
    "part": "m16",
@@ -89,7 +103,9 @@
    "boundaryWas": 735.66,
    "q": "fallback",
    "shift": -0.5,
-   "start": 735.76
+   "start": 735.76,
+   "kept": "measured",
+   "measured": 736.26
   },
   {
    "part": "m16",
@@ -98,7 +114,9 @@
    "boundaryWas": 788.06,
    "q": "fallback",
    "shift": -1.0,
-   "start": 787.4
+   "start": 787.4,
+   "kept": "measured",
+   "measured": 788.4
   },
   {
    "part": "m16",
@@ -107,7 +125,9 @@
    "boundaryWas": 798.93,
    "q": "nopause",
    "shift": -1.0,
-   "start": 797.93
+   "start": 797.93,
+   "kept": "measured",
+   "measured": 799.13
   },
   {
    "part": "m16",
@@ -116,7 +136,9 @@
    "boundaryWas": 811.66,
    "q": "nopause",
    "shift": -0.8,
-   "start": 810.86
+   "start": 810.86,
+   "kept": "measured",
+   "measured": 811.56
   },
   {
    "part": "m16",
@@ -125,7 +147,9 @@
    "boundaryWas": 827.62,
    "q": "fallback",
    "shift": -1.1,
-   "start": 826.6
+   "start": 826.6,
+   "kept": "measured",
+   "measured": 827.6
   },
   {
    "part": "m16",
@@ -134,7 +158,9 @@
    "boundaryWas": 847.5,
    "q": "fallback",
    "shift": -0.5,
-   "start": 847.02
+   "start": 847.02,
+   "kept": "measured",
+   "measured": 847.42
   },
   {
    "part": "m16",
@@ -143,7 +169,9 @@
    "boundaryWas": 872.24,
    "q": "fallback",
    "shift": -0.5,
-   "start": 871.76
+   "start": 871.76,
+   "kept": "measured",
+   "measured": 872.16
   },
   {
    "part": "m16",
@@ -152,7 +180,9 @@
    "boundaryWas": 891.56,
    "q": "fallback",
    "shift": -0.5,
-   "start": 891.08
+   "start": 891.08,
+   "kept": "measured",
+   "measured": 891.48
   },
   {
    "part": "m16",
@@ -161,7 +191,9 @@
    "boundaryWas": 950.3,
    "q": "fallback",
    "shift": -0.5,
-   "start": 950.4
+   "start": 950.4,
+   "kept": "measured",
+   "measured": 950.9
   },
   {
    "part": "m16",
@@ -170,7 +202,9 @@
    "boundaryWas": 979.12,
    "q": "fallback",
    "shift": -1.0,
-   "start": 978.72
+   "start": 978.72,
+   "kept": "measured",
+   "measured": 979.62
   },
   {
    "part": "m16",
@@ -179,7 +213,9 @@
    "boundaryWas": 1084.38,
    "q": "fallback",
    "shift": -1.0,
-   "start": 1083.42
+   "start": 1083.42,
+   "kept": "measured",
+   "measured": 1084.32
   },
   {
    "part": "m16",
@@ -188,7 +224,9 @@
    "boundaryWas": 1103.0,
    "q": "fallback",
    "shift": -1.0,
-   "start": 1102.6
+   "start": 1102.6,
+   "kept": "measured",
+   "measured": 1103.6
   },
   {
    "part": "m16",
@@ -197,7 +235,9 @@
    "boundaryWas": 1135.16,
    "q": "fallback",
    "shift": -1.0,
-   "start": 1134.76
+   "start": 1134.76,
+   "kept": "measured",
+   "measured": 1135.76
   },
   {
    "part": "m16",
@@ -206,7 +246,9 @@
    "boundaryWas": 1225.64,
    "q": "fallback",
    "shift": -1.5,
-   "start": 1224.74
+   "start": 1224.74,
+   "kept": "measured",
+   "measured": 1226.24
   },
   {
    "part": "m16",
@@ -215,7 +257,9 @@
    "boundaryWas": 1246.7,
    "q": "fallback",
    "shift": -0.7,
-   "start": 1246.1
+   "start": 1246.1,
+   "kept": "measured",
+   "measured": 1246.8
   },
   {
    "part": "m16",
@@ -224,7 +268,9 @@
    "boundaryWas": 1267.02,
    "q": "fallback",
    "shift": -1.0,
-   "start": 1266.62
+   "start": 1266.62,
+   "kept": "measured",
+   "measured": 1267.62
   },
   {
    "part": "m16",
@@ -233,7 +279,9 @@
    "boundaryWas": 1284.44,
    "q": "fallback",
    "shift": -0.5,
-   "start": 1284.2
+   "start": 1284.2,
+   "kept": "measured",
+   "measured": 1284.9
   },
   {
    "part": "m16",
@@ -242,7 +290,9 @@
    "boundaryWas": 1295.46,
    "q": "fallback",
    "shift": -1.0,
-   "start": 1294.48
+   "start": 1294.48,
+   "kept": "measured",
+   "measured": 1295.48
   }
  ]
 }

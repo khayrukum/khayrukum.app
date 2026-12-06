@@ -164,9 +164,13 @@ function refit() {
   if (can && !st.fitTried) { st.fitTried = true; el.currentTime = w; return; }
   st.fit = null; if (!st.blob) { el.muted = true; mediaError(w).finally(() => { el.muted = false; }); }
 }
+// AUD-47: a phone goes on sounding for a moment after it is told to pause, so the first sound of the next verse was
+// heard at the end of a clip (owner 2026-12-06, on his phone's own speaker). A clip is therefore ended `tail` seconds
+// of real time early; the value is the device's (measured by ear on /admin/, kept as `ui:tail`).
+let tail = 0; export const setTail = v => { tail = Math.max(0, Math.min(1, +v || 0)); };
 function clipWatch() {
   const item = st.item; if (!isClip(item) || !el || el.paused || el.seeking || st.loading) return;
-  const rem = (item.end - el.currentTime) / (el.playbackRate || 1);
+  const rem = (item.end - el.currentTime) / (el.playbackRate || 1) - tail;
   if (rem <= 0) return clipEnd();
   if (rem < 0.5 && !clipTimer) clipTimer = setTimeout(() => { clipTimer = null; if (st.item === item && !el.paused) clipEnd(); }, rem * 1000);
 }

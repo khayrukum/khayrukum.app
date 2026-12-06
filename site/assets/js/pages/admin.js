@@ -54,6 +54,7 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
   };
   main.innerHTML = `<p>${esc(AD.intro)}</p>
     <div class="row"><button type="button" class="btn primary" id="copy">${esc(AD.copy)}</button><span class="muted small" id="prog" role="status"></span></div>
+    ${col ? `<section class="panel stack" id="cal"><h2>${esc(AD.calT)}</h2><p class="muted small">${esc(AD.cal)}</p><div class="row"><button type="button" class="btn small" data-cal="-0.05" aria-label="${esc(AD.calLess)}">−</button><span class="muted small" id="calV"></span><button type="button" class="btn small" data-cal="0.05" aria-label="${esc(AD.calMore)}">+</button><button type="button" class="btn primary" data-cal="0">${esc(AD.calTry)}</button></div></section>` : ''}
     <section class="stack"><h2>${esc(AD.secV)}</h2><p class="muted small">${esc(col ? AD.secVsub : AD.audioOff)}</p>${first.length ? `<h3>${esc(AD.first)}</h3>${first.map(verse).join('')}` : ''}
       <details id="more"${first.length ? '' : ' open'}><summary>${esc(AD.rest(n(rest.length)))}</summary><div class="stack" id="restBox">${first.length ? '' : rest.map(verse).join('')}</div></details></section>
     <section class="stack"><h2>${esc(AD.secS)}</h2><p class="muted small">${esc(AD.secSsub)}</p>${Object.keys(T.abyat).map(b => `<div class="panel stack" data-id="sharh ${b}"><a href="${url('matn/?b=' + b)}">${esc(AD.bayt(n(+b)))}</a>${verdict('sharh ' + b, [['ok', AD.good], ['note', AD.hasNote]])}</div>`).join('')}</section>
@@ -73,10 +74,19 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
   const prog = () => { ui.$('#prog').textContent = AD.done(n(Object.values(st).filter(x => x.v).length), n(total)); };
   prog();
 
+  // ADM-08: the device's own tail (AUD-47), found on a verse whose start is measured: Al-An'am 96 after a 1.2 s pause
+  let tail = (await store.get('ui:tail')) || 0; audio.setTail(tail);
+  const calShow = () => { const c = ui.$('#calV'); if (c) c.textContent = AD.calVal(n(tail)); }; calShow();
+  const calAt = () => { const v = col?.segments?.m16?.verses.find(x => x[0] === '6:96'); return v ? { it: col.items.find(i => i.id === 'part:m16'), t: v[2] } : null; };
   main.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.cal != null) {
+      tail = Math.round(Math.max(0, Math.min(1, tail + +b.dataset.cal)) * 100) / 100; audio.setTail(tail); store.set('ui:tail', tail); calShow();
+      const c = calAt(); if (c?.it) audio.play({ key: 'adm:cal', it: c.it, start: c.t - 6, end: c.t, title: AD.calT });
+      return;
+    }
     if (b.id === 'copy') {
-      const lines = Object.entries(st).filter(([, x]) => x.v || x.note).map(([id, x]) => `${id}: ${x.v || 'note'}${x.v === 'shift' ? ' ' + sign(x.off || 0) : ''}${x.note ? ' «' + x.note + '»' : ''}`);
+      const lines = (tail ? [`tail ${tail}`] : []).concat(Object.entries(st).filter(([, x]) => x.v || x.note).map(([id, x]) => `${id}: ${x.v || 'note'}${x.v === 'shift' ? ' ' + sign(x.off || 0) : ''}${x.note ? ' «' + x.note + '»' : ''}`));
       if (!lines.length) { ui.toast(AD.none); return; }
       const text = lines.join('\n');
       try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
