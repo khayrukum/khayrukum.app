@@ -27,7 +27,8 @@ jobs:
             a="$D/$1"; b="$D/$2"; sa=$(size "$a"); sb=$(size "$b")
             if [ "$sa" = none ] && [ "$sb" != none ]; then echo "already renamed: $2 ($sb bytes)"; return; fi
             if [ "$sa" = none ]; then echo "::error::not found: $1"; exit 1; fi
-            aws s3 cp "s3://$BUCKET/$a" "s3://$BUCKET/$b" --only-show-errors
+            # a server-side copy of a key with Arabic letters was refused: the file is fetched and sent again
+            aws s3 cp "s3://$BUCKET/$a" f.mp3 --only-show-errors; aws s3 cp f.mp3 "s3://$BUCKET/$b" --only-show-errors; rm -f f.mp3
             sb=$(size "$b"); if [ "$sa" != "$sb" ]; then echo "::error::copy of $1 has $sb bytes, the original $sa"; exit 1; fi
             aws s3 rm "s3://$BUCKET/$a" --only-show-errors
             echo "renamed: $1 → $2 ($sb bytes)"
