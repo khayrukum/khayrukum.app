@@ -10,6 +10,17 @@ items to *Done* with the commit hash.
 
 ## Pending
 
+0. **«المصحف»: Madinah mushaf, two facing pages** (owner 2026-12-06: «عايزه يبقى مصحف المدينة و على صفحتين عشان الذاكرة
+   البصرية تميز الوجه اليمين من اليسار»; Claude pages v76, `mushaf.html`): 15 lines per page from the Madinah layout
+   (`tools/mushaf/build_layout.py`, old 1405 print by default, the newer print selectable — they differ on 25 page
+   starts and most line breaks), the words from Tanzil, the odd page on the right; on a phone one page at a time with
+   its binding edge and «الوجه الأيمن/الأيسر»; swipe right goes forward; sura / juz' / page; a tap marks a verse; the
+   plan's strength badge. Waits for the owner to say which print matches his mushaf (e.g. page 121 starts at المائدة ٧٧
+   in the old print, ٧٨ in the new).
+0b. **Bug found 2026-12-06: suras 95 and 97 keep the basmala in verse 1** on the site: Tanzil writes it «بِّسْمِ» (with
+   the shadda of idgham) there, and `import-tanzil.mjs` only strips the exact basmala of 1:1. The word timings of
+   95:1 and 97:1 (m61) were aligned with it, so the fix must shift them (drop words 1–4, renumber).
+
 1. **Seeing the whole matn and the mushaf** (owner note 2026-11-30, «لسه مش عارف ازاي»): «نص المدى» (MAT-05) is the
    first simple form. A fuller reader (the mushaf by page, the whole poem) is to be designed with the owner; the
    adapter contract leaves room for it (`docs/MATERIALS.md`).
