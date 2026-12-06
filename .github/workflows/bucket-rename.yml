@@ -1,0 +1,38 @@
+# One-off (owner 2026-12-06: «غير اسماء الملفات في كلاود فلير دي غلطة مني»): three original files in the private R2
+# bucket khayrukum-audio carry a wrong verse range in their name. Each is copied to its right name, the copy is
+# checked (same size), and only then the wrongly named object is removed. Started by a push to «bucket-rename».
+name: bucket-rename
+on:
+  push:
+    branches: [bucket-rename]
+permissions:
+  contents: read
+jobs:
+  rename:
+    runs-on: ubuntu-latest
+    env:
+      BUCKET: khayrukum-audio
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - run: |
+          set -euo pipefail
+          D='originals/المنشاوي - المصحف المرتل'
+          size() { aws s3api head-object --bucket "$BUCKET" --key "$1" --query ContentLength --output text 2>/dev/null || echo none; }
+          mv1() {
+            a="$D/$1"; b="$D/$2"; sa=$(size "$a"); sb=$(size "$b")
+            if [ "$sa" = none ] && [ "$sb" != none ]; then echo "already renamed: $2 ($sb bytes)"; return; fi
+            if [ "$sa" = none ]; then echo "::error::not found: $1"; exit 1; fi
+            aws s3 cp "s3://$BUCKET/$a" "s3://$BUCKET/$b" --only-show-errors
+            sb=$(size "$b"); if [ "$sa" != "$sb" ]; then echo "::error::copy of $1 has $sb bytes, the original $sa"; exit 1; fi
+            aws s3 rm "s3://$BUCKET/$a" --only-show-errors
+            echo "renamed: $1 → $2 ($sb bytes)"
+          }
+          mv1 '21_سورة_الأنفال_45_75_والتوبة_1_5.mp3'   '21_سورة_الأنفال_45_75_والتوبة_1_35.mp3'
+          mv1 '23_سورة_التوبة_104_129_ويونس_1_6.mp3'    '23_سورة_التوبة_104_129_ويونس_1_36.mp3'
+          mv1 '31_سورة_النحل_98_128_والإسراء_1_1.mp3'   '31_سورة_النحل_98_128_والإسراء_1_81.mp3'
+          echo "now under $D:"; aws s3 ls "s3://$BUCKET/$D/" | awk '{ $1=$2=""; print }' | sort
