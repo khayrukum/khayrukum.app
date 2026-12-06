@@ -54,8 +54,8 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
   };
   main.innerHTML = `<p>${esc(AD.intro)}</p>
     <div class="row"><button type="button" class="btn primary" id="copy">${esc(AD.copy)}</button><span class="muted small" id="prog" role="status"></span></div>
-    <section class="stack"><h2>${esc(AD.secV)}</h2><p class="muted small">${esc(col ? AD.secVsub : AD.audioOff)}</p><h3>${esc(AD.first)}</h3>${first.map(verse).join('')}
-      <details id="more"><summary>${esc(AD.rest(n(rest.length)))}</summary><div class="stack" id="restBox"></div></details></section>
+    <section class="stack"><h2>${esc(AD.secV)}</h2><p class="muted small">${esc(col ? AD.secVsub : AD.audioOff)}</p>${first.length ? `<h3>${esc(AD.first)}</h3>${first.map(verse).join('')}` : ''}
+      <details id="more"${first.length ? '' : ' open'}><summary>${esc(AD.rest(n(rest.length)))}</summary><div class="stack" id="restBox">${first.length ? '' : rest.map(verse).join('')}</div></details></section>
     <section class="stack"><h2>${esc(AD.secS)}</h2><p class="muted small">${esc(AD.secSsub)}</p>${Object.keys(T.abyat).map(b => `<div class="panel stack" data-id="sharh ${b}"><a href="${url('matn/?b=' + b)}">${esc(AD.bayt(n(+b)))}</a>${verdict('sharh ' + b, [['ok', AD.good], ['note', AD.hasNote]])}</div>`).join('')}</section>
     <section class="stack"><h2>${esc(AD.secT)}</h2><p class="muted small">${esc(AD.secTsub)}</p>${R.tips.map(tip).join('')}</section>`;
   ui.$('#more').addEventListener('toggle', () => { const b = ui.$('#restBox'); if (!b.innerHTML) { b.innerHTML = rest.map(verse).join(''); texts(b); } }, { once: true });

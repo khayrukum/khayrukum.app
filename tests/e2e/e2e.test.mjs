@@ -163,7 +163,8 @@ test('admin: the review page of the owner behind its password; verdicts are kept
   await p.fill('#pw', 'خطأ'); await p.click('#gate button'); await p.waitForFunction(() => document.querySelector('#gateMsg').textContent.length > 0);
   await p.fill('#pw', 'كلمة-الاختبار'); await p.click('#gate button'); await p.waitForSelector('[data-k="v"]');
   const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/review.json'), 'utf8'));
-  assert.equal(await p.locator('[data-k="v"]').count(), R.verses.filter(v => v[6]).length, 'the verses to check first; the others open on demand');
+  const firstN = R.verses.filter(v => v[6]).length;
+  assert.equal(await p.locator('[data-k="v"]').count(), firstN || R.verses.length, 'the verses to check first, the others on demand; all of them when none is named first');
   const first = p.locator('[data-k="v"]').first(); const id = await first.getAttribute('data-id');
   await p.waitForFunction(() => document.querySelector('[data-k="v"] [data-txt]').textContent.length > 10);
   await first.locator('[data-nudge="0.5"]').click(); await first.locator('[data-nudge="-0.1"]').click();
@@ -177,7 +178,8 @@ test('admin: the review page of the owner behind its password; verdicts are kept
   assert.equal(await p.locator('[data-k="v"]').first().locator('[data-v="shift"]').getAttribute('aria-pressed'), 'true');
   // the chosen verdict looks chosen (owner 2026-12-06: «الزرار دي مش اكتف»)
   assert.notEqual(await p.evaluate(() => { const b = [...document.querySelectorAll('[data-k="v"] [data-v]')]; const c = e => getComputedStyle(e).backgroundColor; return c(b.find(x => x.getAttribute('aria-pressed') === 'true')); }), await p.evaluate(() => getComputedStyle(document.querySelector('[data-k="v"] [data-v="ok"]')).backgroundColor));
-  await p.click('#more > summary'); await p.waitForFunction(k => document.querySelectorAll('[data-k="v"]').length === k, R.verses.length);
+  if (firstN) await p.click('#more > summary');
+  await p.waitForFunction(k => document.querySelectorAll('[data-k="v"]').length === k, R.verses.length);
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(p.errors || [], []);
   await ctx.close();
