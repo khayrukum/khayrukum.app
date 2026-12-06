@@ -49,6 +49,9 @@ for (const f of files) {
   else { fs.mkdirSync(OUT, { recursive: true }); writeJson(dest, out); }
   parts.push(id);
 }
+// STG-34a (owner 2026-12-06: «في السايت مش عايز تقدير آلي»): a recitation part is not shipped without measured word
+// times — the marked word is never an estimate. Run the word-timings workflow for a new part before it goes out.
+for (const it of readJson(path.join(SITE, 'data/audio/minshawi.json')).items) { const id = it.id.replace(/^part:/, ''); if (!parts.includes(id)) { fail(`${id}: no measured word times (data/source/recitation/words/${id}.json): the word-timings workflow has not run for it`); bad++; } }
 const index = { schema: 'recitation-words-index', version: '1', parts };
 if (check) { if (!same(INDEX, index)) { fail('site/data/audio/words.json is not what the importer writes'); bad++; } } else writeJson(INDEX, index);
 if (bad) process.exit(1);
