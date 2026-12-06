@@ -1,0 +1,248 @@
+{
+ "_note": "Verse starts the owner set by ear on /admin/ (2026-12-06): where each was, and where he put it. Kept as the measure for tools/audio/align/snap.py.",
+ "verses": [
+  {
+   "part": "m21",
+   "key": "8:53",
+   "was": 221.66,
+   "boundaryWas": 221.06,
+   "q": "fallback",
+   "shift": -14.4,
+   "start": 207.26
+  },
+  {
+   "part": "m01",
+   "key": "2:1",
+   "was": 56.79,
+   "boundaryWas": 56.19,
+   "q": "fallback",
+   "shift": -1.0,
+   "start": 55.79
+  },
+  {
+   "part": "m09",
+   "key": "3:149",
+   "was": 10.51,
+   "boundaryWas": 9.74,
+   "q": "amb",
+   "shift": -0.5,
+   "start": 10.01
+  },
+  {
+   "part": "m09",
+   "key": "3:161",
+   "was": 486.2,
+   "boundaryWas": 486.2,
+   "q": "nopause",
+   "shift": 1.6,
+   "start": 487.8
+  },
+  {
+   "part": "m13",
+   "key": "5:32",
+   "was": 995.98,
+   "boundaryWas": 995.98,
+   "q": "nopause",
+   "shift": 1.1,
+   "start": 997.08
+  },
+  {
+   "part": "m15",
+   "key": "5:112",
+   "was": 10.62,
+   "boundaryWas": 9.83,
+   "q": "amb",
+   "shift": -1.0,
+   "start": 9.62
+  },
+  {
+   "part": "m16",
+   "key": "6:59",
+   "was": 11.92,
+   "boundaryWas": 10.98,
+   "q": "amb",
+   "shift": -1.0,
+   "start": 10.92
+  },
+  {
+   "part": "m16",
+   "key": "6:67",
+   "was": 258.06,
+   "boundaryWas": 257.94,
+   "q": "fallback",
+   "shift": 0.3,
+   "start": 258.36
+  },
+  {
+   "part": "m16",
+   "key": "6:82",
+   "was": 710.96,
+   "boundaryWas": 710.5,
+   "q": "fallback",
+   "shift": -1.0,
+   "start": 709.96
+  },
+  {
+   "part": "m16",
+   "key": "6:83",
+   "was": 736.26,
+   "boundaryWas": 735.66,
+   "q": "fallback",
+   "shift": -0.5,
+   "start": 735.76
+  },
+  {
+   "part": "m16",
+   "key": "6:85",
+   "was": 788.4,
+   "boundaryWas": 788.06,
+   "q": "fallback",
+   "shift": -1.0,
+   "start": 787.4
+  },
+  {
+   "part": "m16",
+   "key": "6:86",
+   "was": 798.93,
+   "boundaryWas": 798.93,
+   "q": "nopause",
+   "shift": -1.0,
+   "start": 797.93
+  },
+  {
+   "part": "m16",
+   "key": "6:87",
+   "was": 811.66,
+   "boundaryWas": 811.66,
+   "q": "nopause",
+   "shift": -0.8,
+   "start": 810.86
+  },
+  {
+   "part": "m16",
+   "key": "6:88",
+   "was": 827.7,
+   "boundaryWas": 827.62,
+   "q": "fallback",
+   "shift": -1.1,
+   "start": 826.6
+  },
+  {
+   "part": "m16",
+   "key": "6:89",
+   "was": 847.52,
+   "boundaryWas": 847.5,
+   "q": "fallback",
+   "shift": -0.5,
+   "start": 847.02
+  },
+  {
+   "part": "m16",
+   "key": "6:90",
+   "was": 872.26,
+   "boundaryWas": 872.24,
+   "q": "fallback",
+   "shift": -0.5,
+   "start": 871.76
+  },
+  {
+   "part": "m16",
+   "key": "6:91",
+   "was": 891.58,
+   "boundaryWas": 891.56,
+   "q": "fallback",
+   "shift": -0.5,
+   "start": 891.08
+  },
+  {
+   "part": "m16",
+   "key": "6:92",
+   "was": 950.9,
+   "boundaryWas": 950.3,
+   "q": "fallback",
+   "shift": -0.5,
+   "start": 950.4
+  },
+  {
+   "part": "m16",
+   "key": "6:93",
+   "was": 979.72,
+   "boundaryWas": 979.12,
+   "q": "fallback",
+   "shift": -1.0,
+   "start": 978.72
+  },
+  {
+   "part": "m16",
+   "key": "6:95",
+   "was": 1084.42,
+   "boundaryWas": 1084.38,
+   "q": "fallback",
+   "shift": -1.0,
+   "start": 1083.42
+  },
+  {
+   "part": "m16",
+   "key": "6:96",
+   "was": 1103.6,
+   "boundaryWas": 1103.0,
+   "q": "fallback",
+   "shift": -1.0,
+   "start": 1102.6
+  },
+  {
+   "part": "m16",
+   "key": "6:98",
+   "was": 1135.76,
+   "boundaryWas": 1135.16,
+   "q": "fallback",
+   "shift": -1.0,
+   "start": 1134.76
+  },
+  {
+   "part": "m16",
+   "key": "6:100",
+   "was": 1226.24,
+   "boundaryWas": 1225.64,
+   "q": "fallback",
+   "shift": -1.5,
+   "start": 1224.74
+  },
+  {
+   "part": "m16",
+   "key": "6:101",
+   "was": 1246.8,
+   "boundaryWas": 1246.7,
+   "q": "fallback",
+   "shift": -0.7,
+   "start": 1246.1
+  },
+  {
+   "part": "m16",
+   "key": "6:102",
+   "was": 1267.62,
+   "boundaryWas": 1267.02,
+   "q": "fallback",
+   "shift": -1.0,
+   "start": 1266.62
+  },
+  {
+   "part": "m16",
+   "key": "6:103",
+   "was": 1284.7,
+   "boundaryWas": 1284.44,
+   "q": "fallback",
+   "shift": -0.5,
+   "start": 1284.2
+  },
+  {
+   "part": "m16",
+   "key": "6:104",
+   "was": 1295.48,
+   "boundaryWas": 1295.46,
+   "q": "fallback",
+   "shift": -1.0,
+   "start": 1294.48
+  }
+ ]
+}
