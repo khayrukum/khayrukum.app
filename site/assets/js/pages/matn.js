@@ -13,7 +13,7 @@ const P = SR.poem || SR;
 
 (async () => {
   await ui.initPage({ notes: ['tuhfa'], keep: ['b'] });
-  const main = ui.$('#main');
+  const main = ui.$('#main'); ui.$('#app').classList.add('mt-wide');
   const T = await loadTuhfa(), pages = paginate(T), NP = pages.length;
   const st = { p: 1, imm: false, ...((await store.get(KEY)) || {}) };
   let sel = null, sh = null, ems = null;
@@ -36,7 +36,7 @@ const P = SR.poem || SR;
     const b = r[1], x = T.abyat[b];
     return `<button type="button" class="mt-b" data-b="${b}" aria-pressed="${sel === b}"><span class="no">${n(b)}</span><span class="h">${esc(x[0])}</span><i aria-hidden="true"></i><span class="h">${esc(x[1])}</span></button>`;
   };
-  const page = (p, alt) => `<section class="mt-pg${alt ? ' alt' : ''}" data-p="${p}" aria-label="${esc(M.page(n(p)))}"><div class="rows">${pages[p - 1].map(row).join('')}</div><div class="muted small center">${esc(p % 2 ? M.right : M.left)}${M.sep}${n(p)}</div></section>`;
+  const page = (p, alt) => `<section class="mt-pg${alt ? ' alt' : ''}" data-p="${p}" aria-label="${esc(M.page(n(p)))}"><div class="ph"><span>${esc(chOf(p).short || chOf(p).name)}</span><span>${esc(M.title)}</span></div><div class="rows">${pages[p - 1].map(row).join('')}</div><div class="muted small center">${esc(p % 2 ? M.right : M.left)}${M.sep}${n(p)}</div></section>`;
 
   function sharh() {
     const box = ui.$('#mtSh'); if (!sel) { box.innerHTML = ''; return; }
@@ -56,7 +56,7 @@ const P = SR.poem || SR;
   function fit() {
     const rows = ui.$('.mt-pg:not(.alt) .rows', sp) || ui.$('.rows', sp); if (!rows) return;
     measure();
-    const { size, half } = typeSize(ems.all, rows.clientWidth);
+    const { size, half } = typeSize(ems.all, rows.clientWidth, 3.6, Math.min(34, rows.clientHeight / 13 / 2.05));
     sp.style.setProperty('--qf', size + 'px');
     for (const b of ui.$$('.mt-b', sp)) ui.$$('.h', b).forEach((h, i) => { const r = half / (ems[b.dataset.b][i] * 1.02); h.style.fontSize = r < 1 ? (r * 100).toFixed(1) + '%' : ''; });
   }

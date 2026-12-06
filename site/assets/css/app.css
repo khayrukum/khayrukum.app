@@ -432,10 +432,12 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
 .btn.mic.on { background: var(--bad); color: var(--surface); }
 .meter { block-size: 0.375rem; background: var(--line); border-radius: 0.2rem; overflow: hidden; margin-block: 0.25rem; }
 .meter span { display: block; block-size: 100%; inline-size: 0; background: var(--accent); transition: inline-size 80ms linear; }
-.mt-sp{display:flex;--qf:1rem}
-.mt-pg{flex:1 1 0;min-inline-size:0;background:var(--gold-soft);border:1px solid var(--line-soft);border-radius:var(--radius);padding:.9rem .8rem .4rem}
+.mt-sp{display:flex;justify-content:center;--qf:1rem}
+.mt-pg{flex:1 1 0;min-inline-size:0;aspect-ratio:.64;display:flex;flex-direction:column;background:var(--gold-soft);border-radius:var(--radius);padding:5% 6% 3%;box-shadow:0 .06rem .25rem rgb(0 0 0/.18)}
+.mt-pg .ph{display:flex;justify-content:space-between;font:.8em var(--f-bayt);color:var(--accent)}
 .mt-pg.alt{display:none}
-.mt-pg .rows{display:flex;flex-direction:column;justify-content:space-around;min-block-size:calc(var(--qf)*27);font:var(--qf)/1.9 var(--f-bayt)}
+.mt-wide{max-inline-size:68rem}
+.mt-pg .rows{flex:1;display:flex;flex-direction:column;justify-content:space-around;font:var(--qf)/1.9 var(--f-bayt)}
 .mt-b{display:grid;grid-template-columns:1.2em minmax(0,1fr) 1.5em minmax(0,1fr);gap:.3em;align-items:center;background:none;border:0;border-radius:.4rem;padding:0;font:inherit}
 .mt-b[aria-pressed=true]{background:var(--surface)}
 .mt-b .h{text-align:justify;text-align-last:justify;white-space:nowrap}
@@ -446,4 +448,5 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
 .mt-t{text-align:center;font-family:var(--f-display);line-height:1.6}.mt-t b{font-size:1.4em}
 .mt-nav{justify-content:space-between;flex-wrap:nowrap}
 .mt-imm #head,.mt-imm .homelink,.mt-imm .field,.mt-imm #footer{display:none}
-@media (min-width:47.5em),(min-aspect-ratio:11/10){.mt-pg.alt{display:block}.mt-imm .wrap{max-inline-size:none}}
+@media (min-width:47.5em),(min-aspect-ratio:11/10){.mt-pg.alt{display:flex}.mt-imm .wrap{max-inline-size:none}}
+@media (min-width:47.5em) and (min-height:43.75em){.mt-pg{max-inline-size:calc((100dvh - 15rem)*.64)}.mt-imm .mt-pg{max-inline-size:calc((100dvh - 5rem)*.64)}}

@@ -82,6 +82,9 @@ function stripComments(src) {
   }
   return out.join('\n');
 }
+// Shipped CSS (v2.9, the stylesheet reached its budget): comments go, runs of white space become one space, and the
+// space around `{ } ; ,` and after `:` goes. Selectors, values and their order stay as written.
+const packCss = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/ ?([{};,]) ?/g, '$1').replace(/: /g, ':').replace(/;}/g, '}').trim() + '\n';
 const SKIP = rel => rel === 'sw.template.js' || rel === 'config.local.json' || rel.startsWith('audio/') || (!audioOn && rel.startsWith('data/audio/'))
   || rel === 'assets/css/fonts.css' || rel.endsWith('.DS_Store');
 for (const rel of walk(SITE)) {
@@ -89,6 +92,7 @@ for (const rel of walk(SITE)) {
   const dst = path.join(OUT, rel);
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   if (rel.startsWith('assets/js/') && rel.endsWith('.js')) fs.writeFileSync(dst, stripComments(fs.readFileSync(path.join(SITE, rel), 'utf8')));
+  else if (rel.startsWith('assets/css/') && rel.endsWith('.css')) fs.writeFileSync(dst, packCss(fs.readFileSync(path.join(SITE, rel), 'utf8')));
   else fs.copyFileSync(path.join(SITE, rel), dst);
 }
 if (excluded.length) {
