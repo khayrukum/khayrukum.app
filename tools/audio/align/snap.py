@@ -23,6 +23,17 @@ def silences(mp3, noise, d=0.18):
     return list(zip(st, en))
 
 
+def levels(mp3, t0, t1, step=0.1):
+    """dB of each `step` of the sound between t0 and t1 (what is there to hear around a start)."""
+    import array, math
+    raw = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-ss', '%.2f' % max(0, t0), '-t', '%.2f' % (t1 - t0), '-i', mp3, '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], capture_output=True).stdout
+    a = array.array('h'); a.frombytes(raw[:len(raw) // 2 * 2]); n = int(16000 * step); out = []
+    for i in range(0, len(a) - n + 1, n):
+        r = math.sqrt(sum(x * x for x in a[i:i + n]) / n) / 32768
+        out.append(round(20 * math.log10(r), 0) if r > 0 else -99)
+    return out
+
+
 def pick(sil, cur, lo=2.5, hi=0.6, aim=0.6):
     c = [s for s in sil if cur - lo <= s[1] <= cur + hi]
     return min(c, key=lambda s: abs(s[1] - (cur - aim))) if c else None
@@ -40,6 +51,7 @@ def main():
         for t in rows:
             s = pick(sil, t['was']); got = round(s[1], 2) if s else None
             print('TRUTH %s %s was %.2f owner %.2f rule %s diff %s' % (a.id, t['key'], t['was'], t['start'], got, round(got - t['start'], 2) if got is not None else None))
+            if a.noise == -35: print('LEVELS %s %s from %.1f s before where it was, 0.1 s steps (dB): %s' % (a.id, t['key'], 2.0, ' '.join('%d' % x for x in levels(a.mp3, t['was'] - 2.0, t['was'] + 1.0))))
     moved, left = [], []
     for i, k in enumerate(keys):
         v = V[k]
