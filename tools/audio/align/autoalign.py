@@ -64,6 +64,9 @@ def parse_original(fn, loose=False):
     if not a <= b: return (n, a, None) if loose else None   # e.g. «59_27» for 59–127: the end is taken from the next part
     return n, a, b
 
+_fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ranges.json')
+FIX = json.load(open(_fx, encoding='utf8')) if os.path.exists(_fx) else {}
+
 def cmd_plan(o):
     T = json.load(open(o.timings, encoding='utf8')); known = {p['id']: p for p in T['parts']}
     bynum = {}
@@ -80,6 +83,10 @@ def cmd_plan(o):
             r = parse_original(os.path.basename(fn), loose=True)
             if not r: bad.append(fn); continue
             e = {'id': 'm%02d' % n, 'original': fn, 'n': n, 'a': r[1], 'b': r[2], 'known': False}
+            # a file whose name is wrong (ranges.json beside this script: {"m21": {"to": "9:35"}}) takes its range from there
+            fix = FIX.get(e['id'], {})
+            if 'from' in fix: e['a'] = pkey(fix['from'])
+            if 'to' in fix: e['b'] = pkey(fix['to'])
         out.append(e)
     # a new part whose name gives an end before its start ends where the next part (known or new) begins
     starts = {int(re.sub(r'\D', '', p['id'])): pkey(p['from']) for p in T['parts']}
