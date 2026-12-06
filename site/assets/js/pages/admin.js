@@ -86,10 +86,11 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
     if (b.dataset.v) { x.v = x.v === b.dataset.v ? null : b.dataset.v; for (const o of ui.$$('[data-v]', el)) o.setAttribute('aria-pressed', String(o.dataset.v === x.v)); save(); prog(); return; }
     const v = R.verses.find(q => vid(q) === id); if (!v) return;
     if (b.dataset.nudge) { x.off = Math.round(((x.off || 0) + +b.dataset.nudge) * 10) / 10; ui.$('[data-off]', el).textContent = AD.shift(shown(x.off)); save(); }
-    // ADM-03: «ما قبلها» ends exactly at the start being checked, «من بدايتها» begins exactly there
+    // ADM-03: «ما قبلها» ends exactly at the start being checked, «من بدايتها» begins exactly there (8 s and 12 s:
+    // the owner could not decide Al-Anfal 53 from 4 s and 6 s, «الجزء المسموع صغير»)
     if ((b.dataset.play || b.dataset.nudge) && col) {
       const it = col.items.find(i => i.id === 'part:' + v[0]), t = v[2] + (x.off || 0), before = b.dataset.play === 'b';
-      if (it) audio.play({ key: 'adm:' + id + ':' + (before ? 'b' : 'f'), it, start: Math.max(0, before ? t - 4 : t), end: before ? t : t + 6, title: label(v[1]) });
+      if (it) audio.play({ key: 'adm:' + id + ':' + (before ? 'b' : 'f'), it, start: Math.max(0, before ? t - 8 : t), end: before ? t : t + 12, title: label(v[1]) });
     }
   });
   main.addEventListener('change', e => { const i = e.target.closest('[data-note]'); if (!i) return; const el = i.closest('[data-id]'); (st[el.dataset.id] ||= {}).note = i.value.trim(); save(); });

@@ -29,7 +29,7 @@ def run(d,a,b):
     for w in 'اعوذ بالله من الشيطان الرجيم'.split(): R.append((norm(w),('pre',0),0))
     sa=a
     while True:
-        if sa[1]==1 and sa[0]!=1:
+        if sa[1]==1 and sa[0] not in (1,9):   # At-Tawba has no basmala (owner, 2026-12-06)
             for i,w in enumerate(BASM.split()): R.append((norm(w),('bas',sa[0]),i))
         j=0
         for w in text[sa].split():
