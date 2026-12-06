@@ -7,7 +7,6 @@
 // clip starts where this one ends), and to another file by changing `src` as for whole items.
 import { itemUrl, blobUrl, warm, isCached } from './audio-cache.js';
 import { S } from './strings.ar.js';
-import { url } from './base.js';
 
 const et = new EventTarget();
 export const on = (type, fn) => { const h = e => fn(e.detail); et.addEventListener(type, h); return () => et.removeEventListener(type, h); };
@@ -197,6 +196,9 @@ export function setRate(r) { st.rate = r; applyRate(); emit('change', state()); 
 export function setLoop(b) { st.loop = !!b; if (el) el.loop = !!(st.loop && !st.seq && !isClip(st.item)); emit('change', state()); }
 /** A page may take over «previous / next» (the lock screen's buttons too): setNav(prevFn, nextFn); setNav() restores the default. */
 let nav = null; export const setNav = (p, n) => { nav = p && n ? { p, n } : null; };
+/** AUD-43: a page that plays a range over several clips gives the lock screen and a car the range's own clock:
+ *  setClock(() => ({ time, dur }), seekFn); setClock() restores the clip's. */
+let clock = null; export const setClock = (now, seekFn) => { clock = now ? { now, seek: seekFn } : null; };
 export function next() { if (nav) return nav.n(); if (st.seq) { const i = Math.min(st.seq.length - 1, st.idx + 1); st.idx = i; start(st.seq[i]); } else if (st.item?.chapterOffsets) jumpChapter(1); }
 export function prev() { if (nav) return nav.p(); if (st.seq) { const i = Math.max(0, st.idx - 1); st.idx = i; start(st.seq[i]); } else if (st.item?.chapterOffsets) jumpChapter(-1); }
 function jumpChapter(dir) {
@@ -210,31 +212,12 @@ let timer = null;
 function startPoll() { if (!timer) timer = setInterval(() => { clipWatch(); emit('time', state()); }, 200); }
 function stopPoll() { clearInterval(timer); timer = null; emit('time', state()); }
 
-// ---------- Media Session (AUD-14) ----------
+// ---------- Media Session (AUD-14): core/audio-session.js, given by the page that wants it (useSession), so
+// that a page which only plays an answer stays inside its size budget ----------
+let sess = null, mkSess = null;
+export const useSession = make => { mkSess = make; };
 function initSession() {
-  if (!('mediaSession' in navigator)) return;
-  const ms = navigator.mediaSession;
-  const set = (a, f) => { try { ms.setActionHandler(a, f); } catch { /* unsupported */ } };
-  set('play', resume); set('pause', pause); set('stop', stop);
-  set('seekbackward', d => skip(-(d?.seekOffset || 5))); set('seekforward', d => skip(d?.seekOffset || 5));
-  set('previoustrack', prev); set('nexttrack', next);
-  set('seekto', d => d?.seekTime != null && seek(d.seekTime));
+  if (mkSess && 'mediaSession' in navigator) sess = mkSess({ st, el: () => el, artwork: () => artwork, clock: () => clock, duration, rel, resume, pause, stop, skip, prev, next, seek });
 }
-function meta() {
-  if (!('mediaSession' in navigator) || !st.item) return;
-  try {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: st.item.title + (st.loop ? S.listen.looping : ''), artist: st.item.artist || S.listen.artist, album: st.item.album || S.listen.album,
-      artwork: [{ src: artwork || url('assets/icons/icon-512.png'), sizes: '512x512', type: 'image/png' }]
-    });
-  } catch { /* ignore */ }
-}
-function posState() {
-  if (!('mediaSession' in navigator) || !el) return;
-  try {
-    navigator.mediaSession.playbackState = st.playing ? 'playing' : st.item ? 'paused' : 'none';
-    const d = duration();
-    if (d && navigator.mediaSession.setPositionState) navigator.mediaSession.setPositionState({ duration: d, playbackRate: el.playbackRate || 1, position: Math.min(rel(), d) });
-  } catch { /* ignore */ }
-}
+const meta = () => sess?.meta(), posState = () => sess?.pos();
 export const refreshMeta = meta;

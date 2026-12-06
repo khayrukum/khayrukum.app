@@ -648,6 +648,7 @@ test('NFR-A11Y: the range page has no serious axe violations in both themes and 
 
 test('AUD-14 (owner request 2026-12-02): the lock screen and a car display show the opening words of the verse being recited, then its sura and number', async () => {
   const { p } = await page();
+  await p.addInitScript(() => { window.__ps = []; const f = navigator.mediaSession.setPositionState?.bind(navigator.mediaSession); if (f) navigator.mediaSession.setPositionState = s => { window.__ps.push(s); return f(s); }; });
   await p.goto(BASE + 'range/'); await settle(p);
   await p.click('#pp'); await playing(p);
   const md = () => p.evaluate(() => { const m = navigator.mediaSession.metadata; return m && [m.title.replace(/ – يتكرر$/, ''), m.artist]; }); // the range repeats by default
@@ -655,9 +656,15 @@ test('AUD-14 (owner request 2026-12-02): the lock screen and a car display show 
   const w = Q1.ayat[0].split(' ');
   await p.waitForFunction(() => /آية ١$/.test(navigator.mediaSession.metadata?.artist || ''), null, { timeout: 5000 });
   assert.deepEqual(await md(), [plain(w.slice(0, 4).join(' ')), 'سورة الفاتحة – آية ١']);
+  await p.evaluate(() => { window.__m0 = navigator.mediaSession.metadata; });
   await au(p, a => { a.currentTime = 8.2; });
   await p.waitForFunction(() => /آية ٣$/.test(navigator.mediaSession.metadata?.artist || ''), null, { timeout: 5000 });
   assert.equal((await md())[0], plain(Q1.ayat[2]), 'a short verse whole, without «…»');
+  // AUD-44: the words change in the same metadata object, so the picture is not sent again at every verse
+  assert.equal(await p.evaluate(() => navigator.mediaSession.metadata === window.__m0), true);
+  // AUD-43: the clock given to the system is the range's: its whole length, and the place in it
+  const ps = await p.evaluate(() => ({ last: window.__ps.at(-1), dur: [...new Set(window.__ps.map(s => Math.round(s.duration)))], sum: document.querySelector('#sum').textContent }));
+  assert.equal(ps.dur.length, 1, 'one length for the whole range: ' + ps.dur); assert.ok(ps.last.position >= 7 && ps.last.position <= ps.last.duration, JSON.stringify(ps.last));
   assert.deepEqual(p.errors, []);
 });
 

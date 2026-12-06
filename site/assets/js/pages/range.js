@@ -8,6 +8,7 @@ import { href } from '../core/base.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as audio from '../core/audio.js';
+import { session } from '../core/audio-session.js';
 import { cachedCount, totalBytes, downloadAll } from '../core/audio-cache.js';
 import { loadMaterials } from '../core/materials.js';
 import * as R from '../core/range-logic.js';
@@ -91,7 +92,10 @@ function useMaterial(id, { silent } = {}) {
   M = x.m; prefs.m = M.id; prefs.sel[M.id] = M.init(prefs.sel[M.id]);
   if ('onOpts' in M) M.onOpts = () => { if (M === x.m) fill(); }; // RNG-04: the verses' opening words arrived
   ui.setNotes(M.notes);
+  audio.useSession(session);
   audio.setNav(() => step(-1), () => step(1));
+  // AUD-43: the lock screen and a car count the time of the range, not of the file it is read from
+  audio.setClock(() => { const s = audio.state(); return mine(s) && total ? { time: pos(s), dur: total } : null; }, seekTo);
 }
 
 // ---------- rendering ----------
