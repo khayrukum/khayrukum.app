@@ -24,6 +24,10 @@ items to *Done* with the commit hash.
    margin beside the print's ۞. This is an owner-approved exception to rule 4 for this view only — record it in
    CLAUDE.md with the port. For the site: ~96 MB of page fonts must be fetched per page and kept once read (not
    precached), and the fonts' licence (King Fahd Complex) must be recorded under LIC before a public release.
+0a. **«متن تحفة الأطفال» in the same book** (owner 2026-12-06: «حط التحفة كمان»; Claude pages v86, `matn.html`): the
+   61 abyat from `abyat.json` on six fixed pages of thirteen rows (chapter bands, each bayt in two hemistichs with its
+   number), two facing pages / one page with its edge like «المصحف», full screen, swipe, chapter select; a tap on a
+   bayt shows its «الشرح» (ours, not reviewed) under the spread; `#b=N` opens on a bayt. Port with item 0.
 0b. **Bug found 2026-12-06: suras 95 and 97 keep the basmala in verse 1** on the site: Tanzil writes it «بِّسْمِ» (with
    the shadda of idgham) there, and `import-tanzil.mjs` only strips the exact basmala of 1:1. The word timings of
    95:1 and 97:1 (m61) were aligned with it, so the fix must shift them (drop words 1–4, renumber).
