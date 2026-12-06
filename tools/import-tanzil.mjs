@@ -99,7 +99,11 @@ writeJson(path.join(OUT, 'source.json'), {
   metadata: { file: 'data/source/quran-data.js', sha256: sha256(fs.readFileSync(QURAN_SRC.meta)) },
   options: detected, notice: U.notice,
   // PLN-20 (owner 2026-12-05: «كله دلوقتي»): every sura is shipped; these are precached, the others are kept once read
-  precache: SURAS
+  // v2.9: with half the Quran recited the texts no longer fit the precache budget (OFF-05). Precached: Al-Fatiha,
+  // Al-Baqarah (exams, plan) and the recited suras of juz' 30; every other sura is kept once read, and a range chosen
+  // online has read its suras (as its tafsir, TAF-02). `recited` = the suras of the recitation collections.
+  recited: SURAS,
+  precache: SURAS.filter(s => s <= 2 || s >= 78)
 });
 for (let n = 1; n <= 114; n++) {
   const t = suraText(n);

@@ -2,7 +2,8 @@
 import { S } from '../core/strings.ar.js';
 import { P } from '../core/strings.pages.ar.js';
 import { esc, n, mb, isoDate, fullDate } from '../core/fmt.js';
-import { config, build } from '../core/base.js';
+import { config, build, getJson } from '../core/base.js';
+import { loadQuran } from '../core/content.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
@@ -78,8 +79,10 @@ function bind() {
       const r = await downloadAll(col.items, { signal: ctrl.signal, onProgress: p => audioBox(p) });
       ctrl = null;
       if (r.error === 'space') { ui.toast(T.noSpace, { error: true }); }
+      // the text of every recited sura too: only some are in the precache (OFF-05a)
+      else await getJson('data/quran/source.json').then(s => Promise.all((s.recited || []).map(x => loadQuran(x).catch(() => {})))).catch(() => {});
       // and the speech model of «سمّع الإجابة», when this build has one (REC-03)
-      else if (!r.failed && await rec.available()) { const box = ui.$('#audioBox'); await rec.prepare((a, t) => { if (box && t) box.innerHTML = `<p class="small">${esc(T.dlModel(n(Math.floor(100 * a / t))))}</p>`; }).catch(() => {}); }
+      if (!r.error && !r.failed && await rec.available()) { const box = ui.$('#audioBox'); await rec.prepare((a, t) => { if (box && t) box.innerHTML = `<p class="small">${esc(T.dlModel(n(Math.floor(100 * a / t))))}</p>`; }).catch(() => {}); }
       await audioBox(); return;
     }
     if (b.id === 'dlStop') { ctrl?.abort(); return; }
