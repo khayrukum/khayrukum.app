@@ -175,6 +175,8 @@ test('admin: the review page of the owner behind its password; verdicts are kept
   assert.equal(await p.evaluate(() => navigator.clipboard.readText()), `${id}: shift +0.4 «أول الكلمة مقطوع»\nsharh 3: ok`);
   await p.reload(); await p.waitForSelector('[data-k="v"]'); assert.equal(await p.locator('#gate').count(), 0, 'this device stays in');
   assert.equal(await p.locator('[data-k="v"]').first().locator('[data-v="shift"]').getAttribute('aria-pressed'), 'true');
+  // the chosen verdict looks chosen (owner 2026-12-06: «الزرار دي مش اكتف»)
+  assert.notEqual(await p.evaluate(() => { const b = [...document.querySelectorAll('[data-k="v"] [data-v]')]; const c = e => getComputedStyle(e).backgroundColor; return c(b.find(x => x.getAttribute('aria-pressed') === 'true')); }), await p.evaluate(() => getComputedStyle(document.querySelector('[data-k="v"] [data-v="ok"]')).backgroundColor));
   await p.click('#more > summary'); await p.waitForFunction(k => document.querySelectorAll('[data-k="v"]').length === k, R.verses.length);
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(p.errors || [], []);

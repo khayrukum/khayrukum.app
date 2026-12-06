@@ -35,7 +35,7 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
   const vid = v => `verse ${v[0]} ${v[1]}`;
   const total = R.verses.length + Object.keys(T.abyat).length + R.tips.length;
 
-  const verdict = (id, opts) => `<div class="row" role="group">${opts.map(([v, t]) => `<button type="button" class="btn small" data-v="${v}" aria-pressed="${st[id]?.v === v}">${esc(t)}</button>`).join('')}</div>
+  const verdict = (id, opts) => `<div class="row" role="group">${opts.map(([v, t]) => `<button type="button" class="chip" data-v="${v}" aria-pressed="${st[id]?.v === v}">${esc(t)}</button>`).join('')}</div>
     <input type="text" data-note placeholder="${esc(AD.notePh)}" aria-label="${esc(AD.note)}" value="${esc(st[id]?.note || '')}">`;
   const verse = v => {
     const id = vid(v), off = st[id]?.off || 0;
