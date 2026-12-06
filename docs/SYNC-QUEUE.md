@@ -18,6 +18,12 @@ items to *Done* with the commit hash.
    plan's strength badge. Owner 2026-12-06: his mushaf is the newer print (page 121 starts at المائدة ٧٨), so it is the
    default (v77), and the plan's page table follows it (25 page starts differ from `meta.json`, which is the old print):
    on the site, `meta.json` pages (plan, exam page ranges «ص ٢–٧») must move to the newer print with the port.
+   Owner the same day («الشكل مختلف عن شكل المصحف الحقيقي و الخط مختلف», then chose «خط المجمع في المصحف بس»): v81 draws
+   the pages in the KFGQPC page fonts (QPC v2, one font per page, `tools/mushaf/build_qpc.py`; every word is checked
+   to stand for a Tanzil word), the sura name in its frame with «آياتها» and «ترتيبها», the rub' / hizb note in the
+   margin beside the print's ۞. This is an owner-approved exception to rule 4 for this view only — record it in
+   CLAUDE.md with the port. For the site: ~96 MB of page fonts must be fetched per page and kept once read (not
+   precached), and the fonts' licence (King Fahd Complex) must be recorded under LIC before a public release.
 0b. **Bug found 2026-12-06: suras 95 and 97 keep the basmala in verse 1** on the site: Tanzil writes it «بِّسْمِ» (with
    the shadda of idgham) there, and `import-tanzil.mjs` only strips the exact basmala of 1:1. The word timings of
    95:1 and 97:1 (m61) were aligned with it, so the fix must shift them (drop words 1–4, renumber).
