@@ -22,6 +22,7 @@
 | Requirement IDs | `AREA-NN`. IDs are stable and never renumbered. Retired IDs are marked ~~struck through~~. |
 
 ---
+> v2.9 (2026-12-06, owner: «حط التحفة كمان … ودي عالسايت شكلها كده تمام»): «متن تحفة الأطفال» `/matn/` — the whole poem as a plain book in fixed pages, every bayt the same width, the explanation under a tapped bayt (§3.2b, MTN-01…08, TST-82).
 
 ## 0. Decisions recorded in this version (v2)
 These are settled defaults. The owner may overturn any of them, but none blocks building.
@@ -96,6 +97,7 @@ Never in scope without an explicit owner decision: ads, tracking, third-party lo
 |---|---|---|
 | `/` | «خيركم من تعلّمه» | hub-index.html |
 | `/plan/` | «خطة تثبيت البقرة» | plan.html |
+| `/matn/` | «متن تحفة الأطفال» (MTN) | — |
 | `/exam/?id=baqarah-1` | «اختبار ١ · البقرة ١–٤٣» | exam-1.html (and older `baqarah-exam-public*` copies) |
 | `/exam/?id=baqarah-2` | «اختبار ٢ · البقرة ٤٤–٧٤» | exam-2.html |
 | `/exam/?id=tuhfa` | «اختبار تحفة الأطفال» | tuhfa-exam.html (separate artifact today) |
@@ -205,6 +207,19 @@ Its model constants are provisional (§3.6 of the design) until fitted on the re
 - **PLN-22** SHOULD (phase 2 of the design): «وضع الشريك» (marks on the text), exam answers as probes of the page, page drills, look-alike verses on the page card, the scaffolds of a new page.
 - **PLN-23** MUST: The plan's guidance is marked «الخطة من إعداد الموقع · لم تُراجَع بعد» (CNT-01).
 - **PLN-24** MUST: Everything works offline (rule 2).
+
+### 3.2b «متن تحفة الأطفال» `/matn/` (MTN) — v2.9, owner request 2026-12-06
+
+Owner, on the Claude pages the same day: «حط التحفة كمان» (beside «المصحف»), then «مش لازم تبقى على شكل المصحف و خلي كل الأبيات قد بعض و رقم البيت في النص مش حلو ممكن عاليمين و في النص شكل ما», then «ودي عالسايت شكلها كده تمام».
+
+- **MTN-01** MUST: `/matn/` shows the whole poem (61 abyat, `data/tuhfa/abyat.json`, never retyped) as a plain book of poetry, not in the look of the mushaf; the hub lists it under «التجويد».
+- **MTN-02** MUST: The poem stands on fixed pages of thirteen rows (`core/matn-logic.js`): the title, a chapter title before its first bayt and never at the foot of a page, one bayt a row. A bayt is always on the same page and the same face («الوجه الأيمن» for odd pages), whatever the screen.
+- **MTN-03** MUST: One page at a time on a phone held upright; two facing pages, the odd one on the right, when the view is at least 47.5 em wide or wider than 11:10. «→ ←», a sideways swipe (right goes forward) and the arrow keys turn the page; a chapter select jumps to the page of its first bayt.
+- **MTN-04** MUST: Every bayt has the same width: its number at the right edge, both hemistichs stretched to the same width, a small ornament between them. One type size for the whole poem, the largest at which all but the eight longest hemistichs fill half a row; those eight are set smaller, never cut.
+- **MTN-05** MUST: A tap on a bayt shows under the pages the bayt, its number and its «الشرح» with the examples from the Quran (STG-35), marked «من إعداد الموقع · لم يُراجَع بعد» (CNT-01); a bayt whose text is still under review says «قيد المراجعة». A second tap closes it. `?b=N` opens on that bayt.
+- **MTN-06** MUST: The last page and «ملء الشاشة» are kept on the device (`ui:matn`).
+- **MTN-07** SHOULD: «ملء الشاشة» hides the heading, the chapter select and the footer, and lets the two pages take the width of the screen; the same button brings them back.
+- **MTN-08** MUST: Works offline (rule 2): the poem and its explanation are in the precache.
 
 ### 3.3 Exams `/exam/?id=…` (EX)
 - **EX-01** MUST: The header shows the exam's title, its sub-line (e.g. «سورة البقرة · الآيات ١–٤٣ · من ص ٢ إلى ٧ في مصحف المدينة»), and the usage line «يصلح للمراجعة وحدك أو مع غيرك: يمسك السائلُ المصحف، ويجيب المُسمِّع. بعد كل سؤال اكشف الإجابة وقيّم نفسك.». The Tuhfa exam says «المتن» instead of «المصحف».
@@ -1079,6 +1094,7 @@ CI runs Playwright on Chromium (Pixel 7 profile), WebKit (iPhone 14 profile; rea
 | TST-76 | v2.7: «سمّع الإجابة» with Chromium's fake microphone and a stand-in worker: recording, the marks (a word left out is «لم تُقرأ»), the grade set and changeable, all kept after a reload; no microphone without a model; the comparison's unit tests (mushaf spelling, a skipped word, joined words, a real transcript) | Playwright (`tests/e2e/recite.test.mjs`), node (`tests/unit/recite-check.test.mjs`) | REC-01…05 |
 | TST-80 | v2.8: «خطة الحفظ» logic (`tests/unit/hifz.test.mjs`): the page table, the migration of the old plan, the first-review spread, new → near → far with the weights, the repair, the gate, the next page after Juz' Amma, the session, the page grade. |
 | TST-81 | v2.8: e2e — set-up, a page graded, a mistake, a new page, the hub line (`e2e.test.mjs`); kept after a reload and a browser restart (`persistence.test.mjs`); the opening words are Tanzil text; a whole page recited by voice with the stand-in worker (`recite.test.mjs`). `asr-bench --pages` measures the page grade on whole recited pages (as recited, over a phone, a word cut, a verse left out). |
+| TST-82 | v2.9: `matn.test.mjs` — every bayt once and in order on six pages, no chapter title at the foot of a page, the type size rule; e2e — the poem text as in the file, equal hemistich widths, the explanation, page turning, the chapter select, the page kept, `?b=`, two pages on a wide view (`e2e.test.mjs`); a11y, offline and title lists include `/matn/`. |
 | TST-40 | Backup: export → import into a clean profile gives identical state; second import adds nothing; pasted-text path; invalid file rejected | Playwright | SET-04, DATA-60/61 |
 | TST-50 | Manual on real devices: iPhone (current and previous iOS major; Safari and home-screen app) and Android (Chrome and Samsung Internet). M-01 first tap plays. M-02 silent switch on still plays. M-03 lock-screen controls and artwork. M-04 selection continues with screen locked; listener confirms the gap ≤ 300 ms. M-05 airplane mode: cached bayt plays and seeks. M-06 download all survives a restart. M-07 install steps correct for the current iOS; HUB-08 shown. M-08 speeds 0.5× and 3× keep pitch. M-09 seek drag does not pan. M-10 link opened from WhatsApp. M-11 fonts and marks render correctly on 2:2 and 2:21. | manual | AUD-*, OFF-*, HUB-07/08, NFR-BRW-01, AUD-16 |
 | TST-61 | `release-check.mjs` (was a second TST-60): LIC-11 verified (or the owner accepted «قيد المراجعة»); LIC-20 granted (or audio disabled); Quran notice present; CI green | node | LIC-11/20, DEP-09 |

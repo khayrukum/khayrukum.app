@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const DIST = path.join(ROOT, 'dist'), DISTA = path.join(ROOT, 'dist-audio');
-const PAGES = ['', 'plan/', 'exam/?id=baqarah-1', 'exam/?id=baqarah-2', 'exam/?id=tuhfa', 'random/', 'history/', 'range/', 'settings/', 'about/', 'privacy/', '404.html'];
+const PAGES = ['', 'plan/', 'exam/?id=baqarah-1', 'exam/?id=baqarah-2', 'exam/?id=tuhfa', 'random/', 'history/', 'range/', 'matn/', 'settings/', 'about/', 'privacy/', '404.html'];
 let browser, srv, srvA, BASE, BASEA;
 
 before(async () => {
@@ -121,6 +121,30 @@ test('canonical URLs, unknown and soon exams, #q= (IA-01/03/06)', async () => {
   await p.goto(BASE + 'exam/?id=baqarah-5'); await settle(p); assert.match(await p.textContent('h1'), /هذا الاختبار لم يُنشر بعد/);
   await p.goto(BASE + 'exam/?id=baqarah-2#q=baqarah-2/chain/03'); await settle(p);
   assert.equal(await p.getAttribute('.rt[aria-selected="true"]', 'data-round'), 'chain');
+  await ctx.close();
+});
+
+test('matn: the whole poem in fixed pages, the explanation of a bayt, the page kept (MTN-01…08)', async () => {
+  const { ctx, p } = await page();
+  await p.goto(BASE); await settle(p); await p.click('a.card[href$="matn/"]'); await p.waitForSelector('.mt-b');
+  assert.equal(await p.locator('.mt-pg:not(.alt) .mt-b').count(), 9, 'page 1: the title, two chapter titles, nine abyat');
+  const T = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/tuhfa/abyat.json'), 'utf8'));
+  assert.deepEqual(await p.locator('.mt-b[data-b="1"] .h').allTextContents(), T.abyat[1], 'the poem text as in the file');
+  const box = async b => (await p.locator(`.mt-b[data-b="${b}"] .h`).evaluateAll(l => l.map(h => { const r = h.getBoundingClientRect(); return [Math.round(r.width), h.scrollWidth <= h.clientWidth + 1]; })));
+  const [a, b] = [await box(1), await box(9)];
+  assert.deepEqual([a[0][0], a[1][0]], [b[0][0], b[1][0]], 'every hemistich has the same width (MTN-04)');
+  assert.ok([...a, ...b].every(x => x[1]), 'no hemistich is cut');
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await p.click('.mt-b[data-b="6"]'); await p.waitForSelector('#mtBox .st-ex li');
+  assert.match(await p.textContent('#mtBox'), /البيت ٦ · من إعداد الموقع · لم يُراجَع بعد/);
+  assert.equal(await p.getAttribute('.mt-b[data-b="6"]', 'aria-pressed'), 'true');
+  await p.click('#mtNext'); assert.match(await p.textContent('#mtInfo'), /ص ٢ · الوجه الأيسر/);
+  assert.equal(await p.locator('.mt-pg:not(.alt) .mt-b').first().getAttribute('data-b'), '10');
+  await p.selectOption('#mtCh', '10'); assert.match(await p.textContent('#mtInfo'), /ص ٦/);
+  assert.equal(await p.isDisabled('#mtNext'), true);
+  await p.reload(); await p.waitForSelector('.mt-pg:not(.alt) .mt-b'); assert.match(await p.textContent('#mtInfo'), /ص ٦/, 'the page is kept');
+  await p.goto(BASE + 'matn/?b=30'); await p.waitForSelector('#mtBox'); assert.match(await p.textContent('#mtBox'), /البيت ٣٠/);
+  await p.setViewportSize({ width: 844, height: 390 }); await p.waitForFunction(() => document.querySelectorAll('.mt-pg').length === 2 && getComputedStyle(document.querySelector('.mt-pg.alt')).display !== 'none');
   await ctx.close();
 });
 

@@ -51,7 +51,7 @@ async function render() {
   <section class="sec"><h2>${esc(SH.secBaqarah)}</h2><ul class="list">
     ${pub(quran).map((e, i) => card(`exam/?id=${encodeURIComponent(e.id)}`, n(i + 1), '', e.title, e.card, 'exam:' + e.id)).join('')}
   </ul>${soon(quran).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
-  <section class="sec"><h2>${esc(SH.secTajweed)}</h2><ul class="list">${pub(tuhfa).map(tajweedCard).join('')}</ul>${soon(tuhfa).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
+  <section class="sec"><h2>${esc(SH.secTajweed)}</h2><ul class="list">${pub(tuhfa).map(tajweedCard).join('')}${card('matn/', SH.matnIcon, ' g', SH.matn, SH.matnSub, 'matn')}</ul>${soon(tuhfa).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
   <section class="sec"><h2>${esc(SH.secListen)}</h2><ul class="list">
     ${card('range/', '▶', ' g', SH.range, SH.rangeSub + (hasRange ? '' : SH.rangeSoonTail), 'range')}
   </ul></section>`;

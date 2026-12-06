@@ -24,13 +24,6 @@ items to *Done* with the commit hash.
    margin beside the print's ۞. This is an owner-approved exception to rule 4 for this view only — record it in
    CLAUDE.md with the port. For the site: ~96 MB of page fonts must be fetched per page and kept once read (not
    precached), and the fonts' licence (King Fahd Complex) must be recorded under LIC before a public release.
-0a. **«متن تحفة الأطفال» in the same book** (owner 2026-12-06: «حط التحفة كمان»; Claude pages v86, `matn.html`): the
-   61 abyat from `abyat.json` on six fixed pages of thirteen rows (chapter bands, each bayt in two hemistichs with its
-   number), two facing pages / one page with its edge like «المصحف», full screen, swipe, chapter select; a tap on a
-   bayt shows its «الشرح» (ours, not reviewed) under the spread; `#b=N` opens on a bayt. Port with item 0.
-   Owner the same day («مش لازم تبقى على شكل المصحف و خلي كل الأبيات قد بعض و رقم البيت … عاليمين و في النص شكل ما»;
-   v87): a plain book (no mushaf frame), the number at the right edge, both hemistichs stretched to the same width at
-   one type size for the whole poem (the few longest set slightly smaller), a small ornament between them.
 0b. **Bug found 2026-12-06: suras 95 and 97 keep the basmala in verse 1** on the site: Tanzil writes it «بِّسْمِ» (with
    the shadda of idgham) there, and `import-tanzil.mjs` only strips the exact basmala of 1:1. The word timings of
    95:1 and 97:1 (m61) were aligned with it, so the fix must shift them (drop words 1–4, renumber).
@@ -50,6 +43,7 @@ items to *Done* with the commit hash.
 
 | Date | Item | Commit |
 |---|---|---|
+| 2026-12-06 | «متن تحفة الأطفال» `/matn/` ahead of the batch (owner: «ودي عالسايت شكلها كده تمام»; Claude pages v86–87, `matn.html`): the poem as a plain book in fixed pages, every bayt the same width, the number at the right, an ornament between the hemistichs, the explanation under a tapped bayt (MTN-01…08) | (this commit) |
 | 2026-12-05 | «خطة الحفظ» on the site ahead of the batch (owner: «ضيف كمان التسميع في الموقع»): new / near / far review per page, the voice check of a whole page (PLN-01…24); «خطة تثبيت البقرة» retired; every sura's text; the reading view marks no word before it is heard (Claude pages v73–74) | 091106b |
 | 2026-12-05 | Independent review fixes (owner answers of the same day): unique prompts, distinct order cards, the call question, sharh 12/43/57 and quotes from the sources, ours/unreviewed marking, durable cache for read-once files, requirements — Claude pages version 67 the same day | b3c3c15 |
 | 2026-12-04 | «الشرح» of the Tuhfa in «وضع العرض» (STG-35), on the owner's word «ودي كله عالسايت كمان» before the batch; still ours and not reviewed | (this commit) |
