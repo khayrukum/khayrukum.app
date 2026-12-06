@@ -31,7 +31,7 @@ for p in range(1,605):
         for w in ln['words']:
             s,a,i=map(int,w['location'].split(':'))
             if f is None: f=[s,a]
-            g=w['qpcV2'].replace(' ','')
+            g=w['qpcV2'].strip()   # the space the print leaves between a sign (۞, a verse number) and its word stays
             if re.fullmatch(r'[٠-٩\s]+',w['word']): ws.append([s,a,g]); continue  # a verse number on its own
             ch=[x for x in re.sub(r'[٠-٩۩‏‎]','',w['word']).split() if not MARK.match(x)]
             seen[(s,a)]=seen.get((s,a),0)+len([x for x in ch if not x.startswith('ة')])
