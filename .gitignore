@@ -16,3 +16,5 @@ __pycache__/
 site/assets/asr/
 dist-rec/
 local-models/
+# the page fonts of «المصحف» (MSH-07): fetched by tools/mushaf/fetch-fonts.mjs
+local-mushaf/

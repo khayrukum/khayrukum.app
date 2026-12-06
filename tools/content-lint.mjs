@@ -43,6 +43,8 @@ for (const f of files.filter(f => f.startsWith('data/exams/') && f !== 'data/exa
 
 // ---------- GEN-02: <title>/<h1> equal strings; no Arabic literals in JS outside strings.ar.js ----------
 const titles = new Set(Object.values(S.titles));
+// a page added later names itself in its own strings file (`pageTitle`), so the shared strings stay small
+for (const f of files.filter(STRINGS)) { const t = /pageTitle: '([^']+)'/.exec(fs.readFileSync(path.join(SITE, f), 'utf8'))?.[1]; if (t) titles.add(t); }
 for (const f of files.filter(f => f.endsWith('.html'))) {
   const h = read(f);
   const t = /<title>([^<]*)<\/title>/.exec(h)?.[1]; if (!titles.has(t)) E(`${f}: <title>${t}</title> is not an entry of strings.ar.js titles`);

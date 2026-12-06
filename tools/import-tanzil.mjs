@@ -113,12 +113,15 @@ vm.runInContext(fs.readFileSync(QURAN_SRC.meta, 'utf8') + '\n;globalThis.__Q = Q
 const Q = ctx.__Q;
 // quran-data.js ends its Sura table with a sentinel row (115) that is not a sura
 const suras = Q.Sura.filter(x => x && x.length > 4).map((x, i) => ({ n: i + 1, start: x[0], ayas: x[1], name: x[4] })).slice(0, 114);
-const pages = Q.Page.filter(x => x && x.length).map(([s, a]) => [s, a]);
+// MSH-02: the page starts of the newer Madinah print, when «المصحف» was imported (tools/mushaf/import_site.py);
+// Tanzil's own table is the older print and differs on 25 page starts
+const print = fs.existsSync(path.join(ROOT, 'tools/mushaf/qpc2.json')) ? JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/mushaf/qpc2.json'), 'utf8')) : null;
+const pages = print ? print.pages : Q.Page.filter(x => x && x.length).map(([s, a]) => [s, a]);
 const rubs = Q.HizbQaurter.filter(x => x && x.length).map(([s, a], i) => ({ n: i + 1, sura: s, aya: a }));
 if (pages.length < 604) { fail(`expected 604 page starts, found ${pages.length}`); process.exit(1); }
 if (rubs.length < 240) { fail(`expected 240 hizb quarters, found ${rubs.length}`); process.exit(1); }
 writeJson(path.join(OUT, 'meta.json'), {
-  schema: 'quran-meta', version: '1.0', provisional: false, mushaf: 'مصحف المدينة',
+  schema: 'quran-meta', version: '1.0', provisional: false, mushaf: print ? print.mushaf : 'مصحف المدينة',
   source: 'Tanzil quran-data.js', suras: suras.map(({ n, ayas, name }) => ({ n, ayas, name })),
   pages: pages.slice(0, 604), rubs: rubs.slice(0, 240)
 });

@@ -10,20 +10,6 @@ items to *Done* with the commit hash.
 
 ## Pending
 
-0. **«المصحف»: Madinah mushaf, two facing pages** (owner 2026-12-06: «عايزه يبقى مصحف المدينة و على صفحتين عشان الذاكرة
-   البصرية تميز الوجه اليمين من اليسار»; Claude pages v76, `mushaf.html`): 15 lines per page from the Madinah layout
-   (`tools/mushaf/build_layout.py`, old 1405 print by default, the newer print selectable — they differ on 25 page
-   starts and most line breaks), the words from Tanzil, the odd page on the right; on a phone one page at a time with
-   its binding edge and «الوجه الأيمن/الأيسر»; swipe right goes forward; sura / juz' / page; a tap marks a verse; the
-   plan's strength badge. Owner 2026-12-06: his mushaf is the newer print (page 121 starts at المائدة ٧٨), so it is the
-   default (v77), and the plan's page table follows it (25 page starts differ from `meta.json`, which is the old print):
-   on the site, `meta.json` pages (plan, exam page ranges «ص ٢–٧») must move to the newer print with the port.
-   Owner the same day («الشكل مختلف عن شكل المصحف الحقيقي و الخط مختلف», then chose «خط المجمع في المصحف بس»): v81 draws
-   the pages in the KFGQPC page fonts (QPC v2, one font per page, `tools/mushaf/build_qpc.py`; every word is checked
-   to stand for a Tanzil word), the sura name in its frame with «آياتها» and «ترتيبها», the rub' / hizb note in the
-   margin beside the print's ۞. This is an owner-approved exception to rule 4 for this view only — record it in
-   CLAUDE.md with the port. For the site: ~96 MB of page fonts must be fetched per page and kept once read (not
-   precached), and the fonts' licence (King Fahd Complex) must be recorded under LIC before a public release.
 0b. **Bug found 2026-12-06: suras 95 and 97 keep the basmala in verse 1** on the site: Tanzil writes it «بِّسْمِ» (with
    the shadda of idgham) there, and `import-tanzil.mjs` only strips the exact basmala of 1:1. The word timings of
    95:1 and 97:1 (m61) were aligned with it, so the fix must shift them (drop words 1–4, renumber).
@@ -43,6 +29,7 @@ items to *Done* with the commit hash.
 
 | Date | Item | Commit |
 |---|---|---|
+| 2026-12-06 | «المصحف» `/mushaf/` ahead of the batch (owner: «مودتش كل حاجة هناك ليه؟ فين المصحف»; Claude pages v76–85): the newer Madinah print in the KFGQPC page fonts, two facing pages, sura name in its frame, rub' notes, sura / juz' / page, a verse marked, the plan's strength (MSH-01…12); `meta.json` pages moved to the newer print; fonts outside Git, fetched by the trial deploy; rule 4 exception recorded in CLAUDE.md. Production waits for the fonts' terms (OWNER-10) | (this commit) |
 | 2026-12-06 | «متن تحفة الأطفال» `/matn/` ahead of the batch (owner: «ودي عالسايت شكلها كده تمام»; Claude pages v86–87, `matn.html`): the poem as a plain book in fixed pages, every bayt the same width, the number at the right, an ornament between the hemistichs, the explanation under a tapped bayt (MTN-01…08) | (this commit) |
 | 2026-12-05 | «خطة الحفظ» on the site ahead of the batch (owner: «ضيف كمان التسميع في الموقع»): new / near / far review per page, the voice check of a whole page (PLN-01…24); «خطة تثبيت البقرة» retired; every sura's text; the reading view marks no word before it is heard (Claude pages v73–74) | 091106b |
 | 2026-12-05 | Independent review fixes (owner answers of the same day): unique prompts, distinct order cards, the call question, sharh 12/43/57 and quotes from the sources, ours/unreviewed marking, durable cache for read-once files, requirements — Claude pages version 67 the same day | b3c3c15 |

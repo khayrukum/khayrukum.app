@@ -129,7 +129,7 @@ self.addEventListener('fetch', event => {
     }
     // TAF-02, STG-34, REC-03: the tafsir, the word times and the speech runtime are too large for the precache (OFF-05);
     // a file is kept once it has been read
-    if (url.pathname.includes('/data/tafsir/') || url.pathname.includes('/data/audio/words/') || url.pathname.includes('/assets/asr/') || (/\/data\/quran\/\d{3}\.json$/.test(url.pathname) && !PRECACHED.has('data/quran/' + url.pathname.split('/').pop()))) {
+    if (url.pathname.includes('/data/tafsir/') || url.pathname.includes('/mushaf/p') || url.pathname.includes('/mushaf/l') || url.pathname.endsWith('.ttf') || url.pathname.includes('/data/audio/words/') || url.pathname.includes('/assets/asr/') || (/\/data\/quran\/\d{3}\.json$/.test(url.pathname) && !PRECACHED.has('data/quran/' + url.pathname.split('/').pop()))) {
       const dc = await caches.open(DATA_CACHE); const kept = await dc.match(clean);
       const fresh = fetch(req).then(r => { if (r.ok && r.status === 200) dc.put(clean, r.clone()).catch(() => {}); return r; });
       if (kept) { event.waitUntil(fresh.catch(() => {})); return kept; }

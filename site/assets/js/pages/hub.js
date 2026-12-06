@@ -47,6 +47,7 @@ async function render() {
   </ul></section>
   <section class="sec"><h2>${esc(SH.secPlan)}</h2><ul class="list">
     ${card('plan/', '✓', ' g', SH.plan, SH.planSub, 'plan')}
+    ${cfg.mushaf?.enabled ? card('mushaf/', SH.mushafIcon, ' g', SH.mushaf, SH.mushafSub, 'mushaf') : ''}
   </ul></section>
   <section class="sec"><h2>${esc(SH.secBaqarah)}</h2><ul class="list">
     ${pub(quran).map((e, i) => card(`exam/?id=${encodeURIComponent(e.id)}`, n(i + 1), '', e.title, e.card, 'exam:' + e.id)).join('')}

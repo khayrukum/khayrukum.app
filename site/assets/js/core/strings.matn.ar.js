@@ -1,5 +1,6 @@
 // UI strings of «متن تحفة الأطفال» (MTN). Modern Standard Arabic only (GEN-01). Functions receive formatted numbers.
 export const M = {
+  pageTitle: 'متن تحفة الأطفال',
   title: 'تحفة الأطفال', by: 'للشيخ سليمان الجمزوري',
   chapter: 'الباب', chOpt: (k, name) => `${k} · ${name}`,
   prev: 'الصفحة السابقة', next: 'الصفحة التالية', page: p => `صفحة ${p}`,

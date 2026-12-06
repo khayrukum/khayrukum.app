@@ -23,6 +23,11 @@ const audioDir = path.resolve(ROOT, opt('--audio-dir', local.audioDir || 'site/a
 // --audio auto (hosted builds): on when the files of at least one collection were fetched into the audio folder, else off
 const anyAudio = () => readJson(path.join(SITE, 'data/audio/index.json')).collections.some(c => readJson(path.join(SITE, 'data/audio', c.manifest)).items.some(it => fs.existsSync(path.join(audioDir, it.src.replace(/^audio\//, '')))));
 const audioOn = audioFlag === 'auto' ? anyAudio() : audioFlag ? audioFlag === 'on' : (local.audio?.enabled ?? cfg.audio.enabled);
+// MSH-07: the page fonts of «المصحف» are never in Git (96 MB): tools/mushaf/fetch-fonts.mjs puts them in a folder,
+// and the page is in the build when every one of them is there with its sha256
+const mushafDir = path.resolve(ROOT, opt('--mushaf', local.mushafDir || 'local-mushaf'));
+const QPC = readJson(path.join(ROOT, 'tools/mushaf/qpc2.json'));
+const mushafOn = Object.keys(QPC.files).every(f => fs.existsSync(path.join(mushafDir, f)));
 const version = opt('--version', process.env.APP_VERSION || cfg.appVersion);
 const MB = 1048576;
 let problems = 0;
@@ -108,7 +113,16 @@ if (missing.length) strictWarn(`fonts missing (system fallbacks used): ${missing
 if (!fs.existsSync(path.join(SITE, 'assets/fonts/LICENSES')) || walk(path.join(SITE, 'assets/fonts/LICENSES')).filter(f => /OFL/i.test(f)).length === 0) strictWarn('assets/fonts/LICENSES/ has no OFL texts (LIC-30)');
 
 // ---------- audio (AUD-40/41) ----------
-const outCfg = { ...cfg, appVersion: version, audio: { ...cfg.audio, enabled: audioOn } };
+const outCfg = { ...cfg, appVersion: version, audio: { ...cfg.audio, enabled: audioOn }, mushaf: { enabled: mushafOn } };
+if (mushafOn) {
+  fs.mkdirSync(path.join(OUT, 'assets/mushaf'), { recursive: true }); let bytes = 0;
+  for (const [f, [, sum, size]] of Object.entries(QPC.files)) {
+    const buf = fs.readFileSync(path.join(mushafDir, f));
+    if (sha256(buf) !== sum) { fail(`${f}: sha256 differs from tools/mushaf/qpc2.json`); process.exit(1); }
+    fs.writeFileSync(path.join(OUT, 'assets/mushaf', f), buf); bytes += size;
+  }
+  ok(`«المصحف»: ${Object.keys(QPC.files).length} page fonts copied (${(bytes / MB).toFixed(0)} MB), fetched a page at a time (MSH-07)`);
+} else { warn(`«المصحف» left out: its page fonts are not under ${path.relative(ROOT, mushafDir)} (node tools/mushaf/fetch-fonts.mjs)`); }
 if (audioOn) {
   // Per collection (AUD-33): its files are copied from the audio folder and checked against its manifest.
   // A collection none of whose files are there is left out of this build (its pages say so); so is, in a
@@ -173,7 +187,7 @@ fs.writeFileSync(path.join(OUT, 'config.json'), JSON.stringify(outCfg, null, 2) 
 // PLN-20: the suras outside the precached set (data/quran/source.json `precache`) are kept once read (OFF-05a)
 const QPRE = new Set(JSON.parse(fs.readFileSync(path.join(OUT, 'data/quran/source.json'), 'utf8')).precache || []);
 const quranLater = rel => { const m = rel.match(/^data\/quran\/(\d{3})\.json$/); return !!m && QPRE.size > 0 && !QPRE.has(+m[1]); };
-const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !quranLater(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
+const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !quranLater(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && !rel.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d/.test(rel) && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
 // SOURCE_DATE_EPOCH (set by the deploy workflows to the commit time) makes a re-deploy of the same commit byte-identical (OFF-10).
 const date = (process.env.SOURCE_DATE_EPOCH ? new Date(+process.env.SOURCE_DATE_EPOCH * 1000) : new Date()).toISOString();
 const files0 = walk(OUT).filter(PRE);

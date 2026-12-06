@@ -13,6 +13,9 @@ Standing requirements from the owner — they apply to every change:
 3. **All user-facing text is Modern Standard Arabic (فصحى)**, never dialect.
 4. **Quran text only from Tanzil** (`data/source/`), referenced by `[[q:sura:aya:words]]`, never typed by hand.
    Content written by us (titles, tips, summaries) is marked as ours until reviewed.
+   One exception (owner decision, 2026-12-06: «خط المجمع في المصحف بس»): the page «المصحف» draws each page in the
+   King Fahd Complex page fonts, and every word of it is checked by `tools/mushaf/import_site.py` to stand for a
+   Tanzil word. Every other page keeps the Tanzil text.
 5. **No audio is committed or published** before the reciter's written permission (الشيخ أحمد مهدي).
    The owner's own trial address (`trial.khayrukum.pages.dev`, DEP-11) may carry it; production and Git may not
    (owner decision, 2026-11-30).

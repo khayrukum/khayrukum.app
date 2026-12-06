@@ -5,7 +5,7 @@
 import { webkit, devices } from 'playwright';
 
 const BASE = process.argv[2].replace(/\/?$/, '/');
-const PAGES = ['', 'range/', 'range/?m=tuhfa', 'exam/?id=tuhfa', 'random/', 'settings/'];
+const PAGES = ['', 'range/', 'range/?m=tuhfa', 'exam/?id=tuhfa', 'random/', 'matn/', 'mushaf/?p=121', 'settings/'];
 const browser = await webkit.launch();
 let bad = 0;
 for (const sw of ['block', 'allow']) {
@@ -22,6 +22,8 @@ for (const sw of ['block', 'allow']) {
       await p.goto(BASE + u, { waitUntil: 'domcontentloaded', timeout: 45000 });
       await p.waitForFunction(() => (document.querySelector('#main')?.innerText || '').trim().length > 20, null, { timeout: 30000 });
       text = (await p.locator('#main').innerText()).replace(/\s+/g, ' ').slice(0, 70);
+      // MSH-07: the page is drawn in its own font, fetched from the site
+      if (u.startsWith('mushaf/')) { await p.waitForSelector('.mt-pg:not(.alt) .mu-l .w', { timeout: 30000 }); if (!(await p.evaluate(() => [...document.fonts].some(f => f.family.replace(/"/g, '') === 'qpc121' && f.status === 'loaded')))) throw new Error('the page font of page 121 is not loaded'); text = 'page 121 in its font · ' + text; }
     } catch (e) { bad++; text = 'EMPTY — ' + e.message.split('\n')[0].slice(0, 120); }
     console.log(`[service worker ${sw}] /${u} ${Date.now() - t0} ms: ${text}`);
   }

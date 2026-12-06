@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const DIST = path.join(ROOT, 'dist'), DISTA = path.join(ROOT, 'dist-audio');
-const PAGES = ['', 'plan/', 'exam/?id=baqarah-1', 'exam/?id=baqarah-2', 'exam/?id=tuhfa', 'random/', 'history/', 'range/', 'matn/', 'settings/', 'about/', 'privacy/', '404.html'];
+const PAGES = ['', 'plan/', 'exam/?id=baqarah-1', 'exam/?id=baqarah-2', 'exam/?id=tuhfa', 'random/', 'history/', 'range/', 'matn/', 'mushaf/', 'settings/', 'about/', 'privacy/', '404.html'];
 let browser, srv, srvA, BASE, BASEA;
 
 before(async () => {
@@ -121,6 +121,33 @@ test('canonical URLs, unknown and soon exams, #q= (IA-01/03/06)', async () => {
   await p.goto(BASE + 'exam/?id=baqarah-5'); await settle(p); assert.match(await p.textContent('h1'), /هذا الاختبار لم يُنشر بعد/);
   await p.goto(BASE + 'exam/?id=baqarah-2#q=baqarah-2/chain/03'); await settle(p);
   assert.equal(await p.getAttribute('.rt[aria-selected="true"]', 'data-round'), 'chain');
+  await ctx.close();
+});
+
+test('mushaf: a page in its own font, two faces, sura / juz\' / page, a verse marked, the page kept (MSH-01…10)', async () => {
+  const { ctx, p } = await page();
+  // the page fonts are outside Git (MSH-07): this build may not have them, so a stand-in font is served for each
+  const stand = fs.readFileSync(path.join(ROOT, 'site/assets/fonts/amiri-400.woff2'));
+  await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
+  await ctx.route('**/assets/mushaf/*', r => r.fulfill({ body: stand, contentType: 'font/woff2' }));
+  await ctx.route('**/data/mushaf/*', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'site/data/mushaf', r.request().url().split('/').pop().split('?')[0])), contentType: 'application/json' }));
+  await p.goto(BASE); await settle(p); await p.click('a.card[href$="mushaf/"]'); await p.waitForSelector('.mu-l .w');
+  assert.match(await p.textContent('#muInfo'), /ص ١ · الوجه الأيمن/);
+  assert.equal(await p.locator('.mt-pg:not(.alt) .mu-h').count(), 1, 'the heading of Al-Fatiha');
+  assert.equal(await p.inputValue('#muSu'), '1');
+  await p.fill('#muPg', '121'); await p.press('#muPg', 'Enter'); await p.waitForSelector('.mt-pg[data-p="121"]:not(.alt) .w');
+  assert.equal(await p.locator('.mt-pg[data-p="121"] .w').first().getAttribute('data-v'), '5:78', 'the newer print');
+  assert.equal(await p.locator('.mt-pg[data-p="121"] .mu-l').count(), 15); assert.equal(await p.inputValue('#muJz'), '7'); assert.equal(await p.inputValue('#muSu'), '5');
+  assert.equal(await p.evaluate(() => [...document.querySelectorAll('.mt-pg:not(.alt) .mu-l')].every(l => l.scrollWidth <= l.clientWidth + 1) && document.documentElement.scrollWidth <= innerWidth), true, 'no line is cut');
+  await p.locator('.mt-pg[data-p="121"] .w').first().click();
+  assert.match(await p.textContent('#muInfo'), /المائدة ٧٨ · ص ١٢١/); assert.ok(await p.locator('.w.on').count() > 3);
+  await p.click('#muNext'); await p.waitForSelector('.mt-pg[data-p="122"]:not(.alt) .w'); assert.match(await p.textContent('#muInfo'), /ص ١٢٢ · الوجه الأيسر/);
+  await p.selectOption('#muJz', '30'); await p.waitForSelector('.mt-pg[data-p="582"]:not(.alt) .mu-r'); assert.match(await p.textContent('.mt-pg[data-p="582"] .mu-r'), /الحزب\s*٥٩/);
+  await p.selectOption('#muSu', '114'); await p.waitForSelector('.mt-pg[data-p="604"]:not(.alt) .w'); assert.equal(await p.isDisabled('#muNext'), true);
+  await p.reload(); await p.waitForSelector('.mt-pg[data-p="604"]:not(.alt) .w');
+  await p.setViewportSize({ width: 844, height: 390 }); await p.waitForFunction(() => getComputedStyle(document.querySelector('.mt-pg.alt')).display !== 'none');
+  await p.waitForFunction(() => /ص ٦٠٣–٦٠٤/.test(document.querySelector('#muInfo').textContent));
+  await ctx.unroute('**/config.json'); await p.goto(BASE + 'mushaf/'); await settle(p);
   await ctx.close();
 });
 

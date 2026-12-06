@@ -23,6 +23,7 @@
 
 ---
 > v2.9 (2026-12-06, owner: «حط التحفة كمان … ودي عالسايت شكلها كده تمام»): «متن تحفة الأطفال» `/matn/` — the whole poem as a plain book in fixed pages, every bayt the same width, the explanation under a tapped bayt (§3.2b, MTN-01…08, TST-82).
+> v2.9 also (owner: «فين المصحف»): «المصحف» `/mushaf/` — the Madinah mushaf in the print's page fonts, two facing pages; `meta.json` pages are now the newer print (§3.2c, MSH-01…12, TST-83); shipped CSS is packed by the build.
 
 ## 0. Decisions recorded in this version (v2)
 These are settled defaults. The owner may overturn any of them, but none blocks building.
@@ -98,6 +99,7 @@ Never in scope without an explicit owner decision: ads, tracking, third-party lo
 | `/` | «خيركم من تعلّمه» | hub-index.html |
 | `/plan/` | «خطة تثبيت البقرة» | plan.html |
 | `/matn/` | «متن تحفة الأطفال» (MTN) | — |
+| `/mushaf/` | «المصحف» (MSH) | — |
 | `/exam/?id=baqarah-1` | «اختبار ١ · البقرة ١–٤٣» | exam-1.html (and older `baqarah-exam-public*` copies) |
 | `/exam/?id=baqarah-2` | «اختبار ٢ · البقرة ٤٤–٧٤» | exam-2.html |
 | `/exam/?id=tuhfa` | «اختبار تحفة الأطفال» | tuhfa-exam.html (separate artifact today) |
@@ -221,6 +223,23 @@ Owner, on the Claude pages the same day: «حط التحفة كمان» (beside 
 - **MTN-06** MUST: The last page and «ملء الشاشة» are kept on the device (`ui:matn`).
 - **MTN-07** SHOULD: «ملء الشاشة» hides the heading, the chapter select and the footer, and lets the two pages take the width of the screen; the same button brings them back.
 - **MTN-08** MUST: Works offline (rule 2): the poem and its explanation are in the precache.
+
+### 3.2c «المصحف» `/mushaf/` (MSH) — v2.9, owner request 2026-12-06
+
+Owner, on the Claude pages: «عايزه يبقى مصحف المدينة و على صفحتين عشان الذاكرة البصرية تميز الوجه اليمين من اليسار»; «الشكل مختلف عن شكل المصحف الحقيقي و الخط مختلف و اسم السورة خارج بره الاطار … عايز الشكل يبقى شبه الحقيقي بالعلامات الارباع» and chose «خط المجمع في المصحف بس»; his mushaf's page 121 starts at المائدة ٧٨ (the newer print); then, of the site: «مودتش كل حاجة هناك ليه؟ فين المصحف».
+
+- **MSH-01** MUST: `/mushaf/` shows the Madinah mushaf a page at a time, 15 lines a page with the line breaks of the print, in the print's own page fonts (KFGQPC «QPC v2», one font per page). This is the one exception to rule 4 (CLAUDE.md): on this page the glyphs are the print's; `tools/mushaf/import_site.py` fails unless every word stands for a word of the Tanzil text, verse by verse.
+- **MSH-02** MUST: The print is the newer Madinah print. `meta.json` `pages` are its page starts (25 differ from Tanzil's table of the older print; `tools/import-tanzil.mjs` keeps them), so the plan (PLN-01), the page ranges of the listening page and the exams count the same pages as the reader's mushaf. A plan made before this change keeps its page numbers: a page then differs by a verse or two at its edge on those 25 pages.
+- **MSH-03** MUST: Two facing pages, the odd page on the right, when the view is at least 47.5 em wide or wider than 11:10; one page on a phone held upright, its binding edge drawn on the side it is bound and its side named («الوجه الأيمن» / «الوجه الأيسر»). «→ ←», a sideways swipe (right goes forward) and the arrow keys turn the page.
+- **MSH-04** MUST: The page looks like the print: paper and frame colours, the sura name inside its frame with «آياتها» and «ترتيبها», the basmala line, the name of the sura and the juz' at the head of the page.
+- **MSH-05** MUST: Where a rub' begins, a note in the outer margin beside the print's ۞ names it («ربع الحزب ٥٩»), outside the frame.
+- **MSH-06** MUST: Sura, juz' and page number each jump to their page; they follow the page shown.
+- **MSH-07** MUST: The page fonts (96 MB) are never in Git: `tools/mushaf/fetch-fonts.mjs` fetches them from the commit pinned in `tools/mushaf/qpc2.json` and checks each sha256; the build copies them when all are there (`config.json` `mushaf.enabled`), else the page says it is not in this build and the hub does not list it. A page's font and lines are fetched when it is opened (the two faces before and after too) and kept on the device once read (`khayr-data-v1`), so a page that was opened reads offline (rule 2, as OFF-05a for the suras outside the precache).
+- **MSH-08** SHOULD: A tap on a word marks its verse on both faces and names it («المائدة ٧٨ · ص ١٢١»); a second tap clears it.
+- **MSH-09** MUST: The last page and «ملء الشاشة» are kept on the device (`ui:mushaf`); `?p=N` opens page N. «ملء الشاشة» hides everything but the pages and the page buttons.
+- **MSH-10** SHOULD: A page that is in «خطة الحفظ» shows its strength beside its number.
+- **MSH-11** MUST: When a page's font or lines cannot be fetched the page says so with «أعد المحاولة»; nothing is drawn in a wrong font.
+- **MSH-12** MUST (LIC): the page names its sources (the King Fahd Complex fonts, the layout data of Quran.com). **Before a public release the fonts' terms of use must be recorded under §8 (owner decision, OWNER-10)**; until then the production deploy does not fetch them, so production has no «المصحف».
 
 ### 3.3 Exams `/exam/?id=…` (EX)
 - **EX-01** MUST: The header shows the exam's title, its sub-line (e.g. «سورة البقرة · الآيات ١–٤٣ · من ص ٢ إلى ٧ في مصحف المدينة»), and the usage line «يصلح للمراجعة وحدك أو مع غيرك: يمسك السائلُ المصحف، ويجيب المُسمِّع. بعد كل سؤال اكشف الإجابة وقيّم نفسك.». The Tuhfa exam says «المتن» instead of «المصحف».
@@ -1096,6 +1115,7 @@ CI runs Playwright on Chromium (Pixel 7 profile), WebKit (iPhone 14 profile; rea
 | TST-80 | v2.8: «خطة الحفظ» logic (`tests/unit/hifz.test.mjs`): the page table, the migration of the old plan, the first-review spread, new → near → far with the weights, the repair, the gate, the next page after Juz' Amma, the session, the page grade. |
 | TST-81 | v2.8: e2e — set-up, a page graded, a mistake, a new page, the hub line (`e2e.test.mjs`); kept after a reload and a browser restart (`persistence.test.mjs`); the opening words are Tanzil text; a whole page recited by voice with the stand-in worker (`recite.test.mjs`). `asr-bench --pages` measures the page grade on whole recited pages (as recited, over a phone, a word cut, a verse left out). |
 | TST-82 | v2.9: `matn.test.mjs` — every bayt once and in order on six pages, no chapter title at the foot of a page, the type size rule; e2e — the poem text as in the file, equal hemistich widths, the explanation, page turning, the chapter select, the page kept, `?b=`, two pages on a wide view (`e2e.test.mjs`); a11y, offline and title lists include `/matn/`. |
+| TST-83 | v2.9: `mushaf.test.mjs` — 604 pages of at most 15 lines, each starting where `meta.json` says, every verse in order, 114 headings, the places of the juz' and rub', a pinned font for every page; e2e with a stand-in font (`e2e.test.mjs`): page 121 starts at 5:78, 15 lines none cut, sura / juz' / page, a verse marked, the margin note, the page kept, two faces on a wide view; the trial deploy opens page 121 in WebKit and checks its font is loaded (`tests/smoke/live.mjs`). |
 | TST-40 | Backup: export → import into a clean profile gives identical state; second import adds nothing; pasted-text path; invalid file rejected | Playwright | SET-04, DATA-60/61 |
 | TST-50 | Manual on real devices: iPhone (current and previous iOS major; Safari and home-screen app) and Android (Chrome and Samsung Internet). M-01 first tap plays. M-02 silent switch on still plays. M-03 lock-screen controls and artwork. M-04 selection continues with screen locked; listener confirms the gap ≤ 300 ms. M-05 airplane mode: cached bayt plays and seeks. M-06 download all survives a restart. M-07 install steps correct for the current iOS; HUB-08 shown. M-08 speeds 0.5× and 3× keep pitch. M-09 seek drag does not pan. M-10 link opened from WhatsApp. M-11 fonts and marks render correctly on 2:2 and 2:21. | manual | AUD-*, OFF-*, HUB-07/08, NFR-BRW-01, AUD-16 |
 | TST-61 | `release-check.mjs` (was a second TST-60): LIC-11 verified (or the owner accepted «قيد المراجعة»); LIC-20 granted (or audio disabled); Quran notice present; CI green | node | LIC-11/20, DEP-09 |
@@ -1116,6 +1136,7 @@ D-1…D-6 in section 0 stand unless the owner overturns them. These questions ar
 7. **OWNER-7.** Who owns the Cloudflare account, domain renewal and analytics? **Default: the owner's account, with auto-renew and 2FA on Cloudflare and GitHub.**
 8. **OWNER-8.** Confirm decisions D-1 to D-6. **Default: they stand.**
 9. **OWNER-9** (v2.2). May the recitation of الشيخ محمد صديق المنشاوي be published with the site, and where would its files be hosted (≈ 133 MB for the twelve parts available today; GitHub Pages limits are in DEP-08)? Who holds the rights to this edition (the recording is from إذاعة القرآن الكريم، القاهرة), and is written permission needed as for LIC-20? **Default: not published; «مشغّل المدى» works in local builds only and shows RNG-12 on the public site.** **Decided 2026-11-29: yes, published with the site; hosting on Cloudflare; the rights question is recorded as open (LIC-23).**
+10. **OWNER-10** (v2.9). «المصحف» draws its pages in the page fonts of مجمع الملك فهد لطباعة المصحف الشريف (KFGQPC, «QPC v2», as distributed with Quran.com's data). They are on the owner's trial address only. Before the page goes to production: the Complex's terms of use for these fonts are to be read and recorded under §8, and the owner decides (MSH-12).
 
 ---
 

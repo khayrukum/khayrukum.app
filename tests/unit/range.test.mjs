@@ -35,7 +35,7 @@ test('pages: only pages the parts cover completely are offered (RNG-03)', () => 
   assert.deepEqual([P[180].from, P[180].to], [[8, 34], [8, 40]], 'page 181 is Al-Anfal 34–40, the last covered page of the first run (41–42 are on page 182, not complete)');
   assert.ok(!P.some(p => p.n === 321), 'page 321 starts at Ta-Ha 126, which is not covered');
   assert.equal(new Set(P.slice(0, 181).map(p => p.run)).size, 1); assert.notEqual(P[180].run, P[181].run, 'a gap starts a new run');
-  assert.equal(P.reduce((a, p) => a + p.count, 0), 7 + 286 + 200 + 176 + 120 + 165 + 206 + 40 + 112 + JUZ30 - 15, 'An-Nazi\'at 1–15 is on page 583, which starts in An-Naba');
+  assert.equal(P.reduce((a, p) => a + p.count, 0), 7 + 286 + 200 + 176 + 120 + 165 + 206 + 40 + 112 + JUZ30 - 16, 'An-Nazi\'at 1–16 is on page 583 (the newer print, MSH-02), which starts in An-Naba');
   assert.deepEqual([P[P.length - 1].n, P[P.length - 1].to], [604, [114, 6]], 'the last page ends with An-Nas');
 });
 

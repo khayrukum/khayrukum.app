@@ -118,7 +118,7 @@ test('offline after the first visit: every page, reloads and URL variants work; 
   const list = JSON.parse(/const PRECACHE = (\[.*?\]);/s.exec(sw)[1]).map(e => e.url);
   const walk = (d, a = []) => { for (const f of fs.readdirSync(d)) { const x = path.join(d, f); fs.statSync(x).isDirectory() ? walk(x, a) : a.push(path.relative(DIST, x)); } return a; };
   const QPRE = new Set(JSON.parse(fs.readFileSync(path.join(DIST, 'data/quran/source.json'), 'utf8')).precache);
-  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/') && !f.startsWith('data/tafsir/') && !(/^data\/quran\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(11, 14)))); // licence texts are documents; the tafsir (TAF-02) and the suras outside the recitation collections (PLN-20) are kept on first use
+  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/') && !f.startsWith('data/tafsir/') && !f.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d\d\.json$/.test(f) && !(/^data\/quran\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(11, 14)))); // licence texts are documents; the tafsir (TAF-02) and the suras outside the recitation collections (PLN-20) are kept on first use
   assert.deepEqual(notPre.sort(), ['CNAME', 'robots.txt', 'sw.js'], 'everything a page can request is precached');
   assert.ok(fs.existsSync(path.join(DIST, 'data/tafsir/muyassar/001.json')), 'the tafsir is in the build');
   assert.equal(walk(DIST).filter(f => /\.(mp3|mp4|m4a|ogg|wav|opus|aac|flac)$/i.test(f)).length, 0, 'no audio file in dist (AUD-40)');
@@ -131,6 +131,7 @@ test('offline after the first visit: every page, reloads and URL variants work; 
   const cached = await p.evaluate(async () => { const k = (await caches.keys()).find(x => x.startsWith('khayr-app-')); return (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname.slice(1)); });
   assert.deepEqual(list.filter(u => !cached.includes(u)), [], 'every precache entry is in the app cache');
   await ctx.setOffline(true);
+  // «المصحف» is not in this list: a page of it reads offline once it was opened (MSH-07), not after a first visit elsewhere
   const pages = { '': 'خيركم من تعلّمه', 'plan/': 'خطة الحفظ', 'exam/?id=baqarah-1': 'اختبار ١ · الربعان ١–٢', 'exam/?id=baqarah-2': 'اختبار ٢ · الربعان ٣–٤', 'exam/?id=tuhfa': 'اختبار تحفة الأطفال',
     'random/': 'الاختبار العشوائي', 'history/': 'سجلي', 'listen/': 'الاستماع والتكرار', 'range/': 'الاستماع والتكرار', 'matn/': 'متن تحفة الأطفال', 'settings/': 'الإعدادات', 'about/': 'عن التطبيق', 'privacy/': 'سياسة الخصوصية', '404.html': 'الصفحة غير موجودة', 'no-such-page/': 'الصفحة غير موجودة',
     '?source=pwa': 'خيركم من تعلّمه', 'exam/index.html?id=tuhfa&x=1': 'اختبار تحفة الأطفال' };
