@@ -10,6 +10,8 @@ export const MU = {
   // the sura-name font joins the name as the print writes it; four names differ from the spelling of the metadata
   names: { 14: 'إبراهيم', 34: 'سبأ', 76: 'الإنسان', 78: 'النبأ' },
   rubLong: ['الحزب', 'ربع الحزب', 'نصف الحزب', 'ثلاثة أرباع الحزب'], rubShort: ['', 'ربع', 'نصف', 'ثلاثة أرباع'], hizb: 'الحزب', star: '۞',
+  play: 'تلاوة', pause: 'إيقاف مؤقت', playT: '▶ تلاوة', pauseT: '⏸', resumeT: '▶ أكمل التلاوة', noRec: 'لا تلاوة لهذا الموضع في الموقع بعد.', nowT: label => `يُقرأ الآن: ${label}`,
+  artist: 'الشيخ محمد صديق المنشاوي', album: 'المصحف المرتل',
   loading: 'يُحمَّل خط الصفحة…', noFont: 'تعذّر تحميل هذه الصفحة. تحقّق من الاتصال ثم', retry: 'أعد المحاولة',
   off: 'المصحف غير متاح في هذه النسخة من الموقع.'
 };

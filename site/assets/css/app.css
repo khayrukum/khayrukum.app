@@ -461,7 +461,7 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
 .mu-ln{flex:1;display:flex;flex-direction:column;justify-content:space-between;min-block-size:0;container-type:inline-size;border:.06rem solid var(--fr);padding:2.5% 3% 3.5%;outline:.19rem solid var(--f2);outline-offset:.12rem;box-shadow:0 0 0 .44rem var(--pa),0 0 0 .5rem var(--fr);margin-block-end:.9rem}
 .mu-l{position:relative;font-size:var(--qf);line-height:1.05;white-space:nowrap;text-align:justify;text-align-last:justify;color:var(--qi)}
 .mu-l.c,.mu-b{text-align:center;text-align-last:center}.meas .mu-l{text-align-last:start}.meas .mu-r{display:none}
-.mu-l .w{font-family:var(--pf),serif;cursor:pointer;border-radius:.25rem}.mu-l .on{background:var(--hl)}
+.mu-l .w{font-family:var(--pf),serif;cursor:pointer;border-radius:.25rem}.mu-l .on{background:var(--hl)}.mu-l .hr{background:var(--bd)}
 .mu-b{font-family:qpcB,serif}
 .mu-h{display:flex;align-items:center;justify-content:space-between;block-size:calc(var(--qf)*1.35);border:.06rem solid var(--fr);outline:.12rem solid var(--f2);outline-offset:.06rem;background:linear-gradient(to right,var(--bd),var(--pa) 30%,var(--pa) 70%,var(--bd));padding-inline:.5em;font-size:calc(var(--qf)*.42);color:var(--f2);white-space:nowrap}
 .mu-h b{font:400 3.6em/1 surahs;color:var(--qi)}

@@ -29,6 +29,7 @@ items to *Done* with the commit hash.
 
 | Date | Item | Commit |
 |---|---|---|
+| 2026-12-07 | Owner on the trial site: the range goes on in «المصحف» («تابِع في المصحف», MSH-13); leaving a playing page no longer leaves the home page empty (AUD-48, to be confirmed on his iPhone); the admin page, the owner's verdicts on verse starts and the end-of-verse trim (ADM-01…08, AUD-46/47) | (this commit) |
 | 2026-12-06 | Recitation parts 21–34 (owner upload), part 20 through Al-Anfal 44, tafsir of suras 9–19, the precache keeps only the core suras (PLN-20a, AUD-45); car display: the range's clock and a steady picture (AUD-43/44) | (this commit) |
 | 2026-12-06 | Owner on the trial site: the dash replaces the middle dot everywhere (GEN-03a; Claude pages v88 too); «ملء الشاشة» of «المصحف» and «متن تحفة الأطفال» is the whole screen; the mushaf's note moves to «عن التطبيق»; two more book look-alike questions and three corrected tips (also on the Claude pages; the random exam there now holds the 20 book questions); production fetches the mushaf fonts (LIC-25) | (this commit) |
 | 2026-12-06 | «المصحف» `/mushaf/` ahead of the batch (owner: «مودتش كل حاجة هناك ليه؟ فين المصحف»; Claude pages v76–85): the newer Madinah print in the KFGQPC page fonts, two facing pages, sura name in its frame, rub' notes, sura / juz' / page, a verse marked, the plan's strength (MSH-01…12); `meta.json` pages moved to the newer print; fonts outside Git, fetched by the trial deploy; rule 4 exception recorded in CLAUDE.md. Production waits for the fonts' terms (OWNER-10) | (this commit) |

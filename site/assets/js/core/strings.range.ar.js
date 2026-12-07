@@ -23,7 +23,7 @@ export const SR = {
     label: (sura, aya) => `سورة ${sura} – آية ${aya}`, media: (words, more) => `${words}${more ? '…' : ''}`, basmala: sura => `بسملة سورة ${sura}`, istiadha: 'الاستعاذة',
     sub: (page, loop) => `ص ${page}${loop ? ' – يتكرر' : ''}`, page: n => `ص ${n}`,
     play: 'تشغيل', pause: 'إيقاف مؤقت', prev: 'الآية السابقة', next: 'الآية التالية', prevT: '→ الآية', nextT: 'الآية ←',
-    stage: '⛶ وضع العرض',
+    stage: '⛶ وضع العرض', toMushaf: 'تابِع في المصحف',
     tune: 'ضبط بداية المدى ونهايته', tuneHint: 'إن بدأ المقطع أو انتهى في غير موضعه فقدّمه أو أخّره ثانية. يُحفظ الضبط على هذا الجهاز.',
     tuneStart: 'البداية', tuneEnd: 'النهاية', minus: '− ثانية', plus: '+ ثانية', tuneReset: 'أعد الضبط الأصلي',
     tuneVal: d => `${d} ث`, tuneZero: 'كما هي', earlier: label => `قدّم ${label} ثانية`, later: label => `أخّر ${label} ثانية`,

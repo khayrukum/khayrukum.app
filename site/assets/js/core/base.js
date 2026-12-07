@@ -10,7 +10,9 @@ export const href = (path = '') => { const u = new URL(path.replace(/^\/+/, ''),
 export const here = () => location.pathname.slice(ROOT.pathname.length);
 
 export async function getJson(path, opts = {}) {
-  const r = await fetch(url(path), opts);
+  // NFR-FEEL (no dead ends): a request that gets no answer in ten seconds is given up and asked once more
+  const ask = () => { const c = new AbortController(), t = setTimeout(() => c.abort(), 1e4); return fetch(url(path), { ...opts, signal: c.signal }).finally(() => clearTimeout(t)); };
+  const r = await ask().catch(ask);
   if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status} for ${path}`), { status: r.status });
   return r.json();
 }

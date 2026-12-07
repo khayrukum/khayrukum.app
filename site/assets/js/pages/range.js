@@ -4,7 +4,7 @@
 import { S } from '../core/strings.ar.js';
 import { SR } from '../core/strings.range.ar.js';
 import { esc, n, clock, rate as fmtRate, mb, dec } from '../core/fmt.js';
-import { href } from '../core/base.js';
+import { href, config } from '../core/base.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as audio from '../core/audio.js';
@@ -217,6 +217,7 @@ function render() {
     <div class="side"><button class="btn" type="button" id="loop" aria-pressed="${!!prefs.loop}">${esc(S.listen.loop)}</button><button class="btn" type="button" id="speedBtn" aria-expanded="false" aria-controls="speeds" aria-label="${esc(S.listen.speedBtn + ' ' + fmtRate(prefs.rate))}">${esc(fmtRate(prefs.rate))}</button></div>
   </div><div class="speeds" id="speeds" hidden><span>${esc(S.listen.speed)}</span>${SPEEDS.map(r => `<button type="button" class="chip" data-rate="${r}" aria-pressed="${r === prefs.rate}">${esc(fmtRate(r))}</button>`).join('')}</div></div>
   <div class="row"><button type="button" class="btn primary grow" id="stageBtn">${esc(L.stage)}</button><button type="button" class="btn" id="prevV"></button><button type="button" class="btn" id="nextV"></button></div>
+  <a class="btn" id="toMushaf" href="${href('mushaf/')}" hidden>${esc(L.toMushaf)}</a>
   <details class="panel" id="textBox"><summary>${esc(L.text)}</summary><div id="text" class="txs"></div></details>
   <details class="panel" id="tune"><summary>${esc(L.tune)}</summary><p class="muted small">${esc(L.tuneHint)}</p>
     ${[['s', L.tuneStart], ['e', L.tuneEnd]].map(([k, t]) => `<div class="kv"><span>${esc(t)}: <b id="tv-${k}"></b></span><span class="row"><button type="button" class="btn small" data-tune="${k}" data-d="-1" aria-label="${esc(L.earlier(t))}">${esc(L.minus)}</button><button type="button" class="btn small" data-tune="${k}" data-d="1" aria-label="${esc(L.later(t))}">${esc(L.plus)}</button></span></div>`).join('')}
@@ -257,6 +258,7 @@ async function download() {
 
 /** Now-playing bar, «وضع العرض», «نص المدى» and the lock-screen title follow the audio (RNG-08). */
 function sync(s) {
+  mushafLink();
   if (!M || !ui.$('#pp')) return;
   const on = mine(s), playing = on && s.playing, c = current(s), p = pos(s);
   const pp = ui.$('#pp'); const sym = playing ? '⏸' : '▶';
@@ -276,6 +278,13 @@ function sync(s) {
   if (on) { resume = p; if (!s.playing || Date.now() - lastSave > 5000) keep(); }
 }
 /** Remember where the reader is in this range (NFR-FEEL-04). */
+// MSH-13: the same range goes on in «المصحف», from the verse being heard (the page there asks for one tap to play)
+let mushafOn = false; config().then(c => { mushafOn = !!c.mushaf?.enabled; });
+function mushafLink() {
+  const a = ui.$('#toMushaf'); if (!a) return; const vs = flat.filter(x => x.e.sura).map(x => x.e); a.hidden = !(mushafOn && vs.length);
+  if (a.hidden) return; const k = e => e.sura + ':' + e.aya, c = current(audio.state())?.e;
+  a.href = href('mushaf/') + `?from=${k(vs[0])}&to=${k(vs.at(-1))}&at=${c?.sura ? k(c) : k(vs[0])}${prefs.loop ? '&loop=1' : ''}`;
+}
 function keep() { const v = { k: rangeKey(), p: Math.round(resume * 10) / 10 }; if (prefs.pos?.k === v.k && prefs.pos.p === v.p) return; lastSave = Date.now(); prefs.pos = v; savePrefs(); }
 
 function bind() {

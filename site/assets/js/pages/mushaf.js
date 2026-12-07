@@ -8,9 +8,15 @@ import { loadMeta } from '../core/content.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
+import * as audio from '../core/audio.js';
+import { session } from '../core/audio-session.js';
+import { collectionsOfType } from '../core/audio-cache.js';
+import * as R from '../core/range-logic.js';
 import { strength, today } from '../core/hifz-logic.js';
 import { NP, chunkOf, juzOfPage, pageOfJuz, spreadOf, hizbOf, suraOfPage } from '../core/mushaf-logic.js';
 
+// read before the address is made canonical (IA-01)
+const QUERY = new URLSearchParams(location.search);
 const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
 
 (async () => {
@@ -20,17 +26,17 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   if (!cfg.mushaf?.enabled) { main.innerHTML = `<p class="panel">${esc(MU.off)}</p>`; return; }
   const [meta, idx, plan, saved] = await Promise.all([loadMeta(), getJson('data/mushaf/index.json'), store.get('plan:hifz'), store.get(KEY)]);
   const st = { p: 1, imm: false, ...(saved || {}) };
-  const hp = +new URLSearchParams(location.search).get('p'); if (hp >= 1 && hp <= NP) st.p = hp;
+  const hp = +QUERY.get('p'); if (hp >= 1 && hp <= NP) st.p = hp;
   if (!(st.p >= 1 && st.p <= NP)) st.p = 1;
   const T = today(), wide = () => matchMedia(WIDE).matches;
   const sname = s => meta.suras[s - 1].name;
   const RUB = {}; for (const [p, li, r] of idx.rub) RUB[p + ':' + li] = r;
-  let sel = null, lines = {}, turn = 0;
+  let sel = null, now = null, lines = {}, turn = 0;
 
   main.innerHTML = `<div class="row mu-nav"><select id="muSu" aria-label="${esc(MU.sura)}">${meta.suras.map(s => `<option value="${s.n}">${esc(MU.suOpt(n(s.n), s.name))}</option>`).join('')}</select><select id="muJz" aria-label="${esc(MU.juzSel)}">${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">${esc(MU.juz(n(i + 1)))}</option>`).join('')}</select><input id="muPg" type="number" inputmode="numeric" min="1" max="${NP}" aria-label="${esc(MU.pageSel)}"></div>
     <p class="muted small center" id="muLoad" role="status" hidden>${esc(MU.loading)}</p>
     <div class="mt-sp mu" id="muSp"></div>
-    <div class="row mt-nav"><button type="button" class="btn" id="muPrev" aria-label="${esc(MU.prev)}">${MU.back}</button><span class="muted small" id="muInfo" aria-live="polite"></span><button type="button" class="btn" id="muFull">${esc(MU.full)}</button><button type="button" class="btn primary" id="muNext" aria-label="${esc(MU.next)}">${MU.fwd}</button></div>`;
+    <div class="row mt-nav"><button type="button" class="btn" id="muPrev" aria-label="${esc(MU.prev)}">${MU.back}</button><span class="muted small" id="muInfo" aria-live="polite"></span><button type="button" class="btn" id="muPlay" hidden></button><button type="button" class="btn" id="muFull">${esc(MU.full)}</button><button type="button" class="btn primary" id="muNext" aria-label="${esc(MU.next)}">${MU.fwd}</button></div>`;
   const sp = ui.$('#muSp'), $su = ui.$('#muSu'), $jz = ui.$('#muJz'), $pg = ui.$('#muPg');
 
   // MSH-07: the print's own font of a page and the lines of its 50 pages, each fetched once (the service worker keeps them)
@@ -51,7 +57,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     if (l === 0) return `<div class="mu-l mu-b">\uFB51\uFB52\uFB53</div>`;
     if (typeof l === 'number') return `<div class="mu-h"><span>${esc(MU.ayas(n(meta.suras[l - 1].ayas)))}</span><b>${esc(MU.names[l] || sname(l))}</b><span>${esc(MU.order(n(l)))}</span></div>`;
     const r = RUB[p + ':' + li];
-    return `<div class="mu-l${p <= 2 ? ' c' : ''}">${r ? rub(r) : ''}${l.map(([s, a, g]) => `<span class="w${sel === s + ':' + a ? ' on' : ''}" data-v="${s}:${a}">${g}</span>`).join(' ')}</div>`;
+    return `<div class="mu-l${p <= 2 ? ' c' : ''}">${r ? rub(r) : ''}${l.map(([s, a, g]) => `<span class="w${sel === s + ':' + a ? ' on' : ''}${now === s + ':' + a ? ' hr' : ''}" data-v="${s}:${a}">${g}</span>`).join(' ')}</div>`;
   }
   function page(p, alt) {
     const L = lines[p], right = p % 2 === 1, [s0, a0] = meta.pages[p - 1];
@@ -113,4 +119,47 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!platform.fullscreenElement() && st.imm && wasFull) imm(false); wasFull = !!platform.fullscreenElement(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { fit(); ui.$('#muInfo').textContent = info(); }, 120); });
   await (st.imm ? imm(true) : render());
+
+  // MSH-13: the recitation on the page. One tap plays the range handed over by the listening page (?from&to&at&loop,
+  // from the verse it was at), else the shown face or faces, from the marked verse if one is marked. The verse being
+  // heard is tinted and its page is turned to.
+  const col = (await collectionsOfType('quran').catch(() => []))[0]; if (!col) return;
+  const ridx = R.buildIndex(col), $play = ui.$('#muPlay'), Q = QUERY;
+  const vk = k => { const m = /^(\d+):(\d+)$/.exec(k || ''); return m && meta.suras[+m[1] - 1]?.ayas >= +m[2] && +m[2] >= 1 ? [+m[1], +m[2]] : null; };
+  let given = vk(Q.get('from')) && vk(Q.get('to')) ? { from: vk(Q.get('from')), to: vk(Q.get('to')), at: vk(Q.get('at')), loop: Q.get('loop') === '1' } : null;
+  const cmp = (a, b) => a[0] - b[0] || a[1] - b[1];
+  const pageOf = v => { let p = 1; meta.pages.forEach((x, i) => { if (cmp(x, v) <= 0) p = i + 1; }); return p; };
+  const lastOf = p => { if (p >= NP) return [114, meta.suras[113].ayas]; const [s, a] = meta.pages[p]; return a > 1 ? [s, a - 1] : [s - 1, meta.suras[s - 2].ayas]; };
+  const label = e => MU.verse(sname(e.sura), n(e.aya), n(pageOf([e.sura, e.aya])));
+  let clips = [], items = [];
+  const mine = s => !!s.item && items.includes(s.item);
+  audio.useSession(session); store.get('ui:tail').then(v => audio.setTail(v)).catch(() => {});
+  const btn = () => { const s = audio.state(), on = mine(s) && s.playing; $play.textContent = on ? MU.pauseT : given ? MU.resumeT : MU.playT; $play.setAttribute('aria-label', on ? MU.pause : MU.play); $play.classList.toggle('primary', !!given && !on); };
+  $play.hidden = false; btn();
+  if (given?.at) { sel = given.at.join(':'); go(pageOf(given.at)); }
+  function start() {
+    let from, to, at, loop = false;
+    if (given) ({ from, to, at, loop } = given);
+    else {
+      const [r, l] = spreadOf(st.p), faces = wide() ? [r, l || r] : [st.p, st.p], sv = vk(sel);
+      from = meta.pages[faces[0] - 1]; to = lastOf(faces[1]);
+      at = sv && cmp(sv, from) >= 0 && cmp(sv, to) <= 0 ? sv : from;
+    }
+    given = null;
+    clips = R.buildClips(meta, ridx, from, to);
+    if (!clips.length) { ui.toast(MU.noRec); btn(); return; }
+    items = clips.map((c, i) => ({ key: 'mushaf:' + i, it: c.part.it, start: c.start, end: c.end, title: label(c.first), artist: MU.artist, album: MU.album }));
+    let i = 0, t = 0;
+    if (at) clips.forEach((c, k) => { const e = c.entries.find(x => x.sura === at[0] && x.aya === at[1]); if (e) { i = k; t = Math.max(0, e.s - 0.1 - c.start); } });
+    audio.setLoop(loop); audio.playSequence(items, { start: i, from: t });
+  }
+  $play.onclick = () => { const s = audio.state(); if (mine(s)) audio.toggle(); else start(); };
+  const follow = s => {
+    btn(); if (!mine(s)) { if (now) { now = null; for (const x of ui.$$('.hr', sp)) x.classList.remove('hr'); } return; }
+    const e = R.entryAt(clips[s.idx], s.abs); if (!e?.sura) return; const k = e.sura + ':' + e.aya; if (k === now) return;
+    now = k; const p = pageOf([e.sura, e.aya]), [r, l] = spreadOf(st.p);
+    if (wide() ? p !== r && p !== l : p !== st.p) { go(p); } else for (const x of ui.$$('.w', sp)) x.classList.toggle('hr', x.dataset.v === now);
+    if (!sel) ui.$('#muInfo').textContent = MU.nowT(label(e));
+  };
+  audio.on('time', follow); audio.on('change', follow);
 })();

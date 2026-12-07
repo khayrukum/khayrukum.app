@@ -646,6 +646,31 @@ test('NFR-A11Y: the range page has no serious axe violations in both themes and 
   }
 });
 
+test('MSH-13 (owner 2026-12-07): the range goes on in «المصحف» — the link carries it, one tap plays, the verse heard is tinted', async () => {
+  const { ctx, p } = await page({ serviceWorkers: 'block' });   // config, fonts and lines are stood in for below
+  const stand = fs.readFileSync(path.join(ROOT, 'site/assets/fonts/amiri-400.woff2'));
+  await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
+  await ctx.route('**/assets/mushaf/*', r => r.fulfill({ body: stand, contentType: 'font/woff2' }));
+  await ctx.route('**/data/mushaf/*', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'site/data/mushaf', r.request().url().split('/').pop().split('?')[0])), contentType: 'application/json' }));
+  await p.goto(BASE + 'range/'); await settle(p);
+  await p.click('#pp'); await playing(p); await au(p, a => { a.currentTime = 8.2; });
+  await p.waitForFunction(() => /at=1:3/.test(document.querySelector('#toMushaf').href));
+  assert.match(await p.getAttribute('#toMushaf', 'href'), /mushaf\/\?from=1:1&to=1:7&at=1:3&loop=1$/);
+  await p.click('#toMushaf'); await p.waitForSelector('.mt-pg:not(.alt) .w.on');
+  // the verse it was at is marked, and nothing sounds before the reader's tap
+  assert.deepEqual(await p.evaluate(() => [...new Set([...document.querySelectorAll('.w.on')].map(x => x.dataset.v))]), ['1:3']);
+  await p.waitForSelector('#muPlay.primary:not([hidden])');
+  await p.click('#muPlay'); await playing(p);
+  await p.waitForSelector('.w.hr');
+  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.w.hr')).display), 'inline', 'the tint does not move the words');
+  assert.deepEqual(await p.evaluate(() => [...new Set([...document.querySelectorAll('.w.hr')].map(x => x.dataset.v))]), ['1:3'], 'it goes on from the verse heard');
+  { const t = await au(p, a => a.currentTime); assert.ok(t >= 5, 'not from the start of the range: ' + t); }
+  await au(p, a => { a.currentTime = 12.5; });
+  await p.waitForFunction(() => { const x = document.querySelector('.w.hr'); return x && x.dataset.v !== '1:3'; }, null, { timeout: 5000 });
+  await p.click('#muPlay'); await p.waitForFunction(() => document.querySelector('audio').paused);
+  assert.deepEqual(p.errors, []);
+});
+
 test('AUD-14 (owner request 2026-12-02): the lock screen and a car display show the opening words of the verse being recited, then its sura and number', async () => {
   const { p } = await page();
   await p.addInitScript(() => { window.__ps = []; const f = navigator.mediaSession.setPositionState?.bind(navigator.mediaSession); if (f) navigator.mediaSession.setPositionState = s => { window.__ps.push(s); return f(s); }; });

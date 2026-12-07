@@ -51,6 +51,12 @@ function media() {
   for (const ev of ['playing', 'canplay', 'pause', 'emptied']) el.addEventListener(ev, quick);
   el.addEventListener('ratechange', () => { disarm(); posState(); });
   el.addEventListener('timeupdate', clipWatch);
+  // AUD-48: a page left while it plays lets go of its sound. On iPhone the next page otherwise waited without end for
+  // its first files while the service worker still fed the old page's player (owner 2026-12-07: the hub came up
+  // empty). A page brought back from the back-forward cache has lost its sound: it is loaded again, on its range.
+  let left = false;
+  addEventListener('pagehide', () => { if (!st.item) return; left = true; try { el.pause(); el.removeAttribute('src'); el.load(); } catch { /* going anyway */ } });
+  addEventListener('pageshow', e => { if (e.persisted && left) location.reload(); });
   initSession();
   return el;
 }

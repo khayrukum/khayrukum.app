@@ -146,6 +146,6 @@ async function hints() {
 
 (async () => {
   await ui.initPage({ home: false });
-  try { await render(); } catch (e) { main.innerHTML = `<p class="banner warn">${esc(S.loadError)}</p>`; console.error(e); }
+  try { await render(); } catch (e) { main.innerHTML = `<p class="banner warn">${esc(S.loadError)}</p><p><button type="button" class="btn" id="again">${esc(SH.retry)}</button></p>`; ui.$('#again').onclick = () => location.reload(); console.error(e); }
   ui.onRefresh(() => loadIndex().then(progress).catch(() => {}));
 })();
