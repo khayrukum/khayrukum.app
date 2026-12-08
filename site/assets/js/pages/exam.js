@@ -23,17 +23,18 @@ import * as aa from '../core/answer-audio.js';
 
 const main = ui.$('#main');
 const E = S.exam;
-let ex, entry, corpus, st, key, session, col = null, meta = null, confirmReset = false, gradable = [], whole = null;
+let ex, entry, corpus, st, key, session, col = null, meta = null, confirmReset = false, gradable = [], all = null;
 // REC: the build's speech model (null: no microphone)
 let asr = null;
 
+const rt = () => { renderRound(); tabs(); };
 const near = () => ui.$('#qs .drill')?.scrollIntoView({ block: 'nearest' });
 const qDom = id => 'q-' + id.replace(/[^a-z0-9-]/gi, '_');
 const unit = () => (ex.kind === 'tuhfa' ? S.units.tuhfa : S.units.quran);
-// EX-40: one rub' of an exam keeps its own place and drills, and its grades are the exam's own (`whole`)
+// EX-40: one rub' of an exam keeps its own place and drills, and its grades are the exam's own (`all`: the whole exam's state)
 const save = () => {
   st.updatedAt = Date.now();
-  if (whole) { for (const q of gradable) delete whole.grades[q]; Object.assign(whole.grades, st.grades); whole.updatedAt = st.updatedAt; store.set('exam:' + entry.id, whole); }
+  if (all) { for (const q of gradable) delete all.grades[q]; Object.assign(all.grades, st.grades); all.updatedAt = st.updatedAt; store.set('exam:' + entry.id, all); }
   return store.set(key, st);
 };
 const roundQs = rid => ex.questions.filter(q => q.type === rid);
@@ -201,7 +202,7 @@ async function pmapPick(field, v) {
         snap: makeSnap({ ask: E.pmAsk, prompt: refText(`2:${num}`, corpus), answerRefs: [`2:${num}`], answer: E.pmAns(n(num), n(page), E.pmPosL[pos]), unit: unit() }) });
     }
   }
-  renderRound(); tabs(); await save();
+  rt(); await save();
 }
 function orderRound() {
   const t = ex.kind === 'tuhfa'; const d = drillState('order');
@@ -230,7 +231,7 @@ async function orderTap(x) {
         snap: makeSnap({ ask: t ? E.orAskT : E.orAsk, prompt: refs.map(r => opening(corpus, ex.kind, +r.split(':').pop(), openWords(corpus, ex.kind, start))).join(' / '), answerRefs: refs, answer: E.orRange(n(start), n(start + SPAN - 1), unit()), unit: unit() }) });
     }
   }
-  renderRound(); tabs(); await save();
+  rt(); await save();
 }
 function selfRound(k) {
   const t = ex.kind === 'tuhfa'; const d = drillState(k); const hide = k === 'hide';
@@ -261,7 +262,7 @@ async function selfGrade(k, g) {
   if (g !== 'ok') d.queue.push(num);
   d.open = {}; d.all = false; d.stage = 0;
   // show the next one at once, then save
-  renderRound(); tabs(); near();
+  rt(); near();
   await save();
 }
 function drillRound() {
@@ -408,10 +409,10 @@ function bind() {
     if (d.ord) { await orderTap(+d.ord); return; }
     if (d.pp) { await pmapPick('pp', +d.pp); return; }
     if (d.ppos) { await pmapPick('ppos', d.ppos); return; }
-    if (d.act === 'pmNext') { const P = drillState('pmap'); const x = P.queue.shift(); if (P.first[x] && pageOf(meta, 2, x).page === P.pp && pageOf(meta, 2, x).pos === P.ppos) { /* mastered */ } else P.queue.push(x); P.pp = P.ppos = null; renderRound(); tabs(); near(); await save(); return; }
+    if (d.act === 'pmNext') { const P = drillState('pmap'); const x = P.queue.shift(); if (P.first[x] && pageOf(meta, 2, x).page === P.pp && pageOf(meta, 2, x).pos === P.ppos) { /* mastered */ } else P.queue.push(x); P.pp = P.ppos = null; rt(); near(); await save(); return; }
     if (d.act === 'orUndo') { drillState('order').picked.pop(); renderRound(); await save(); return; }
-    if (d.act === 'orNext') { const O = drillState('order'); const s0 = O.queue.shift(); if (!O.picked.every((y, i) => y === s0 + i)) O.queue.push(s0); O.picked = []; renderRound(); tabs(); near(); await save(); return; }
-    if (d.act === 'drillMore' || d.act === 'drillNext' || d.act === 'drillAgain') { drillAct(d.act); await save(); renderRound(); tabs(); near(); ui.$('#qs .choice, #qs [data-act]')?.focus({ preventScroll: true }); return; }
+    if (d.act === 'orNext') { const O = drillState('order'); const s0 = O.queue.shift(); if (!O.picked.every((y, i) => y === s0 + i)) O.queue.push(s0); O.picked = []; rt(); near(); await save(); return; }
+    if (d.act === 'drillMore' || d.act === 'drillNext' || d.act === 'drillAgain') { drillAct(d.act); await save(); rt(); near(); ui.$('#qs .choice, #qs [data-act]')?.focus({ preventScroll: true }); return; }
     if (d.act === 'roll') { const [a, z] = entry.range; let x; do { x = a + Math.floor(Math.random() * (z - a + 1)); } while (st.rand && x === st.rand.n && z > a); st.rand = { n: x, open: false }; }
     else if (d.act === 'randShow') { st.rand.open = true; if (ex.kind === 'tuhfa') ui.setTuhfaContext(st.rand.n); }
     else if (b.id === 'resetBtn') { confirmReset = true; ui.confirmInline(ui.$('#resetBox'), E.restartConfirm, E.restartYes, resetAttempt); return; }
@@ -454,14 +455,16 @@ function notFound(msg) {
   // begins in it, the drills over its verses, its part of the summary
   const rb = R && meta && suraRubs(meta, entry.sura).find(x => x.n === R && entry.rubs?.includes(R));
   if (rb) {
-    ex.questions = ex.questions.filter(q => { const a = answerNumbers(q)[0]; return a >= rb.from && a <= rb.to; });
+    // by the first verse of the answer that is the exam's own (a look-alike may begin in an earlier exam; a bridge ends in the next)
+    const [lo, hi] = entry.range;
+    ex.questions = ex.questions.filter(q => { const v = answerNumbers(q), a = v.find(x => x >= lo && x <= hi) ?? (v[0] < lo ? lo : hi); return a >= rb.from && a <= rb.to; });
     ex.summary = ex.summary.filter((b, i) => b.kind !== 'outline' || i === entry.rubs.indexOf(R));
     entry = { ...entry, range: [rb.from, rb.to], title: E.rubTitle(n(R)), intro: entry.title };
-    key += ':r' + R; whole = { grades: {}, ...await store.get('exam:' + entry.id) };
+    key += ':r' + R; all = { grades: {}, ...await store.get('exam:' + entry.id) };
   }
   gradable = ex.questions.filter(q => isGradable(q.type, 'exam')).map(q => q.id);
   st = Object.assign({ round: ex.rounds[0].id, grades: {}, open: {}, rand: null }, (await store.get(key)) || {});
-  if (whole) st.grades = Object.fromEntries(gradable.filter(q => whole.grades[q]).map(q => [q, whole.grades[q]]));
+  if (all) st.grades = Object.fromEntries(gradable.filter(q => all.grades[q]).map(q => [q, all.grades[q]]));
   // one page load = one session (DATA-41)
   session = newSession(); st.session = session; st.startedAt ||= Date.now();
   header();

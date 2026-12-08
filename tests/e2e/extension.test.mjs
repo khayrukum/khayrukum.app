@@ -48,7 +48,7 @@ test('TST-30: a published baqarah-3 fixture appears on the hub, in the random ex
 
   // hub: a card for the new exam, and no «الاختبار القادم» line any more
   await p.goto(BASE); await settle();
-  const card = p.locator('a[href*="exam/?id=baqarah-3"]');
+  const card = p.locator('a.card[href*="exam/?id=baqarah-3"]'); // (its rub' links are chips: EX-40)
   assert.equal(await card.count(), 1, 'hub card for baqarah-3');
   assert.match(await card.innerText(), /اختبار ٣ – الربعان ٥–٦/);
   assert.match(await card.innerText(), /البقرة ٧٥–١٠٥/);
@@ -68,7 +68,7 @@ test('TST-30: a published baqarah-3 fixture appears on the hub, in the random ex
 
   // hub progress for the new exam
   await p.goto(BASE); await settle();
-  assert.match(await p.locator('a[href*="exam/?id=baqarah-3"]').innerText(), /١ من ٣ – ٠٪ صحيح/);
+  assert.match(await p.locator('a.card[href*="exam/?id=baqarah-3"]').innerText(), /١ من ٣ – ٠٪ صحيح/);
 
   // random exam: source chip, covered range 1–105, rub' 5 and 6 quick ranges, pool from the new exam
   await p.goto(BASE + 'random/'); await settle(); if (await p.locator('#ctl:not([open]) > summary').count()) { await p.click('#ctl > summary'); await p.waitForTimeout(100); } /* the range settings are folded while a set is running */
