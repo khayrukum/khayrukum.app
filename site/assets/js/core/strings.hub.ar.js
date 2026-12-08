@@ -15,6 +15,7 @@ export const SH = {
     audioSaved: 'الصوت محفوظ للعمل دون إنترنت ✓',
     next: card => `الاختبار القادم: ${card}`,
     examPrg: (g, t, p) => `${g} من ${t} – ${p}٪ صحيح`,
+    rub: r => `الربع ${r}`, rubsLabel: 'كل ربع وحده',
     rndRunning: (i, n, d) => `اختبار جارٍ: السؤال ${i} من ${n} – ${d} مُقيَّم`,
     rndDone: (ok, n) => `آخر اختبار: ${ok} صحيح من ${n}`,
     histLine: (n, p, w) => `${n} إجابة – ${p}٪ صحيح – آخر مراجعة ${w}`,

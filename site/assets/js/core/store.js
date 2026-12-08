@@ -93,7 +93,6 @@ export async function putEvents(list) {
   if (evCache) { const idx = new Map(evCache.map((e, i) => [e.id, i])); list.forEach(e => { const i = idx.get(e.id); if (i == null) evCache.push(e); else evCache[i] = e; }); }
   broadcast({ type: 'events' });
 }
-export const putEvent = e => putEvents([e]);
 export async function deleteEvents(ids) {
   const db = await open();
   if (!db) ids.forEach(id => mem.events.delete(id));

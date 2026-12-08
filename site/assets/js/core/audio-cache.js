@@ -28,12 +28,6 @@ export async function collectionsOfType(type) {
   const idx = await audioIndex();
   return Promise.all(idx.collections.filter(c => c.type === type).map(c => collection(c.id))).then(l => l.filter(Boolean));
 }
-/** AUD-31: a Quran recitation item for sura:aya, if any `quran` collection has it. */
-export async function quranItem(sura, aya) {
-  for (const c of await collectionsOfType('quran')) { const it = c.byId.get(`${sura}:${aya}`); if (it) return { c, it }; }
-  return null;
-}
-
 /** Cache-busted URL of an item (OFF-11 keys entries by `?v=<sha8>`). */
 /** Media type of an audio file by its extension (MP3 for the poem, AAC in MP4 for the Quran parts). */
 export const mediaType = src => (/\.(mp4|m4a)$/i.test(src) ? 'audio/mp4' : /\.wav$/i.test(src) ? 'audio/wav' : 'audio/mpeg');

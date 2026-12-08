@@ -23,7 +23,6 @@ export const state = () => ({ item: st.item, seq: st.seq, idx: st.idx, playing: 
 export const isPlaying = () => st.playing;
 // TST-21: ended → playing gaps (ms)
 let lastEnded = 0; export const gaps = [];
-let artwork = null; export const setArtwork = a => { artwork = a; };
 
 function media() {
   if (el) return el;
@@ -227,7 +226,7 @@ function stopPoll() { clearInterval(timer); timer = null; emit('time', state());
 let sess = null, mkSess = null;
 export const useSession = make => { mkSess = make; };
 function initSession() {
-  if (mkSess && 'mediaSession' in navigator) sess = mkSess({ st, el: () => el, artwork: () => artwork, clock: () => clock, duration, rel, resume, pause, stop, skip, prev, next, seek });
+  if (mkSess && 'mediaSession' in navigator) sess = mkSess({ st, el: () => el, artwork: () => null, clock: () => clock, duration, rel, resume, pause, stop, skip, prev, next, seek });
 }
 const meta = () => sess?.meta(), posState = () => sess?.pos();
 export const refreshMeta = meta;

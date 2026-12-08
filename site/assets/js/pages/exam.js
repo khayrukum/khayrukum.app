@@ -7,7 +7,7 @@ import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
 import * as audio from '../core/audio.js';
 import { collection } from '../core/audio-cache.js';
-import { loadIndex, loadExam, loadCorpus, loadMeta, answerNumbers, answerRefs } from '../core/content.js';
+import { loadIndex, loadExam, loadCorpus, loadMeta, answerNumbers, answerRefs, suraRubs } from '../core/content.js';
 import { getType, isGradable } from '../core/registry.js';
 import { inlineHtml, inlineText, itemHtml, itemText, refHtml, refText, baytNumbers, promptHtml } from '../core/render.js';
 import { grade as writeGrade, newSession, makeSnap } from '../core/grading.js';
@@ -23,13 +23,19 @@ import * as aa from '../core/answer-audio.js';
 
 const main = ui.$('#main');
 const E = S.exam;
-let ex, entry, corpus, st, key, session, col = null, meta = null, confirmReset = false, gradable = [];
+let ex, entry, corpus, st, key, session, col = null, meta = null, confirmReset = false, gradable = [], whole = null;
 // REC: the build's speech model (null: no microphone)
 let asr = null;
 
+const near = () => ui.$('#qs .drill')?.scrollIntoView({ block: 'nearest' });
 const qDom = id => 'q-' + id.replace(/[^a-z0-9-]/gi, '_');
 const unit = () => (ex.kind === 'tuhfa' ? S.units.tuhfa : S.units.quran);
-const save = () => { st.updatedAt = Date.now(); return store.set(key, st); };
+// EX-40: one rub' of an exam keeps its own place and drills, and its grades are the exam's own (`whole`)
+const save = () => {
+  st.updatedAt = Date.now();
+  if (whole) { for (const q of gradable) delete whole.grades[q]; Object.assign(whole.grades, st.grades); whole.updatedAt = st.updatedAt; store.set('exam:' + entry.id, whole); }
+  return store.set(key, st);
+};
 const roundQs = rid => ex.questions.filter(q => q.type === rid);
 
 function playBtn(k, label) {
@@ -255,7 +261,7 @@ async function selfGrade(k, g) {
   if (g !== 'ok') d.queue.push(num);
   d.open = {}; d.all = false; d.stage = 0;
   // show the next one at once, then save
-  renderRound(); tabs(); ui.$('#qs .drill')?.scrollIntoView({ block: 'nearest' });
+  renderRound(); tabs(); near();
   await save();
 }
 function drillRound() {
@@ -402,10 +408,10 @@ function bind() {
     if (d.ord) { await orderTap(+d.ord); return; }
     if (d.pp) { await pmapPick('pp', +d.pp); return; }
     if (d.ppos) { await pmapPick('ppos', d.ppos); return; }
-    if (d.act === 'pmNext') { const P = drillState('pmap'); const x = P.queue.shift(); if (P.first[x] && pageOf(meta, 2, x).page === P.pp && pageOf(meta, 2, x).pos === P.ppos) { /* mastered */ } else P.queue.push(x); P.pp = P.ppos = null; renderRound(); tabs(); ui.$('#qs .drill')?.scrollIntoView({ block: 'nearest' }); await save(); return; }
+    if (d.act === 'pmNext') { const P = drillState('pmap'); const x = P.queue.shift(); if (P.first[x] && pageOf(meta, 2, x).page === P.pp && pageOf(meta, 2, x).pos === P.ppos) { /* mastered */ } else P.queue.push(x); P.pp = P.ppos = null; renderRound(); tabs(); near(); await save(); return; }
     if (d.act === 'orUndo') { drillState('order').picked.pop(); renderRound(); await save(); return; }
-    if (d.act === 'orNext') { const O = drillState('order'); const s0 = O.queue.shift(); if (!O.picked.every((y, i) => y === s0 + i)) O.queue.push(s0); O.picked = []; renderRound(); tabs(); ui.$('#qs .drill')?.scrollIntoView({ block: 'nearest' }); await save(); return; }
-    if (d.act === 'drillMore' || d.act === 'drillNext' || d.act === 'drillAgain') { drillAct(d.act); await save(); renderRound(); tabs(); ui.$('#qs .drill')?.scrollIntoView({ block: 'nearest' }); ui.$('#qs .choice, #qs [data-act]')?.focus({ preventScroll: true }); return; }
+    if (d.act === 'orNext') { const O = drillState('order'); const s0 = O.queue.shift(); if (!O.picked.every((y, i) => y === s0 + i)) O.queue.push(s0); O.picked = []; renderRound(); tabs(); near(); await save(); return; }
+    if (d.act === 'drillMore' || d.act === 'drillNext' || d.act === 'drillAgain') { drillAct(d.act); await save(); renderRound(); tabs(); near(); ui.$('#qs .choice, #qs [data-act]')?.focus({ preventScroll: true }); return; }
     if (d.act === 'roll') { const [a, z] = entry.range; let x; do { x = a + Math.floor(Math.random() * (z - a + 1)); } while (st.rand && x === st.rand.n && z > a); st.rand = { n: x, open: false }; }
     else if (d.act === 'randShow') { st.rand.open = true; if (ex.kind === 'tuhfa') ui.setTuhfaContext(st.rand.n); }
     else if (b.id === 'resetBtn') { confirmReset = true; ui.confirmInline(ui.$('#resetBox'), E.restartConfirm, E.restartYes, resetAttempt); return; }
@@ -430,8 +436,8 @@ function notFound(msg) {
 }
 
 (async () => {
-  const id = new URLSearchParams(location.search).get('id');
-  await ui.initPage({ keep: ['id'], notes: [] });
+  const Q = new URLSearchParams(location.search), id = Q.get('id'), R = +Q.get('rub');
+  await ui.initPage({ keep: ['id', 'rub'], notes: [] });
   const idx = await loadIndex().catch(() => null);
   entry = idx?.exams.find(e => e.id === id);
   // IA-03
@@ -444,8 +450,18 @@ function notFound(msg) {
   ui.setNotes(entry.kind === 'tuhfa' ? ['tuhfa'] : ['quran']);
   if (entry.audio) col = await collection(entry.audio);
   key = 'exam:' + entry.id;
+  // EX-40 (owner 2026-12-08: «نقسمها بالربع»): …&rub=N is the exam within one of its rub's — the questions whose answer
+  // begins in it, the drills over its verses, its part of the summary
+  const rb = R && meta && suraRubs(meta, entry.sura).find(x => x.n === R && entry.rubs?.includes(R));
+  if (rb) {
+    ex.questions = ex.questions.filter(q => { const a = answerNumbers(q)[0]; return a >= rb.from && a <= rb.to; });
+    ex.summary = ex.summary.filter((b, i) => b.kind !== 'outline' || i === entry.rubs.indexOf(R));
+    entry = { ...entry, range: [rb.from, rb.to], title: E.rubTitle(n(R)), intro: entry.title };
+    key += ':r' + R; whole = { grades: {}, ...await store.get('exam:' + entry.id) };
+  }
   gradable = ex.questions.filter(q => isGradable(q.type, 'exam')).map(q => q.id);
   st = Object.assign({ round: ex.rounds[0].id, grades: {}, open: {}, rand: null }, (await store.get(key)) || {});
+  if (whole) st.grades = Object.fromEntries(gradable.filter(q => whole.grades[q]).map(q => [q, whole.grades[q]]));
   // one page load = one session (DATA-41)
   session = newSession(); st.session = session; st.startedAt ||= Date.now();
   header();

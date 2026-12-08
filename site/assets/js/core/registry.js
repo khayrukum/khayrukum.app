@@ -26,6 +26,5 @@ const TYPES = new Map([summary, pages, next, topicEnd, repeatedWord, lookalikes,
 
 export const getType = id => TYPES.get(id);
 export const hasType = id => TYPES.has(id);
-export const typeIds = () => [...TYPES.keys()];
 /** context: 'exam' | 'random' */
 export const isGradable = (id, context) => !!TYPES.get(id)?.gradable?.[context];

@@ -13,6 +13,8 @@ items to *Done* with the commit hash.
 1. **Seeing the whole matn and the mushaf** (owner note 2026-11-30, «لسه مش عارف ازاي»): «نص المدى» (MAT-05) is the
    first simple form. A fuller reader (the mushaf by page, the whole poem) is to be designed with the owner; the
    adapter contract leaves room for it (`docs/MATERIALS.md`).
+1b. **Exams for every part of the Quran that is on the site** (owner 2026-12-08: «نغطي كل اجزاء القرءان الجاهزة عالسايت»; 1:1–21:112 and 79–114). The exam page works in verse numbers of one sura (`entry.sura`, `range`, `pageOf(meta, 2, …)`), and most rub's outside Al-Baqarah cross suras: the engine has to count verses across suras first. The rounds that need no written questions (what number, first letters, hiding, order, page map) and the generated ones (next verse with a unique prompt EX-31, pages, mid-verse, chains) can then be made by a tool for every rub'; topic ends, look-alikes and outlines stay written and cited, rub' by rub' (CLAUDE.md rules 4 and 6). The home page needs a list by juz'.
+
 2. **Reviewed text of «دعاء ختم القرآن»** for the reading view (RNG-17 shows the title only).
 
 3. **Slow connections, the rest** (from the Claude pages): fetching the next part ~45 s ahead and retrying a failed
@@ -25,7 +27,8 @@ items to *Done* with the commit hash.
 
 | Date | Item | Commit |
 |---|---|---|
-| 2026-12-08 | Owner: «ليه الموديل في التسميع مش بيظهر كلمة كلمة و التصحيح بياخد وقت طويل» — a recitation is heard piece by piece while it goes on, the words recited so far are marked at once, a whole page gets the second opinion (REC-08). Site only: the Claude pages have no voice check | (this commit) |
+| 2026-12-08 | Owner: «نكمل الامتحانات ونقسمها بالربع» — each exam one rub' at a time, grades shared with the whole exam (EX-40). On the site first; the Claude exam pages still show two rub's together | (this commit) |
+| 2026-12-08 | Owner: «ليه الموديل في التسميع مش بيظهر كلمة كلمة و التصحيح بياخد وقت طويل» — a recitation is heard piece by piece while it goes on, the words recited so far are marked at once, a whole page gets the second opinion (REC-08). Site only: the Claude pages have no voice check | d389918 |
 | 2026-12-08 | Two-day batch: suras 95 and 97 no longer keep the basmala in verse 1 (DATA-62); the word times of part 61 measured again. The Claude pages are unchanged since version 89, all of it ported on 2026-12-06 | 4a87f1f |
 | 2026-12-07 | Owner on the trial site: the range goes on in «المصحف» («تابِع في المصحف», MSH-13); leaving a playing page no longer leaves the home page empty (AUD-48, to be confirmed on his iPhone); the admin page, the owner's verdicts on verse starts and the end-of-verse trim (ADM-01…08, AUD-46/47) | 3d34d44 |
 | 2026-12-06 | Recitation parts 21–34 (owner upload), part 20 through Al-Anfal 44, tafsir of suras 9–19, the precache keeps only the core suras (PLN-20a, AUD-45); car display: the range's clock and a steady picture (AUD-43/44) | (this commit) |

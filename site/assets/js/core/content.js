@@ -19,8 +19,6 @@ export const loadTafsir = sura => once('taf' + sura, () => getJson(`data/tafsir/
 export const loadWordParts = () => once('wdi', () => getJson('data/audio/words.json').then(j => j.parts, () => []));
 export const loadWords = part => once('wd' + part, () => getJson(`data/audio/words/${part}.json`).then(j => j.words));
 export const loadMeta = () => once('meta', () => getJson('data/quran/meta.json'));
-export const loadRubOpenings = () => once('rubo', () => getJson('data/quran/rub-openings.json'));
-export const loadPlan = () => once('plan', () => getJson('data/plan/baqarah.json'));
 
 /** Corpus accessor used by refs.resolveRef. Missing texts resolve to undefined. */
 export async function loadCorpus(kinds = ['quran', 'tuhfa']) {

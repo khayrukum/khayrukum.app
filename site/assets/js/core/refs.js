@@ -106,8 +106,6 @@ export function resolveRef(ref, corpus) {
 }
 
 /** First verse/bayt number a ref points at (for «آية/بيت <refs>» lists). */
-export function refNumber(ref) { const r = parseRef(ref); return r.kind === 'q' ? r.aya : r.bayt; }
-export function refRange(ref) { const r = parseRef(ref); return r.kind === 'q' ? [r.aya, r.ayaTo] : [r.bayt, r.bayt]; }
 
 /** Inline tokens: "[[q:2:171:-6]]", "[[t:25:2:2-5]]", "[[q:2:54:4-6|2:54:9-10]]". */
 const INLINE = /\[\[(q|t):([^\]]+)\]\]/g;

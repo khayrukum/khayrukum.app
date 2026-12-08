@@ -9,7 +9,6 @@ export const onReady = fn => { readyFns.add(fn); if (isReady) fn(); };
 const markReady = () => { if (!isReady) { isReady = true; readyFns.forEach(f => f()); } };
 const updFns = new Set(); let waiting = null;
 export const onUpdate = fn => { updFns.add(fn); if (waiting) fn(waiting); };
-export const hasUpdate = () => !!waiting;
 
 export function applyUpdate() { if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' }); }
 
