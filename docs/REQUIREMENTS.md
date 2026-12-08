@@ -340,9 +340,17 @@ cited and reviewed (rule 6).
   (`khayr-data-v1`); when it cannot be read the page says so and offers «أعد المحاولة» (§7.0: no dead ends).
 - **QZ-10** MUST: the span, the round and the place in each deck are restored on return; `…/quiz/?by=<kind>&from=<n>&to=<n>`
   opens a span; the home page has a card for the page.
-- Not yet (recorded in `SYNC-QUEUE.md`): the voice check on these questions, «رتّب الآيات», «ما رقمها؟», the page map and
-  the pages round over any span; taking the written questions of §3.3 into a span that holds their verses; opening
-  today's rub's from «خطة الحفظ».
+- **QZ-11** MUST (owner 2026-12-08: «ليه سايب امتحانات البقرة؟ مش دي خلاص متغطية بامتحانات المدى» — «ماتضيعش حاجة»): the
+  written questions of the exams of §3.3 are part of this page. When the span holds their verses it shows their rounds
+  («الصفحات», «نهاية الموضوع», «الكلمة المتكررة», «المتشابهات», «من وسط الآية», «السلاسل») after «أكمل بعد الآية», each
+  with its count, and «قبل أن تبدأ» with the outlines and look-alike notes of those verses. A question belongs to one verse
+  by the rule of EX-40. Nothing is copied or renamed: the questions keep their ids, their grades stay in the exam's own
+  saved state (`exam:<id>`) and their history events keep their source, so every answer given in an exam is here and the
+  reverse. The exams' own «أكمل بعد الآية» is the generated one: a grade given to it there moves, once, to the verse before
+  its answer, unless that verse already has a grade.
+- The cards of the Baqarah exams stay on the home page until this page also has their drills («رتّب الآيات», «ما رقمها؟»,
+  «رقم عشوائي», the page map), the voice check and the answer in the reciter's voice (`SYNC-QUEUE.md`); then they go, and
+  their addresses lead here. Also not yet: opening today's rub's from «خطة الحفظ».
 
 ### 3.4 Random exam `/random/` (RND)
 - **RND-01** MUST: Source chips, one per published exam, show the short name and sub-line (e.g. «البقرة ١ · آية ١–٤٣»). By default all are selected.
@@ -1186,7 +1194,7 @@ CI runs Playwright on Chromium (Pixel 7 profile), WebKit (iPhone 14 profile; rea
 | TST-86 | v2.9: MSH-13 (`range.test.mjs`) — the link's address follows the verse heard, the mushaf marks it, nothing sounds before the tap, one tap goes on from that verse, the tint follows, pause works |
 | TST-87 | v2.9: REC-08 — `live.test.mjs` (the open comparison; cuts at pauses, least and greatest length of a piece, waiting pieces joined, silence dropped, the second opinion per piece, a failing model); `recite.test.mjs` (marks during the recitation, the samples sent while recording, the card does not jump); `tools/asr/node-check.mjs --live` in the `asr-bench` workflow |
 | TST-88 | v2.9: EX-40 — `exam-rubs.test.mjs` (unit: the rub's of every exam cover its range, every question falls in exactly one; e2e: the links on the home page, the counts, grades shared with the whole exam, an unknown rub') |
-| TST-89 | v2.9: QZ-01…10 — `span.test.mjs` (units of the four kinds tile the Quran), `next-prompts.test.mjs` (every prompt occurs once and is the least; none crosses a sura start), `quiz.test.mjs` (the picker, the rounds, grades kept on the verse, history, a span across suras) |
+| TST-89 | v2.9: QZ-01…10 — `span.test.mjs` (units of the four kinds tile the Quran), `next-prompts.test.mjs` (every prompt occurs once and is the least; none crosses a sura start), `quiz.test.mjs` (the picker, the rounds, grades kept on the verse, history, a span across suras), `quiz-written.test.mjs` (QZ-11: the written rounds and outlines of a span, grades shared with the exam both ways, none lost or twice) |
 | TST-40 | Backup: export → import into a clean profile gives identical state; second import adds nothing; pasted-text path; invalid file rejected | Playwright | SET-04, DATA-60/61 |
 | TST-50 | Manual on real devices: iPhone (current and previous iOS major; Safari and home-screen app) and Android (Chrome and Samsung Internet). M-01 first tap plays. M-02 silent switch on still plays. M-03 lock-screen controls and artwork. M-04 selection continues with screen locked; listener confirms the gap ≤ 300 ms. M-05 airplane mode: cached bayt plays and seeks. M-06 download all survives a restart. M-07 install steps correct for the current iOS; HUB-08 shown. M-08 speeds 0.5× and 3× keep pitch. M-09 seek drag does not pan. M-10 link opened from WhatsApp. M-11 fonts and marks render correctly on 2:2 and 2:21. | manual | AUD-*, OFF-*, HUB-07/08, NFR-BRW-01, AUD-16 |
 | TST-61 | `release-check.mjs` (was a second TST-60): LIC-11 verified (or the owner accepted «قيد المراجعة»); LIC-20 granted (or audio disabled); Quran notice present; CI green | node | LIC-11/20, DEP-09 |

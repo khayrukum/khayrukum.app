@@ -135,16 +135,25 @@ test('offline after the first visit: every page, reloads and URL variants work; 
   const pages = { '': 'خيركم من تعلّمه', 'plan/': 'خطة الحفظ', 'exam/?id=baqarah-1': 'اختبار ١ – الربعان ١–٢', 'exam/?id=baqarah-2': 'اختبار ٢ – الربعان ٣–٤', 'exam/?id=tuhfa': 'اختبار تحفة الأطفال',
     'random/': 'الاختبار العشوائي', 'history/': 'سجلي', 'listen/': 'الاستماع والتكرار', 'range/': 'الاستماع والتكرار', 'matn/': 'متن تحفة الأطفال', 'quiz/': 'اختبار أي مدى', 'settings/': 'الإعدادات', 'about/': 'عن التطبيق', 'privacy/': 'سياسة الخصوصية', '404.html': 'الصفحة غير موجودة', 'no-such-page/': 'الصفحة غير موجودة',
     '?source=pwa': 'خيركم من تعلّمه', 'exam/index.html?id=tuhfa&x=1': 'اختبار تحفة الأطفال' };
+  // «اختبار أي مدى» has its title in its HTML and is still reading its data when the title is there: leaving it then
+  // would abort those requests and count them as errors
+  const drawn = u => (u === 'quiz/' ? p.waitForSelector('#qs article.q') : null);
   for (const [u, h1] of Object.entries(pages)) {
-    await p.goto(BASE + u); await p.waitForFunction(t => document.querySelector('h1')?.textContent === t, h1, { timeout: 8000 });
+    await p.goto(BASE + u); await p.waitForFunction(t => document.querySelector('h1')?.textContent === t, h1, { timeout: 8000 }); await drawn(u);
     await p.reload(); await p.waitForFunction(t => document.querySelector('h1')?.textContent === t, h1, { timeout: 8000 });
+    await drawn(u);
     assert.equal(await p.locator('.banner.offline').isVisible(), true, `${u}: offline banner (OFF-24)`);
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${u}: no horizontal scroll`);
   }
   // grading offline
   await p.goto(BASE + 'exam/?id=tuhfa'); await p.waitForSelector('.rt'); await p.click('.rt[data-round="codes"]'); await p.locator('button.g.ok').first().click(); await p.waitForTimeout(300); /* m13: let the write commit */ await p.reload(); await p.waitForSelector('button.g.ok[aria-pressed="true"]');
   await ctx.setOffline(false);
-  assert.deepEqual(p.errors, []);
+  // «خطة الحفظ» asks for the text of the suras its next pages are in; one never opened is not on the device yet (only the
+  // core suras are precached, PLN-20a), so offline that request fails, the page goes on without it, and the browser
+  // logs the failure. Nothing else may fail. (Until 2026-12-09 the test left the page before the request was made.)
+  const lazy = failed.filter(u => { const m = /data\/quran\/(\d{3})\.json$/.exec(u); return m && !QPRE.has(+m[1]); });
+  assert.deepEqual(failed.filter(u => !lazy.includes(u)), [], 'only suras outside the precache may be missing offline');
+  assert.deepEqual(p.errors.filter(e => !/Failed to load resource: net::ERR_FAILED/.test(e)), []); assert.ok(p.errors.length <= lazy.length);
   await ctx.close();
 });
 

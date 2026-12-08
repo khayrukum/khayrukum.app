@@ -6,22 +6,26 @@ import { S } from '../core/strings.ar.js';
 import { QZ } from '../core/strings.quiz.ar.js';
 import { esc, n } from '../core/fmt.js';
 import { getJson } from '../core/base.js';
-import { loadMeta, loadQuran } from '../core/content.js';
+import { loadMeta, loadQuran, loadIndex, loadExam, answerNumbers, answerRefs } from '../core/content.js';
+import { getType } from '../core/registry.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import { grade as writeGrade, newSession, makeSnap } from '../core/grading.js';
-import { refHtml, refText, promptHtml } from '../core/render.js';
+import { refHtml, refText, promptHtml, inlineHtml, inlineText, itemText } from '../core/render.js';
+import { parseRef } from '../core/refs.js';
 import { wordCount } from '../core/refs.js';
 import { shuffle } from '../core/choices.js';
-import { KINDS, count, unit, span, verses, unitOf, surasOf } from '../core/span-logic.js';
+import { KINDS, count, unit, span, verses, unitOf, surasOf, ord } from '../core/span-logic.js';
 import { lettersHtml } from '../types/first-letters.js';
 import { hideHtml, STAGES } from '../types/progressive-hide.js';
 
-const KEY = 'quiz', GKEY = 'quiz:g', ROUNDS = ['next', 'letters', 'hide'], BATCH = { next: 8, letters: 5, hide: 5 };
+const KEY = 'quiz', GKEY = 'quiz:g', BATCH = { next: 8, letters: 5, hide: 5 };
+// QZ-11: the written rounds of the exams (§3.3), shown when the span holds their verses, in the exams' own order
+const WRITTEN = ['pages', 'topic-end', 'repeated-word', 'lookalikes', 'mid-verse', 'chain'];
 const main = ui.$('#main'), session = newSession();
-let meta, K, st, grades, list = [], texts = {}, peek = {};
+let meta, K, st, grades, list = [], texts = {}, peek = {}, extra = {}, exams = [], written = [], sums = [], ROUNDS = [];
 const name = s => meta.suras[s - 1].name, vk = v => v[0] + ':' + v[1];
-const corpus = { verse: (s, a) => texts[s]?.[a - 1], bayt: () => undefined, review: () => undefined, chapters: [] };
+const corpus = { verse: (s, a) => texts[s]?.[a - 1] ?? extra[s + ':' + a], bayt: () => undefined, review: () => undefined, chapters: [] };
 const save = () => store.set(KEY, st);
 
 const optLabel = (kind, k) => { const u = unit(meta, kind, k), [s, a] = u.from; return kind === 'juz' ? QZ.unit.juz(n(k)) : kind === 'rub' ? QZ.unit.rub(n(k), name(s), n(a)) : QZ.unit[kind](n(k), name(s)); };
@@ -52,8 +56,59 @@ function pickerHtml() {
     <div class="field"><label for="qzA">${esc(QZ.from)}</label><select id="qzA">${opts(st.a)}</select></div>
     <div class="field"><label for="qzB">${esc(QZ.to)}</label><select id="qzB">${opts(st.b)}</select></div>
     <p class="small" id="qzSpan" aria-live="polite"></p><p class="muted small" id="qzTally"></p></section>
-    <nav class="rounds" role="tablist" id="rounds" aria-label="${esc(QZ.roundsLabel)}">${ROUNDS.map(r => `<button type="button" role="tab" class="rt" id="tab-${r}" aria-controls="qs" aria-selected="${st.round === r}" tabindex="${st.round === r ? 0 : -1}">${esc(QZ.rounds[r])}</button>`).join('')}</nav>
+    <nav class="rounds" role="tablist" id="rounds" aria-label="${esc(QZ.roundsLabel)}"></nav>
     <div id="qs" role="tabpanel" class="stack"></div>`;
+}
+
+// QZ-11 (owner 2026-12-08: «امتحانات البقرة … مش دي خلاص متغطية بامتحانات المدى» — «ماتضيعش حاجة»): the written
+// questions and outlines of the exams whose verses the span holds. Nothing is copied: the questions keep their ids, and
+// their grades stay in the exam's own saved state (`exam:<id>`), so what was answered there is here and the reverse.
+const loaded = {}, states = {}, wopen = {};
+async function loadWritten(c) {
+  written = []; sums = [];
+  const a = ord(meta, ...c.from), z = ord(meta, ...c.to); let moved = false;
+  for (const e of exams) {
+    const [lo, hi] = e.range, held = v => { const o = ord(meta, e.sura, v); return o >= a && o <= z; };
+    if (ord(meta, e.sura, hi) < a || ord(meta, e.sura, lo) > z) continue;
+    const ex = loaded[e.id] ||= await loadExam(e);
+    states[e.id] ||= { grades: {}, ...(await store.get('exam:' + e.id)) };
+    if (!Object.keys(extra).length) extra = (await getJson('data/quran/extra.json').catch(() => null))?.ayat || {};
+    for (const q of ex.questions) {
+      // as in EX-40: a question belongs to the first verse of its answer that is the exam's own
+      const v = answerNumbers(q), at = v.find(x => x >= lo && x <= hi) ?? (v[0] < lo ? lo : hi);
+      if (!held(at)) continue;
+      if (WRITTEN.includes(q.type)) written.push(q);
+      // a written «أكمل بعد الآية» is the generated one of the verse before its answer: its grade moves to that verse, once
+      else if (q.type === 'next' && v[0] > 1) { const k = e.sura + ':' + (v[0] - 1), g = states[e.id].grades[q.id]; if (g && !grades[k]) { grades[k] = g; moved = true; } }
+    }
+    for (const b of ex.summary || []) {
+      const items = b.kind === 'outline' ? b.items.filter(it => held(parseRef(it.range).aya))
+        : b.kind === 'lookalikes' ? b.items.filter(it => it.refs.some(r => { const p = parseRef(r); return p.sura === e.sura && held(p.aya); })) : [];
+      if (items.length) sums.push({ ...b, items, ours: ex.review === 'unreviewed' });
+    }
+    for (const r of ex.rounds) titles[r.id] ||= r.title;
+  }
+  if (moved) store.set(GKEY, grades);
+}
+const titles = {}, title = r => QZ.rounds[r] || titles[r] || r;
+const ofType = r => written.filter(q => q.type === r);
+function tabs() {
+  ROUNDS = [sums.length ? 'summary' : '', 'next', ...WRITTEN.filter(t => ofType(t).length), 'letters', 'hide'].filter(Boolean);
+  if (!ROUNDS.includes(st.round)) st.round = 'next';
+  ui.$('#rounds').innerHTML = ROUNDS.map(r => { const qs = ofType(r), done = qs.filter(q => states[q.src].grades[q.id]).length;
+    return `<button type="button" role="tab" class="rt" id="tab-${r}" aria-controls="qs" aria-selected="${st.round === r}" tabindex="${st.round === r ? 0 : -1}">${esc(title(r))}${qs.length ? `<span class="c">${n(done)}/${n(qs.length)}</span>` : ''}</button>`; }).join('');
+}
+function summaryHtml() {
+  return (sums.some(b => b.ours) ? `<p class="muted small" role="note">${esc(S.exam.oursSummary)}</p>` : '') + sums.map(b => `<div class="q sum"><h3>${esc(b.title || S.exam.lookalikes)}</h3><ul>${b.items.map(it => {
+    const rs = it.range ? [parseRef(it.range)] : it.refs.map(parseRef), ref = it.range ? (rs[0].aya === rs[0].ayaTo ? n(rs[0].aya) : n(rs[0].aya) + '–' + n(rs[0].ayaTo)) : rs.map(p => n(p.aya)).join(' / ');
+    return `<li><span class="ref">${ref}</span><span class="tx">${inlineHtml(it.text, corpus)}</span></li>`; }).join('')}</ul></div>`).join('');
+}
+function writtenCard(q, i) {
+  const t = getType(q.type), g = states[q.src].grades[q.id] || '', open = !!wopen[q.id], ctx = { corpus, exam: loaded[q.src] };
+  let h = `<article class="q${g ? ' r-' + g : ''}" id="w-${i}"><div class="qtop"><span class="qn">${esc(QZ.q(n(i + 1)))}</span>${g ? `<span class="gradetag">– ${esc(S.grades[g])}</span>` : ''}${q.ask ? `<span class="ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>${t.render(q, ctx)}`;
+  if (open) h += `<div class="ans"><div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}</div>`;
+  return h + `<div class="row"><button type="button" class="btn${open ? '' : ' show'}" data-wopen="${i}" aria-expanded="${open}">${esc(open ? S.exam.hide : S.exam.reveal)}</button>
+    <div class="grade" role="group" aria-label="${esc(QZ.gradeGroup)}">${['ok', 'mid', 'bad'].map(x => `<button type="button" class="g ${x}" data-wg="${i}" data-v="${x}" aria-pressed="${g === x}">${esc(S.grades[x])}</button>`).join('')}</div></div></article>`;
 }
 
 function tally() {
@@ -62,6 +117,7 @@ function tally() {
   ui.$('#qzSpan').textContent = QZ.span(n(list.length), QZ.verse(name(c.from[0]), n(c.from[1])), QZ.verse(name(c.to[0]), n(c.to[1])));
   const done = g.ok + g.mid + g.bad;
   ui.$('#qzTally').textContent = done ? QZ.tally(n(done), n(t), n(g.ok), n(g.mid), n(g.bad)) : QZ.none;
+  tabs();
 }
 
 function nextCard(i, k) {
@@ -80,6 +136,9 @@ function readCard(r, i) {
 }
 
 function renderRound() {
+  const r0 = st.round;
+  if (r0 === 'summary') { ui.$('#qs').innerHTML = summaryHtml() + `<div class="row"><button type="button" class="btn show" data-go="next">${esc(S.exam.start)}</button></div>`; return; }
+  if (WRITTEN.includes(r0)) { ui.$('#qs').innerHTML = ofType(r0).map(writtenCard).join(''); return; }
   const r = st.round, d = deck(r), part = d.ids.slice(d.at, d.at + BATCH[r]), end = d.at + part.length >= d.ids.length;
   let h = `<p class="muted">${esc(QZ[r + 'Intro'])}</p>`;
   if (r === 'letters') h += `<div class="row"><button type="button" class="btn" data-act="all" aria-pressed="${!!st.all}">${esc(st.all ? QZ.hideAll : QZ.showAll)}</button></div>`;
@@ -100,7 +159,7 @@ async function load() {
     try { (await Promise.all(miss.map(s => loadQuran(s)))).forEach((q, i) => { texts[miss[i]] = q.ayat; }); }
     catch { ui.$('#qs').innerHTML = `<div class="banner" role="alert">${esc(QZ.offline)} <button type="button" class="btn" data-act="retry">${esc(QZ.retry)}</button></div>`; return false; }
   }
-  tally(); renderRound(); return true;
+  await loadWritten(c); tally(); renderRound(); return true;
 }
 function draw() { main.innerHTML = pickerHtml(); return load(); }
 
@@ -110,6 +169,7 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
   [meta, K] = await Promise.all([loadMeta(), getJson('data/quran/next-prompts.json').then(j => j.k)]);
   st = { kind: 'rub', a: 1, b: 1, round: 'next', decks: {}, stage: 1, all: false, ...((await store.get(KEY)) || {}) };
   grades = (await store.get(GKEY)) || {};
+  exams = (await loadIndex().catch(() => ({ exams: [] }))).exams.filter(e => e.kind === 'quran' && e.status === 'published' && e.sura && e.file);
   // a link may name the span: …?by=rub&from=5&to=6
   if (KINDS.includes(Q.get('by')) && unit(meta, Q.get('by'), +Q.get('from'))) { st.kind = Q.get('by'); st.a = +Q.get('from'); st.b = unit(meta, st.kind, +Q.get('to')) ? +Q.get('to') : st.a; }
   if (!unit(meta, st.kind, st.a) || !unit(meta, st.kind, st.b)) { st.kind = 'rub'; st.a = st.b = 1; }
@@ -128,7 +188,17 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
       // the same place in the new unit: the unit that holds the span's first verse
       const from = cur().from; st.kind = d.kind; st.a = st.b = unitOf(meta, st.kind, ...from); save(); await draw(); ui.$(`[data-kind="${st.kind}"]`)?.focus(); return;
     }
-    if (b.role === 'tab' || b.getAttribute('role') === 'tab') { st.round = b.id.slice(4); save(); ui.$$('.rt').forEach(t => { const on = t === b; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; }); renderRound(); return; }
+    if (b.getAttribute('role') === 'tab' || d.go) { st.round = d.go || b.id.slice(4); save(); tabs(); renderRound(); if (d.go) ui.$('#rounds').scrollIntoView({ block: 'start' }); ui.$('#tab-' + st.round)?.focus({ preventScroll: true }); return; }
+    if (d.wopen) { const q = ofType(st.round)[d.wopen]; wopen[q.id] = !wopen[q.id]; renderRound(); ui.$(`[data-wopen="${d.wopen}"]`)?.focus({ preventScroll: true }); return; }
+    if (d.wg) {
+      // the grade of a written question is the exam's own grade (QZ-11)
+      const q = ofType(st.round)[d.wg], S0 = states[q.src], g = S0.grades[q.id] === d.v ? null : d.v;
+      if (g) { S0.grades[q.id] = g; wopen[q.id] = true; } else delete S0.grades[q.id];
+      S0.updatedAt = Date.now(); store.set('exam:' + q.src, S0); tabs(); renderRound(); ui.$(`[data-wg="${d.wg}"][data-v="${d.v}"]`)?.focus({ preventScroll: true });
+      writeGrade({ session, qid: q.id, g, tool: 'exam', src: q.src, type: q.type,
+        snap: g ? makeSnap({ ask: q.ask ? inlineText(q.ask, corpus) : '', prompt: (q.prompt || []).map(it => itemText(it, corpus)).join(' '), answerRefs: answerRefs(q), answer: (q.answer || []).map(it => itemText(it, corpus)).join(' – '), unit: S.units.quran }) : undefined });
+      return;
+    }
     if (d.act === 'retry') { await load(); return; }
     const dk = deck(st.round);
     if (d.open) { dk.open[d.open] = true; save(); renderRound(); ui.$(`#q-${d.open} .g`)?.focus({ preventScroll: true }); return; }
