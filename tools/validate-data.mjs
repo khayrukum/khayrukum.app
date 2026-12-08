@@ -73,6 +73,8 @@ if (tuhfa) {
 const q2 = fs.existsSync(path.join(SITE, 'data/quran/002.json')) ? check('data/quran/002.json', 'quran-sura') : null;
 const qsrc = q2 ? check('data/quran/source.json', 'quran-source') : null;
 const quran = new Map(); // sura → its shipped file (every data/quran/NNN.json)
+// 95:1 and 97:1: Tanzil writes the prefixed basmala's first letter with the shadda of idgham; the rest is byte-equal
+const idgham = v => { const w = v.split(' '); w[0] = w[0].replace(/\u0651/g, ''); return w.join(' '); };
 if (q2 && qsrc) {
   const T = fs.existsSync(QURAN_SRC.uthmani) ? parseTanzil(fs.readFileSync(QURAN_SRC.uthmani).toString('utf8')).suras : null;
   if (T && sha256(fs.readFileSync(QURAN_SRC.uthmani)) !== qsrc.sha256) E('data/source/quran-uthmani.txt sha256 differs from source.json');
@@ -85,7 +87,7 @@ if (q2 && qsrc) {
     quran.set(n, q);
     if (!T) continue;
     const src = T.get(n);
-    src.forEach((v, i) => { const mine = i === 0 && q.basmalaPrefixed ? q.basmala + ' ' + q.ayat[0] : q.ayat[i]; if (mine !== v) E(`${n}:${i + 1} is not byte-equal to the Tanzil download`); });
+    src.forEach((v, i) => { const mine = i === 0 && q.basmalaPrefixed ? q.basmala + ' ' + q.ayat[0] : q.ayat[i]; if (mine !== v && !(i === 0 && q.basmalaPrefixed && idgham(v) === mine)) E(`${n}:${i + 1} is not byte-equal to the Tanzil download`); });
     if (q.basmala !== T.get(1)[0]) E(`${f}: basmala is not Tanzil 1:1`);
     if (src.length !== q.ayat.length) E(`${f} verse count differs from Tanzil`);
     else ok(`Quran: ${src.length} verses of sura ${n}${n === 2 ? ' (Al-Baqarah)' : ''} byte-equal to the Tanzil download${n === 2 ? ` (options ${JSON.stringify(qsrc.options)})` : ''}`);

@@ -59,6 +59,7 @@ export function convert(src, texts) {
 /** The Tanzil texts from data/source/ as { uthmani(sura, aya), simple(sura, aya) }, basmala removed from verse 1. */
 export function tanzilTexts() {
   const U = parseTanzil(fs.readFileSync(QURAN_SRC.uthmani, 'utf8')).suras, S = parseTanzil(fs.readFileSync(QURAN_SRC.simple, 'utf8')).suras;
-  const strip = (T, s, a) => { const v = T.get(s)[a - 1], b = T.get(1)[0]; return a === 1 && s !== 1 && v.startsWith(b + ' ') ? v.slice(b.length + 1) : v; };
+  // (95:1 and 97:1 write the prefixed basmala's first letter with the shadda of idgham)
+  const strip = (T, s, a) => { const v = T.get(s)[a - 1], b = T.get(1)[0], w = v.split(' '); w[0] = w[0].replace(/\u0651/g, ''); return a === 1 && s !== 1 && w.join(' ').startsWith(b + ' ') ? v.split(' ').slice(b.split(' ').length).join(' ') : v; };
   return { uthmani: (s, a) => strip(U, s, a), simple: (s, a) => strip(S, s, a) };
 }

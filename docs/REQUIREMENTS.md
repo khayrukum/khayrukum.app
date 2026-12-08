@@ -744,6 +744,7 @@ Non-consecutive chains, such as «كل «وإذ» في الربعين بالتر
   - shows a summary and asks for confirmation;
   - merges per DATA-44;
   - is idempotent and never deletes data.
+- **DATA-62** MUST (v2.9, 2026-12-08; found 2026-12-06): no sura file keeps the basmala inside its first verse. Tanzil writes the basmala it prefixes to 95:1 and 97:1 with the shadda of idgham on its first letter, so the importer, the validator and the recitation tools compare the first word without shadda; the stored `basmala` stays 1:1. The word times of part 61 were measured again on the corrected text (only 95:1 and 97:1 moved).
 
 ### 4.10 Legacy progress migration (not in v1, D-6)
 ~~MIG-01…04~~ are retired from v1. Members start fresh. If the owner asks for migration later, use this design.

@@ -204,6 +204,15 @@ test('cue word: Simple-Clean index → Uthmani word; the same when counts match,
   assert.deepEqual(convert({ ...rd(col.source.file), id: 'minshawi' }, T).segments, col.segments);
 });
 
+test('DATA-62 (2026-12-08): no sura keeps the basmala inside its first verse — 95 and 97, where Tanzil writes it with the shadda of idgham, included', () => {
+  const T = tanzilTexts(), b = T.uthmani(1, 1).split(' ').slice(1).join(' ');
+  for (let n = 2; n <= 114; n++) {
+    const q = rd(`site/data/quran/${String(n).padStart(3, '0')}.json`);
+    assert.equal(q.basmalaPrefixed, n !== 9, 'sura ' + n); assert.ok(!q.ayat[0].includes(b), `${n}:1 still opens with the basmala`);
+    assert.equal(q.ayat[0], T.uthmani(n, 1), `${n}:1`);
+  }
+});
+
 test('the shipped sura files are byte-equal to Tanzil and carry its notice (LIC-01/02, STG-10)', () => {
   const T = tanzilTexts(); const src = rd('site/data/quran/source.json');
   for (const [n, count] of [[1, 7], [3, 200], [4, 176], [20, 135], [21, 112], [79, 46], [112, 4], [114, 6]]) {

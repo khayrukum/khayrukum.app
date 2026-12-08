@@ -82,7 +82,10 @@ function suraText(n) {
   const ayat = U.suras.get(n).slice();
   if (COUNTS[n] && ayat.length !== COUNTS[n]) { fail(`sura ${n} should have ${COUNTS[n]} verses, found ${ayat.length}`); process.exit(1); }
   let prefixed = false;
-  if (n !== 1 && ayat[0].startsWith(basmala + ' ')) { prefixed = true; ayat[0] = ayat[0].slice(basmala.length + 1); }
+  // Suras 95 and 97: Tanzil writes the first letter of the prefixed basmala with the shadda of idgham (the end of the
+  // sura before it runs into it), so it is compared without shadda in its first word (SYNC-QUEUE 0b, 2026-12-06).
+  const nb = basmala.split(' ').length, head = ayat[0].split(' ').slice(0, nb), bare = w => w.replace(/\u0651/g, '');
+  if (n !== 1 && ayat[0].split(' ').length > nb && bare(head[0]) === bare(basmala.split(' ')[0]) && head.slice(1).join(' ') === basmala.split(' ').slice(1).join(' ')) { prefixed = true; ayat[0] = ayat[0].split(' ').slice(nb).join(' '); }
   else if (n !== 1 && n !== 9) warn(`${n}:1 does not start with the basmala of 1:1; storing ${n}:1 unchanged and basmala as 1:1.`);
   return { ayat, prefixed };
 }

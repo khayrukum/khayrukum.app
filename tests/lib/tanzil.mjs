@@ -17,7 +17,8 @@ export function loadTanzil(file = TANZIL) {
     const s = +line.slice(0, i), a = +line.slice(i + 1, j); let text = line.slice(j + 1).replace(/\r$/, '');
     if (s === 1 && a === 1) basmala = text;
     // "Text with aya numbers" download: the basmala is prefixed to verse 1 of every sura except 1 and 9.
-    if (a === 1 && s !== 1 && s !== 9 && basmala && text.startsWith(basmala + ' ')) text = text.slice(basmala.length + 1);
+    // (95:1 and 97:1 write its first letter with the shadda of idgham)
+    if (a === 1 && s !== 1 && s !== 9 && basmala) { const w = text.split(' '); w[0] = w[0].replace(/\u0651/g, ''); if (w.join(' ').startsWith(basmala + ' ')) text = text.split(' ').slice(basmala.split(' ').length).join(' '); }
     verses.set(s + ':' + a, text); count++;
   }
   return { verses, count, basmala };
