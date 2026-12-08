@@ -133,7 +133,7 @@ test('offline after the first visit: every page, reloads and URL variants work; 
   await ctx.setOffline(true);
   // «المصحف» is not in this list: a page of it reads offline once it was opened (MSH-07), not after a first visit elsewhere
   const pages = { '': 'خيركم من تعلّمه', 'plan/': 'خطة الحفظ', 'exam/?id=baqarah-1': 'اختبار ١ – الربعان ١–٢', 'exam/?id=baqarah-2': 'اختبار ٢ – الربعان ٣–٤', 'exam/?id=tuhfa': 'اختبار تحفة الأطفال',
-    'random/': 'الاختبار العشوائي', 'history/': 'سجلي', 'listen/': 'الاستماع والتكرار', 'range/': 'الاستماع والتكرار', 'matn/': 'متن تحفة الأطفال', 'settings/': 'الإعدادات', 'about/': 'عن التطبيق', 'privacy/': 'سياسة الخصوصية', '404.html': 'الصفحة غير موجودة', 'no-such-page/': 'الصفحة غير موجودة',
+    'random/': 'الاختبار العشوائي', 'history/': 'سجلي', 'listen/': 'الاستماع والتكرار', 'range/': 'الاستماع والتكرار', 'matn/': 'متن تحفة الأطفال', 'quiz/': 'اختبار أي مدى', 'settings/': 'الإعدادات', 'about/': 'عن التطبيق', 'privacy/': 'سياسة الخصوصية', '404.html': 'الصفحة غير موجودة', 'no-such-page/': 'الصفحة غير موجودة',
     '?source=pwa': 'خيركم من تعلّمه', 'exam/index.html?id=tuhfa&x=1': 'اختبار تحفة الأطفال' };
   for (const [u, h1] of Object.entries(pages)) {
     await p.goto(BASE + u); await p.waitForFunction(t => document.querySelector('h1')?.textContent === t, h1, { timeout: 8000 });

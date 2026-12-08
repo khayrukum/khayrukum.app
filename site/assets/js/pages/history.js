@@ -16,7 +16,8 @@ const H = P.history;
 const main = ui.$('#main');
 let exams = new Map(), entries = [], corpus, rt, filter = 'all', confirmClear = false;
 
-const srcName = src => entries.find(e => e.id === src)?.short || src;
+// QZ-06: «اختبار أي مدى» grades a verse of any sura (src 'quran')
+const srcName = src => entries.find(e => e.id === src)?.short || (src === 'quran' ? H.anySpan : src);
 const typeName = (type, src) => { const t = rt.types.find(x => x.id === type); const kind = entries.find(e => e.id === src)?.kind === 'tuhfa' ? 'tuhfa' : 'quran'; return t ? (t.title[kind] || t.title.quran || t.title.tuhfa) : type; };
 const findQ = (qid, src) => exams.get(src)?.byId.get(qid) || null;
 const unitOf = e => e.snap?.unit || (entries.find(x => x.id === e.src)?.unit) || '';

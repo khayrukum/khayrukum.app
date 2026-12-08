@@ -53,6 +53,7 @@ async function render() {
     ${pub(quran).map((e, i) => card(`exam/?id=${encodeURIComponent(e.id)}`, n(i + 1), '', e.title, e.card, 'exam:' + e.id)
       // EX-40: each rub' of the exam by itself
       + ((e.rubs || []).length > 1 ? `<li class="rubs" aria-label="${esc(SH.rubsLabel)}">${e.rubs.map(r => `<a class="chip" href="${href(`exam/?id=${encodeURIComponent(e.id)}&rub=${r}`)}">${esc(SH.rub(n(r)))}</a>`).join('')}</li>` : '')).join('')}
+    ${card('quiz/', SH.quizIcon, ' g', SH.quiz, SH.quizSub, 'quiz')}
   </ul>${soon(quran).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
   <section class="sec"><h2>${esc(SH.secTajweed)}</h2><ul class="list">${pub(tuhfa).map(tajweedCard).join('')}${card('matn/', SH.matnIcon, ' g', SH.matn, SH.matnSub, 'matn')}</ul>${soon(tuhfa).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
   <section class="sec"><h2>${esc(SH.secListen)}</h2><ul class="list">

@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const DIST = path.join(ROOT, 'dist'), DISTA = path.join(ROOT, 'dist-audio');
-const PAGES = ['', 'plan/', 'exam/?id=baqarah-1', 'exam/?id=baqarah-2', 'exam/?id=tuhfa', 'random/', 'history/', 'range/', 'matn/', 'mushaf/', 'settings/', 'about/', 'privacy/', '404.html'];
+const PAGES = ['', 'plan/', 'exam/?id=baqarah-1', 'exam/?id=baqarah-2', 'exam/?id=tuhfa', 'random/', 'history/', 'range/', 'matn/', 'quiz/', 'mushaf/', 'settings/', 'about/', 'privacy/', '404.html'];
 let browser, srv, srvA, BASE, BASEA;
 
 before(async () => {

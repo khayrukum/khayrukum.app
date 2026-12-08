@@ -310,6 +310,40 @@ Owner, on the Claude pages: «عايزه يبقى مصحف المدينة و ع�
 - **EX-16** MUST: Questions come only from the exam's data. Quran and Tuhfa text is always rendered from references (DATA-21), never from typed copies.
 - **EX-17** MUST: Exam state persists across reloads, offline use and app updates.
 
+### 3.3b «اختبار أي مدى» `/quiz/` (QZ) — v2.9, owner request 2026-12-08
+
+Owner: «ممكن نغطي كل اجزاء القرءان الجاهزة عالسايت … بالجزء و بالسورة و بالصفحة و بالربع». One exam over any stretch of
+the Quran. Nothing in it is written by hand: every round is made from the Tanzil text (CLAUDE.md rule 4), so it covers
+all 114 suras. The written rounds (topic ends, look-alikes, outlines) stay in the exams of §3.3 and come rub' by rub',
+cited and reviewed (rule 6).
+
+- **QZ-01** MUST: the span is chosen in one place — a kind («بالربع», «بالصفحة», «بالسورة», «بالجزء»), then «من» and «إلى»
+  among the units of that kind (240 rub's, 604 pages, 114 suras, 30 juz'). The four kinds are four ways to choose the
+  same thing, not four lists of exams. The page says how many verses the span holds and where it starts and ends.
+- **QZ-02** MUST: changing the kind keeps the place: the unit of the new kind that holds the span's first verse.
+- **QZ-03** MUST: «إلى» follows «من» (one unit by default) and is never before it.
+- **QZ-04** MUST: «أكمل بعد الآية»: the end of a verse, the reader recites the next verse, reveals it and grades himself.
+  The words shown are the least end of the verse that occurs once in the whole Quran (EX-31), from
+  `data/quran/next-prompts.json`, made by `tools/gen-next-prompts.mjs` and checked in `npm run validate`: at least three
+  words, reaching into the verses before it when the verse alone is not enough (464 verses), never across the start of
+  its sura. 29 verses have no such end (mostly the opening letters) and are not asked. The last verse of a sura is
+  answered by the first verse of the next, marked «أول سورة …».
+- **QZ-05** MUST: a grade is kept on its verse (`quiz:g`), not on the span: any span that holds the verse shows it, and
+  the page counts what was answered in the span shown. Pressing the same grade again clears it.
+- **QZ-06** MUST: every grade is also a history event (`qid` `q/<sura>:<aya>/next`, source `quran`), shown in «سجلي» as
+  «اختبار أي مدى»; the review of due questions ignores it until it learns to ask by verse.
+- **QZ-07** MUST: questions come in batches from a shuffled deck of the span, the verses not answered yet first
+  («أسئلة أخرى», «السابقة» to go back), then «أعد المدى من أوله».
+- **QZ-08** MUST: «أوائل الحروف» and «الإخفاء التدريجي» go through the span's verses in order, with the same tapping as in
+  the exams (EX drill rounds).
+- **QZ-09** MUST: a span may cross suras. The text of a sura is read when first needed and kept for offline use
+  (`khayr-data-v1`); when it cannot be read the page says so and offers «أعد المحاولة» (§7.0: no dead ends).
+- **QZ-10** MUST: the span, the round and the place in each deck are restored on return; `…/quiz/?by=<kind>&from=<n>&to=<n>`
+  opens a span; the home page has a card for the page.
+- Not yet (recorded in `SYNC-QUEUE.md`): the voice check on these questions, «رتّب الآيات», «ما رقمها؟», the page map and
+  the pages round over any span; taking the written questions of §3.3 into a span that holds their verses; opening
+  today's rub's from «خطة الحفظ».
+
 ### 3.4 Random exam `/random/` (RND)
 - **RND-01** MUST: Source chips, one per published exam, show the short name and sub-line (e.g. «البقرة ١ · آية ١–٤٣»). By default all are selected.
 - **RND-02** MUST: Each selected text family gets range selects, «من» and «إلى»:
@@ -1150,6 +1184,7 @@ CI runs Playwright on Chromium (Pixel 7 profile), WebKit (iPhone 14 profile; rea
 | TST-86 | v2.9: MSH-13 (`range.test.mjs`) — the link's address follows the verse heard, the mushaf marks it, nothing sounds before the tap, one tap goes on from that verse, the tint follows, pause works |
 | TST-87 | v2.9: REC-08 — `live.test.mjs` (the open comparison; cuts at pauses, least and greatest length of a piece, waiting pieces joined, silence dropped, the second opinion per piece, a failing model); `recite.test.mjs` (marks during the recitation, the samples sent while recording, the card does not jump); `tools/asr/node-check.mjs --live` in the `asr-bench` workflow |
 | TST-88 | v2.9: EX-40 — `exam-rubs.test.mjs` (unit: the rub's of every exam cover its range, every question falls in exactly one; e2e: the links on the home page, the counts, grades shared with the whole exam, an unknown rub') |
+| TST-89 | v2.9: QZ-01…10 — `span.test.mjs` (units of the four kinds tile the Quran), `next-prompts.test.mjs` (every prompt occurs once and is the least; none crosses a sura start), `quiz.test.mjs` (the picker, the rounds, grades kept on the verse, history, a span across suras) |
 | TST-40 | Backup: export → import into a clean profile gives identical state; second import adds nothing; pasted-text path; invalid file rejected | Playwright | SET-04, DATA-60/61 |
 | TST-50 | Manual on real devices: iPhone (current and previous iOS major; Safari and home-screen app) and Android (Chrome and Samsung Internet). M-01 first tap plays. M-02 silent switch on still plays. M-03 lock-screen controls and artwork. M-04 selection continues with screen locked; listener confirms the gap ≤ 300 ms. M-05 airplane mode: cached bayt plays and seeks. M-06 download all survives a restart. M-07 install steps correct for the current iOS; HUB-08 shown. M-08 speeds 0.5× and 3× keep pitch. M-09 seek drag does not pan. M-10 link opened from WhatsApp. M-11 fonts and marks render correctly on 2:2 and 2:21. | manual | AUD-*, OFF-*, HUB-07/08, NFR-BRW-01, AUD-16 |
 | TST-61 | `release-check.mjs` (was a second TST-60): LIC-11 verified (or the owner accepted «قيد المراجعة»); LIC-20 granted (or audio disabled); Quran notice present; CI green | node | LIC-11/20, DEP-09 |
