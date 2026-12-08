@@ -78,6 +78,12 @@ export function canonicalize(keep = []) {
  */
 export async function initPage(opts = {}) {
   canonicalize(opts.keep || []);
+  // NFR-FEEL, no dead ends (owner 2026-12-08, iPhone: an empty page after leaving a playing range): a page that has
+  // not drawn itself after 12 s says so and offers to load again; the number tells where it stopped (1 the device's
+  // storage, 2 its data)
+  let at = 1;
+  // (a link to the page itself: pressing it loads the page again)
+  setTimeout(() => { const m = $('#main'); if (m && !m.childElementCount) m.innerHTML = `<a class="btn" id="rl" role="alert" href="">${esc(S.loadError)} (${at})</a>`; }, 12e3);
   const home = $('#homelink');
   if (home && opts.home !== false) home.innerHTML = `<a href="${href('')}">${esc(S.home)}</a>`;
   const foot = $('#footer');
@@ -86,7 +92,7 @@ export async function initPage(opts = {}) {
     foot.innerHTML = `<div class="notes" id="notes"></div><nav class="foot" aria-label="${esc(S.site)}"><a href="${href('settings/')}">${esc(S.footer.settings)}</a><a href="${href('about/')}">${esc(S.footer.about)}</a><a href="${href('privacy/')}">${esc(S.footer.privacy)}</a></nav>`;
     notesEl = $('#notes'); notesKinds = opts.notes || []; renderNotes();
   }
-  const persistent = await store.ready();
+  const persistent = await store.ready(); at = 2;
   if (!persistent) { const w = document.createElement('div'); w.className = 'banner warn'; w.setAttribute('role', 'alert'); w.textContent = S.storageBlocked; place(w); }
   // OFF-24 offline banner
   const ob = document.createElement('div'); ob.className = 'banner offline'; ob.setAttribute('role', 'status'); ob.textContent = S.offline; ob.hidden = navigator.onLine !== false;

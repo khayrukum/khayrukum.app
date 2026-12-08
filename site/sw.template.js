@@ -68,9 +68,18 @@ self.addEventListener('activate', event => {
   })());
 });
 
+// AUD-49 (owner 2026-12-08, iPhone: the page opened after leaving a playing range stays empty): a media element asks
+// for a file in many ranges, and each one read the whole file (tens of MB) from the cache again, so the requests of the
+// next page waited behind them. The file being played is read once and kept while the worker lives (the last two).
+const BLOBS = new Map();
+function blobOf(key, cached) {
+  let p = BLOBS.get(key);
+  if (!p) { p = cached.blob(); BLOBS.set(key, p); p.catch(() => BLOBS.delete(key)); if (BLOBS.size > 2) BLOBS.delete(BLOBS.keys().next().value); }
+  return p;
+}
 /** OFF-07: answer a Range request from a cached full body. */
-async function rangeResponse(cached, rangeHeader) {
-  const buf = await cached.blob(); const total = buf.size; // a Blob: the part asked for is sliced, not the whole file copied
+async function rangeResponse(cached, rangeHeader, key) {
+  const buf = await (cached ? blobOf(key, cached) : BLOBS.get(key)); const total = buf.size; // a Blob: the part asked for is sliced, not the whole file copied
   const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
   let s, e;
   if (m && m[1] === '' && m[2] !== '') { const n = +m[2]; s = Math.max(0, total - n); e = total - 1; if (n === 0) s = total; }
@@ -89,10 +98,11 @@ self.addEventListener('fetch', event => {
   // audio: served from khayr-audio-v1 (full or Range); never store a 206 (OFF-08)
   if (/\.(mp3|mp4|m4a)$/i.test(url.pathname)) {
     event.respondWith((async () => {
+      const range = req.headers.get('range');
+      if (range && BLOBS.has(req.url)) { try { return await rangeResponse(null, range, req.url); } catch { BLOBS.delete(req.url); } } // AUD-49: no second read of the cache
       const ac = await caches.open(AUDIO_CACHE);
       const hit = await ac.match(req.url);
-      const range = req.headers.get('range');
-      if (hit) return range ? rangeResponse(hit, range) : hit;
+      if (hit) return range ? rangeResponse(hit, range, req.url) : hit;
       return fetch(req); // uncached Range requests go to the network unchanged
     })());
     return;

@@ -28,6 +28,7 @@ let ex, entry, corpus, st, key, session, col = null, meta = null, confirmReset =
 let asr = null;
 
 const rt = () => { renderRound(); tabs(); };
+const seq = () => { const [a, z] = entry.range, d = []; for (let x = a; x <= z; x++) d.push(x); return d; };
 const near = () => ui.$('#qs .drill')?.scrollIntoView({ block: 'nearest' });
 const qDom = id => 'q-' + id.replace(/[^a-z0-9-]/gi, '_');
 const unit = () => (ex.kind === 'tuhfa' ? S.units.tuhfa : S.units.quran);
@@ -147,7 +148,7 @@ const SELF = { letters: { type: 'first-letters', size: BATCH, shuffled: true }, 
 const dk = () => DKEY[st.round] || 'drill';
 function drillState(k = dk()) {
   if (k === 'pmap') {
-    if (!st.pmap) { const [a, z] = entry.range; const deck = []; for (let x = a; x <= z; x++) deck.push(x); st.pmap = { deck: shuffle(deck), size: BATCH, done: 0, queue: [], batch: [], first: {}, tries: {}, pp: null, ppos: null, seed: newSession() }; }
+    if (!st.pmap) { st.pmap = { deck: shuffle(seq()), size: BATCH, done: 0, queue: [], batch: [], first: {}, tries: {}, pp: null, ppos: null, seed: newSession() }; }
     return st.pmap;
   }
   if (k === 'order') {
@@ -155,10 +156,10 @@ function drillState(k = dk()) {
     return st.order;
   }
   if (SELF[k]) {
-    if (!st[k]) { const [a, z] = entry.range; const deck = []; for (let x = a; x <= z; x++) deck.push(x); st[k] = { deck: SELF[k].shuffled ? shuffle(deck) : deck, size: SELF[k].size, done: 0, queue: [], batch: [], first: {}, open: {}, all: false, stage: 0 }; }
+    if (!st[k]) { const deck = seq(); st[k] = { deck: SELF[k].shuffled ? shuffle(deck) : deck, size: SELF[k].size, done: 0, queue: [], batch: [], first: {}, open: {}, all: false, stage: 0 }; }
     return st[k];
   }
-  if (!st.drill) { const [a, z] = entry.range; const deck = []; for (let x = a; x <= z; x++) deck.push(x); st.drill = { deck: shuffle(deck), done: 0, queue: [], batch: [], first: {}, tries: {}, pick: null, seed: newSession() }; }
+  if (!st.drill) { st.drill = { deck: shuffle(seq()), done: 0, queue: [], batch: [], first: {}, tries: {}, pick: null, seed: newSession() }; }
   return st.drill;
 }
 function batchScreen(d, L) {
