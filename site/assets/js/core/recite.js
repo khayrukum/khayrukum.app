@@ -19,9 +19,10 @@ function boot() {
   if (worker) return;
   worker = new Worker(href('assets/js/rec/worker.js'), { type: 'module' });
   // a worker that cannot start (missing files, an old browser) fails what waits on it, never hangs
-  worker.onerror = () => { worker = null; const e = new Error('worker'); fail.forEach(f => f(e)); fail.clear(); waiting.forEach(w => w.no(e)); waiting.clear(); ready = null; };
+  worker.onerror = () => { worker = null; const e = new Error('worker'); fail.forEach(f => f(e)); fail.clear(); waiting.forEach(w => w.no?.(e)); waiting.clear(); ready = null; };
   worker.onmessage = ({ data: m }) => {
     if (m.type === 'progress') progress.forEach(f => f(m.loaded, m.total));
+    else if (m.type === 'part') waiting.get(m.id)?.part?.(m);
     else if (m.type === 'heard' || (m.type === 'error' && m.id)) { const w = waiting.get(m.id); waiting.delete(m.id); if (w) (m.type === 'heard' ? w.ok(m) : w.no(new Error(m.message))); }
   };
 }
@@ -40,8 +41,17 @@ export function prepare(onProgress) {
   return ready.finally(() => onProgress && progress.delete(onProgress));
 }
 
-/** Starts recording; → { level() 0…1, stop() → Promise<Float32Array 16 kHz> , cancel() }. Rejects when the microphone is refused. */
-export async function record() {
+// the second opinion (rec/known.js): a word marked wrong or missing that the model, asked about the known word
+// itself, finds likely enough was said, unclearly — it is let off as «near» (threshold: tools/asr/combine.mjs)
+const soft = (c, k) => ((c === 'w' || c === 'm') && k?.[1] >= KNOWN_TH ? 'n' : c);
+
+/**
+ * Starts recording; the sound goes to the worker as it comes and is heard there piece by piece (REC-08, rec/live.js).
+ * onPart(marks): the marks of the words recited so far, while the recitation goes on.
+ * → { level() 0…1, cancel(), stop() → Promise<{ words: [{ w, state, heard }], extra, score, heard }> (the grade: gradeOf) }
+ * Rejects when the microphone is refused.
+ */
+export async function record(expected, onPart) {
   // iPhone Safari: an audio context made after an `await` is outside the tap and stays suspended (a flat level meter)
   const ac = new (AudioCtx())(); ac.resume?.().catch(() => {});
   // the microphone: the reader may take a moment to allow it; a request that never answers fails
@@ -49,25 +59,30 @@ export async function record() {
   ac.resume?.().catch(() => {});
   // the samples themselves, from the audio graph (no MediaRecorder: on iPhone its file could not always be read back)
   const src = ac.createMediaStreamSource(stream); const proc = ac.createScriptProcessor(4096, 1, 1); const mute = ac.createGain(); mute.gain.value = 0;
-  const chunks = []; let peak = 0, stopped = false;
-  proc.onaudioprocess = e => { if (stopped) return; const x = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(x)); let m = 0; for (let i = 0; i < x.length; i += 8) m = Math.max(m, Math.abs(x[i])); peak = m; };
+  boot(); const id = ++seq, rate = ac.sampleRate; let peak = 0, top = 0, n = 0, stopped = false;
+  worker.postMessage({ type: 'start', id, model: info.model, rate, words: expected });
+  waiting.set(id, { part: m => onPart?.([...m.marks].map((c, i) => soft(c, m.known[i])).join('')) });
+  proc.onaudioprocess = e => { if (stopped) return; const x = new Float32Array(e.inputBuffer.getChannelData(0)); let m = 0; for (let i = 0; i < x.length; i += 4) m = Math.max(m, Math.abs(x[i])); peak = m; top = Math.max(top, m); n += x.length; worker?.postMessage({ type: 'pcm', id, x }, [x.buffer]); };
   src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
   const end = () => { stopped = true; try { src.disconnect(); proc.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); };
+  const drop = () => { waiting.delete(id); worker?.postMessage({ type: 'drop', id }); };
   return {
     level: () => peak,
-    cancel: end,
+    cancel() { end(); drop(); },
     async stop() {
-      const rate = ac.sampleRate; end();
-      const n = chunks.reduce((a, c) => a + c.length, 0);
-      if (n < rate / 2) throw new Error('silence'); // nothing came from the microphone
-      const all = new Float32Array(n); let o = 0, top = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
-      for (let i = 0; i < n; i += 4) top = Math.max(top, Math.abs(all[i]));
+      end();
+      if (n < rate / 2) { drop(); throw new Error('silence'); } // nothing came from the microphone
       // a voice reaches well above this; below it the model only «hears» what it makes up (e.g. «والمؤمنين»)
-      if (top < 0.02) throw Object.assign(new Error('quiet'), { level: top });
-      // to 16 kHz: the mean of the samples that fall in each output sample
-      const k = rate / 16000, out = new Float32Array(Math.floor(n / k));
-      for (let i = 0; i < out.length; i++) { const a = Math.floor(i * k), b = Math.max(a + 1, Math.floor((i + 1) * k)); let sum = 0; for (let j = a; j < b; j++) sum += all[j]; out[i] = sum / (b - a); }
-      return out;
+      if (top < 0.02) { drop(); throw Object.assign(new Error('quiet'), { level: top }); }
+      await prepare();
+      const m = await new Promise((ok, no) => {
+        // what is left to hear when the recitation stops: the last piece, more on a slow phone
+        const t = setTimeout(() => { drop(); no(new Error('timeout')); }, 18e4 + n / rate * 2e3);
+        waiting.set(id, { ...waiting.get(id), ok: x => { clearTimeout(t); ok(x); }, no: e => { clearTimeout(t); no(e); } }); worker.postMessage({ type: 'end', id });
+      });
+      const r = compare(expected, m.text);
+      if (m.known) r.words.forEach((x, i) => { const c = soft(x.state[0], m.known[i]); if (c !== x.state[0]) r.words[i] = { ...x, state: 'near', why: 'known' }; });
+      return { ...r, heard: m.text };
     }
   };
 }
@@ -78,21 +93,6 @@ export async function record() {
 // (without it 97 % / 95 %); at −2 it lets too much off (90 % / 89 %). Its gain is on unclear reading, which the
 // reciter's audio does not have — to be tuned on the readers' own recordings.
 export const KNOWN_TH = -1;
-
-/** What the model heard → { words: [{ w, state, heard }], extra, score, heard } (the grade: gradeOf). */
-export async function check(audio, expected) {
-  await prepare(); const id = ++seq;
-  const m = await new Promise((ok, no) => {
-    // PLN-21: a page takes longer
-    const t = setTimeout(() => { waiting.delete(id); no(new Error('timeout')); }, 18e4 + audio.length / 8);
-    waiting.set(id, { ok: x => { clearTimeout(t); ok(x); }, no: e => { clearTimeout(t); no(e); } }); worker.postMessage({ type: 'hear', id, audio, words: expected, model: info.model }, [audio.buffer]);
-  });
-  const r = compare(expected, m.text);
-  // the second opinion (rec/known.js): a word marked wrong or missing that the model, asked about the known word
-  // itself, finds likely enough was said, unclearly — it is let off as «near» (threshold: tools/asr/combine.mjs)
-  if (m.known) r.words.forEach((x, i) => { if ((x.state === 'wrong' || x.state === 'missing') && m.known[i]?.[1] >= KNOWN_TH) r.words[i] = { ...x, state: 'near', why: 'known' }; });
-  return { ...r, heard: m.text };
-}
 
 /** The grade of a line of word marks (o right, n near, w wrong, m missing): also after the reader changed one. */
 export function gradeOf(marks) {

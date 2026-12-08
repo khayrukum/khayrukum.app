@@ -120,6 +120,11 @@ jobs:
             node tools/asr/node-check.mjs "models/$m" clips --known > "js-$m.json"
             node tools/asr/score.mjs "js-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
             node tools/asr/combine.mjs "js-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            # REC-08: the same clips heard piece by piece, as the page hears a recitation
+            node tools/asr/node-check.mjs "models/$m" clips --live > "live-$m.json"
+            echo "### Heard piece by piece (REC-08): $m" >> "$GITHUB_STEP_SUMMARY"
+            node tools/asr/score.mjs "live-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            node tools/asr/combine.mjs "live-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
           done
       # PLN-21: whole pages, as the memorization plan checks them (no Tuhfa)
       - if: steps.on.outputs.list != '' && hashFiles('.github/asr-bench-tuhfa') == ''
@@ -130,6 +135,10 @@ jobs:
             echo "### Whole pages: $m" >> "$GITHUB_STEP_SUMMARY"
             node tools/asr/score.mjs "pages-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
             node tools/asr/page-grade.mjs "pages-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            node tools/asr/node-check.mjs "models/$m" pages --live > "pageslive-$m.json"
+            echo "### Whole pages, piece by piece (REC-08): $m" >> "$GITHUB_STEP_SUMMARY"
+            node tools/asr/score.mjs "pageslive-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            node tools/asr/page-grade.mjs "pageslive-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
           done
       - if: steps.on.outputs.list != ''
         uses: actions/upload-artifact@v4

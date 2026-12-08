@@ -25,7 +25,8 @@ items to *Done* with the commit hash.
 
 | Date | Item | Commit |
 |---|---|---|
-| 2026-12-08 | Two-day batch: suras 95 and 97 no longer keep the basmala in verse 1 (DATA-62); the word times of part 61 measured again. The Claude pages are unchanged since version 89, all of it ported on 2026-12-06 | (this commit) |
+| 2026-12-08 | Owner: «ليه الموديل في التسميع مش بيظهر كلمة كلمة و التصحيح بياخد وقت طويل» — a recitation is heard piece by piece while it goes on, the words recited so far are marked at once, a whole page gets the second opinion (REC-08). Site only: the Claude pages have no voice check | (this commit) |
+| 2026-12-08 | Two-day batch: suras 95 and 97 no longer keep the basmala in verse 1 (DATA-62); the word times of part 61 measured again. The Claude pages are unchanged since version 89, all of it ported on 2026-12-06 | 4a87f1f |
 | 2026-12-07 | Owner on the trial site: the range goes on in «المصحف» («تابِع في المصحف», MSH-13); leaving a playing page no longer leaves the home page empty (AUD-48, to be confirmed on his iPhone); the admin page, the owner's verdicts on verse starts and the end-of-verse trim (ADM-01…08, AUD-46/47) | 3d34d44 |
 | 2026-12-06 | Recitation parts 21–34 (owner upload), part 20 through Al-Anfal 44, tafsir of suras 9–19, the precache keeps only the core suras (PLN-20a, AUD-45); car display: the range's clock and a steady picture (AUD-43/44) | (this commit) |
 | 2026-12-06 | Owner on the trial site: the dash replaces the middle dot everywhere (GEN-03a; Claude pages v88 too); «ملء الشاشة» of «المصحف» and «متن تحفة الأطفال» is the whole screen; the mushaf's note moves to «عن التطبيق»; two more book look-alike questions and three corrected tips (also on the Claude pages; the random exam there now holds the 20 book questions); production fetches the mushaf fonts (LIC-25) | (this commit) |

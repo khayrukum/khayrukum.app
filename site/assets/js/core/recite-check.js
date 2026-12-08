@@ -37,8 +37,9 @@ export const OK = 0.12, NEAR = 0.34, JOIN = 0.15;
  * Compare the expected words (as stored, with marks) with what was heard (plain text).
  * → { words: [{ w, state: 'ok'|'near'|'wrong'|'missing', heard }], extra: [heard words that fit nowhere], score 0…1 }
  * A heard word may stand for two expected words and the other way round (the recogniser joins and splits freely).
+ * `open`: see `done` below.
  */
-export function compare(expected, heardText) {
+export function compare(expected, heardText, open) {
   const E = expected.map(skeleton), H = heardText.split(/\s+/).map(skeleton).filter(Boolean);
   const n = E.length, m = H.length, MISS = 1, EXTRA = 0.6;
   const D = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(Infinity)), B = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(null));
@@ -56,7 +57,10 @@ export function compare(expected, heardText) {
   }
   const words = expected.map(w => ({ w, state: 'missing', heard: '' })), extra = [];
   const state = d => (d <= OK ? 'ok' : d <= NEAR ? 'near' : 'wrong');
-  for (let i = n, j = m; i || j;) {
+  // open (REC-08): the recitation is still going on — the words after the last one heard are not «missing» yet;
+  // `done` words are judged
+  let done = n; if (open) { done = 0; for (let i = 1; i <= n; i++) if (D[i][m] < D[done][m]) done = i; }
+  for (let i = done, j = m; i || j;) {
     const [pi, pj, how, c] = B[i][j];
     if (how === 'extra') extra.unshift(H[pj]);
     else if (how === 'one') words[pi] = { w: expected[pi], state: state(c), heard: H[pj] };
@@ -65,5 +69,5 @@ export function compare(expected, heardText) {
     i = pi; j = pj;
   }
   const good = words.filter(x => x.state === 'ok' || x.state === 'near').length;
-  return { words, extra, score: n ? good / n : 0 };
+  return { words, extra, done, score: n ? good / n : 0 };
 }

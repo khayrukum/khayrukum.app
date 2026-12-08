@@ -12,6 +12,7 @@ export async function knownScores(asr, audio, words) {
   const ids = PREFIX.map(tid), spans = [];
   if (ids.some(x => x == null)) return null;
   for (const w of words) { const t = tokenizer.encode(' ' + w, { add_special_tokens: false }); spans.push([ids.length, ids.length + t.length]); ids.push(...t); }
+  if (ids.length > 440) return null; // more than the decoder takes at once (448 places)
   // the Tensor class is taken from the features: the page's Transformers.js build exports only `pipeline` and `env`
   const { input_features } = await processor(audio); const Tensor = input_features.constructor;
   const { logits } = await model({ input_features, decoder_input_ids: new Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]) });

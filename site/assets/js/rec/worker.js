@@ -3,12 +3,14 @@
 // service worker once fetched (never precached). A model file larger than the host allows is split into parts
 // (<file>.part0, .part1, … listed in models/<name>/parts.json) and joined here.
 //   → { type: 'load', model }                 ← { type: 'progress', loaded, total } … { type: 'ready' } | { type: 'error', message }
-//   → { type: 'hear', id, audio: Float32Array (16 kHz mono), words? }   ← { type: 'heard', id, text, ms, known? } | { type: 'error', id, message }
-//   With the expected `words`, and when the comparison finds a word wrong or missing, `known` gives every word's
-//   [lowest, mean] token log-probability in the known text as written (the second opinion, rec/known.js; with the
-//   diacritics: the Quran model reads them — without, it barely helps, asr-bench 2026-12-02).
+//   A recitation is heard while it goes on (REC-08, rec/live.js):
+//   → { type: 'start', id, model, rate, words }   → { type: 'pcm', id, x: Float32Array at `rate` } …   → { type: 'end', id } | { type: 'drop', id }
+//   ← { type: 'part', id, marks, known } after each piece   ← { type: 'heard', id, text, ms, known? } | { type: 'error', id, message }
+//   Where a piece has a word wrong or missing, `known` gives its words' [lowest, mean] token log-probability in the
+//   known text as written (the second opinion, rec/known.js; with the diacritics: the Quran model reads them —
+//   without, it barely helps, asr-bench 2026-12-02).
 import { pipeline, env } from '../../asr/transformers.js';
-import { compare } from '../core/recite-check.js';
+import { session } from './live.js';
 import { knownScores } from './known.js';
 
 const BASE = new URL('../../../', import.meta.url).href;
@@ -20,7 +22,7 @@ env.backends.onnx.wasm.wasmPaths = { wasm: BASE + 'assets/asr/ort-wasm-simd-thre
 env.backends.onnx.wasm.numThreads = 1; // no cross-origin isolation, so no shared memory
 
 let asr = null, loading = null, parts = {}, loaded = 0, total = 0;
-const post = m => self.postMessage(m);
+const post = m => self.postMessage(m), live = new Map();
 
 // joins split files; counts bytes for the progress bar
 // (Transformers.js 3.x fetches with the global fetch)
@@ -56,16 +58,14 @@ async function load(model) {
 self.onmessage = async ({ data: m }) => {
   if (m.type === 'load') {
     try { await load(m.model); post({ type: 'ready' }); } catch (e) { loading = null; post({ type: 'error', message: String(e?.message || e) }); }
-  } else if (m.type === 'hear') {
-    try {
-      await load(m.model); const t = performance.now();
-      // PLN-21: a whole page is longer than the model's 30 s window: heard in overlapping windows; the second opinion
-      // (teacher forcing on the whole text) only fits one window
-      const long = m.audio.length > 30 * 16000 ? { chunk_length_s: 30, stride_length_s: 5 } : null;
-      const r = await asr(m.audio, { language: 'arabic', task: 'transcribe', ...long }).catch(() => asr(m.audio, long || undefined));
-      const text = String(r.text || '').trim(); let known;
-      if (!long && m.words?.length && compare(m.words, text).words.some(x => /^[wm]/.test(x.state))) known = await knownScores(asr, m.audio, m.words).catch(() => null);
-      post({ type: 'heard', id: m.id, text, known, ms: Math.round(performance.now() - t) });
-    } catch (e) { post({ type: 'error', id: m.id, message: String(e?.message || e) }); }
+  } else if (m.type === 'start') {
+    const t = performance.now();
+    const hear = async a => { await load(m.model); const o = { language: 'arabic', task: 'transcribe' }; return (await asr(a, o).catch(() => asr(a))).text; };
+    live.set(m.id, { t, s: session({ rate: m.rate, words: m.words || [], hear, known: (a, w) => knownScores(asr, a, w), onPart: p => post({ type: 'part', id: m.id, ...p }) }) });
+  } else if (m.type === 'pcm') live.get(m.id)?.s.push(m.x);
+  else if (m.type === 'drop') { live.get(m.id)?.s.pieces.splice(0); live.delete(m.id); } // nothing more of it is heard
+  else if (m.type === 'end') {
+    const L = live.get(m.id); live.delete(m.id);
+    try { const r = await L.s.end(); post({ type: 'heard', id: m.id, ...r, ms: Math.round(performance.now() - L.t) }); } catch (e) { post({ type: 'error', id: m.id, message: String(e?.message || e) }); }
   }
 };

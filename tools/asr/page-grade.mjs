@@ -8,7 +8,9 @@ import { gradeOfPage, PAGE_TH } from '../../site/assets/js/core/recite-page.js';
 const rows = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const by = new Map();
 for (const r of rows) {
-  const res = compare(r.expected, r.heard); const marks = res.words.map(x => x.state[0]).join('');
+  const res = compare(r.expected, r.heard);
+  // REC-08: heard piece by piece, a page gets the second opinion too (let off at −1, core/recite.js KNOWN_TH)
+  const marks = res.words.map((x, i) => (/^[wm]/.test(x.state) && r.known?.diac?.[i]?.[1] >= -1 ? 'n' : x.state[0])).join('');
   const share = [...marks].filter(c => c === 'w' || c === 'm').length / marks.length;
   const g = gradeOfPage(marks);
   if (!by.has(r.case)) by.set(r.case, { n: 0, ok: 0, mid: 0, bad: 0, shares: [] });
