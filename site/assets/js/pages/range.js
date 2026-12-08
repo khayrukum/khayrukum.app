@@ -358,7 +358,8 @@ function migrate(saved) {
     audio.setRate(prefs.rate); audio.setLoop(!!prefs.loop);
     audio.on('change', sync); audio.on('time', sync);
     audio.on('ended', () => { resume = 0; keep(); sync(audio.state()); });
-    addEventListener('pagehide', () => { if (mine(audio.state())) keep(); });
+    // (no write when the page is left: on iPhone a write begun there was never finished and the next page waited for
+    // it, DATA-54; the place is kept every five seconds while it plays, and on every pause)
     // RNG-22: «…/range/?resume=1» (a phone automation, a home-screen shortcut) opens straight on the last range with one large ▶
     if (RESUME && clips.length) openStage(ui.$('#stageBtn'), { ready: true });
   } catch (e) { console.error(e); main.innerHTML = `<p class="banner warn">${esc(S.loadError)}</p>`; }

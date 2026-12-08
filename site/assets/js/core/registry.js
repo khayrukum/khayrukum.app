@@ -25,6 +25,5 @@ const TYPES = new Map([summary, pages, next, topicEnd, repeatedWord, lookalikes,
   chapters, completeHemistich, nextBayt, baytTopic, codes, quranToTuhfa].map(t => [t.id, t]));
 
 export const getType = id => TYPES.get(id);
-export const hasType = id => TYPES.has(id);
 /** context: 'exam' | 'random' */
 export const isGradable = (id, context) => !!TYPES.get(id)?.gradable?.[context];

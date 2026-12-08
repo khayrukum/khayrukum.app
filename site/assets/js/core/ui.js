@@ -83,7 +83,7 @@ export async function initPage(opts = {}) {
   // storage, 2 its data)
   let at = 1;
   // (a link to the page itself: pressing it loads the page again)
-  setTimeout(() => { const m = $('#main'); if (m && !m.childElementCount) m.innerHTML = `<a class="btn" id="rl" role="alert" href="">${esc(S.loadError)} (${at})</a>`; }, 12e3);
+  setTimeout(() => { const m = $('#main'); if (m && !m.childElementCount) m.innerHTML = `<a class="btn" role="alert" href="">${esc(S.loadError)} (${at})</a>`; }, 12e3);
   const home = $('#homelink');
   if (home && opts.home !== false) home.innerHTML = `<a href="${href('')}">${esc(S.home)}</a>`;
   const foot = $('#footer');

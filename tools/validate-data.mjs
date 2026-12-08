@@ -5,7 +5,7 @@ import path from 'node:path';
 import { ROOT, SITE, readJson, tryJson, sha256, parseTanzil, QURAN_SRC, ok, fail, warn } from './lib/util.mjs';
 import { validate } from '../site/assets/js/core/schema.js';
 import { parseRef, resolveRef, splitInline, expandChain } from '../site/assets/js/core/refs.js';
-import { hasType, isGradable } from '../site/assets/js/core/registry.js';
+import { getType, isGradable } from '../site/assets/js/core/registry.js';
 import { BACKUP_SCHEMA } from '../site/assets/js/core/backup.js';
 import { wordCount } from '../site/assets/js/core/refs.js';
 import { convert, tanzilTexts } from './audio/recitation.mjs';
@@ -50,7 +50,7 @@ for (const c of audioIdx?.collections || []) {
 
 // ---------- round types vs registry (DATA-23, ARCH-02) ----------
 for (const t of rt?.types || []) {
-  if (!hasType(t.id)) E(`round type ${t.id} has no module in the registry`);
+  if (!getType(t.id)) E(`round type ${t.id} has no module in the registry`);
   else for (const ctx of ['exam', 'random']) if (isGradable(t.id, ctx) !== t.gradable[ctx]) E(`round type ${t.id}: gradable.${ctx} differs between round-types.json and its module`);
 }
 
@@ -198,7 +198,7 @@ for (const e of idx?.exams || []) {
     if (!m || m[1] !== e.id || m[2] !== q.type) E(`${q.id}: id must be <examId>/<type>/<nn>`);
     if (allIds.has(q.id)) E(`${q.id}: duplicate id`); allIds.add(q.id);
     if (retired.has(q.id)) E(`${q.id}: reuses a retired id`);
-    if (!rt.types.some(t => t.id === q.type) || !hasType(q.type)) E(`${q.id}: unknown type ${q.type}`);
+    if (!rt.types.some(t => t.id === q.type) || !getType(q.type)) E(`${q.id}: unknown type ${q.type}`);
     if (!ex.rounds.includes(q.type)) E(`${q.id}: type ${q.type} is not in the exam's rounds`);
     counts[q.type] = (counts[q.type] || 0) + 1;
     items(q.prompt, q.id + '.prompt'); items(q.answer, q.id + '.answer');

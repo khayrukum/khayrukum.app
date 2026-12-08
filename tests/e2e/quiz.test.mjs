@@ -279,11 +279,11 @@ test('NFR-FEEL (owner 2026-12-08): a page whose data never arrives says so after
   let held = true; await ctx.route('**/data/quran/meta.json*', r => (held ? new Promise(() => {}) : r.continue()));
   await p.goto(BASE + 'quiz/'); await p.waitForSelector('#footer a');
   assert.equal(await p.locator('#main > *').count(), 0, 'nothing drawn yet');
-  await p.clock.fastForward(11000); assert.equal(await p.locator('#rl').count(), 0, 'not before 12 s');
+  await p.clock.fastForward(11000); assert.equal(await p.locator('#main > a.btn[role="alert"]').count(), 0, 'not before 12 s');
   await p.clock.fastForward(2000);
-  await p.waitForSelector('#main > a#rl[role="alert"]');
-  assert.ok((await p.textContent('#rl')).includes(S.loadError));
-  held = false; await p.click('#rl'); await p.waitForSelector('#qs article.q');
-  await p.clock.fastForward(15000); assert.equal(await p.locator('#rl').count(), 0, 'a drawn page shows no such notice');
+  await p.waitForSelector('#main > a.btn[role="alert"]');
+  assert.ok((await p.textContent('#main > a.btn[role="alert"]')).includes(S.loadError));
+  held = false; await p.click('#main > a.btn[role="alert"]'); await p.waitForSelector('#qs article.q');
+  await p.clock.fastForward(15000); assert.equal(await p.locator('#main > a.btn[role="alert"]').count(), 0, 'a drawn page shows no such notice');
   await ctx.close();
 });

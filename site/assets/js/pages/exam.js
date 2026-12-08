@@ -28,7 +28,7 @@ let ex, entry, corpus, st, key, session, col = null, meta = null, confirmReset =
 let asr = null;
 
 const rt = () => { renderRound(); tabs(); };
-const seq = () => { const [a, z] = entry.range, d = []; for (let x = a; x <= z; x++) d.push(x); return d; };
+const seq = ([a, z] = entry.range, d = []) => { while (a <= z) d.push(a++); return d; };
 const near = () => ui.$('#qs .drill')?.scrollIntoView({ block: 'nearest' });
 const qDom = id => 'q-' + id.replace(/[^a-z0-9-]/gi, '_');
 const unit = () => (ex.kind === 'tuhfa' ? S.units.tuhfa : S.units.quran);

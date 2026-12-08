@@ -39,14 +39,16 @@ function open() {
         txDone(tx).then(() => resolve(db), () => resolve(null));
       } catch { resolve(null); }
     };
-    r.onerror = () => resolve(null);
-    r.onblocked = () => resolve(null);
+    r.onerror = r.onblocked = () => resolve(null);
   }).then(db => {
     if (!db) { persistent = false; mem = { kv: new Map(), events: new Map() }; }
     return db;
   });
   return dbP;
 }
+// DATA-54 (owner 2026-12-08, iPhone: the next page stopped at «1», waiting for the storage): a page that is left gives
+// the database back, so a page kept by the browser after it was left holds nothing the next one waits for
+globalThis.addEventListener?.('pagehide', () => { dbP?.then(d => d?.close()); dbP = null; });
 export const ready = () => open().then(() => persistent);
 
 const clone = v => (v == null ? v : structuredClone(v));
