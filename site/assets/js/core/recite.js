@@ -85,7 +85,7 @@ export async function record(expected, onPart) {
       await prepare();
       const m = await new Promise((ok, no) => {
         // what is left to hear when the recitation stops: the last piece, more on a slow phone
-        const t = setTimeout(() => { drop(); no(new Error('timeout')); }, 18e4 + n / rate * 2e3);
+        const t = setTimeout(() => { no(new Error('timeout')); drop(); }, 18e4 + n / rate * 2e3);
         waiting.set(id, { ...waiting.get(id), ok: x => { clearTimeout(t); ok(x); }, no: e => { clearTimeout(t); no(e); } }); worker.postMessage({ type: 'end', id });
       });
       const r = compare(expected, m.text);

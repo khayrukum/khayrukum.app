@@ -185,10 +185,10 @@ function bind() {
       writeGrade({ session: cur.session, qid: q.id, g, tool: DUE ? 'review' : 'random', src: q.src, type: q.type, snap: snapOf(q) });
       return;
     }
-    else if (b.id === 'prev') { rc.drop(); cur.idx = Math.max(0, cur.idx - 1); revealed = false; resumedNote = false; await saveCur(); render(); scrollTop(); return; }
-    else if (b.id === 'next') { rc.drop(); cur.idx = Math.min(cur.set.length - 1, cur.idx + 1); revealed = false; resumedNote = false; await saveCur(); render(); scrollTop(); return; }
-    else if (b.id === 'result') { rc.drop(); cur.done = true; resumedNote = false; await saveCur(); render(); ui.$('#play')?.scrollIntoView({ block: 'start' }); return; }
-    else if (b.id === 'again') { cur.done = false; cur.idx = 0; revealed = false; await saveCur(); render(); scrollTop(); return; }
+    else if (b.id === 'prev') { rc.drop(); cur.idx = Math.max(0, cur.idx - 1); revealed = false; resumedNote = false; render(); scrollTop(); await saveCur(); return; }
+    else if (b.id === 'next') { rc.drop(); cur.idx = Math.min(cur.set.length - 1, cur.idx + 1); revealed = false; resumedNote = false; render(); scrollTop(); await saveCur(); return; }
+    else if (b.id === 'result') { rc.drop(); cur.done = true; resumedNote = false; render(); ui.$('#play')?.scrollIntoView({ block: 'start' }); await saveCur(); return; }
+    else if (b.id === 'again') { cur.done = false; cur.idx = 0; revealed = false; render(); scrollTop(); await saveCur(); return; }
     else return;
     await savePrefs(); render();
   });

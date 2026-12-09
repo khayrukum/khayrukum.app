@@ -52,7 +52,7 @@ export async function tap(id, ws, host, auto) {
       // heard little of it (a weak microphone, a noise): the marks are shown, no grade is set
       if (marks.length >= 4 && [...marks].filter(c => c === 'm').length >= 0.6 * marks.length) { host.set({ s: marks, heard: r.heard, err: E.unclear }); host.render(); }
       else { host.set({ s: marks, heard: r.heard }); host.grade((host.gradeOf || rec.gradeOf)(marks)); }
-    } catch (e) { fail(e?.message === 'silence' ? E.noSound : e?.message === 'quiet' ? E.quiet(n(Math.round(100 * e.level))) : E.failed + (e?.message ? ` (${String(e.message).slice(0, 60)})` : '')); }
+    } catch (e) { if (live !== me) return; if (auto) hold = Date.now() + 1500; fail(e?.message === 'silence' ? E.noSound : e?.message === 'quiet' ? E.quiet(n(Math.round(100 * e.level))) : E.failed + (e?.message ? ` (${String(e.message).slice(0, 60)})` : '')); }
     ui.$(`[data-rec="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return;
   }
   if (Date.now() < hold) return;
