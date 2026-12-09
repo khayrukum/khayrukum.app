@@ -119,7 +119,10 @@ test('canonical URLs, unknown and soon exams, #q= (IA-01/03/06)', async () => {
   assert.equal(new URL(p.url()).pathname + new URL(p.url()).search, '/exam/?id=baqarah-1');
   assert.equal(await p.getAttribute('link[rel=canonical]', 'href'), 'https://khayrukum.app/exam/?id=baqarah-1');
   await p.goto(BASE + 'exam/?id=nope'); await settle(p); assert.match(await p.textContent('h1'), /لم نجد هذا الاختبار/);
-  await p.goto(BASE + 'exam/?id=baqarah-5'); await settle(p); assert.match(await p.textContent('h1'), /هذا الاختبار لم يُنشر بعد/);
+  // no exam is «soon» in the shipped index since EX-41 (2026-12-09): one is stood in to keep the state covered
+  { const c2 = await browser.newContext({ viewport: { width: 375, height: 800 }, serviceWorkers: 'block' }); const q = await c2.newPage();
+    await c2.route('**/data/exams/index.json*', async r => { const j = await (await r.fetch()).json(); j.exams.push({ ...j.exams[0], id: 'later', status: 'soon', file: undefined }); r.fulfill({ json: j }); });
+    await q.goto(BASE + 'exam/?id=later'); await q.waitForLoadState('networkidle'); assert.match(await q.textContent('h1'), /هذا الاختبار لم يُنشر بعد/); await c2.close(); }
   await p.goto(BASE + 'exam/?id=baqarah-2#q=baqarah-2/chain/03'); await settle(p);
   assert.equal(await p.getAttribute('.rt[aria-selected="true"]', 'data-round'), 'chain');
   await ctx.close();

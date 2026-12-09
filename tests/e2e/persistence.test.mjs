@@ -35,6 +35,8 @@ const settle = p => p.waitForLoadState('networkidle').then(() => p.waitForTimeou
 const kv = (p, key) => p.evaluate(k => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get(k); g.onsuccess = () => { q.result.close(); res(g.result); }; }; }), key);
 const events = p => p.evaluate(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('events').objectStore('events').getAll(); g.onsuccess = () => { q.result.close(); res(g.result); }; }; }));
 
+// the random exam offers one source per published exam (al-Baqarah 142–286 added six on 2026-12-09, EX-41)
+const SOURCES = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/exams/index.json'), 'utf8')).exams.filter(e => e.status === 'published').length;
 test('exam, random exam, plan and history survive a reload and a browser restart; resume lands on the first ungraded question (EX-14/17, RND-08/10, PL-*, HIS-01, DATA-50)', async () => {
   const dir = profile();
   let { ctx, p } = await launch(dir);
@@ -72,7 +74,7 @@ test('exam, random exam, plan and history survive a reload and a browser restart
     assert.equal(await p.$eval('.rt[aria-selected="true"]', e => e.dataset.round), 'random-number'); assert.equal(await p.locator('.bignum').innerText(), rolled, label + ': random number restored');
     await p.goto(BASE + 'random/'); await settle(p);
     assert.equal(await p.$eval('[data-size][aria-pressed="true"]', b => b.dataset.size), '25', label + ': set size');
-    assert.deepEqual(await p.$$eval('[data-src]', b => b.map(x => x.getAttribute('aria-pressed'))), ['false', 'true', 'true', 'true', 'true'], label + ': sources');
+    assert.deepEqual(await p.$$eval('[data-src]', b => b.map(x => x.getAttribute('aria-pressed'))), ['false', ...Array(SOURCES - 1).fill('true')], label + ': sources');
     assert.deepEqual([await p.inputValue('#from-tuhfa'), await p.inputValue('#to-tuhfa')], ['6', '16'], label + ': range');
     assert.match(await p.locator('#rq .qn').innerText(), /سؤال ٣ من/, label + ': position in the set');
     assert.match(await p.locator('#play .banner').innerText(), /تابعتَ من حيث توقفت – ٢ من/, label + ': RND-08 note');

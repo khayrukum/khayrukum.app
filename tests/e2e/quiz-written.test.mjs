@@ -89,8 +89,8 @@ const examGrade = async (p, id, qid, type, v) => {
   await p.click(`[data-g="${qid}"][data-v="${v}"]`); await p.waitForTimeout(400);
 };
 
-test('data sanity: four published Quran exams, written questions exist (computed in Node)', () => {
-  assert.equal(EX.length, 4);
+test('data sanity: the published Quran exams of al-Baqarah (ten since EX-41), written questions exist (computed in Node)', () => {
+  assert.equal(EX.length, 10);
   assert.ok(ALL_WRITTEN > 0);
   const m = model('sura', 2, 2);
   assert.equal(m.total, ALL_WRITTEN, 'every written question belongs to a verse of its own exam');
