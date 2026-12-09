@@ -20,6 +20,8 @@ import { SPAN, windows, shownOrder, opening, openWords } from '../types/order-ve
 import { pageOf } from '../core/pages.js';
 import * as rc from '../core/rec-card.js';
 import * as aa from '../core/answer-audio.js';
+// the opening of every button of the page, written once (NFR-PERF-03: the page's bytes)
+const BT = '<button type="button" class="';
 
 const main = ui.$('#main');
 const E = S.exam;
@@ -44,7 +46,7 @@ function playBtn(k, label) {
   if (!col) return '';
   const it = col.byId.get(k); if (!it) return '';
   const on = audio.state().item?.key === k;
-  return `<button type="button" class="play" data-play="${k}" aria-pressed="${on}">${esc(on ? E.stop : label)}</button>`;
+  return `${BT}play" data-play="${k}" aria-pressed="${on}">${esc(on ? E.stop : label)}</button>`;
 }
 function syncPlayButtons() {
   const cur = audio.state().item?.key;
@@ -93,7 +95,7 @@ function summaryHtml() {
   }
   void chap;
   const first = ex.rounds.find(r => r.id !== 'summary');
-  return h + (first ? `<div class="row"><button type="button" class="btn show" data-round="${first.id}">${esc(E.start)}</button></div>` : '');
+  return h + (first ? `<div class="row">${BT}btn show" data-round="${first.id}">${esc(E.start)}</button></div>` : '');
 }
 function pageStartItems([a, b]) {
   const out = [];
@@ -117,9 +119,9 @@ function questionHtml(q, i) {
   }
   const words = asr && ex.kind === 'quran' && rc.words(q, corpus);
   if (words) h += rc.html(q.id, words, st.rec?.[q.id]);
-  h += `<div class="row"><button type="button" class="btn${open ? '' : ' show'}" data-open="${esc(q.id)}" aria-expanded="${open}">${esc(open ? E.hide : E.reveal)}</button>`;
+  h += `<div class="row">${BT}btn${open ? '' : ' show'}" data-open="${esc(q.id)}" aria-expanded="${open}">${esc(open ? E.hide : E.reveal)}</button>`;
   if (isGradable(q.type, 'exam')) {
-    h += `<div class="grade" role="group" aria-label="${esc(E.gradeGroup)}">${['ok', 'mid', 'bad'].map(k => `<button type="button" class="g ${k}" data-g="${esc(q.id)}" data-v="${k}" aria-pressed="${g === k}">${esc(S.grades[k])}</button>`).join('')}</div>`;
+    h += `<div class="grade" role="group" aria-label="${esc(E.gradeGroup)}">${['ok', 'mid', 'bad'].map(k => `${BT}g ${k}" data-g="${esc(q.id)}" data-v="${k}" aria-pressed="${g === k}">${esc(S.grades[k])}</button>`).join('')}</div>`;
   }
   return h + '</div></article>';
 }
@@ -128,12 +130,12 @@ function questionHtml(q, i) {
 
 function randomRound() {
   const tuhfa = ex.kind === 'tuhfa';
-  let h = `<div class="q"><div class="rand"><button type="button" class="btn show" data-act="roll">${esc(tuhfa ? E.randBayt : E.randAya)}</button>`;
+  let h = `<div class="q"><div class="rand">${BT}btn show" data-act="roll">${esc(tuhfa ? E.randBayt : E.randAya)}</button>`;
   const r = st.rand;
   if (r && r.n) {
     h += `<div class="bignum">${n(r.n)}</div><span class="muted">${esc(tuhfa ? E.readBayt(n(r.n)) : E.readAya(n(r.n)))}</span>`;
     if (r.open) h += `<div class="ans"><div class="al"><span class="ref">${n(r.n)}</span><span class="tx">${refHtml(tuhfa ? `t:${r.n}` : `2:${r.n}`, corpus, { verseNums: false })}</span></div>${tuhfa ? playBtn('bayt:' + r.n, E.listenBayt) : ''}</div>`;
-    else h += `<button type="button" class="btn" data-act="randShow">${esc(E.show)}</button>`;
+    else h += `${BT}btn" data-act="randShow">${esc(E.show)}</button>`;
   }
   return h + '</div></div>';
 }
@@ -171,9 +173,9 @@ function batchScreen(d, L) {
     const missed = d.deck.filter(x => d.first[x] && d.first[x] !== 'ok').sort((x, y) => x - y);
     h += `<h3>${esc((t ? L.allT : L.all)(n(firstOk(d.deck)), n(N)))}</h3>`;
     if (missed.length) h += `<p class="muted">${esc(L.missed)} ${missed.map(n).join('، ')}</p>`;
-    h += `<div class="row"><button type="button" class="btn primary" data-act="drillAgain">${esc(E.drillAgain)}</button></div>`;
+    h += `<div class="row">${BT}btn primary" data-act="drillAgain">${esc(E.drillAgain)}</button></div>`;
   } else {
-    h += `<p class="muted">${esc((L.left || (t ? E.drillLeftT : E.drillLeft))(n(N - d.done), n(N)))}</p><div class="row"><button type="button" class="btn primary" data-act="drillMore">${esc(d.done ? E.drillMore(n(Math.min(d.size || BATCH, N - d.done))) : E.drillStart(n(d.size || BATCH)))}</button></div>`;
+    h += `<p class="muted">${esc((L.left || (t ? E.drillLeftT : E.drillLeft))(n(N - d.done), n(N)))}</p><div class="row">${BT}btn primary" data-act="drillMore">${esc(d.done ? E.drillMore(n(Math.min(d.size || BATCH, N - d.done))) : E.drillStart(n(d.size || BATCH)))}</button></div>`;
   }
   return h + '</div>';
 }
@@ -185,9 +187,9 @@ function pmapRound() {
   const cls = (sel, v, right) => (done ? (v === right ? ' right' : sel === v ? ' wrong' : '') : sel === v ? ' on' : '');
   let h = `<article class="q drill${g ? ' r-' + g : ''}"><div class="qtags"><span class="qn">${esc(E.drillInBatch(n(d.queue.length)))}</span></div>`;
   h += `<div class="ask">${esc(E.pmAsk)}</div><div class="prompt">${refHtml(`2:${num}`, corpus, { verseNums: false })}</div>`;
-  h += `<div class="muted small">${esc(E.pmPage)}</div><div class="choices">${numberChoices(page, Math.max(1, page - 3), Math.min(604, page + 3), d.seed + ':' + num + ':' + ((d.tries[num] || 0) - (done ? 1 : 0))).map(c => `<button type="button" class="choice${cls(d.pp, c, page)}" data-pp="${c}"${done ? ' disabled' : ''} aria-pressed="${d.pp === c}">${n(c)}</button>`).join('')}</div>`;
-  h += `<div class="muted small">${esc(E.pmPos)}</div><div class="choices pos">${['first', 'mid', 'last'].map(v => `<button type="button" class="choice${cls(d.ppos, v, pos)}" data-ppos="${v}"${done ? ' disabled' : ''} aria-pressed="${d.ppos === v}">${esc(E.pmPosL[v])}</button>`).join('')}</div>`;
-  if (done) h += `<p class="banner ${g === 'ok' ? 'good' : 'warn'}" role="status">${esc(E.pmAns(n(num), n(page), E.pmPosL[pos]))}</p><div class="row"><button type="button" class="btn primary" data-act="pmNext">${esc(E.drillNext)}</button></div>`;
+  h += `<div class="muted small">${esc(E.pmPage)}</div><div class="choices">${numberChoices(page, Math.max(1, page - 3), Math.min(604, page + 3), d.seed + ':' + num + ':' + ((d.tries[num] || 0) - (done ? 1 : 0))).map(c => `${BT}choice${cls(d.pp, c, page)}" data-pp="${c}"${done ? ' disabled' : ''} aria-pressed="${d.pp === c}">${n(c)}</button>`).join('')}</div>`;
+  h += `<div class="muted small">${esc(E.pmPos)}</div><div class="choices pos">${['first', 'mid', 'last'].map(v => `${BT}choice${cls(d.ppos, v, pos)}" data-ppos="${v}"${done ? ' disabled' : ''} aria-pressed="${d.ppos === v}">${esc(E.pmPosL[v])}</button>`).join('')}</div>`;
+  if (done) h += `<p class="banner ${g === 'ok' ? 'good' : 'warn'}" role="status">${esc(E.pmAns(n(num), n(page), E.pmPosL[pos]))}</p><div class="row">${BT}btn primary" data-act="pmNext">${esc(E.drillNext)}</button></div>`;
   return h + '</article>';
 }
 async function pmapPick(field, v) {
@@ -214,10 +216,10 @@ function orderRound() {
   h += `<div class="ask">${esc(t ? E.orAskT : E.orAsk)}</div><div class="ord">${shown.map(x => {
     const pos = d.picked.indexOf(x);
     const cls = pos < 0 ? '' : done ? (x === start + pos ? ' right' : ' wrong') : ' on';
-    return `<button type="button" class="ord-i${cls}" data-ord="${x}"${pos >= 0 ? ' aria-pressed="true"' : ''}${done ? ' disabled' : ''}><span class="ord-n">${pos >= 0 ? n(pos + 1) : ''}</span><span class="ord-t">${esc(opening(corpus, ex.kind, x, k))}</span>${done ? `<b class="ord-r">${n(x)}</b>` : ''}</button>`;
+    return `${BT}ord-i${cls}" data-ord="${x}"${pos >= 0 ? ' aria-pressed="true"' : ''}${done ? ' disabled' : ''}><span class="ord-n">${pos >= 0 ? n(pos + 1) : ''}</span><span class="ord-t">${esc(opening(corpus, ex.kind, x, k))}</span>${done ? `<b class="ord-r">${n(x)}</b>` : ''}</button>`;
   }).join('')}</div>`;
-  if (done) h += `<p class="banner ${ok ? 'good' : 'warn'}" role="status">${esc(ok ? E.orRight : t ? E.orWrongT : E.orWrong)}</p><div class="row"><button type="button" class="btn primary" data-act="orNext">${esc(E.drillNext)}</button></div>`;
-  else if (d.picked.length) h += `<div class="row"><button type="button" class="btn" data-act="orUndo">${esc(E.orUndo)}</button></div>`;
+  if (done) h += `<p class="banner ${ok ? 'good' : 'warn'}" role="status">${esc(ok ? E.orRight : t ? E.orWrongT : E.orWrong)}</p><div class="row">${BT}btn primary" data-act="orNext">${esc(E.drillNext)}</button></div>`;
+  else if (d.picked.length) h += `<div class="row">${BT}btn" data-act="orUndo">${esc(E.orUndo)}</button></div>`;
   return h + '</article>';
 }
 async function orderTap(x) {
@@ -240,14 +242,14 @@ function selfRound(k) {
   const num = d.queue[0];
   const parts = t ? corpus.bayt(num) : [corpus.verse(2, num)];
   let h = `<article class="q drill"><div class="qtags"><span class="qtag">${esc(`${unit()} ${n(num)}`)}</span><span class="qn">${esc(E.drillInBatch(n(d.queue.length)))}</span>${hide && d.stage ? `<span class="qn">${esc(E.hdStage(n(d.stage), n(STAGES)))}</span>` : ''}</div>`;
-  const grades = `<div class="grade" role="group" aria-label="${esc(E.gradeGroup)}">${['ok', 'mid', 'bad'].map(g => `<button type="button" class="g ${g}" data-flg="${g}">${esc(S.grades[g])}</button>`).join('')}</div>`;
+  const grades = `<div class="grade" role="group" aria-label="${esc(E.gradeGroup)}">${['ok', 'mid', 'bad'].map(g => `${BT}g ${g}" data-flg="${g}">${esc(S.grades[g])}</button>`).join('')}</div>`;
   if (hide) {
     h += `<div class="ask">${esc(t ? E.hdAskBayt : E.hdAskAya)}</div><div class="prompt fls hd">${hideHtml(parts, ex.kind, num, { stage: d.stage, peek: d.open, tap: true })}</div>`;
-    h += `<div class="row">${d.stage ? `<button type="button" class="btn" data-act="hdLess">${esc(E.hdLess)}</button>` : ''}${d.stage < STAGES ? `<button type="button" class="btn primary" data-act="hdMore">${esc(E.hdMore)}</button>` : ''}</div>`;
+    h += `<div class="row">${d.stage ? `${BT}btn" data-act="hdLess">${esc(E.hdLess)}</button>` : ''}${d.stage < STAGES ? `${BT}btn primary" data-act="hdMore">${esc(E.hdMore)}</button>` : ''}</div>`;
     if (d.stage >= STAGES) h += `<div class="row"><span class="muted">${esc(t ? E.hdGradeT : E.hdGrade)}</span>${grades}</div>`;
   } else {
     h += `<div class="ask">${esc(t ? E.flAskBayt : E.flAskAya)}</div><div class="prompt fls">${lettersHtml(parts, ex.kind, { open: d.open, all: d.all, tap: true })}</div>`;
-    h += `<div class="row"><button type="button" class="btn${d.all ? '' : ' show'}" data-act="flAll" aria-expanded="${d.all}">${esc(d.all ? E.flHide : (t ? E.flRevealT : E.flReveal))}</button>${grades}</div>`;
+    h += `<div class="row">${BT}btn${d.all ? '' : ' show'}" data-act="flAll" aria-expanded="${d.all}">${esc(d.all ? E.flHide : (t ? E.flRevealT : E.flReveal))}</button>${grades}</div>`;
   }
   return h + '</article>';
 }
@@ -272,10 +274,10 @@ function drillRound() {
   const num = d.queue[0]; const pick = d.pick; const [a, z] = entry.range;
   let h = `<article class="q drill${pick == null ? '' : pick === num ? ' r-ok' : ' r-bad'}"><div class="qtags"><span class="qn">${esc(E.drillInBatch(n(d.queue.length)))}</span></div>`;
   h += `<div class="ask">${esc(t ? E.drillAskBayt : E.drillAskAya)}</div><div class="prompt">${refHtml(drillRef(num), corpus, { verseNums: false })}</div>`;
-  h += `<div class="choices" role="group" aria-label="${esc(E.drillChoose)}">${numberChoices(num, a, z, d.seed + ':' + num + ':' + ((d.tries[num] || 0) - (pick == null ? 0 : 1))  /* same choices before and after the tap */).map(c => `<button type="button" class="choice${pick != null && c === num ? ' right' : ''}${pick === c && c !== num ? ' wrong' : ''}" data-drill="${c}"${pick != null ? ' disabled' : ''} aria-pressed="${pick === c}">${n(c)}</button>`).join('')}</div>`;
+  h += `<div class="choices" role="group" aria-label="${esc(E.drillChoose)}">${numberChoices(num, a, z, d.seed + ':' + num + ':' + ((d.tries[num] || 0) - (pick == null ? 0 : 1))  /* same choices before and after the tap */).map(c => `${BT}choice${pick != null && c === num ? ' right' : ''}${pick === c && c !== num ? ' wrong' : ''}" data-drill="${c}"${pick != null ? ' disabled' : ''} aria-pressed="${pick === c}">${n(c)}</button>`).join('')}</div>`;
   if (pick != null) {
     h += `<div class="drill-fb"><div class="bignum">${n(num)}</div><p>${esc(pick === num ? (t ? E.drillRightT : E.drillRight) : (t ? E.drillWrongT : E.drillWrong)(n(num)))}</p></div>`;
-    h += `<div class="row"><button type="button" class="btn primary" data-act="drillNext">${esc(E.drillNext)}</button></div>`;
+    h += `<div class="row">${BT}btn primary" data-act="drillNext">${esc(E.drillNext)}</button></div>`;
   }
   return h + '</article>';
 }
@@ -312,7 +314,7 @@ function renderRound() {
   else if (r.id === 'page-map') h = pmapRound();
   else h = roundQs(r.id).map(questionHtml).join('');
   const i = ex.rounds.indexOf(r), pv = ex.rounds[i - 1], nx = ex.rounds[i + 1];
-  h += `<div class="roundnav">${pv ? `<button type="button" class="btn" data-round="${pv.id}" data-top="1">${esc(E.prev(pv.title))}</button>` : '<span></span>'}${nx ? `<button type="button" class="btn show" data-round="${nx.id}" data-top="1">${esc(E.next(nx.title))}</button>` : ''}</div>`;
+  h += `<div class="roundnav">${pv ? `${BT}btn" data-round="${pv.id}" data-top="1">${esc(E.prev(pv.title))}</button>` : '<span></span>'}${nx ? `${BT}btn show" data-round="${nx.id}" data-top="1">${esc(E.next(nx.title))}</button>` : ''}</div>`;
   ui.$('#qs').innerHTML = h;
   ui.$('#qs').setAttribute('aria-labelledby', 'tab-' + r.id);
 }

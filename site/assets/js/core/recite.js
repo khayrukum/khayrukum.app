@@ -48,8 +48,9 @@ const soft = (c, k) => ((c === 'w' || c === 'm') && k?.[1] >= KNOWN_TH ? 'n' : c
 // the microphone, or 'mic' after `ms`; one that opens after that is closed again, never left on
 let granted = false;
 const mic = ms => new Promise((ok, no) => {
-  let late = false; const t = setTimeout(() => { late = true; no(new Error('mic')); }, ms);
-  navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { clearTimeout(t); if (late) s.getTracks().forEach(x => x.stop()); else ok(s); }, e => { clearTimeout(t); no(e); });
+  let t = setTimeout(() => { t = 0; no(new Error('mic')); }, ms);
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { if (t) { clearTimeout(t); ok(s); } else s.getTracks().forEach(x => x.stop()); }, no);
+});
 });
 
 /**

@@ -56,8 +56,8 @@ export async function tap(id, ws, host) {
   const was = host.get(); if (was?.err) { const { err, ...rest } = was; host.set(rest); }
   // the model starts coming at the first tap (REC-03), while the reader recites
   rec.prepare((a, b) => { if (live?.id === id && b) { live.p = Math.min(99, Math.floor(100 * a / b)); say(); } }).then(() => { if (live?.id === id) { live.p = null; say(); } }, () => {});
-  // REC-08: the marks of what was recited so far come while the recitation goes on
-  const pending = rec.record(ws, s => { if (live?.id !== id) return; live.s = s; const el = ui.$('#recLive'); if (el) el.innerHTML = part(ws, s); if (s.length >= ws.length && live.R && live.phase === 'rec') tap(id, ws, host); /* REC-09: the last word was heard */ }); host.render();
+  // REC-08: the marks of what was recited so far come as it goes on; REC-09: at the last word it ends by itself
+  const pending = rec.record(ws, s => { if (live?.id !== id) return; live.s = s; const el = ui.$('#recLive'); if (el) el.innerHTML = part(ws, s); if (s.length >= ws.length && live.R && live.phase === 'rec') tap(id, ws, host); }); host.render();
   let R; try { R = await pending; } catch (e) { fail(e?.message === 'mic' ? E.failed + ' (mic)' : E.noMic + (e?.name && e.name !== 'NotAllowedError' ? ` (${e.name})` : ' ' + micHow())); return; }
   if (live?.id !== id) { R.cancel(); return; }
   live.R = R;

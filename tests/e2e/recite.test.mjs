@@ -190,6 +190,94 @@ test('REC-08 (owner 2026-12-08, «ليه مش بيظهر كلمة كلمة»): t
   } finally { fs.writeFileSync(W, keep); }
 });
 
+test('REC-09 (owner 2026-12-09, «مش لازم ادوس انتهيت»): when the marks reach the last word the recitation ends by itself; fewer marks do not end it', async () => {
+  const W = path.join(REC, 'assets/js/rec/worker.js'), keep = fs.readFileSync(W, 'utf8');
+  fs.writeFileSync(W, `let n = 0; self.onmessage = ({ data: m }) => {
+    if (m.type === 'load') self.postMessage({ type: 'ready' });
+    if (m.type === 'start') { self.W = m.words; n = 0; }
+    if (m.type === 'pcm') { n++;
+      if (n === 3) self.postMessage({ type: 'part', id: m.id, marks: 'o'.repeat(self.W.length - 1), known: new Array(self.W.length - 1).fill(null) });
+      if (n === 16) self.postMessage({ type: 'part', id: m.id, marks: 'o'.repeat(self.W.length), known: new Array(self.W.length).fill(null) }); }
+    if (m.type === 'end') self.postMessage({ type: 'heard', id: m.id, text: ${JSON.stringify(heard)}, ms: 5 });
+  };`);
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, permissions: ['microphone'] });
+    const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.goto(BASER + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
+    await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
+    await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor();
+    await card.locator('#recLive .rw').first().waitFor({ timeout: 5000 });
+    const part = await card.locator('#recLive .rw').count(); assert.ok(part > 0);
+    await p.waitForTimeout(700);
+    assert.equal(await card.locator('[data-rec].on').count(), 1, 'fewer marks than words: still recording');
+    assert.equal(await card.locator('.rec-w button.rw').count(), 0, 'no result yet');
+    // no second click: the sixteenth block brings marks for every word
+    await card.locator('.rec-w button.rw').first().waitFor({ timeout: 10000 });
+    const marks = await card.locator('.rec-w .rw').evaluateAll(x => x.map(e => e.className.split(' ')[1]));
+    const verse = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/quran/002.json'), 'utf8')).ayat[3].split(' ').filter(t => !MARK.test(t));
+    assert.equal(marks.length, verse.length, 'one mark per word');
+    assert.equal(await card.locator('.rec-w button.rw').count(), verse.length);
+    assert.equal(await card.locator('[data-rec].on').count(), 0, 'the button is no longer on');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { fs.writeFileSync(W, keep); }
+});
+
+test('REC-10a (owner 2026-12-09): a tap while the microphone is still opening gives the attempt up; the microphone that opens later is closed', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, permissions: ['microphone'] });
+  const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
+  await p.addInitScript(() => {
+    const orig = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); let calls = 0;
+    navigator.mediaDevices.getUserMedia = async c => { const s = await orig(c); if (++calls > 1) return s; await new Promise(r => setTimeout(r, 1500)); window.__late = s; return s; };
+  });
+  await p.goto(BASER + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
+  await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
+  await card.locator('[data-rec]').click(); await p.waitForTimeout(200);
+  await card.locator('[data-rec]').click();
+  await p.waitForTimeout(100);
+  assert.equal(await card.locator('[data-rec].on').count(), 0, 'back to the idle button');
+  assert.equal(await card.locator('[role=alert]').count(), 0, 'no error text');
+  await p.waitForTimeout(2000);
+  assert.ok(await p.evaluate(() => !!window.__late), 'the first microphone did open late');
+  assert.deepEqual(await p.evaluate(() => window.__late.getTracks().map(t => t.readyState)).then(a => [...new Set(a)]), ['ended'], 'its tracks were stopped');
+  assert.equal(await card.locator('[data-rec].on').count(), 0, 'still idle');
+  assert.equal(await card.locator('[role=alert]').count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('REC-10b (owner 2026-12-09): once the microphone was allowed, a request that does not answer within 5 s is made again; the late stream is closed', { timeout: 90000 }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, permissions: ['microphone'] });
+  const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
+  await p.addInitScript(() => {
+    const orig = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); window.__calls = 0;
+    navigator.mediaDevices.getUserMedia = c => {
+      const k = ++window.__calls;
+      if (k !== 2) return orig(c);
+      return new Promise((ok, no) => setTimeout(() => orig(c).then(s => { window.__late = s; ok(s); }, no), 7000));
+    };
+  });
+  await p.goto(BASER + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
+  await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
+  await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor();
+  await p.waitForTimeout(1200);
+  await card.locator('[data-rec]').click();
+  await card.locator('.rec-w button.rw').first().waitFor({ timeout: 10000 });
+  assert.equal(await p.evaluate(() => window.__calls), 1);
+  await card.locator('[data-rec]').click(); // call 2 hangs; call 3 follows after 5 s
+  await p.waitForFunction(() => window.__calls === 3, null, { timeout: 8000 });
+  await p.waitForTimeout(500);
+  assert.equal(await card.locator('[data-rec].on').count(), 1, 'recording (started through the retry)');
+  assert.equal(await card.locator('[role=alert]').count(), 0, 'no error');
+  assert.equal(await p.evaluate(() => window.__calls), 3, 'asked a second time');
+  for (let i = 0; i < 40 && !(await p.evaluate(() => !!window.__late)); i++) await p.waitForTimeout(100);
+  assert.ok(await p.evaluate(() => !!window.__late), 'the late stream arrived');
+  await p.waitForTimeout(200);
+  assert.deepEqual(await p.evaluate(() => [...new Set(window.__late.getTracks().map(t => t.readyState))]), ['ended'], 'the late stream was closed');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('REC-01: without a speech model in the build there is no microphone button', async () => {
   const ctx = await browser.newContext(); const p = await ctx.newPage();
   await p.goto(BASE + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle'); await p.click('#tab-next');
