@@ -79,6 +79,8 @@ export async function tap(id, ws, host, auto) {
   // last two words were heard (a stumble that only looks like the end is not it), it ends by itself
   const pending = rec.record(ws, s => {
     if (live !== me) return; me.s = s; const el = ui.$('#recLive'); if (el) el.innerHTML = part(ws, s);
+    // REC-12: the page follows the recitation: the last words marked and «انتهيت» under them stay in view
+    ui.$('.mic.on')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     if (s.length >= ws.length && !/[wm]/.test(s.slice(-2)) && me.R && me.phase === 'rec') tap(id, ws, host, 1);
   }); host.render();
   let R; try { R = await pending; } catch (e) { fail(e?.message === 'mic' ? E.micSlow : E.noMic + (e?.name && e.name !== 'NotAllowedError' ? ` (${e.name})` : ' ' + micHow())); return; }

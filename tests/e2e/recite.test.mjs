@@ -287,6 +287,33 @@ test('REC-01: without a speech model in the build there is no microphone button'
   await ctx.close();
 });
 
+test('REC-12 (owner 2026-12-09, «الايات تطلع لفوق»): while a whole page is recited the page follows: «انتهيت» and the last words marked stay in view', async () => {
+  const W = path.join(REC, 'assets/js/rec/worker.js'), keep = fs.readFileSync(W, 'utf8');
+  // after the third block of sound: every word but the last three is marked (a long page: the card grows well past the screen)
+  fs.writeFileSync(W, `let n = 0; self.onmessage = ({ data: m }) => {
+    if (m.type === 'load') self.postMessage({ type: 'ready' });
+    if (m.type === 'start') { self.W = m.words; n = 0; }
+    if (m.type === 'pcm' && ++n === 3) self.postMessage({ type: 'part', id: m.id, marks: 'o'.repeat(self.W.length - 3), known: new Array(self.W.length - 3).fill(null) });
+    if (m.type === 'end') self.postMessage({ type: 'heard', id: m.id, text: '', ms: 5 });
+  };`);
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 640 }, permissions: ['microphone'] });
+    const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.goto(BASER + 'plan/'); await p.waitForLoadState('networkidle');
+    await p.click('[data-quick="s2"]'); await p.click('[data-act="begin"]'); await p.waitForSelector('.q.hz [data-rec]');
+    const card = p.locator('.q.hz:has([data-sec="far"])').first(); const id = await card.getAttribute('id');
+    await card.locator('[data-rec]').click(); const mic = p.locator(`#${id} [data-rec].on`); await mic.waitFor();
+    await p.locator(`#${id} #recLive .rw`).nth(20).waitFor({ timeout: 5000 }); await p.waitForTimeout(900);
+    const b = await mic.boundingBox(), bar = await p.locator('.hz-bar').boundingBox();
+    assert.ok(b.y >= 0 && b.y + b.height <= (bar ? bar.y : 640) + 1, '«انتهيت» is in view, above the bottom bar: ' + JSON.stringify(b) + ' bar ' + JSON.stringify(bar));
+    const last = await p.locator(`#${id} #recLive .rw`).last().boundingBox();
+    assert.ok(last.y >= 0 && last.y + last.height <= 640, 'the last word marked is in view');
+    assert.equal(await mic.count(), 1, 'still recording');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { fs.writeFileSync(W, keep); }
+});
+
 test('PLN-21: a whole page of the plan recited by voice: every word marked, «متقن» set as a full-weight grade', async () => {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, permissions: ['microphone'] });
   const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
