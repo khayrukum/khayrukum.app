@@ -1,5 +1,5 @@
 // «سمّع الإجابة» on a question card (REC-04…06), shared by the exam and the random exam. The page says where the
-// result is kept and what a grade does (`host`); the recitation in progress lives here: { id, phase, R, p, stopAsked }.
+// result is kept and what a grade does (`host`); the recitation in progress lives here: { id, phase, R, p, s }.
 import { SREC } from './strings.rec.ar.js';
 import { esc, n } from './fmt.js';
 import * as ui from './ui.js';
@@ -40,7 +40,7 @@ export function html(id, ws, R) {
 export async function tap(id, ws, host) {
   const E = SREC; const fail = err => { live = null; host.set({ ...(host.get() || {}), err }); host.render(); };
   if (live?.id === id && live.phase === 'rec') {
-    if (!live.R) { live.stopAsked = true; return; } // the microphone is still opening: stop as soon as it is
+    if (!live.R) { live = null; host.render(); return; } // the microphone is still opening: the tap gives it up (REC-10)
     const R = live.R; live.phase = 'check'; host.render();
     try {
       const r = await R.stop();
@@ -57,11 +57,10 @@ export async function tap(id, ws, host) {
   // the model starts coming at the first tap (REC-03), while the reader recites
   rec.prepare((a, b) => { if (live?.id === id && b) { live.p = Math.min(99, Math.floor(100 * a / b)); say(); } }).then(() => { if (live?.id === id) { live.p = null; say(); } }, () => {});
   // REC-08: the marks of what was recited so far come while the recitation goes on
-  const pending = rec.record(ws, s => { if (live?.id !== id) return; live.s = s; const el = ui.$('#recLive'); if (el) el.innerHTML = part(ws, s); }); host.render();
+  const pending = rec.record(ws, s => { if (live?.id !== id) return; live.s = s; const el = ui.$('#recLive'); if (el) el.innerHTML = part(ws, s); if (s.length >= ws.length && live.R && live.phase === 'rec') tap(id, ws, host); /* REC-09: the last word was heard */ }); host.render();
   let R; try { R = await pending; } catch (e) { fail(e?.message === 'mic' ? E.failed + ' (mic)' : E.noMic + (e?.name && e.name !== 'NotAllowedError' ? ` (${e.name})` : ' ' + micHow())); return; }
   if (live?.id !== id) { R.cancel(); return; }
   live.R = R;
-  if (live.stopAsked) { tap(id, ws, host); return; }
   const tick = () => { const el = ui.$('#recLvl'); if (!live || live.id !== id || live.phase !== 'rec' || !el) return; el.style.inlineSize = Math.round(100 * Math.min(1, live.R.level() * 2)) + '%'; requestAnimationFrame(tick); };
   host.render(); tick();
   setTimeout(() => { if (live?.id === id && live.phase === 'rec') tap(id, ws, host); }, host.max || 12e4);

@@ -44,21 +44,26 @@ function typed(text, verses, where) {
 }
 const tip = (text, where) => text.replace(/\[\[q:(\d+:\d+)\|([^\]]+)\]\]/g, (all, at, w) => { const h = locate(`${at}|${w}`, where); return h ? `[[q:${h.s}:${h.a}:${h.f}-${h.t}]]` : all; });
 const srcOf = l => l.map(([book, n, page]) => ({ book, n, page }));
-// exams 5 … 10 (2026-12-09) are written whole by tools: tools/write-outlines.mjs makes their frame, and every question
-// in them is one of these (`own`), so their file is rewritten as that tool formats it instead of being patched
-const EXAMS = [[1, 1, 43], [2, 44, 74], [3, 75, 105], [4, 106, 141], [5, 142, 176, 'own'], [6, 177, 202, 'own'], [7, 203, 232, 'own'], [8, 233, 252, 'own'], [9, 253, 271, 'own'], [10, 272, 286, 'own']];
+// exams 5 … 10 (2026-12-09) are written whole by tools: tools/write-outlines.mjs makes their frame, and every look-alike
+// question in them is one of these (`own`), so those are rewritten as that tool formats it instead of being patched
+const EXAMS = readJson(path.join(SITE, 'data/exams/index.json')).exams.filter(x => x.sura === 2 && /^baqarah-\d+$/.test(x.id)).map(x => { const e = +x.id.split('-')[1]; return [e, ...x.range, e >= 5 ? 'own' : undefined]; });
 const want = new Map(EXAMS.map(([e]) => [`baqarah-${e}`, []]));
-src.items.forEach((it, i) => {
+const seen = new Set();
+src.items.forEach(it => {
+  // the question's number is the item's own (b21 → 71): adding or moving an item never renumbers another's saved grade
+  const num = 50 + Number(it.id.slice(1)); if (!/^b\d+$/.test(it.id) || seen.has(num)) { fail(`${it.id}: the id is not b<number>, or is used twice`); bad++; return; } seen.add(num);
   const h = locate(it.at, it.id); const vs = it.vs.map(v => locate(v, it.id)); if (!h || vs.some(v => !v)) return;
   const ex = EXAMS.find(([, a, b]) => h.s === 2 && h.a >= a && h.a <= b); if (!ex) { fail(`${it.id}: 2:${h.a} is in no exam`); bad++; return; }
   const names = [...new Set(vs.map(v => v.s))].map(s => meta.suras[s - 1].name);
-  const where = vs.every(v => v.s === 2) ? `بموضعها في الآية ${vs.map(v => v.a).join(' و')}` : `بموضعها في سورة ${names.join(' و')}`;
+  const where = vs.every(v => v.s === 2 && v.a === h.a) ? 'بموضعها الآخر في الآية نفسها' : vs.every(v => v.s === 2) ? `بموضعها في الآية ${vs.map(v => v.a).join(' و')}` : `بموضعها في سورة ${names.join(' و')}`;
+  // the verses the tip itself names are checked for hand-typed words too
+  const named = [...it.tip.matchAll(/\[\[q:(\d+:\d+)\|/g)].map(m => m[1]);
   want.get(`baqarah-${ex[0]}`).push({
-    id: `baqarah-${ex[0]}/lookalikes/${String(51 + i)}`, type: 'lookalikes',
-    ask: `قارنها ${where}: ما الفرق؟`.replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]),
+    id: `baqarah-${ex[0]}/lookalikes/${String(num)}`, type: 'lookalikes',
+    ask: (it.ask || `قارنها ${where}: ما الفرق؟`).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]),
     prompt: [{ ref: ref(h), dots: 'both' }],
     answer: [{ ref: ref(h, 2) }, ...vs.map(v => ({ ref: ref(v, 2), outOfRange: 'lookalike' }))],
-    tip: (typed(it.tip, [h, ...vs].map(v => `${v.s}:${v.a}`), it.id), tip(it.tip, it.id)), books: srcOf(it.src)
+    tip: (typed(it.tip, [...new Set([...[h, ...vs].map(v => `${v.s}:${v.a}`), ...named])], it.id), tip(it.tip, it.id)), books: srcOf(it.src)
   });
 });
 const cite = new Map(src.cite.map(c => [c.q, srcOf(c.src)]));
@@ -77,7 +82,7 @@ for (const [e, , , own] of EXAMS) {
   const file = path.join(SITE, `data/exams/baqarah-${e}.json`); let s = fs.readFileSync(file, 'utf8'); const d = JSON.parse(s);
   const qs = want.get(`baqarah-${e}`);
   if (own) {
-    n += qs.length;
+    n += qs.length; qs.unshift(...d.questions.filter(q => q.type !== 'lookalikes')); // questions of other kinds, written elsewhere, stay
     if (check) { if (JSON.stringify(d.questions) !== JSON.stringify(qs)) { fail(`baqarah-${e}: its questions are not what tools/import-mutashabihat.mjs writes`); bad++; } }
     else fs.writeFileSync(file, JSON.stringify({ ...d, questions: qs }, null, 1) + '\n');
     continue;

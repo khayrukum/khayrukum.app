@@ -45,6 +45,13 @@ export function prepare(onProgress) {
 // itself, finds likely enough was said, unclearly — it is let off as «near» (threshold: tools/asr/combine.mjs)
 const soft = (c, k) => ((c === 'w' || c === 'm') && k?.[1] >= KNOWN_TH ? 'n' : c);
 
+// the microphone, or 'mic' after `ms`; one that opens after that is closed again, never left on
+let granted = false;
+const mic = ms => new Promise((ok, no) => {
+  let late = false; const t = setTimeout(() => { late = true; no(new Error('mic')); }, ms);
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { clearTimeout(t); if (late) s.getTracks().forEach(x => x.stop()); else ok(s); }, e => { clearTimeout(t); no(e); });
+});
+
 /**
  * Starts recording; the sound goes to the worker as it comes and is heard there piece by piece (REC-08, rec/live.js).
  * onPart(marks): the marks of the words recited so far, while the recitation goes on.
@@ -55,7 +62,8 @@ export async function record(expected, onPart) {
   // iPhone Safari: an audio context made after an `await` is outside the tap and stays suspended (a flat level meter)
   const ac = new (AudioCtx())(); ac.resume?.().catch(() => {});
   // the microphone: the reader may take a moment to allow it; a request that never answers fails
-  let stream; try { stream = await Promise.race([navigator.mediaDevices.getUserMedia({ audio: true }), new Promise((_, no) => setTimeout(() => no(new Error('mic')), 3e4))]); } catch (e) { ac.close().catch(() => {}); throw e; }
+  // (REC-10) once it was allowed on this page it opens at once: one that does not within 5 s is asked for again
+  let stream; try { stream = await (granted ? mic(5e3).catch(e => { if (e.message !== 'mic') throw e; return mic(8e3); }) : mic(3e4)); granted = true; } catch (e) { ac.close().catch(() => {}); throw e; }
   ac.resume?.().catch(() => {});
   // the samples themselves, from the audio graph (no MediaRecorder: on iPhone its file could not always be read back)
   const src = ac.createMediaStreamSource(stream); const proc = ac.createScriptProcessor(4096, 1, 1); const mute = ac.createGain(); mute.gain.value = 0;

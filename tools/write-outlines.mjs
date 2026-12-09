@@ -17,6 +17,7 @@ const index = readJson(path.join(SITE, 'data/exams/index.json'));
 const ar = x => String(x).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const ORD = { 9: 'التاسع', 10: 'العاشر', 11: 'الحادي عشر', 12: 'الثاني عشر', 13: 'الثالث عشر', 14: 'الرابع عشر', 15: 'الخامس عشر', 16: 'السادس عشر', 17: 'السابع عشر', 18: 'الثامن عشر', 19: 'التاسع عشر', 20: 'العشرون' };
 const MARK = /^[ۖ-ۭ]+$/;
+const plain = w => w.replace(/[ً-ٰٟۖ-ۭـ]/g, '').replace(/[ٱأإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[ءؤئ]/g, '');
 const S = src.sura, LAST = meta.suras[S - 1].ayas;
 // a rub' inside the sura: from its first verse to the verse before the next rub' (or the sura's last verse)
 const rubOf = n => { const a = meta.rubs[n - 1], b = meta.rubs[n]; if (a.sura !== S) throw new Error(`rub' ${n} does not start in sura ${S}`); return [a.aya, b && b.sura === S ? b.aya - 1 : LAST]; };
@@ -28,6 +29,11 @@ for (const [e, r1, r2] of src.exams) {
   const summary = [r1, r2].map(r => {
     const [title, items] = src.rubs[r], [ra, rz] = rubOf(r);
     // the items of a rub' cover it exactly, in order
+    if (!ORD[r]) { fail(`${id}: rub' ${r} has no ordinal name in ORD`); bad++; }
+    for (const [f, t, text] of items) {
+      const said = text.split(/[\s،؛:]+/).filter(Boolean).map(plain), verses = ' ' + sura.ayat.slice(f - 1, t).join(' ').split(' ').filter(w => !MARK.test(w)).map(plain).join(' ') + ' ';
+      for (let i = 0; i + 4 <= said.length; i++) if (verses.includes(' ' + said.slice(i, i + 4).join(' ') + ' ')) { fail(`${id}: ${f}–${t}: «${text}» quotes the verses by hand (rule 4)`); bad++; break; }
+    }
     let at = ra; for (const [f, t] of items) { if (f !== at || t < f) { fail(`${id}: rub' ${r}: the item ${f}–${t} should start at ${at}`); bad++; } at = t + 1; }
     if (at !== rz + 1) { fail(`${id}: rub' ${r} ends at ${rz}, its items end at ${at - 1}`); bad++; }
     return { kind: 'outline', title: `الربع ${ORD[r]} (${ar(ra)}–${ar(rz)}): ${title}`, items: items.map(([f, t, text]) => ({ range: f === t ? `${S}:${f}` : `${S}:${f}-${t}`, text })) };
@@ -50,5 +56,6 @@ for (const [e, r1, r2] of src.exams) {
   if (JSON.stringify(cur) !== JSON.stringify(entry)) { fail(`index.json: the entry of ${id} should be\n    ${JSON.stringify(entry)}`); bad++; }
   n++;
 }
+for (const r of Object.keys(src.rubs)) if (!src.exams.some(([, a, b]) => +r === a || +r === b)) { fail(`rub' ${r} is in no exam`); bad++; }
 if (bad) process.exit(1);
 ok(`outlines: ${n} exams ${check ? 'match the source' : 'written'} (${Object.keys(src.rubs).length} rub's, ours and not reviewed)`);
