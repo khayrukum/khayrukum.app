@@ -320,14 +320,14 @@ test('QZ-11 h: nothing lost, nothing twice: sura 2 shows every written question;
   }
   assert.equal(cards, ALL_WRITTEN); assert.equal(counters, ALL_WRITTEN); assert.equal(m.total, ALL_WRITTEN);
   let sum = 0;
-  for (let k = 1; k <= 8; k++) {
+  for (let k = 1; k <= 20; k++) { // (al-Baqarah is rub's 1–20: the exams after verse 141 came on 2026-12-09)
     await openSpan(p, ['rub', k, k]);
     const mk = model('rub', k, k); let tk = 0;
     for (const t of WRITTEN) { const c = await counterOf(p, t); tk += c ? c[1] : 0; if (!c) assert.equal(mk.by[t].length, 0, `rub ${k} ${t}`); }
     assert.equal(tk, mk.total, `rub ${k}: total`);
     sum += tk;
   }
-  assert.equal(sum, ALL_WRITTEN, 'the rubs add up to the four exams');
+  assert.equal(sum, ALL_WRITTEN, 'the rubs add up to the exams');
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 

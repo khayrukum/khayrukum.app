@@ -13,7 +13,7 @@ items to *Done* with the commit hash.
 1. **Seeing the whole matn and the mushaf** (owner note 2026-11-30, «لسه مش عارف ازاي»): «نص المدى» (MAT-05) is the
    first simple form. A fuller reader (the mushaf by page, the whole poem) is to be designed with the owner; the
    adapter contract leaves room for it (`docs/MATERIALS.md`).
-1b. **«اختبار أي مدى», what is left** (QZ-01…14 are on the site: the whole Quran by rub', page, sura or juz', the Baqarah exams' questions, grades, drills, voice check and reciter's answer inside it, their cards off the home page): today's rub's from «خطة الحفظ»; the review of due questions asking by verse; «كمّل من حيث وقفت» at the top. Topic ends, look-alikes and outlines beyond Al-Baqarah stay written and cited, rub' by rub' (CLAUDE.md rules 4 and 6). The Claude pages do not have this page.
+1b. **«اختبار أي مدى», what is left** (QZ-01…14 are on the site: the whole Quran by rub', page, sura or juz', the Baqarah exams' questions, grades, drills, voice check and reciter's answer inside it, their cards off the home page): today's rub's from «خطة الحفظ»; the review of due questions asking by verse; «كمّل من حيث وقفت» at the top. Written content, rub' by rub' (CLAUDE.md rules 4 and 6): al-Baqarah 142–286 has its outlines (ours, not reviewed) and the look-alikes of the two books since 2026-12-09 (EX-41), waiting for the owner's review in `/admin/`; next, Al 'Imran onwards the same way (the books' text is kept outside Git, in the session's scratch folder or fetched again), and topic ends / repeated words / mid-verse / chains for al-Baqarah after 141. The Claude pages do not have this page.
 
 2. **Reviewed text of «دعاء ختم القرآن»** for the reading view (RNG-17 shows the title only).
 
@@ -27,7 +27,8 @@ items to *Done* with the commit hash.
 
 | Date | Item | Commit |
 |---|---|---|
-| 2026-12-09 | Owner: «يلا» — the voice check and the reciter's answer on «اختبار أي مدى» (QZ-13); the Baqarah exams' cards leave the home page, their addresses still open (QZ-14) | (this commit) |
+| 2026-12-09 | Owner: «اه كمل» — al-Baqarah 142–286: outlines of rub's 9–20 (ours, not reviewed) and 23 look-alike questions from al-Kirmani and al-Iskafi, as exams 5–10 without cards, shown in «اختبار أي مدى» (EX-41). Site only | (this commit) |
+| 2026-12-09 | Owner: «يلا» — the voice check and the reciter's answer on «اختبار أي مدى» (QZ-13); the Baqarah exams' cards leave the home page, their addresses still open (QZ-14) | a3c5150 |
 | 2026-12-09 | «اختبار أي مدى» takes in the exams: their written questions and outlines with their grades (QZ-11, 4a2445a) and their drills over any span (QZ-12). The empty page after leaving a playing range on iPhone: the cause was a write begun on `pagehide` (DATA-54, 3c872df), confirmed by the owner | 6fb2d1c |
 | 2026-12-08 | Owner: «نغطي كل اجزاء القرءان … بالجزء و بالسورة و بالصفحة و بالربع» — «اختبار أي مدى» `/quiz/`: any span of the whole Quran by rub', page, sura or juz'; «أكمل بعد الآية» with a prompt that occurs once in the Quran, first letters, hiding; grades kept on the verse (QZ-01…10). Site only | b4a4fec |
 | 2026-12-08 | Owner: «نكمل الامتحانات ونقسمها بالربع» — each exam one rub' at a time, grades shared with the whole exam (EX-40). On the site first; the Claude exam pages still show two rub's together | 201bea2 |

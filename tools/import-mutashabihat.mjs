@@ -44,7 +44,9 @@ function typed(text, verses, where) {
 }
 const tip = (text, where) => text.replace(/\[\[q:(\d+:\d+)\|([^\]]+)\]\]/g, (all, at, w) => { const h = locate(`${at}|${w}`, where); return h ? `[[q:${h.s}:${h.a}:${h.f}-${h.t}]]` : all; });
 const srcOf = l => l.map(([book, n, page]) => ({ book, n, page }));
-const EXAMS = [[1, 1, 43], [2, 44, 74], [3, 75, 105], [4, 106, 141]];
+// exams 5 … 10 (2026-12-09) are written whole by tools: tools/write-outlines.mjs makes their frame, and every question
+// in them is one of these (`own`), so their file is rewritten as that tool formats it instead of being patched
+const EXAMS = [[1, 1, 43], [2, 44, 74], [3, 75, 105], [4, 106, 141], [5, 142, 176, 'own'], [6, 177, 202, 'own'], [7, 203, 232, 'own'], [8, 233, 252, 'own'], [9, 253, 271, 'own'], [10, 272, 286, 'own']];
 const want = new Map(EXAMS.map(([e]) => [`baqarah-${e}`, []]));
 src.items.forEach((it, i) => {
   const h = locate(it.at, it.id); const vs = it.vs.map(v => locate(v, it.id)); if (!h || vs.some(v => !v)) return;
@@ -71,9 +73,15 @@ function place(s, q) {
   return s.slice(0, e + 1) + ',\n    ' + text + s.slice(e + 1);
 }
 let n = 0;
-for (const [e] of EXAMS) {
+for (const [e, , , own] of EXAMS) {
   const file = path.join(SITE, `data/exams/baqarah-${e}.json`); let s = fs.readFileSync(file, 'utf8'); const d = JSON.parse(s);
   const qs = want.get(`baqarah-${e}`);
+  if (own) {
+    n += qs.length;
+    if (check) { if (JSON.stringify(d.questions) !== JSON.stringify(qs)) { fail(`baqarah-${e}: its questions are not what tools/import-mutashabihat.mjs writes`); bad++; } }
+    else fs.writeFileSync(file, JSON.stringify({ ...d, questions: qs }, null, 1) + '\n');
+    continue;
+  }
   for (const q of d.questions) if (cite.has(q.id)) qs.push({ ...q, books: cite.get(q.id) });
   for (const q of qs) {
     n++; const cur = d.questions.find(x => x.id === q.id);

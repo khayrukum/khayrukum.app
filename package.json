@@ -13,7 +13,7 @@
     "import:tuhfa": "node tools/import-tuhfa.mjs",
     "import:tafsir": "node tools/import-tafsir.mjs",
     "port": "node tools/port/align.mjs",
-    "validate": "node tools/validate-data.mjs && node tools/import-tafsir.mjs --check && node tools/import-tuhfa-sharh.mjs --check && node tools/import-mutashabihat.mjs --check && node tools/review-list.mjs --check && node tools/audio/import-words.mjs --check && node tools/gen-next-prompts.mjs --check",
+    "validate": "node tools/validate-data.mjs && node tools/import-tafsir.mjs --check && node tools/import-tuhfa-sharh.mjs --check && node tools/write-outlines.mjs --check && node tools/import-mutashabihat.mjs --check && node tools/review-list.mjs --check && node tools/audio/import-words.mjs --check && node tools/gen-next-prompts.mjs --check",
     "lint": "node tools/content-lint.mjs",
     "check:audio": "node tools/check-audio.mjs",
     "build": "node tools/build.mjs",

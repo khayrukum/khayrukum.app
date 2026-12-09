@@ -47,7 +47,8 @@ for (const e of exams) {
       buckets[hit[0]].push(q);
     }
     assert.equal(buckets.reduce((s, b) => s + b.length, 0), ex.questions.length, 'no question lost');
-    buckets.forEach((b, i) => assert.ok(b.some(q => q.type === 'next'), `rub ${e.rubs[i]} has no next question`));
+    // (the exams after verse 141 hold look-alikes only: their «أكمل بعد الآية» is the generated one of «اختبار أي مدى»)
+    if (ex.rounds.includes('next')) buckets.forEach((b, i) => assert.ok(b.some(q => q.type === 'next'), `rub ${e.rubs[i]} has no next question`));
   });
 
   test(`${e.id}: summary has one outline block per rub', in order, with ranges inside the rub'`, () => {
