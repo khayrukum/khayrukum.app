@@ -139,9 +139,6 @@ a.card:hover { border-color: var(--accent); }
 .bar { flex: 1 1 4rem; max-inline-size: 9rem; block-size: 0.35rem; border-radius: 0.2rem; background: var(--line-soft); overflow: hidden; display: block; }
 .bar > i { display: block; block-size: 100%; background: var(--accent); inline-size: var(--w, 0%); }
 .soon { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 0.6rem 0.9rem; color: var(--muted); font-size: 0.95rem; }
-/* EX-40: the rub's of an exam, under its card */
-.rubs { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-inline-start: 0.25rem; }
-.rubs .chip { text-decoration: none; display: inline-flex; align-items: center; }
 .install ol { margin: 0; padding-inline-start: 1.2rem; }
 
 /* ---------- exam ---------- */

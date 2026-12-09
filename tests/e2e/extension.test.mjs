@@ -41,21 +41,18 @@ before(async () => {
 });
 after(async () => { await browser?.close(); srv?.close(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); });
 
-test('TST-30: a published baqarah-3 fixture appears on the hub, in the random exam (rub\' 5–6) and in history with no code change', async () => {
+test('TST-30: a published baqarah-3 fixture opens as an exam, and appears in the random exam (rub\' 5–6) and in history with no code change', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage();
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   const settle = () => p.waitForLoadState('networkidle').then(() => p.waitForTimeout(200));
 
-  // hub: a card for the new exam, and no «الاختبار القادم» line any more
+  // hub (QZ-14, 2026-12-09): the Quran exams are inside «اختبار أي مدى»; no card of their own, no «الاختبار القادم» line
   await p.goto(BASE); await settle();
-  const card = p.locator('a.card[href*="exam/?id=baqarah-3"]'); // (its rub' links are chips: EX-40)
-  assert.equal(await card.count(), 1, 'hub card for baqarah-3');
-  assert.match(await card.innerText(), /اختبار ٣ – الربعان ٥–٦/);
-  assert.match(await card.innerText(), /البقرة ٧٥–١٠٥/);
+  assert.equal(await p.locator('a[href*="exam/?id=baqarah"]').count(), 0);
   assert.doesNotMatch(await p.locator('#main').innerText(), /الاختبار القادم/);
 
   // exam page renders from the fixture and grades
-  await card.click(); await settle();
+  await p.goto(BASE + 'exam/?id=baqarah-3'); await settle();
   assert.equal(await p.locator('h1').innerText(), 'اختبار ٣ – الربعان ٥–٦');
   assert.deepEqual(await p.$$eval('.rt', t => t.map(x => x.dataset.round)), ['summary', 'next', 'mid-verse', 'random-number']);
   await p.click('.rt[data-round="next"]');
@@ -66,9 +63,6 @@ test('TST-30: a published baqarah-3 fixture appears on the hub, in the random ex
   await p.locator('button.g.bad').first().click(); await p.waitForTimeout(200);
   assert.match(await p.textContent('#score'), /✗ ١ – من ٣ سؤال/);
 
-  // hub progress for the new exam
-  await p.goto(BASE); await settle();
-  assert.match(await p.locator('a.card[href*="exam/?id=baqarah-3"]').innerText(), /١ من ٣ – ٠٪ صحيح/);
 
   // random exam: source chip, covered range 1–105, rub' 5 and 6 quick ranges, pool from the new exam
   await p.goto(BASE + 'random/'); await settle(); if (await p.locator('#ctl:not([open]) > summary').count()) { await p.click('#ctl > summary'); await p.waitForTimeout(100); } /* the range settings are folded while a set is running */

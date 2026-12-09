@@ -8,6 +8,9 @@ import { esc, n } from '../core/fmt.js';
 import { getJson } from '../core/base.js';
 import { loadMeta, loadQuran, loadIndex, loadExam, answerNumbers, answerRefs } from '../core/content.js';
 import { getType } from '../core/registry.js';
+import * as audio from '../core/audio.js';
+import * as rc from '../core/rec-card.js';
+import * as aa from '../core/answer-audio.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import { grade as writeGrade, newSession, makeSnap } from '../core/grading.js';
@@ -27,7 +30,7 @@ const WRITTEN = ['pages', 'topic-end', 'repeated-word', 'lookalikes', 'mid-verse
 // QZ-12: the exams' drills over any span — one question at a time, ten to a batch, a miss comes back in the same batch
 const DRILLS = { which: 'which-number', order: 'order-verses', pmap: 'page-map' }, DSIZE = { which: 10, order: 5, pmap: 10 };
 const main = ui.$('#main'), session = newSession();
-let meta, K, st, grades, list = [], texts = {}, peek = {}, extra = {}, exams = [], written = [], sums = [], ROUNDS = [];
+let meta, K, st, grades, list = [], texts = {}, peek = {}, extra = {}, exams = [], written = [], sums = [], ROUNDS = [], asr = false;
 const name = s => meta.suras[s - 1].name, vk = v => v[0] + ':' + v[1];
 const corpus = { verse: (s, a) => texts[s]?.[a - 1] ?? extra[s + ':' + a], bayt: () => undefined, review: () => undefined, chapters: [] };
 const save = () => store.set(KEY, st);
@@ -110,7 +113,8 @@ function summaryHtml() {
 function writtenCard(q, i) {
   const t = getType(q.type), g = states[q.src].grades[q.id] || '', open = !!wopen[q.id], ctx = { corpus, exam: loaded[q.src] };
   let h = `<article class="q${g ? ' r-' + g : ''}" id="w-${i}"><div class="qtop"><span class="qn">${esc(QZ.q(n(i + 1)))}</span>${g ? `<span class="gradetag">– ${esc(S.grades[g])}</span>` : ''}${q.ask ? `<span class="ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>${t.render(q, ctx)}`;
-  if (open) h += `<div class="ans"><div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}</div>`;
+  if (open) h += `<div class="ans"><div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}${aa.button(q) ? `<div>${aa.button(q)}</div>` : ''}</div>`;
+  const words = asr && rc.words(q, corpus); if (words) h += rc.html(q.id, words, states[q.src].rec?.[q.id]);
   return h + `<div class="row"><button type="button" class="btn${open ? '' : ' show'}" data-wopen="${i}" aria-expanded="${open}">${esc(open ? S.exam.hide : S.exam.reveal)}</button>
     <div class="grade" role="group" aria-label="${esc(QZ.gradeGroup)}">${['ok', 'mid', 'bad'].map(x => `<button type="button" class="g ${x}" data-wg="${i}" data-v="${x}" aria-pressed="${g === x}">${esc(S.grades[x])}</button>`).join('')}</div></div></article>`;
 }
@@ -193,12 +197,41 @@ function tally() {
   tabs();
 }
 
+// «أكمل بعد الآية» of a verse as a question the voice check and the answer audio understand
+const asked = i => ({ id: `q/${vk(list[i])}/next`, i, answer: [{ ref: vk(nextOf(list[i])) }] });
+// a question by its id: a written one, or a generated «أكمل»
+const byId = id => written.find(q => q.id === id) || asked(list.findIndex(v => `q/${vk(v)}/next` === id));
+function setVerse(i, g) {
+  const v = list[i], key = vk(v), nx = nextOf(v);
+  if (g) grades[key] = g; else delete grades[key];
+  store.set(GKEY, grades); tally(); renderRound();
+  writeGrade({ session, qid: `q/${key}/next`, g, tool: 'exam', src: 'quran', type: 'next',
+    snap: g ? makeSnap({ ask: QZ.after, prompt: '… ' + promptRefs(v).map(r => refText(r, corpus)).join(' '), answerRefs: [vk(nx)], answer: refText(vk(nx), corpus), unit: S.units.quran }) : undefined });
+}
+function setWritten(q, g) {
+  // the grade of a written question is the exam's own grade (QZ-11)
+  const S0 = states[q.src];
+  if (g) { S0.grades[q.id] = g; wopen[q.id] = true; } else delete S0.grades[q.id];
+  S0.updatedAt = Date.now(); store.set('exam:' + q.src, S0); tabs(); renderRound();
+  writeGrade({ session, qid: q.id, g, tool: 'exam', src: q.src, type: q.type,
+    snap: g ? makeSnap({ ask: q.ask ? inlineText(q.ask, corpus) : '', prompt: (q.prompt || []).map(it => itemText(it, corpus)).join(' '), answerRefs: answerRefs(q), answer: (q.answer || []).map(it => itemText(it, corpus)).join(' – '), unit: S.units.quran }) : undefined });
+}
+// what the voice check needs of the page: where a question's marks are kept, and how its grade is set
+const recHost = q => (q.src ? {
+  get: () => states[q.src].rec?.[q.id], set: R => { (states[q.src].rec ||= {})[q.id] = R; store.set('exam:' + q.src, states[q.src]); },
+  grade: g => setWritten(q, g), render: renderRound
+} : {
+  get: () => st.rec?.[q.id], set: R => { (st.rec ||= {})[q.id] = R; save(); },
+  grade: g => { deck('next').open[q.i] = true; setVerse(q.i, g); }, render: renderRound
+});
 function nextCard(i, k) {
   const v = list[i], nx = nextOf(v), g = grades[vk(v)], open = deck('next').open[i] || g;
   let h = `<article class="q${g ? ' r-' + g : ''}" id="q-${i}"><div class="qtop"><span class="qn">${esc(QZ.q(n(k + 1)))}</span><span class="ask">${esc(name(v[0]))} – ${esc(QZ.after)}</span></div>
     ${promptHtml(promptRefs(v).map((ref, j) => (j ? { ref } : { ref, dots: 'before' })), corpus)}`;
-  if (!open) return h + `<button type="button" class="btn show" data-open="${i}">${esc(QZ.show)}</button></article>`;
-  h += `<div class="ans">${nx[1] === 1 ? `<span class="muted small">${esc(QZ.newSura(name(nx[0])))}</span> ` : ''}${refHtml(vk(nx), corpus)}</div>
+  // QZ-13: the answer recited and checked by voice (REC-01…08), and heard in the reciter's voice, as in the exams
+  const q = asked(i), rec = asr ? rc.html(q.id, rc.words(q, corpus), st.rec?.[q.id]) : '';
+  if (!open) return h + rec + `<button type="button" class="btn show" data-open="${i}">${esc(QZ.show)}</button></article>`;
+  h += `<div class="ans">${nx[1] === 1 ? `<span class="muted small">${esc(QZ.newSura(name(nx[0])))}</span> ` : ''}${refHtml(vk(nx), corpus)}${aa.button(q) ? `<div>${aa.button(q)}</div>` : ''}</div>${rec}
     <div class="grade" role="group" aria-label="${esc(QZ.gradeGroup)}">${['ok', 'mid', 'bad'].map(x => `<button type="button" class="g ${x}" data-g="${i}" data-v="${x}" aria-pressed="${g === x}">${esc(S.grades[x])}</button>`).join('')}</div></article>`;
   return h;
 }
@@ -226,6 +259,7 @@ function renderRound() {
 // the text of the span's suras (and of the next sura when the span ends a sura: the answer to its last verse), read
 // once and kept offline
 async function load() {
+  rc.drop(); audio.stop();
   const c = cur(); list = verses(meta, c.from, c.to);
   const need = surasOf(meta, c.from, c.to), nx = nextOf(c.to); if (nx && nx[1] === 1) need.push(nx[0]);
   const miss = need.filter(s => !texts[s]);
@@ -234,7 +268,7 @@ async function load() {
     try { (await Promise.all(miss.map(s => loadQuran(s)))).forEach((q, i) => { texts[miss[i]] = q.ayat; }); }
     catch { ui.$('#qs').innerHTML = `<div class="banner" role="alert">${esc(QZ.offline)} <button type="button" class="btn" data-act="retry">${esc(QZ.retry)}</button></div>`; return false; }
   }
-  await loadWritten(c); tally(); renderRound(); return true;
+  await loadWritten(c); tally(); renderRound(); save(); return true; // (the decks just dealt are kept: a reload shows the same cards)
 }
 function draw() { main.innerHTML = pickerHtml(); return load(); }
 
@@ -248,6 +282,7 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
   // a link may name the span: …?by=rub&from=5&to=6
   if (KINDS.includes(Q.get('by')) && unit(meta, Q.get('by'), +Q.get('from'))) { st.kind = Q.get('by'); st.a = +Q.get('from'); st.b = unit(meta, st.kind, +Q.get('to')) ? +Q.get('to') : st.a; }
   if (!unit(meta, st.kind, st.a) || !unit(meta, st.kind, st.b)) { st.kind = 'rub'; st.a = st.b = 1; }
+  asr = await rc.available(); await aa.init(); audio.on('change', aa.sync);
   await draw();
 
   main.addEventListener('change', async e => {
@@ -263,17 +298,13 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
       // the same place in the new unit: the unit that holds the span's first verse
       const from = cur().from; st.kind = d.kind; st.a = st.b = unitOf(meta, st.kind, ...from); save(); await draw(); ui.$(`[data-kind="${st.kind}"]`)?.focus(); return;
     }
-    if (b.getAttribute('role') === 'tab' || d.go) { st.round = d.go || b.id.slice(4); save(); tabs(); renderRound(); if (d.go) ui.$('#rounds').scrollIntoView({ block: 'start' }); ui.$('#tab-' + st.round)?.focus({ preventScroll: true }); return; }
+    if (b.getAttribute('role') === 'tab' || d.go) { rc.drop(); audio.stop(); st.round = d.go || b.id.slice(4); save(); tabs(); renderRound(); if (d.go) ui.$('#rounds').scrollIntoView({ block: 'start' }); ui.$('#tab-' + st.round)?.focus({ preventScroll: true }); return; }
     if (d.wopen) { const q = ofType(st.round)[d.wopen]; wopen[q.id] = !wopen[q.id]; renderRound(); ui.$(`[data-wopen="${d.wopen}"]`)?.focus({ preventScroll: true }); return; }
-    if (d.wg) {
-      // the grade of a written question is the exam's own grade (QZ-11)
-      const q = ofType(st.round)[d.wg], S0 = states[q.src], g = S0.grades[q.id] === d.v ? null : d.v;
-      if (g) { S0.grades[q.id] = g; wopen[q.id] = true; } else delete S0.grades[q.id];
-      S0.updatedAt = Date.now(); store.set('exam:' + q.src, S0); tabs(); renderRound(); ui.$(`[data-wg="${d.wg}"][data-v="${d.v}"]`)?.focus({ preventScroll: true });
-      writeGrade({ session, qid: q.id, g, tool: 'exam', src: q.src, type: q.type,
-        snap: g ? makeSnap({ ask: q.ask ? inlineText(q.ask, corpus) : '', prompt: (q.prompt || []).map(it => itemText(it, corpus)).join(' '), answerRefs: answerRefs(q), answer: (q.answer || []).map(it => itemText(it, corpus)).join(' – '), unit: S.units.quran }) : undefined });
-      return;
-    }
+    if (d.wg) { const q = ofType(st.round)[d.wg]; setWritten(q, states[q.src].grades[q.id] === d.v ? null : d.v); ui.$(`[data-wg="${d.wg}"][data-v="${d.v}"]`)?.focus({ preventScroll: true }); return; }
+    // QZ-13: the voice check and the answer in the reciter's voice
+    if (d.rw != null) { const q = byId(d.for); rc.retag(q.id, +d.rw, recHost(q)); return; }
+    if (d.ans) { aa.toggle(byId(d.ans)); aa.sync(); return; }
+    if (d.rec) { const q = byId(d.rec); await rc.tap(q.id, rc.words(q, corpus), recHost(q)); return; }
     if (d.act === 'retry') { await load(); return; }
     if (DRILLS[st.round] || st.round === 'rand') {
       const r = st.round, dr = DRILLS[r] ? drill(r) : null;
@@ -290,14 +321,7 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
     }
     const dk = deck(st.round);
     if (d.open) { dk.open[d.open] = true; save(); renderRound(); ui.$(`#q-${d.open} .g`)?.focus({ preventScroll: true }); return; }
-    if (d.g) {
-      const v = list[+d.g], key = vk(v), g = grades[key] === d.v ? null : d.v, nx = nextOf(v);
-      if (g) grades[key] = g; else delete grades[key];
-      store.set(GKEY, grades); tally(); renderRound(); ui.$(`#q-${d.g} [data-v="${d.v}"]`)?.focus({ preventScroll: true });
-      writeGrade({ session, qid: `q/${key}/next`, g, tool: 'exam', src: 'quran', type: 'next',
-        snap: g ? makeSnap({ ask: QZ.after, prompt: '… ' + promptRefs(v).map(r => refText(r, corpus)).join(' '), answerRefs: [vk(nx)], answer: refText(vk(nx), corpus), unit: S.units.quran }) : undefined });
-      return;
-    }
+    if (d.g) { setVerse(+d.g, grades[vk(list[+d.g])] === d.v ? null : d.v); ui.$(`#q-${d.g} [data-v="${d.v}"]`)?.focus({ preventScroll: true }); return; }
     if (d.act === 'more' || d.act === 'back') { dk.at = Math.max(0, dk.at + (d.act === 'more' ? 1 : -1) * BATCH[st.round]); }
     else if (d.act === 'again') { st.decks[st.round] = null; }
     else if (d.act === 'all') st.all = !st.all;

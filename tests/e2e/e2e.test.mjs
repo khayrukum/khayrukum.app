@@ -66,7 +66,7 @@ test('text at 200 % at 375 px and 320 px at 400 % zoom-equivalent: no horizontal
   await ctx.close();
 });
 
-test('HUB-02 AC: grading 3 of baqarah-1 (2 ok) shows «٣ من ٦٥ – ٦٧٪ صحيح»; sticky round bar (EX-03)', async () => {
+test('HUB-02 AC: grading 3 of baqarah-1 (2 ok) shows on the home page (3 answered, 67 % right); sticky round bar (EX-03)', async () => {
   const { ctx, p } = await page();
   await p.goto(BASE + 'exam/?id=baqarah-1'); await settle(p);
   await p.click('.rt[data-round="next"]');
@@ -79,7 +79,8 @@ test('HUB-02 AC: grading 3 of baqarah-1 (2 ok) shows «٣ من ٦٥ – ٦٧٪ �
   const top = await p.evaluate(() => document.getElementById('rounds').getBoundingClientRect().top);
   assert.ok(top >= -1 && top < 60, 'round bar stays visible');
   await p.goto(BASE); await settle(p);
-  assert.match(await p.textContent('[data-prg="exam:baqarah-1"]'), /٣ من ٦٥ – ٦٧٪ صحيح/);
+  // (HUB-02b, 2026-12-09: the Quran exams are counted on the card of «اختبار أي مدى», QZ-14)
+  assert.match(await p.textContent('[data-prg="quiz"]'), /٣ من الأسئلة – ٦٧٪ صحيح/);
   // reload restores (EX-14, EX-17)
   await p.goto(BASE + 'exam/?id=baqarah-1'); await settle(p);
   assert.match(await p.textContent('#rintro'), /تابعتَ من حيث توقفت: ٣ من ١٣/);

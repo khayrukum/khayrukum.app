@@ -7,7 +7,7 @@ import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
 import * as swc from '../core/sw-client.js';
-import { loadIndex, loadExam } from '../core/content.js';
+import { loadIndex, loadExam, answerNumbers } from '../core/content.js';
 import { isGradable } from '../core/registry.js';
 import { attemptTally, live } from '../core/stats.js';
 import { collection, cachedCount } from '../core/audio-cache.js';
@@ -50,11 +50,9 @@ async function render() {
     ${cfg.mushaf?.enabled ? card('mushaf/', SH.mushafIcon, ' g', SH.mushaf, SH.mushafSub, 'mushaf') : ''}
   </ul></section>
   <section class="sec"><h2>${esc(SH.secBaqarah)}</h2><ul class="list">
-    ${pub(quran).map((e, i) => card(`exam/?id=${encodeURIComponent(e.id)}`, n(i + 1), '', e.title, e.card, 'exam:' + e.id)
-      // EX-40: each rub' of the exam by itself
-      + ((e.rubs || []).length > 1 ? `<li class="rubs" aria-label="${esc(SH.rubsLabel)}">${e.rubs.map(r => `<a class="chip" href="${href(`exam/?id=${encodeURIComponent(e.id)}&rub=${r}`)}">${esc(SH.rub(n(r)))}</a>`).join('')}</li>` : '')).join('')}
+    ${/* QZ-14: «اختبار أي مدى» is the one way into the Quran exams; the Baqarah exams are inside it */''}
     ${card('quiz/', SH.quizIcon, ' g', SH.quiz, SH.quizSub, 'quiz')}
-  </ul>${soon(quran).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
+  </ul></section>
   <section class="sec"><h2>${esc(SH.secTajweed)}</h2><ul class="list">${pub(tuhfa).map(tajweedCard).join('')}${card('matn/', SH.matnIcon, ' g', SH.matn, SH.matnSub, 'matn')}</ul>${soon(tuhfa).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
   <section class="sec"><h2>${esc(SH.secListen)}</h2><ul class="list">
     ${card('range/', '▶', ' g', SH.range, SH.rangeSub + (hasRange ? '' : SH.rangeSoonTail), 'range')}
@@ -67,19 +65,23 @@ function put(key, html) { const el = main.querySelector(`[data-prg="${key}"]`); 
 function bar(el, frac) { const i = el?.querySelector('.bar > i'); if (i) i.style.setProperty('--w', Math.min(100, Math.round(frac * 100)) + '%'); }
 
 async function progress(idx) {
-  // HUB-02: exam cards
+  // HUB-02: exam cards; HUB-02b (QZ-14): the Quran exams have no card of their own — what was answered in them and what
+  // was answered on verses in «اختبار أي مدى» is counted on its card (an exam's «أكمل» already moved to its verse once)
+  const verse = (await store.get('quiz:g')) || {}, all = Object.values(verse); let G = all.length, OK = all.filter(g => g === 'ok').length;
   for (const e of idx.exams.filter(x => x.status === 'published')) {
     const st = await store.get('exam:' + e.id);
     if (!st || !Object.keys(st.grades || {}).length) { put('exam:' + e.id, ''); continue; }
     try {
       const ex = await loadExam(e);
       const qids = ex.questions.filter(q => isGradable(q.type, 'exam')).map(q => q.id);
+      if (e.kind === 'quran') for (const q of ex.questions) { const g = qids.includes(q.id) && st.grades[q.id]; if (!g || (q.type === 'next' && verse[e.sura + ':' + (answerNumbers(q)[0] - 1)])) continue; G++; OK += g === 'ok'; }
       const t = attemptTally(st.grades, qids);
       if (!t.graded) { put('exam:' + e.id, ''); continue; }
       const el = put('exam:' + e.id, `<span class="bar"><i></i></span><span>${esc(SH.examPrg(n(t.graded), n(qids.length), npct(t.ok, t.graded)))}</span>`);
       bar(el, t.graded / qids.length);
     } catch { /* exam data missing */ }
   }
+  put('quiz', G ? `<span>${esc(SH.quizPrg(n(G), npct(OK, G)))}</span>` : '');
   // HUB-03: random card
   const cur = await store.get('random:current');
   if (cur && cur.set?.length) {

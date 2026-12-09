@@ -51,18 +51,16 @@ test('data sanity: baqarah-1 rub totals are positive and add up (computed in Nod
   assert.equal(expected(1) + expected(2), wholeTotal);
 });
 
-test('EX-40 home: every published Quran exam with several rubs shows one chip per rub; the second chip opens the rub view', async () => {
+test('EX-40 / QZ-14: the home page no longer lists the Quran exams; the address of a rub\' view still opens it', async () => {
   assert.ok(quranWithRubs.length >= 1);
   const { ctx, p } = await page();
+  // QZ-14 (2026-12-09): the home page lists no Quran exam any more — «اختبار أي مدى» holds them — and their addresses,
+  // with or without a rub', still open
   await p.goto(BASE); await settle(p);
-  for (const e of quranWithRubs) {
-    const hrefs = await p.$$eval('li.rubs a.chip', (as, id) => as.map(a => a.getAttribute('href')).filter(h => h.includes('id=' + id + '&')), e.id);
-    assert.equal(hrefs.length, e.rubs.length, e.id + ': chip count');
-    e.rubs.forEach((r, i) => assert.ok(hrefs[i].endsWith(`exam/?id=${e.id}&rub=${r}`), `${e.id}: href ${hrefs[i]}`));
-  }
-  assert.equal(await p.locator('li.rubs').count(), quranWithRubs.length);
+  assert.equal(await p.locator('li.rubs').count(), 0); assert.equal(await p.locator('a[href*="exam/?id=baqarah"]').count(), 0);
+  assert.equal(await p.locator('a.card[href$="quiz/"]').count(), 1);
   const first = quranWithRubs[0];
-  await p.locator('li.rubs').first().locator('a.chip').nth(1).click(); await settle(p);
+  await p.goto(BASE + `exam/?id=${first.id}&rub=${first.rubs[1]}`); await settle(p);
   assert.ok(p.url().endsWith(`exam/?id=${first.id}&rub=${first.rubs[1]}`), p.url());
   assert.equal(await p.textContent('#title'), S.exam.rubTitle(String(first.rubs[1]).replace(/\d/g, d => AR[d])));
   assert.deepEqual(p.errors, []);
