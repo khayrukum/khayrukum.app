@@ -14,7 +14,9 @@ import { grade as writeGrade, newSession, makeSnap } from '../core/grading.js';
 import { refHtml, refText, promptHtml, inlineHtml, inlineText, itemText } from '../core/render.js';
 import { parseRef } from '../core/refs.js';
 import { wordCount } from '../core/refs.js';
-import { shuffle } from '../core/choices.js';
+import { shuffle, numberChoices } from '../core/choices.js';
+import { pageOf } from '../core/pages.js';
+import { SPAN, windows, shownOrder, openWords, opening } from '../types/order-verses.js';
 import { KINDS, count, unit, span, verses, unitOf, surasOf, ord } from '../core/span-logic.js';
 import { lettersHtml } from '../types/first-letters.js';
 import { hideHtml, STAGES } from '../types/progressive-hide.js';
@@ -22,6 +24,8 @@ import { hideHtml, STAGES } from '../types/progressive-hide.js';
 const KEY = 'quiz', GKEY = 'quiz:g', BATCH = { next: 8, letters: 5, hide: 5 };
 // QZ-11: the written rounds of the exams (§3.3), shown when the span holds their verses, in the exams' own order
 const WRITTEN = ['pages', 'topic-end', 'repeated-word', 'lookalikes', 'mid-verse', 'chain'];
+// QZ-12: the exams' drills over any span — one question at a time, ten to a batch, a miss comes back in the same batch
+const DRILLS = { which: 'which-number', order: 'order-verses', pmap: 'page-map' }, DSIZE = { which: 10, order: 5, pmap: 10 };
 const main = ui.$('#main'), session = newSession();
 let meta, K, st, grades, list = [], texts = {}, peek = {}, extra = {}, exams = [], written = [], sums = [], ROUNDS = [];
 const name = s => meta.suras[s - 1].name, vk = v => v[0] + ':' + v[1];
@@ -93,7 +97,7 @@ async function loadWritten(c) {
 const titles = {}, title = r => QZ.rounds[r] || titles[r] || r;
 const ofType = r => written.filter(q => q.type === r);
 function tabs() {
-  ROUNDS = [sums.length ? 'summary' : '', 'next', ...WRITTEN.filter(t => ofType(t).length), 'letters', 'hide'].filter(Boolean);
+  ROUNDS = [sums.length ? 'summary' : '', 'next', ...WRITTEN.filter(t => ofType(t).length), 'rand', 'which', 'letters', 'hide', list.length >= SPAN ? 'order' : '', 'pmap'].filter(Boolean);
   if (!ROUNDS.includes(st.round)) st.round = 'next';
   ui.$('#rounds').innerHTML = ROUNDS.map(r => { const qs = ofType(r), done = qs.filter(q => states[q.src].grades[q.id]).length;
     return `<button type="button" role="tab" class="rt" id="tab-${r}" aria-controls="qs" aria-selected="${st.round === r}" tabindex="${st.round === r ? 0 : -1}">${esc(title(r))}${qs.length ? `<span class="c">${n(done)}/${n(qs.length)}</span>` : ''}</button>`; }).join('');
@@ -109,6 +113,75 @@ function writtenCard(q, i) {
   if (open) h += `<div class="ans"><div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}</div>`;
   return h + `<div class="row"><button type="button" class="btn${open ? '' : ' show'}" data-wopen="${i}" aria-expanded="${open}">${esc(open ? S.exam.hide : S.exam.reveal)}</button>
     <div class="grade" role="group" aria-label="${esc(QZ.gradeGroup)}">${['ok', 'mid', 'bad'].map(x => `<button type="button" class="g ${x}" data-wg="${i}" data-v="${x}" aria-pressed="${g === x}">${esc(S.grades[x])}</button>`).join('')}</div></div></article>`;
+}
+
+// the verses of the span stand in for the verse numbers the exam's drills count in: a card is its place in `list`
+const E = S.exam, oc = { verse: (_, i) => corpus.verse(...list[i]) }, label = i => QZ.verse(name(list[i][0]), n(list[i][1]));
+function drill(r) {
+  const of = st.kind + st.a + '-' + st.b; let d = st.decks[r];
+  if (!d || d.of !== of) d = st.decks[r] = { of, ids: shuffle(r === 'order' ? windows(0, list.length - 1) : list.map((_, i) => i)), at: 0, queue: [], last: [], first: {}, tries: {}, picked: [], seed: newSession() };
+  return d;
+}
+const judged = (r, d, i) => (r === 'which' ? d.pick != null : r === 'order' ? d.picked.length === SPAN : d.pp != null && d.ppos != null);
+function verdict(r, d, i) {
+  if (r === 'which') return d.pick === list[i][1] ? 'ok' : 'bad';
+  if (r === 'order') return d.picked.every((x, k) => x === i + k) ? 'ok' : 'bad';
+  const { page, pos } = pageOf(meta, ...list[i]), hit = (d.pp === page) + (d.ppos === pos); return hit === 2 ? 'ok' : hit ? 'mid' : 'bad';
+}
+function drillHtml(r) {
+  const d = drill(r), N = d.ids.length, or = r === 'order', ok = xs => xs.filter(x => d.first[x] === 'ok').length;
+  if (!d.queue.length) {
+    let h = '<div class="q drill">';
+    if (d.last.length) h += `<p class="banner ${ok(d.last) === d.last.length ? 'good' : ''}">${esc((or ? E.orBatch : r === 'pmap' ? E.pmBatch : E.drillBatch)(n(ok(d.last)), n(d.last.length)))}</p>`;
+    if (d.at >= N) {
+      const missed = d.ids.filter(x => d.first[x] && d.first[x] !== 'ok').sort((x, y) => x - y);
+      h += `<h3>${esc((or ? E.orAll : E.drillAll)(n(ok(d.ids)), n(N)))}</h3>${missed.length ? `<p class="muted">${esc(or ? E.orMissed : E.drillMissed)} ${missed.map(x => esc(label(x))).join('، ')}</p>` : ''}
+        <div class="row"><button type="button" class="btn primary" data-act="again">${esc(E.drillAgain)}</button></div>`;
+    } else h += `<p class="muted">${esc((or ? E.orLeft : E.drillLeft)(n(N - d.at), n(N)))}</p><div class="row"><button type="button" class="btn primary" data-act="dmore">${esc(d.at ? E.drillMore(n(Math.min(DSIZE[r], N - d.at))) : E.drillStart(n(Math.min(DSIZE[r], N))))}</button></div>`;
+    return h + '</div>';
+  }
+  const i = d.queue[0], v = list[i], done = judged(r, d, i), g = done ? verdict(r, d, i) : '', seed = d.seed + ':' + i + ':' + ((d.tries[i] || 0) - (done ? 1 : 0));
+  let h = `<article class="q drill${g ? ' r-' + g : ''}"><div class="qtags"><span class="qtag">${esc(or ? QZ.group(label(i), label(i + SPAN - 1)) : name(v[0]))}</span><span class="qn">${esc(E.drillInBatch(n(d.queue.length)))}</span></div>`;
+  const next = `<div class="row"><button type="button" class="btn primary" data-act="dnext">${esc(E.drillNext)}</button></div>`;
+  if (r === 'which') {
+    // the numbers to choose from are those of the verse's sura inside the span
+    const same = list.filter(x => x[0] === v[0]), lo = same[0][1], hi = same.at(-1)[1];
+    h += `<div class="ask">${esc(E.drillAskAya)}</div><div class="prompt">${refHtml(vk(v), corpus, { verseNums: false })}</div>
+      <div class="choices" role="group" aria-label="${esc(E.drillChoose)}">${numberChoices(v[1], lo, hi, seed).map(c => `<button type="button" class="choice${done && c === v[1] ? ' right' : ''}${d.pick === c && c !== v[1] ? ' wrong' : ''}" data-pick="${c}"${done ? ' disabled' : ''}>${n(c)}</button>`).join('')}</div>`;
+    if (done) h += `<div class="drill-fb"><div class="bignum">${n(v[1])}</div><p>${esc(g === 'ok' ? E.drillRight : E.drillWrong(n(v[1])))}</p></div>` + next;
+  } else if (or) {
+    const k = openWords(oc, 'quran', i);
+    h += `<div class="ask">${esc(E.orAsk)}</div><div class="ord">${shownOrder(i, d.seed + (d.tries[i] || 0) - (done ? 1 : 0)).map(x => { const at = d.picked.indexOf(x);
+      return `<button type="button" class="ord-i${at < 0 ? '' : done ? (x === i + at ? ' right' : ' wrong') : ' on'}" data-ord="${x}"${at >= 0 ? ' aria-pressed="true"' : ''}${done ? ' disabled' : ''}><span class="ord-n">${at >= 0 ? n(at + 1) : ''}</span><span class="ord-t">${esc(opening(oc, 'quran', x, k))}</span>${done ? `<b class="ord-r">${n(list[x][1])}</b>` : ''}</button>`; }).join('')}</div>`;
+    if (done) h += `<p class="banner ${g === 'ok' ? 'good' : 'warn'}" role="status">${esc(g === 'ok' ? E.orRight : E.orWrong)}</p>` + next;
+    else if (d.picked.length) h += `<div class="row"><button type="button" class="btn" data-act="dundo">${esc(E.orUndo)}</button></div>`;
+  } else {
+    const { page, pos } = pageOf(meta, ...v), cls = (sel, x, right) => (done ? (x === right ? ' right' : sel === x ? ' wrong' : '') : sel === x ? ' on' : '');
+    h += `<div class="ask">${esc(E.pmAsk)}</div><div class="prompt">${refHtml(vk(v), corpus, { verseNums: false })}</div>
+      <div class="muted small">${esc(E.pmPage)}</div><div class="choices">${numberChoices(page, Math.max(1, page - 3), Math.min(604, page + 3), seed).map(c => `<button type="button" class="choice${cls(d.pp, c, page)}" data-pp="${c}"${done ? ' disabled' : ''} aria-pressed="${d.pp === c}">${n(c)}</button>`).join('')}</div>
+      <div class="muted small">${esc(E.pmPos)}</div><div class="choices pos">${['first', 'mid', 'last'].map(x => `<button type="button" class="choice${cls(d.ppos, x, pos)}" data-ppos="${x}"${done ? ' disabled' : ''} aria-pressed="${d.ppos === x}">${esc(E.pmPosL[x])}</button>`).join('')}</div>`;
+    if (done) h += `<p class="banner ${g === 'ok' ? 'good' : 'warn'}" role="status">${esc(E.pmAns(n(v[1]), n(page), E.pmPosL[pos]))}</p>` + next;
+  }
+  return h + '</article>';
+}
+// an answer to a drill: judged when complete; the first try of a card is what history keeps
+function drillTap(r, d0) {
+  const d = drill(r), i = d.queue[0]; if (i == null || judged(r, d, i)) return;
+  if (d0.pick) d.pick = +d0.pick; else if (d0.ord) { if (!d.picked.includes(+d0.ord)) d.picked.push(+d0.ord); } else if (d0.pp) d.pp = +d0.pp; else d.ppos = d0.ppos;
+  if (!judged(r, d, i)) return;
+  d.tries[i] = (d.tries[i] || 0) + 1;
+  if (d.first[i]) return;
+  const g = d.first[i] = verdict(r, d, i), v = list[i], refs = r === 'order' ? Array.from({ length: SPAN }, (_, k) => vk(list[i + k])) : [vk(v)], p = pageOf(meta, ...v);
+  writeGrade({ session, qid: `q/${vk(v)}/${DRILLS[r]}`, g, tool: 'exam', src: 'quran', type: DRILLS[r], snap: makeSnap({ unit: S.units.quran, answerRefs: refs,
+    ask: r === 'which' ? E.drillAskAya : r === 'order' ? E.orAsk : E.pmAsk,
+    prompt: r === 'order' ? refs.map((_, k) => opening(oc, 'quran', i + k, openWords(oc, 'quran', i))).join(' / ') : refText(vk(v), corpus),
+    answer: r === 'which' ? n(v[1]) : r === 'order' ? QZ.group(label(i), label(i + SPAN - 1)) : E.pmAns(n(v[1]), n(p.page), E.pmPosL[p.pos]) }) });
+}
+function randHtml() {
+  const r = st.rand, v = r && r.of === st.kind + st.a + '-' + st.b ? list[r.i] : null;
+  let h = `<div class="q"><div class="rand"><button type="button" class="btn show" data-act="roll">${esc(E.randAya)}</button>`;
+  if (v) h += `<div class="bignum">${n(v[1])}</div><span class="muted">${esc(QZ.readIt(name(v[0]), n(v[1])))}</span>` + (r.open ? `<div class="ans"><div class="al"><span class="ref">${n(v[1])}</span><span class="tx">${refHtml(vk(v), corpus, { verseNums: false })}</span></div></div>` : `<button type="button" class="btn" data-act="rshow">${esc(E.show)}</button>`);
+  return h + '</div></div>';
 }
 
 function tally() {
@@ -139,6 +212,8 @@ function renderRound() {
   const r0 = st.round;
   if (r0 === 'summary') { ui.$('#qs').innerHTML = summaryHtml() + `<div class="row"><button type="button" class="btn show" data-go="next">${esc(S.exam.start)}</button></div>`; return; }
   if (WRITTEN.includes(r0)) { ui.$('#qs').innerHTML = ofType(r0).map(writtenCard).join(''); return; }
+  if (DRILLS[r0]) { ui.$('#qs').innerHTML = drillHtml(r0); return; }
+  if (r0 === 'rand') { ui.$('#qs').innerHTML = randHtml(); return; }
   const r = st.round, d = deck(r), part = d.ids.slice(d.at, d.at + BATCH[r]), end = d.at + part.length >= d.ids.length;
   let h = `<p class="muted">${esc(QZ[r + 'Intro'])}</p>`;
   if (r === 'letters') h += `<div class="row"><button type="button" class="btn" data-act="all" aria-pressed="${!!st.all}">${esc(st.all ? QZ.hideAll : QZ.showAll)}</button></div>`;
@@ -200,6 +275,19 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
       return;
     }
     if (d.act === 'retry') { await load(); return; }
+    if (DRILLS[st.round] || st.round === 'rand') {
+      const r = st.round, dr = DRILLS[r] ? drill(r) : null;
+      if (d.act === 'roll') { let i; do i = Math.floor(Math.random() * list.length); while (st.rand && i === st.rand.i && list.length > 1); st.rand = { of: st.kind + st.a + '-' + st.b, i, open: false }; }
+      else if (d.act === 'rshow') st.rand.open = true;
+      else if (d.act === 'dmore') { dr.last = dr.ids.slice(dr.at, dr.at + DSIZE[r]); dr.queue = dr.last.slice(); dr.at += dr.last.length; }
+      else if (d.act === 'dnext') { const i = dr.queue.shift(); if (verdict(r, dr, i) !== 'ok') dr.queue.push(i); dr.pick = dr.pp = dr.ppos = null; dr.picked = []; }
+      else if (d.act === 'dundo') dr.picked.pop();
+      else if (d.act === 'again') st.decks[r] = null;
+      else if (d.pick || d.ord || d.pp || d.ppos) drillTap(r, d);
+      else return;
+      save(); renderRound(); (ui.$('[data-act="dnext"], [data-act="rshow"]') || ui.$('#qs button:not([disabled])'))?.focus({ preventScroll: true }); ui.$('#qs .drill')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     const dk = deck(st.round);
     if (d.open) { dk.open[d.open] = true; save(); renderRound(); ui.$(`#q-${d.open} .g`)?.focus({ preventScroll: true }); return; }
     if (d.g) {

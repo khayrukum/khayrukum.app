@@ -28,6 +28,8 @@ after(async () => { await browser?.close(); srv?.close(); });
 const json = p => JSON.parse(fs.readFileSync(path.join(ROOT, 'site', p), 'utf8'));
 const meta = json('data/quran/meta.json'), K = json('data/quran/next-prompts.json').k, rt = json('data/round-types.json'), index = json('data/exams/index.json');
 const WRITTEN = ['pages', 'topic-end', 'repeated-word', 'lookalikes', 'mid-verse', 'chain'];
+// after the written rounds: the generated ones (QZ-12 added the drills; every span used here has four verses or more)
+const GEN = ['rand', 'which', 'letters', 'hide', 'order', 'pmap'];
 const EX = index.exams.filter(e => e.kind === 'quran' && e.status === 'published' && e.sura && e.file)
   .map(e => ({ e, ex: normalizeExam(json('data/exams/' + e.file), rt, e) }));
 const exOf = id => EX.find(x => x.e.id === id);
@@ -55,7 +57,7 @@ function model(kind, a, b) {
       if (items.length) sums.push({ kind: bl.kind, items, ours: ex.review === 'unreviewed' });
     }
   }
-  const tabs = [sums.length ? 'summary' : '', 'next', ...WRITTEN.filter(t => by[t].length), 'letters', 'hide'].filter(Boolean);
+  const tabs = [sums.length ? 'summary' : '', 'next', ...WRITTEN.filter(t => by[t].length), ...GEN].filter(Boolean);
   return { sp, by, sums, tabs, total: WRITTEN.reduce((s, t) => s + by[t].length, 0) };
 }
 const roundTitle = id => { for (const { ex } of EX) { const r = ex.rounds.find(x => x.id === id); if (r) return r.title; } return id; };
@@ -289,17 +291,17 @@ test('QZ-11 f: summary round for rub 2 holds only items of the span; «start» g
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
-test('QZ-11 g: spans outside the exams show only the three generated tabs', async () => {
+test('QZ-11 g: spans outside the exams show only the generated tabs', async () => {
   const { ctx, p } = await page(); await openSpan(p, ['rub', 1, 1]); await goTab(p, 'pages');
   await openSpan(p, ['sura', 36, 36]);
-  assert.deepEqual(await tabIds(p), ['next', 'letters', 'hide']);
+  assert.deepEqual(await tabIds(p), ['next', ...GEN]);
   assert.equal(await p.locator('#rounds .c').count(), 0);
   assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true', 'a saved written round falls back to «next»');
   assert.ok(await cardCount(p) > 0);
   for (const t of ['letters', 'hide']) { await goTab(p, t); assert.ok(await cardCount(p) > 0, t); }
   for (const sp of [['sura', 3, 3], ['sura', 114, 114], ['rub', 9, 9], ['juz', 30, 30]]) {
     await openSpan(p, sp);
-    assert.deepEqual(await tabIds(p), ['next', 'letters', 'hide'], sp.join('/'));
+    assert.deepEqual(await tabIds(p), ['next', ...GEN], sp.join('/'));
   }
   assert.deepEqual(p.errors, []); await ctx.close();
 });
