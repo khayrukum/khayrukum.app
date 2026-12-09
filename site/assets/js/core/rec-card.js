@@ -1,5 +1,5 @@
 // «سمّع الإجابة» on a question card (REC-04…06), shared by the exam and the random exam. The page says where the
-// result is kept and what a grade does (`host`); the recitation in progress lives here: { id, phase, R, p, s }.
+// result is kept and what a grade does (`host`); the recitation in progress lives here: { id, phase, R, p, s, t }.
 import { SREC } from './strings.rec.ar.js';
 import { esc, n } from './fmt.js';
 import * as ui from './ui.js';
@@ -8,7 +8,7 @@ import { refText } from './render.js';
 import { tokens, isMarkToken } from './refs.js';
 
 export const available = rec.available;
-let live = null;
+let live = null, hold = 0;
 
 /** The words a Quran question's answer is recited with (Tanzil text, no pause signs), or null when it is not text. */
 export function words(q, corpus) {
@@ -37,33 +37,43 @@ export function html(id, ws, R) {
 }
 
 /** A tap: record, or stop and check. host: { get, set, grade, render, max? (ms), gradeOf? } */
-export async function tap(id, ws, host) {
-  const E = SREC; const fail = err => { live = null; host.set({ ...(host.get() || {}), err }); host.render(); };
-  if (live?.id === id && live.phase === 'rec') {
-    if (!live.R) { live = null; host.render(); return; } // the microphone is still opening: the tap gives it up (REC-10)
-    const R = live.R; live.phase = 'check'; host.render();
+export async function tap(id, ws, host, auto) {
+  const E = SREC; let me = live; const fail = err => { if (live !== me) return; live = null; host.set({ ...(host.get() || {}), err }); host.render(); };
+  if (me?.id === id && me.phase === 'check') return;
+  if (me?.id === id) {
+    clearTimeout(me.t);
+    if (!me.R) { live = null; host.render(); return; } // the microphone is still opening: the tap gives it up (REC-10)
+    me.phase = 'check'; host.render();
     try {
-      const r = await R.stop();
+      const r = await me.R.stop(); if (live !== me) return;
       const marks = r.words.map(x => x.state[0]).join(''); live = null;
+      // REC-09: a tap meant for «انتهيت» that lands just after the recitation ended by itself starts nothing
+      if (auto) hold = Date.now() + 1500;
       // heard little of it (a weak microphone, a noise): the marks are shown, no grade is set
       if (marks.length >= 4 && [...marks].filter(c => c === 'm').length >= 0.6 * marks.length) { host.set({ s: marks, heard: r.heard, err: E.unclear }); host.render(); }
       else { host.set({ s: marks, heard: r.heard }); host.grade((host.gradeOf || rec.gradeOf)(marks)); }
     } catch (e) { fail(e?.message === 'silence' ? E.noSound : e?.message === 'quiet' ? E.quiet(n(Math.round(100 * e.level))) : E.failed + (e?.message ? ` (${String(e.message).slice(0, 60)})` : '')); }
     ui.$(`[data-rec="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return;
   }
-  if (live?.R) live.R.cancel();
-  live = { id, phase: 'rec', p: rec.isReady() ? null : 0 };
+  if (Date.now() < hold) return;
+  if (me) { clearTimeout(me.t); me.R?.cancel(); }
+  // one recitation is one object: what comes late from an earlier one (its microphone, its marks, its timer) is told apart
+  me = live = { id, phase: 'rec', p: rec.isReady() ? null : 0 };
   const was = host.get(); if (was?.err) { const { err, ...rest } = was; host.set(rest); }
   // the model starts coming at the first tap (REC-03), while the reader recites
-  rec.prepare((a, b) => { if (live?.id === id && b) { live.p = Math.min(99, Math.floor(100 * a / b)); say(); } }).then(() => { if (live?.id === id) { live.p = null; say(); } }, () => {});
-  // REC-08: the marks of what was recited so far come as it goes on; REC-09: at the last word it ends by itself
-  const pending = rec.record(ws, s => { if (live?.id !== id) return; live.s = s; const el = ui.$('#recLive'); if (el) el.innerHTML = part(ws, s); if (s.length >= ws.length && live.R && live.phase === 'rec') tap(id, ws, host); }); host.render();
-  let R; try { R = await pending; } catch (e) { fail(e?.message === 'mic' ? E.failed + ' (mic)' : E.noMic + (e?.name && e.name !== 'NotAllowedError' ? ` (${e.name})` : ' ' + micHow())); return; }
-  if (live?.id !== id) { R.cancel(); return; }
-  live.R = R;
-  const tick = () => { const el = ui.$('#recLvl'); if (!live || live.id !== id || live.phase !== 'rec' || !el) return; el.style.inlineSize = Math.round(100 * Math.min(1, live.R.level() * 2)) + '%'; requestAnimationFrame(tick); };
+  rec.prepare((a, b) => { if (live === me && b) { me.p = Math.min(99, Math.floor(100 * a / b)); say(); } }).then(() => { if (live === me) { me.p = null; say(); } }, () => {});
+  // REC-08: the marks of what was recited so far come as it goes on. REC-09: when they reach the last word, and the
+  // last two words were heard (a stumble that only looks like the end is not it), it ends by itself
+  const pending = rec.record(ws, s => {
+    if (live !== me) return; me.s = s; const el = ui.$('#recLive'); if (el) el.innerHTML = part(ws, s);
+    if (s.length >= ws.length && !/[wm]/.test(s.slice(-2)) && me.R && me.phase === 'rec') tap(id, ws, host, 1);
+  }); host.render();
+  let R; try { R = await pending; } catch (e) { fail(e?.message === 'mic' ? E.micSlow : E.noMic + (e?.name && e.name !== 'NotAllowedError' ? ` (${e.name})` : ' ' + micHow())); return; }
+  if (live !== me) { R.cancel(); return; }
+  me.R = R;
+  const tick = () => { const el = ui.$('#recLvl'); if (live !== me || me.phase !== 'rec' || !el) return; el.style.inlineSize = Math.round(100 * Math.min(1, R.level() * 2)) + '%'; requestAnimationFrame(tick); };
   host.render(); tick();
-  setTimeout(() => { if (live?.id === id && live.phase === 'rec') tap(id, ws, host); }, host.max || 12e4);
+  me.t = setTimeout(() => { if (live === me && me.phase === 'rec') tap(id, ws, host); }, host.max || 12e4);
 }
 
 /** A tap on a word of the result: its mark moves on, and the grade is set again from the marks. */
@@ -75,4 +85,4 @@ export function retag(id, i, host) {
 }
 
 /** Leaving the question (the random exam moves on): a recitation in progress is dropped. */
-export function drop() { if (live?.R) live.R.cancel(); live = null; }
+export function drop() { clearTimeout(live?.t); live?.R?.cancel(); live = null; }

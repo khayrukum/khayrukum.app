@@ -39,7 +39,7 @@ const ref = (h, pad = 0) => `${h.s}:${h.a}:${Math.max(1, h.f - pad)}-${Math.min(
 function typed(text, verses, where) {
   for (const m of text.matchAll(/«([^»\[]+)»/g)) {
     const w = m[1].replace(/…/g, ' ').split(/\s+/).filter(Boolean).map(plain).join(' ');
-    if (w && verses.some(k => (' ' + TZ.get(k).map(plain).join(' ') + ' ').includes(' ' + w + ' '))) { fail(`${where}: «${m[1]}» is Quran text typed by hand — use [[q:${verses[0]}|…]]`); bad++; }
+    if (w && verses.some(k => [x => x, x => x.replace(/ىٰ/g, 'ى').replace(/ٰ/g, 'ا')].some(f => (' ' + TZ.get(k).map(x => plain(f(x))).join(' ') + ' ').includes(' ' + w + ' ')))) { fail(`${where}: «${m[1]}» is Quran text typed by hand — use [[q:${verses[0]}|…]]`); bad++; }
   }
 }
 const tip = (text, where) => text.replace(/\[\[q:(\d+:\d+)\|([^\]]+)\]\]/g, (all, at, w) => { const h = locate(`${at}|${w}`, where); return h ? `[[q:${h.s}:${h.a}:${h.f}-${h.t}]]` : all; });

@@ -197,6 +197,8 @@ test('REC-09 (owner 2026-12-09, «مش لازم ادوس انتهيت»): when t
     if (m.type === 'start') { self.W = m.words; n = 0; }
     if (m.type === 'pcm') { n++;
       if (n === 3) self.postMessage({ type: 'part', id: m.id, marks: 'o'.repeat(self.W.length - 1), known: new Array(self.W.length - 1).fill(null) });
+      // a stumble: a repeated word paired with the last word as «wrong» reaches the full length, and is not the end
+      if (n === 5) self.postMessage({ type: 'part', id: m.id, marks: 'o'.repeat(self.W.length - 1) + 'w', known: new Array(self.W.length).fill(null) });
       if (n === 16) self.postMessage({ type: 'part', id: m.id, marks: 'o'.repeat(self.W.length), known: new Array(self.W.length).fill(null) }); }
     if (m.type === 'end') self.postMessage({ type: 'heard', id: m.id, text: ${JSON.stringify(heard)}, ms: 5 });
   };`);
@@ -209,7 +211,7 @@ test('REC-09 (owner 2026-12-09, «مش لازم ادوس انتهيت»): when t
     await card.locator('#recLive .rw').first().waitFor({ timeout: 5000 });
     const part = await card.locator('#recLive .rw').count(); assert.ok(part > 0);
     await p.waitForTimeout(700);
-    assert.equal(await card.locator('[data-rec].on').count(), 1, 'fewer marks than words: still recording');
+    assert.equal(await card.locator('[data-rec].on').count(), 1, 'fewer marks than words, then a last word marked wrong: still recording');
     assert.equal(await card.locator('.rec-w button.rw').count(), 0, 'no result yet');
     // no second click: the sixteenth block brings marks for every word
     await card.locator('.rec-w button.rw').first().waitFor({ timeout: 10000 });

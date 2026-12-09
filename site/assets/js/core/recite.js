@@ -51,7 +51,6 @@ const mic = ms => new Promise((ok, no) => {
   let t = setTimeout(() => { t = 0; no(new Error('mic')); }, ms);
   navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { if (t) { clearTimeout(t); ok(s); } else s.getTracks().forEach(x => x.stop()); }, no);
 });
-});
 
 /**
  * Starts recording; the sound goes to the worker as it comes and is heard there piece by piece (REC-08, rec/live.js).
@@ -64,7 +63,7 @@ export async function record(expected, onPart) {
   const ac = new (AudioCtx())(); ac.resume?.().catch(() => {});
   // the microphone: the reader may take a moment to allow it; a request that never answers fails
   // (REC-10) once it was allowed on this page it opens at once: one that does not within 5 s is asked for again
-  let stream; try { stream = await (granted ? mic(5e3).catch(e => { if (e.message !== 'mic') throw e; return mic(8e3); }) : mic(3e4)); granted = true; } catch (e) { ac.close().catch(() => {}); throw e; }
+  let stream; try { stream = await (granted ? mic(5e3).catch(e => { if (e.message !== 'mic') throw e; return mic(8e3); }) : mic(3e4)); granted = true; } catch (e) { granted = false; ac.close().catch(() => {}); throw e; }
   ac.resume?.().catch(() => {});
   // the samples themselves, from the audio graph (no MediaRecorder: on iPhone its file could not always be read back)
   const src = ac.createMediaStreamSource(stream); const proc = ac.createScriptProcessor(4096, 1, 1); const mute = ac.createGain(); mute.gain.value = 0;
@@ -74,7 +73,7 @@ export async function record(expected, onPart) {
   proc.onaudioprocess = e => { if (stopped) return; const x = new Float32Array(e.inputBuffer.getChannelData(0)); let m = 0; for (let i = 0; i < x.length; i += 4) m = Math.max(m, Math.abs(x[i])); peak = m; top = Math.max(top, m); n += x.length; worker?.postMessage({ type: 'pcm', id, x }, [x.buffer]); };
   src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
   const end = () => { stopped = true; try { src.disconnect(); proc.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); };
-  const drop = () => { waiting.delete(id); worker?.postMessage({ type: 'drop', id }); };
+  const drop = () => { waiting.get(id)?.no?.(new Error('cancelled')); waiting.delete(id); worker?.postMessage({ type: 'drop', id }); };
   return {
     level: () => peak,
     cancel() { end(); drop(); },
