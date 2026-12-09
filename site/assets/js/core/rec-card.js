@@ -10,14 +10,17 @@ import { tokens, isMarkToken } from './refs.js';
 export const available = rec.available;
 let live = null, hold = 0;
 const folded = new Set();
-// a tap anywhere outside the card of an open result folds it, in place; what was tapped stays where it was on the
-// screen (NFR-FEEL: the result is usually above it). A tap on the result's own line is the reader's choice, and kept
+// a tap outside the card of an open result folds it, in place (not a tap on the player's bar: the reader may be
+// comparing). What is under the finger stays where it was (NFR-FEEL): the page is moved by what the lowest
+// folded result above the tap gave up. A tap on the result's own line is the reader's choice, and kept
 document.addEventListener('click', e => {
-  const own = e.target.closest('summary')?.parentNode; if (own?.dataset.recd) { folded[own.open ? 'add' : 'delete'](own.dataset.recd); return; }
-  const y = e.target.getBoundingClientRect().top;
-  for (const d of ui.$$('details.rec-d[open]')) if (!(d.closest('.q, #rq') || d.parentNode).contains(e.target)) { folded.add(d.dataset.recd); d.open = false; }
-  scrollBy(0, e.target.getBoundingClientRect().top - y);
-}, true); // before the page's own handler draws the card again and the target is gone
+  const t = e.target, own = t.closest('summary')?.parentNode; if (t.closest('.nowbar, .toasts')) return;
+  if (own?.dataset.recd) folded[own.open ? 'add' : 'delete'](own.dataset.recd);
+  const ds = ui.$$('details.rec-d[open]').filter(d => !(d.closest('.q, #rq') || d.parentNode).contains(t)), bot = d => d.getBoundingClientRect().bottom;
+  const a = ds.filter(d => bot(d) <= e.clientY).pop(), y = a && bot(a);
+  for (const d of ds) { folded.add(d.dataset.recd); d.open = false; }
+  if (a) scrollBy(0, bot(a) - y);
+}, true); // before the page's own handler draws the card again
 
 /** The words a Quran question's answer is recited with (Tanzil text, no pause signs), or null when it is not text. */
 export function words(q, corpus) {

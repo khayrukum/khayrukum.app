@@ -140,8 +140,9 @@ function questionView() {
 }
 
 async function setGrade(q, g) {
-  cur.grades[cur.idx] = g; await saveCur(); render();
+  cur.grades[cur.idx] = g; render(); // drawn first, saved after (rule 1)
   writeGrade({ session: cur.session, qid: q.id, g, tool: DUE ? 'review' : 'random', src: q.src, type: q.type, snap: g ? snapOf(q) : undefined });
+  await saveCur();
 }
 // the random exam's side of a recitation: the result is kept with the set; its grade opens the answer
 const recHost = q => ({
@@ -181,8 +182,8 @@ function bind() {
     else if (d.rec) { const q = resolveQ(cur.set[cur.idx]); await rc.tap(q.id, rc.words(q, corpus), recHost(q)); return; }
     else if (d.pick) {
       const q = resolveQ(cur.set[cur.idx]); const pick = +d.pick; const g = pick === q.number ? 'ok' : 'bad';
-      cur.picks = { ...(cur.picks || {}), [cur.idx]: pick }; cur.grades[cur.idx] = g; await saveCur(); render(); ui.$('#next, #result')?.focus();
-      writeGrade({ session: cur.session, qid: q.id, g, tool: DUE ? 'review' : 'random', src: q.src, type: q.type, snap: snapOf(q) });
+      cur.picks = { ...(cur.picks || {}), [cur.idx]: pick }; cur.grades[cur.idx] = g; render(); ui.$('#next, #result')?.focus();
+      writeGrade({ session: cur.session, qid: q.id, g, tool: DUE ? 'review' : 'random', src: q.src, type: q.type, snap: snapOf(q) }); await saveCur();
       return;
     }
     else if (b.id === 'prev') { rc.drop(); cur.idx = Math.max(0, cur.idx - 1); revealed = false; resumedNote = false; render(); scrollTop(); await saveCur(); return; }
