@@ -299,7 +299,7 @@ test('QZ-11 g: spans outside the exams show only the generated tabs', async () =
   assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true', 'a saved written round falls back to «next»');
   assert.ok(await cardCount(p) > 0);
   for (const t of ['letters', 'hide']) { await goTab(p, t); assert.ok(await cardCount(p) > 0, t); }
-  for (const sp of [['sura', 3, 3], ['sura', 114, 114], ['rub', 9, 9], ['juz', 30, 30]]) {
+  for (const sp of [['sura', 3, 3], ['sura', 114, 114], ['rub', 21, 21], ['juz', 30, 30]]) {
     await openSpan(p, sp);
     assert.deepEqual(await tabIds(p), ['next', ...GEN], sp.join('/'));
   }

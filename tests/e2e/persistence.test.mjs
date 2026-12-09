@@ -87,7 +87,7 @@ test('exam, random exam, plan and history survive a reload and a browser restart
     await p.goto(BASE + 'history/'); await settle(p);
     assert.equal(await p.locator('.evline').count(), 6, label + ': 6 history lines');
     const ev = (await events(p)).filter(e => !e.deleted);
-    assert.deepEqual([...new Set(ev.map(e => e.tool + ':' + e.src))].sort(), ['exam:baqarah-1', 'exam:baqarah-2', 'exam:tuhfa', 'random:baqarah-2', 'random:baqarah-3', 'random:baqarah-4', 'random:tuhfa'].filter(x => ev.some(e => e.tool + ':' + e.src === x)).sort());
+    assert.deepEqual([...new Set(ev.map(e => e.tool + ':' + e.src))].sort(), ['exam:baqarah-1', 'exam:baqarah-2', 'exam:tuhfa', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => 'random:baqarah-' + n), 'random:tuhfa'].filter(x => ev.some(e => e.tool + ':' + e.src === x)).sort()); // EX-41: ten Baqarah exams
     assert.ok(ev.some(e => e.tool === 'random') && ['baqarah-1', 'baqarah-2', 'tuhfa'].every(s => ev.some(e => e.tool === 'exam' && e.src === s)), label + ': events from every exam and from the random exam');
   };
   await p.reload(); await check('reload');
