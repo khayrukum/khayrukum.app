@@ -10,6 +10,8 @@ import * as audio from './audio.js';
 import { loadAnalytics } from './analytics.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
+/** How a scroll made by the page moves: at once for a reader who asked for less motion. */
+export const glide = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 let toastBox = null;

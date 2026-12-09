@@ -303,9 +303,11 @@ test('REC-12 (owner 2026-12-09, «الايات تطلع لفوق»): while a who
     await p.click('[data-quick="s2"]'); await p.click('[data-act="begin"]'); await p.waitForSelector('.q.hz [data-rec]');
     const card = p.locator('.q.hz:has([data-sec="far"])').first(); const id = await card.getAttribute('id');
     await card.locator('[data-rec]').click(); const mic = p.locator(`#${id} [data-rec].on`); await mic.waitFor();
-    await p.locator(`#${id} #recLive .rw`).nth(20).waitFor({ timeout: 5000 }); await p.waitForTimeout(900);
-    const b = await mic.boundingBox(), bar = await p.locator('.hz-bar').boundingBox();
-    assert.ok(b.y >= 0 && b.y + b.height <= (bar ? bar.y : 640) + 1, '«انتهيت» is in view, above the bottom bar: ' + JSON.stringify(b) + ' bar ' + JSON.stringify(bar));
+    await p.locator(`#${id} #recLive .rw`).nth(20).waitFor({ timeout: 5000 });
+    await p.waitForFunction(() => { const r = document.querySelector('.mic.on').getBoundingClientRect(), b = document.querySelector('.hz-bar').getBoundingClientRect(); return r.top >= 0 && r.bottom <= b.top + 1; }, null, { timeout: 5000 }).catch(() => {});
+    const b = await mic.boundingBox(), bar = await p.locator('.hz-bar').boundingBox(); assert.ok(bar, 'the plan has its bottom bar');
+    assert.ok(await p.evaluate(() => scrollY > 0), 'the page moved');
+    assert.ok(b.y >= 0 && b.y + b.height <= bar.y + 1, '«انتهيت» is in view, above the bottom bar: ' + JSON.stringify(b) + ' bar ' + JSON.stringify(bar));
     const last = await p.locator(`#${id} #recLive .rw`).last().boundingBox();
     assert.ok(last.y >= 0 && last.y + last.height <= 640, 'the last word marked is in view');
     assert.equal(await mic.count(), 1, 'still recording');

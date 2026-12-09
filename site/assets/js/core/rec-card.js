@@ -78,9 +78,11 @@ export async function tap(id, ws, host, auto) {
   // REC-08: the marks of what was recited so far come as it goes on. REC-09: when they reach the last word, and the
   // last two words were heard (a stumble that only looks like the end is not it), it ends by itself
   const pending = rec.record(ws, s => {
-    if (live !== me) return; me.s = s; const el = ui.$('#recLive'); if (el) el.innerHTML = part(ws, s);
-    // REC-12: the page follows the recitation: the last words marked and «انتهيت» under them stay in view
-    ui.$('.mic.on')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (live !== me) return; me.s = s; const el = ui.$('#recLive'), m = ui.$('.mic.on'), r = m?.getBoundingClientRect(), was = r && r.bottom > 0 && r.top < innerHeight;
+    if (el) el.innerHTML = part(ws, s);
+    // REC-12: the page follows the recitation: the last words marked and «انتهيت» under them stay in view — unless
+    // the reader had scrolled the button away on purpose
+    if (was) m.scrollIntoView({ block: 'nearest', behavior: ui.glide() });
     if (s.length >= ws.length && !/[wm]/.test(s.slice(-2)) && me.R && me.phase === 'rec') tap(id, ws, host, 1);
   }); host.render();
   let R; try { R = await pending; } catch (e) { fail(e?.message === 'mic' ? E.micSlow : E.noMic + (e?.name && e.name !== 'NotAllowedError' ? ` (${e.name})` : ' ' + micHow())); return; }

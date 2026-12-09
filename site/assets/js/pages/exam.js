@@ -355,7 +355,7 @@ function snapOf(q) {
 }
 
 function scrollToIntro() {
-  const t = ui.$('#rintro'); t.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const t = ui.$('#rintro'); t.scrollIntoView({ block: 'start', behavior: ui.glide() });
 }
 function centerTab() {
   const c = ui.$('.rt[aria-selected="true"]'), bar = ui.$('#rounds'); if (!c || !bar) return;
