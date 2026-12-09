@@ -1,6 +1,6 @@
 // Strings of «سمّع الإجابة» and «استمع إلى الإجابة» (REC, EX-11): loaded with the question cards that use them only,
 // so that the pages without them stay within their budget (NFR-PERF-03).
-export const SREC = { go: 'سمّع الإجابة', stop: 'انتهيت', again: 'سمّع مرة أخرى', listening: 'أستمع… ينتهي عند آخر كلمة، أو اضغط «انتهيت».', micSlow: 'تعذّر فتح الميكروفون. أعد المحاولة.',
+export const SREC = { go: 'سمّع الإجابة', stop: 'انتهيت', again: 'سمّع مرة أخرى', result: 'التصحيح', listening: 'أستمع… ينتهي عند آخر كلمة، أو اضغط «انتهيت».', micSlow: 'تعذّر فتح الميكروفون. أعد المحاولة.',
   checking: 'يُصحَّح…', loading: p => `يُنزَّل نموذج التصحيح مرة واحدة (${p}٪)، ثم يعمل دون إنترنت.`, heard: 'سمعتُ:',
   noMic: 'لم يُسمح بالميكروفون. اسمح به من إعدادات المتصفح ثم أعد المحاولة.',
   // the page cannot grant itself the microphone once it was refused: where to allow it, by browser

@@ -306,3 +306,39 @@ test('PLN-21: a whole page of the plan recited by voice: every word marked, «م
   await ctx.close();
 });
 
+
+test('REC-11 (owner 2026-12-09, «التصحيح بيفضل مفتوح»): the result folds on a tap in another card without moving what was tapped; opens by its line, stays open in its own card and after a reload', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, permissions: ['microphone'] });
+  const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  await p.goto(BASER + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
+  await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01'), second = p.locator('[id^="q-baqarah-1_next_"]').nth(1);
+  const det = card.locator('details.rec-d');
+  // 1. recite, wait for the result: open, with the marks
+  await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor(); await p.waitForTimeout(1200);
+  await card.locator('[data-rec]').click();
+  await card.locator('details.rec-d[open] .rec-w button.rw').first().waitFor({ timeout: 10000 });
+  // 2. a tap inside its own card leaves it open
+  await card.locator('[data-v="ok"]').click();
+  assert.equal(await det.getAttribute('open') !== null, true, 'a grade tap in its own card leaves the result open');
+  // 3. a tap in the next question folds it, in place
+  const target = second.locator('[data-open]').first(); await target.scrollIntoViewIfNeeded();
+  const top = (await second.boundingBox()).y; await second.click({ position: { x: 6, y: 6 } }); // on the card itself: «أظهر الإجابة» moves the page by its own focus
+  assert.equal(await det.getAttribute('open'), null, 'folded by a tap in another card');
+  assert.ok(await card.locator('.rec-w .rw').count() > 0, 'nothing deleted');
+  assert.equal(await card.locator('[data-rec]').isVisible(), true, '«سمّع مرة أخرى» stays visible');
+  assert.ok(Math.abs((await second.boundingBox()).y - top) < 2, 'the card that was tapped did not move: ' + top + ' → ' + (await second.boundingBox()).y);
+  // 4. the reader's choice: open by the line, kept over a re-render; folded by the line, kept too
+  await det.locator('> summary').click();
+  assert.notEqual(await det.getAttribute('open'), null, 'opened by its line');
+  await card.locator('[data-v="mid"]').click();
+  assert.notEqual(await det.getAttribute('open'), null, 'still open after a re-render of the card');
+  await det.locator('> summary').click();
+  assert.equal(await det.getAttribute('open'), null, 'folded by its line');
+  await card.locator('[data-v="ok"]').click();
+  assert.equal(await det.getAttribute('open'), null, 'stays folded after a re-render of the card');
+  // 5. after a reload a stored result is open
+  await p.waitForTimeout(500); await p.reload(); await p.waitForLoadState('networkidle'); await p.locator('#q-baqarah-1_next_01 details.rec-d').waitFor(); // the round is kept (EX-17); a tap on a tab would fold it
+  assert.notEqual(await p.locator('#q-baqarah-1_next_01 details.rec-d').getAttribute('open'), null, 'open again after a reload');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

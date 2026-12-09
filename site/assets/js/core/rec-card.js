@@ -9,6 +9,15 @@ import { tokens, isMarkToken } from './refs.js';
 
 export const available = rec.available;
 let live = null, hold = 0;
+const folded = new Set();
+// a tap anywhere outside the card of an open result folds it, in place; what was tapped stays where it was on the
+// screen (NFR-FEEL: the result is usually above it). A tap on the result's own line is the reader's choice, and kept
+document.addEventListener('click', e => {
+  const own = e.target.closest('summary')?.parentNode; if (own?.dataset.recd) { folded[own.open ? 'add' : 'delete'](own.dataset.recd); return; }
+  const y = e.target.getBoundingClientRect().top;
+  for (const d of ui.$$('details.rec-d[open]')) if (!(d.closest('.q, #rq') || d.parentNode).contains(e.target)) { folded.add(d.dataset.recd); d.open = false; }
+  scrollBy(0, e.target.getBoundingClientRect().top - y);
+}, true); // before the page's own handler draws the card again and the target is gone
 
 /** The words a Quran question's answer is recited with (Tanzil text, no pause signs), or null when it is not text. */
 export function words(q, corpus) {
@@ -31,7 +40,8 @@ export function html(id, ws, R) {
   let h = '<div class="rec">';
   if (me) h += `<p class="muted small" id="recMsg" aria-live="polite">${esc(msg())}</p>${live.phase === 'rec' ? '<div class="meter"><span id="recLvl"></span></div>' : ''}<p class="rec-w" id="recLive">${part(ws, live.s || '')}</p>`;
   // REC-05: a word's mark can be changed by tapping it (right → near → wrong → missing → right); the grade follows
-  else if (R?.s) h += `<p class="rec-w">${R.s.split('').map((c, i) => `<button type="button" class="rw ${c}" data-rw="${i}" data-for="${esc(id)}" aria-label="${esc(`${ws[i] || ''}: ${L.legend['onwm'.indexOf(c)]}`)}">${esc(ws[i] || '')}</button>`).join(' ')}</p><p class="muted small">${esc(L.tapHint)}</p><p class="small rec-key">${L.legend.map((x, i) => `<span class="rw ${'onwm'[i]}">${esc(x)}</span>`).join(' – ')}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p>`;
+  // REC-11: the result folds when the reader goes on to anything else, and opens again by a tap on its line
+  else if (R?.s) h += `<details class="rec-d" data-recd="${esc(id)}"${folded.has(id) ? '' : ' open'}><summary>${esc(L.result)}</summary><p class="rec-w">${R.s.split('').map((c, i) => `<button type="button" class="rw ${c}" data-rw="${i}" data-for="${esc(id)}" aria-label="${esc(`${ws[i] || ''}: ${L.legend['onwm'.indexOf(c)]}`)}">${esc(ws[i] || '')}</button>`).join(' ')}</p><p class="muted small">${esc(L.tapHint)}</p><p class="small rec-key">${L.legend.map((x, i) => `<span class="rw ${'onwm'[i]}">${esc(x)}</span>`).join(' – ')}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p></details>`;
   if (R?.err && !me) h += `<p class="small" role="alert">${esc(R.err)}</p>`;
   return h + `<button type="button" class="btn mic${me && live.phase === 'rec' ? ' on' : ''}" data-rec="${esc(id)}"${me && live.phase !== 'rec' ? ' disabled' : ''}>${esc(me && live.phase === 'rec' ? L.stop : R?.s ? L.again : L.go)}</button></div>`;
 }
@@ -46,7 +56,7 @@ export async function tap(id, ws, host, auto) {
     me.phase = 'check'; host.render();
     try {
       const r = await me.R.stop(); if (live !== me) return;
-      const marks = r.words.map(x => x.state[0]).join(''); live = null;
+      const marks = r.words.map(x => x.state[0]).join(''); live = null; folded.delete(id);
       // REC-09: a tap meant for «انتهيت» that lands just after the recitation ended by itself starts nothing
       if (auto) hold = Date.now() + 1500;
       // heard little of it (a weak microphone, a noise): the marks are shown, no grade is set
@@ -79,7 +89,7 @@ export async function tap(id, ws, host, auto) {
 /** A tap on a word of the result: its mark moves on, and the grade is set again from the marks. */
 export function retag(id, i, host) {
   const R = host.get(); if (!R?.s || i >= R.s.length) return;
-  const next = { o: 'n', n: 'w', w: 'm', m: 'o' }[R.s[i]]; const s = R.s.slice(0, i) + next + R.s.slice(i + 1);
+  folded.delete(id); const next = { o: 'n', n: 'w', w: 'm', m: 'o' }[R.s[i]]; const s = R.s.slice(0, i) + next + R.s.slice(i + 1);
   host.set({ ...R, s, fixed: true, err: undefined }); host.grade((host.gradeOf || rec.gradeOf)(s));
   ui.$(`[data-rw="${i}"][data-for="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }

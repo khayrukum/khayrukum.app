@@ -21,7 +21,7 @@ import { pageOf } from '../core/pages.js';
 import * as rc from '../core/rec-card.js';
 import * as aa from '../core/answer-audio.js';
 // markup the page repeats, written once (NFR-PERF-03: the page's bytes)
-const BT = '<button type="button" class="', RW = '<div class="row">', MS = 'class="muted small"', BE = '</button>';
+const BT = '<button type="button" class="', DV = '<div class="', RW = DV + 'row">', MS = 'class="muted small"', BE = '</button>', SP = '<span class="', TU = () => ex.kind === 'tuhfa';
 
 const main = ui.$('#main');
 const E = S.exam;
@@ -33,7 +33,9 @@ const rt = () => { renderRound(); tabs(); };
 const seq = ([a, z] = entry.range, d = []) => { while (a <= z) d.push(a++); return d; };
 const near = () => ui.$('#qs .drill')?.scrollIntoView({ block: 'nearest' });
 const qDom = id => 'q-' + id.replace(/[^a-z0-9-]/gi, '_');
-const unit = () => (ex.kind === 'tuhfa' ? S.units.tuhfa : S.units.quran);
+// a drill's grade in the history (HIS-01): the question id is exam/type/number
+const wg = (type, num, g, more) => writeGrade({ session, qid: `${entry.id}/${type}/${num}`, g, tool: 'exam', src: entry.id, type, ...more });
+const unit = () => (TU() ? S.units.tuhfa : S.units.quran);
 // EX-40: one rub' of an exam keeps its own place and drills, and its grades are the exam's own (`all`: the whole exam's state)
 const save = () => {
   st.updatedAt = Date.now();
@@ -55,7 +57,7 @@ function syncPlayButtons() {
 
 function header() {
   const credit = col ? `<span ${MS}>${esc(S.credit.audio)}</span>` : '';
-  ui.$('#head').innerHTML = `<span ${MS}>${esc(entry.intro || '')}</span><h1 id="title">${esc(entry.title)}</h1><span ${MS}>${esc(ex.kind === 'tuhfa' ? E.usageTuhfa : E.usage)}</span>${credit}`;
+  ui.$('#head').innerHTML = `<span ${MS}>${esc(entry.intro || '')}</span><h1 id="title">${esc(entry.title)}</h1><span ${MS}>${esc(TU() ? E.usageTuhfa : E.usage)}</span>${credit}`;
   document.title = entry.title;
 }
 
@@ -69,9 +71,9 @@ function tabs() {
     const qs = roundQs(r.id); const g = r.gradable?.exam && qs.length;
     const done = qs.filter(q => st.grades[q.id]).length;
     const dst = DKEY[r.id] ? st[DKEY[r.id]] : null;
-    if (dst) return `<button type="button" role="tab" class="rt" id="tab-${r.id}" aria-controls="qs" aria-selected="${st.round === r.id}" tabindex="${st.round === r.id ? 0 : -1}" data-round="${r.id}">${esc(r.title)}<span class="c">${n(Object.keys(dst.first).length)}/${n(dst.deck.length)}</span>${BE}`;
+    if (dst) return `<button type="button" role="tab" class="rt" id="tab-${r.id}" aria-controls="qs" aria-selected="${st.round === r.id}" tabindex="${st.round === r.id ? 0 : -1}" data-round="${r.id}">${esc(r.title)}${SP}c">${n(Object.keys(dst.first).length)}/${n(dst.deck.length)}</span>${BE}`;
     const sel = st.round === r.id;
-    return `<button type="button" role="tab" class="rt" id="tab-${r.id}" aria-controls="qs" aria-selected="${sel}" tabindex="${sel ? 0 : -1}" data-round="${r.id}">${esc(r.title)}${g ? `<span class="c">${n(done)}/${n(qs.length)}</span>` : ''}${BE}`;
+    return `<button type="button" role="tab" class="rt" id="tab-${r.id}" aria-controls="qs" aria-selected="${sel}" tabindex="${sel ? 0 : -1}" data-round="${r.id}">${esc(r.title)}${g ? `${SP}c">${n(done)}/${n(qs.length)}</span>` : ''}${BE}`;
   }).join('');
 }
 
@@ -81,16 +83,16 @@ function summaryHtml() {
   let chap = 0;
   for (const b of ex.summary || []) {
     if (b.kind === 'outline') {
-      h += `<div class="q sum"><h3>${esc(b.title)}</h3><ul>${b.items.map(it => { const p = parseRef(it.range); return `<li><span class="ref">${p.aya === p.ayaTo ? n(p.aya) : n(p.aya) + '–' + n(p.ayaTo)}</span><span class="tx">${inlineHtml(it.text, corpus)}</span></li>`; }).join('')}</ul></div>`;
+      h += `${DV}q sum"><h3>${esc(b.title)}</h3><ul>${b.items.map(it => { const p = parseRef(it.range); return `<li>${SP}ref">${p.aya === p.ayaTo ? n(p.aya) : n(p.aya) + '–' + n(p.ayaTo)}</span>${SP}tx">${inlineHtml(it.text, corpus)}</span></li>`; }).join('')}</ul></div>`;
     } else if (b.kind === 'chapters') {
-      h += `<div class="q sum"><h3>${esc(b.title || '')}</h3><ul>${b.items.map(it => { const c = corpus.chapters[it.chapter - 1]; chap++; return `<li><span class="ref">${c.from === c.to ? n(c.from) : n(c.from) + '–' + n(c.to)}</span><span class="tx">${inlineHtml(it.text, corpus)}</span>${b.playable ? playBtn('chapter:' + it.chapter, E.listen) : ''}</li>`; }).join('')}</ul></div>`;
+      h += `${DV}q sum"><h3>${esc(b.title || '')}</h3><ul>${b.items.map(it => { const c = corpus.chapters[it.chapter - 1]; chap++; return `<li>${SP}ref">${c.from === c.to ? n(c.from) : n(c.from) + '–' + n(c.to)}</span>${SP}tx">${inlineHtml(it.text, corpus)}</span>${b.playable ? playBtn('chapter:' + it.chapter, E.listen) : ''}</li>`; }).join('')}</ul></div>`;
     } else if (b.kind === 'pageStarts') {
       const items = b.items || (meta ? pageStartItems(b.pages) : []);
-      h += `<div class="q sum"><h3>${esc(b.title || E.pageStarts)}</h3><div class="pg">${items.map(it => `<div><b>${esc(E.pageLabel(n(it.page)))}</b><span>${itemHtml(it, corpus)}</span></div>`).join('')}</div></div>`;
+      h += `${DV}q sum"><h3>${esc(b.title || E.pageStarts)}</h3>${DV}pg">${items.map(it => `<div><b>${esc(E.pageLabel(n(it.page)))}</b><span>${itemHtml(it, corpus)}</span></div>`).join('')}</div></div>`;
     } else if (b.kind === 'lookalikes') {
-      h += `<div class="q sum"><h3>${esc(b.title || E.lookalikes)}</h3><ul>${b.items.map(it => `<li><span class="ref">${it.refs.map(r => n(parseRef(r).kind === 'q' ? parseRef(r).aya : parseRef(r).bayt)).join(' / ')}</span><span class="tx">${inlineHtml(it.text, corpus)}</span></li>`).join('')}</ul></div>`;
+      h += `${DV}q sum"><h3>${esc(b.title || E.lookalikes)}</h3><ul>${b.items.map(it => `<li>${SP}ref">${it.refs.map(r => n(parseRef(r).kind === 'q' ? parseRef(r).aya : parseRef(r).bayt)).join(' / ')}</span>${SP}tx">${inlineHtml(it.text, corpus)}</span></li>`).join('')}</ul></div>`;
     } else if (b.kind === 'codes') {
-      h += `<div class="q sum"><h3>${esc(b.title || E.codes)}</h3><div class="pg">${b.items.map(it => `<div><b>${esc(it.label)}</b><span>${itemHtml({ ...it, label: undefined }, corpus)}</span></div>`).join('')}</div></div>`;
+      h += `${DV}q sum"><h3>${esc(b.title || E.codes)}</h3>${DV}pg">${b.items.map(it => `<div><b>${esc(it.label)}</b><span>${itemHtml({ ...it, label: undefined }, corpus)}</span></div>`).join('')}</div></div>`;
     }
   }
   void chap;
@@ -108,12 +110,12 @@ function questionHtml(q, i) {
   const g = st.grades[q.id] || '';
   const open = !!st.open[q.id];
   const ctx = { corpus, exam: ex };
-  let h = `<article class="q${g ? ' r-' + g : ''}" id="${qDom(q.id)}"><div class="qtop"><span class="qn">${esc(E.q(n(i + 1)))}</span>${g ? `<span class="gradetag">– ${esc(S.grades[g])}</span>` : ''}${q.ask ? `<span class="ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>`;
+  let h = `<article class="q${g ? ' r-' + g : ''}" id="${qDom(q.id)}">${DV}qtop">${SP}qn">${esc(E.q(n(i + 1)))}</span>${g ? `${SP}gradetag">– ${esc(S.grades[g])}</span>` : ''}${q.ask ? `${SP}ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>`;
   h += t.render(q, ctx);
   if (open) {
-    h += `<div class="ans"><div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}`;
+    h += `${DV}ans">${DV}ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}`;
     // EX-11: first bayt reference
-    if (ex.kind === 'tuhfa') { const b = baytNumbers(q.answer)[0]; if (b) h += `<div>${playBtn('bayt:' + b, E.listenBayt)}</div>`; }
+    if (TU()) { const b = baytNumbers(q.answer)[0]; if (b) h += `<div>${playBtn('bayt:' + b, E.listenBayt)}</div>`; }
     else { const b = aa.button(q); if (b) h += `<div>${b}</div>`; } // the answer in the reciter's voice
     h += '</div>';
   }
@@ -121,7 +123,7 @@ function questionHtml(q, i) {
   if (words) h += rc.html(q.id, words, st.rec?.[q.id]);
   h += `${RW}${BT}btn${open ? '' : ' show'}" data-open="${esc(q.id)}" aria-expanded="${open}">${esc(open ? E.hide : E.reveal)}${BE}`;
   if (isGradable(q.type, 'exam')) {
-    h += `<div class="grade" role="group" aria-label="${esc(E.gradeGroup)}">${['ok', 'mid', 'bad'].map(k => `${BT}g ${k}" data-g="${esc(q.id)}" data-v="${k}" aria-pressed="${g === k}">${esc(S.grades[k])}${BE}`).join('')}</div>`;
+    h += `${DV}grade" role="group" aria-label="${esc(E.gradeGroup)}">${['ok', 'mid', 'bad'].map(k => `${BT}g ${k}" data-g="${esc(q.id)}" data-v="${k}" aria-pressed="${g === k}">${esc(S.grades[k])}${BE}`).join('')}</div>`;
   }
   return h + '</div></article>';
 }
@@ -129,12 +131,12 @@ function questionHtml(q, i) {
 /** REC: the words to recite when the whole answer is Quran text, else null. */
 
 function randomRound() {
-  const tuhfa = ex.kind === 'tuhfa';
-  let h = `<div class="q"><div class="rand">${BT}btn show" data-act="roll">${esc(tuhfa ? E.randBayt : E.randAya)}${BE}`;
+  const tuhfa = TU();
+  let h = `${DV}q">${DV}rand">${BT}btn show" data-act="roll">${esc(tuhfa ? E.randBayt : E.randAya)}${BE}`;
   const r = st.rand;
   if (r && r.n) {
-    h += `<div class="bignum">${n(r.n)}</div><span class="muted">${esc(tuhfa ? E.readBayt(n(r.n)) : E.readAya(n(r.n)))}</span>`;
-    if (r.open) h += `<div class="ans"><div class="al"><span class="ref">${n(r.n)}</span><span class="tx">${refHtml(tuhfa ? `t:${r.n}` : `2:${r.n}`, corpus, { verseNums: false })}</span></div>${tuhfa ? playBtn('bayt:' + r.n, E.listenBayt) : ''}</div>`;
+    h += `${DV}bignum">${n(r.n)}</div>${SP}muted">${esc(tuhfa ? E.readBayt(n(r.n)) : E.readAya(n(r.n)))}</span>`;
+    if (r.open) h += `${DV}ans">${DV}al">${SP}ref">${n(r.n)}</span>${SP}tx">${refHtml(tuhfa ? `t:${r.n}` : `2:${r.n}`, corpus, { verseNums: false })}</span></div>${tuhfa ? playBtn('bayt:' + r.n, E.listenBayt) : ''}</div>`;
     else h += `${BT}btn" data-act="randShow">${esc(E.show)}${BE}`;
   }
   return h + '</div></div>';
@@ -143,7 +145,7 @@ function randomRound() {
 // «ما رقمها؟» drill: every verse/bayt of the exam, ten per batch, a miss comes back in the same batch.
 // Not part of the exam score; the first answer per verse in a pass goes to the history (and so to «وِرد اليوم»).
 const BATCH = 10;
-const drillRef = num => (ex.kind === 'tuhfa' ? `t:${num}` : `2:${num}`);
+const drillRef = num => (TU() ? `t:${num}` : `2:${num}`);
 // Drill rounds share the batching: «ما رقمها؟» (st.drill), «أوائل الحروف» (st.letters), «الإخفاء التدريجي» (st.hide).
 const DKEY = { 'which-number': 'drill', 'first-letters': 'letters', 'progressive-hide': 'hide', 'order-verses': 'order', 'page-map': 'pmap' };
 const SELF = { letters: { type: 'first-letters', size: BATCH, shuffled: true }, hide: { type: 'progressive-hide', size: 5, shuffled: false } };
@@ -165,9 +167,9 @@ function drillState(k = dk()) {
   return st.drill;
 }
 function batchScreen(d, L) {
-  const t = ex.kind === 'tuhfa'; const N = d.deck.length;
+  const t = TU(); const N = d.deck.length;
   const firstOk = list => list.filter(x => d.first[x] === 'ok').length;
-  let h = '<div class="q drill">';
+  let h = DV + 'q drill">';
   if (d.batch.length) h += `<p class="banner ${firstOk(d.batch) === d.batch.length ? 'good' : ''}">${esc(L.batch(n(firstOk(d.batch)), n(d.batch.length)))}</p>`;
   if (d.done >= N) {
     const missed = d.deck.filter(x => d.first[x] && d.first[x] !== 'ok').sort((x, y) => x - y);
@@ -185,10 +187,10 @@ function pmapRound() {
   const num = d.queue[0]; const { page, pos } = pageOf(meta, 2, num); const done = d.pp != null && d.ppos != null;
   const g = !done ? null : (d.pp === page) + (d.ppos === pos) === 2 ? 'ok' : (d.pp === page) || (d.ppos === pos) ? 'mid' : 'bad';
   const cls = (sel, v, right) => (done ? (v === right ? ' right' : sel === v ? ' wrong' : '') : sel === v ? ' on' : '');
-  let h = `<article class="q drill${g ? ' r-' + g : ''}"><div class="qtags"><span class="qn">${esc(E.drillInBatch(n(d.queue.length)))}</span></div>`;
-  h += `<div class="ask">${esc(E.pmAsk)}</div><div class="prompt">${refHtml(`2:${num}`, corpus, { verseNums: false })}</div>`;
-  h += `<div ${MS}>${esc(E.pmPage)}</div><div class="choices">${numberChoices(page, Math.max(1, page - 3), Math.min(604, page + 3), d.seed + ':' + num + ':' + ((d.tries[num] || 0) - (done ? 1 : 0))).map(c => `${BT}choice${cls(d.pp, c, page)}" data-pp="${c}"${done ? ' disabled' : ''} aria-pressed="${d.pp === c}">${n(c)}${BE}`).join('')}</div>`;
-  h += `<div ${MS}>${esc(E.pmPos)}</div><div class="choices pos">${['first', 'mid', 'last'].map(v => `${BT}choice${cls(d.ppos, v, pos)}" data-ppos="${v}"${done ? ' disabled' : ''} aria-pressed="${d.ppos === v}">${esc(E.pmPosL[v])}${BE}`).join('')}</div>`;
+  let h = `<article class="q drill${g ? ' r-' + g : ''}">${DV}qtags">${SP}qn">${esc(E.drillInBatch(n(d.queue.length)))}</span></div>`;
+  h += `${DV}ask">${esc(E.pmAsk)}</div>${DV}prompt">${refHtml(`2:${num}`, corpus, { verseNums: false })}</div>`;
+  h += `<div ${MS}>${esc(E.pmPage)}</div>${DV}choices">${numberChoices(page, Math.max(1, page - 3), Math.min(604, page + 3), d.seed + ':' + num + ':' + ((d.tries[num] || 0) - (done ? 1 : 0))).map(c => `${BT}choice${cls(d.pp, c, page)}" data-pp="${c}"${done ? ' disabled' : ''} aria-pressed="${d.pp === c}">${n(c)}${BE}`).join('')}</div>`;
+  h += `<div ${MS}>${esc(E.pmPos)}</div>${DV}choices pos">${['first', 'mid', 'last'].map(v => `${BT}choice${cls(d.ppos, v, pos)}" data-ppos="${v}"${done ? ' disabled' : ''} aria-pressed="${d.ppos === v}">${esc(E.pmPosL[v])}${BE}`).join('')}</div>`;
   if (done) h += `<p class="banner ${g === 'ok' ? 'good' : 'warn'}" role="status">${esc(E.pmAns(n(num), n(page), E.pmPosL[pos]))}</p>${RW}${BT}btn primary" data-act="pmNext">${esc(E.drillNext)}${BE}</div>`;
   return h + '</article>';
 }
@@ -201,22 +203,22 @@ async function pmapPick(field, v) {
     const g = (d.pp === page) + (d.ppos === pos) === 2 ? 'ok' : (d.pp === page) || (d.ppos === pos) ? 'mid' : 'bad';
     if (!d.first[num]) {
       d.first[num] = g;
-      writeGrade({ session, qid: `${entry.id}/page-map/${num}`, g, tool: 'exam', src: entry.id, type: 'page-map',
+      wg('page-map', num, g, {
         snap: makeSnap({ ask: E.pmAsk, prompt: refText(`2:${num}`, corpus), answerRefs: [`2:${num}`], answer: E.pmAns(n(num), n(page), E.pmPosL[pos]), unit: unit() }) });
     }
   }
   rt(); await save();
 }
 function orderRound() {
-  const t = ex.kind === 'tuhfa'; const d = drillState('order');
+  const t = TU(); const d = drillState('order');
   if (!d.queue.length) return batchScreen(d, { batch: E.orBatch, all: E.orAll, allT: E.orAll, missed: E.orMissed, left: E.orLeft });
   const start = d.queue[0]; const shown = shownOrder(start, d.seed + (d.tries[start] || 0)); const done = d.picked.length === SPAN; const k = openWords(corpus, ex.kind, start);
   const ok = done && d.picked.every((x, i) => x === start + i);
-  let h = `<article class="q drill${done ? (ok ? ' r-ok' : ' r-bad') : ''}"><div class="qtags"><span class="qtag">${esc(E.orRange(n(start), n(start + SPAN - 1), unit()))}</span><span class="qn">${esc(E.drillInBatch(n(d.queue.length)))}</span></div>`;
-  h += `<div class="ask">${esc(t ? E.orAskT : E.orAsk)}</div><div class="ord">${shown.map(x => {
+  let h = `<article class="q drill${done ? (ok ? ' r-ok' : ' r-bad') : ''}">${DV}qtags">${SP}qtag">${esc(E.orRange(n(start), n(start + SPAN - 1), unit()))}</span>${SP}qn">${esc(E.drillInBatch(n(d.queue.length)))}</span></div>`;
+  h += `${DV}ask">${esc(t ? E.orAskT : E.orAsk)}</div>${DV}ord">${shown.map(x => {
     const pos = d.picked.indexOf(x);
     const cls = pos < 0 ? '' : done ? (x === start + pos ? ' right' : ' wrong') : ' on';
-    return `${BT}ord-i${cls}" data-ord="${x}"${pos >= 0 ? ' aria-pressed="true"' : ''}${done ? ' disabled' : ''}><span class="ord-n">${pos >= 0 ? n(pos + 1) : ''}</span><span class="ord-t">${esc(opening(corpus, ex.kind, x, k))}</span>${done ? `<b class="ord-r">${n(x)}</b>` : ''}${BE}`;
+    return `${BT}ord-i${cls}" data-ord="${x}"${pos >= 0 ? ' aria-pressed="true"' : ''}${done ? ' disabled' : ''}>${SP}ord-n">${pos >= 0 ? n(pos + 1) : ''}</span>${SP}ord-t">${esc(opening(corpus, ex.kind, x, k))}</span>${done ? `<b class="ord-r">${n(x)}</b>` : ''}${BE}`;
   }).join('')}</div>`;
   if (done) h += `<p class="banner ${ok ? 'good' : 'warn'}" role="status">${esc(ok ? E.orRight : t ? E.orWrongT : E.orWrong)}</p>${RW}${BT}btn primary" data-act="orNext">${esc(E.drillNext)}${BE}</div>`;
   else if (d.picked.length) h += `${RW}${BT}btn" data-act="orUndo">${esc(E.orUndo)}${BE}</div>`;
@@ -229,26 +231,26 @@ async function orderTap(x) {
     d.tries[start] = (d.tries[start] || 0) + 1;
     if (!d.first[start]) {
       const g = d.picked.every((y, i) => y === start + i) ? 'ok' : 'bad'; d.first[start] = g;
-      const t = ex.kind === 'tuhfa'; const refs = Array.from({ length: SPAN }, (_, i) => (t ? `t:${start + i}` : `2:${start + i}`));
-      writeGrade({ session, qid: `${entry.id}/order-verses/${start}`, g, tool: 'exam', src: entry.id, type: 'order-verses',
+      const t = TU(); const refs = Array.from({ length: SPAN }, (_, i) => (t ? `t:${start + i}` : `2:${start + i}`));
+      wg('order-verses', start, g, {
         snap: makeSnap({ ask: t ? E.orAskT : E.orAsk, prompt: refs.map(r => opening(corpus, ex.kind, +r.split(':').pop(), openWords(corpus, ex.kind, start))).join(' / '), answerRefs: refs, answer: E.orRange(n(start), n(start + SPAN - 1), unit()), unit: unit() }) });
     }
   }
   rt(); await save();
 }
 function selfRound(k) {
-  const t = ex.kind === 'tuhfa'; const d = drillState(k); const hide = k === 'hide';
+  const t = TU(); const d = drillState(k); const hide = k === 'hide';
   if (!d.queue.length) return batchScreen(d, { batch: E.flBatch, all: E.flAll, allT: E.flAllT, missed: E.flMissed });
   const num = d.queue[0];
   const parts = t ? corpus.bayt(num) : [corpus.verse(2, num)];
-  let h = `<article class="q drill"><div class="qtags"><span class="qtag">${esc(`${unit()} ${n(num)}`)}</span><span class="qn">${esc(E.drillInBatch(n(d.queue.length)))}</span>${hide && d.stage ? `<span class="qn">${esc(E.hdStage(n(d.stage), n(STAGES)))}</span>` : ''}</div>`;
-  const grades = `<div class="grade" role="group" aria-label="${esc(E.gradeGroup)}">${['ok', 'mid', 'bad'].map(g => `${BT}g ${g}" data-flg="${g}">${esc(S.grades[g])}${BE}`).join('')}</div>`;
+  let h = `<article class="q drill">${DV}qtags">${SP}qtag">${esc(`${unit()} ${n(num)}`)}</span>${SP}qn">${esc(E.drillInBatch(n(d.queue.length)))}</span>${hide && d.stage ? `${SP}qn">${esc(E.hdStage(n(d.stage), n(STAGES)))}</span>` : ''}</div>`;
+  const grades = `${DV}grade" role="group" aria-label="${esc(E.gradeGroup)}">${['ok', 'mid', 'bad'].map(g => `${BT}g ${g}" data-flg="${g}">${esc(S.grades[g])}${BE}`).join('')}</div>`;
   if (hide) {
-    h += `<div class="ask">${esc(t ? E.hdAskBayt : E.hdAskAya)}</div><div class="prompt fls hd">${hideHtml(parts, ex.kind, num, { stage: d.stage, peek: d.open, tap: true })}</div>`;
+    h += `${DV}ask">${esc(t ? E.hdAskBayt : E.hdAskAya)}</div>${DV}prompt fls hd">${hideHtml(parts, ex.kind, num, { stage: d.stage, peek: d.open, tap: true })}</div>`;
     h += `${RW}${d.stage ? `${BT}btn" data-act="hdLess">${esc(E.hdLess)}${BE}` : ''}${d.stage < STAGES ? `${BT}btn primary" data-act="hdMore">${esc(E.hdMore)}${BE}` : ''}</div>`;
-    if (d.stage >= STAGES) h += `${RW}<span class="muted">${esc(t ? E.hdGradeT : E.hdGrade)}</span>${grades}</div>`;
+    if (d.stage >= STAGES) h += `${RW}${SP}muted">${esc(t ? E.hdGradeT : E.hdGrade)}</span>${grades}</div>`;
   } else {
-    h += `<div class="ask">${esc(t ? E.flAskBayt : E.flAskAya)}</div><div class="prompt fls">${lettersHtml(parts, ex.kind, { open: d.open, all: d.all, tap: true })}</div>`;
+    h += `${DV}ask">${esc(t ? E.flAskBayt : E.flAskAya)}</div>${DV}prompt fls">${lettersHtml(parts, ex.kind, { open: d.open, all: d.all, tap: true })}</div>`;
     h += `${RW}${BT}btn${d.all ? '' : ' show'}" data-act="flAll" aria-expanded="${d.all}">${esc(d.all ? E.flHide : (t ? E.flRevealT : E.flReveal))}${BE}${grades}</div>`;
   }
   return h + '</article>';
@@ -257,8 +259,8 @@ async function selfGrade(k, g) {
   const d = drillState(k); const num = d.queue.shift(); if (num == null) return;
   if (!d.first[num]) {
     d.first[num] = g;
-    const t = ex.kind === 'tuhfa'; const ref = t ? `t:${num}` : `2:${num}`; const ask = k === 'hide' ? (t ? E.hdAskBayt : E.hdAskAya) : (t ? E.flAskBayt : E.flAskAya);
-    writeGrade({ session, qid: `${entry.id}/${SELF[k].type}/${num}`, g, tool: 'exam', src: entry.id, type: SELF[k].type,
+    const t = TU(); const ref = t ? `t:${num}` : `2:${num}`; const ask = k === 'hide' ? (t ? E.hdAskBayt : E.hdAskAya) : (t ? E.flAskBayt : E.flAskAya);
+    wg(SELF[k].type, num, g, {
       snap: makeSnap({ ask, prompt: refText(ref, corpus), answerRefs: [ref], answer: refText(ref, corpus), unit: unit() }) });
   }
   // not yet mastered: again in this batch
@@ -269,14 +271,14 @@ async function selfGrade(k, g) {
   await save();
 }
 function drillRound() {
-  const t = ex.kind === 'tuhfa'; const d = drillState('drill');
+  const t = TU(); const d = drillState('drill');
   if (!d.queue.length) return batchScreen(d, { batch: E.drillBatch, all: E.drillAll, allT: E.drillAllT, missed: E.drillMissed });
   const num = d.queue[0]; const pick = d.pick; const [a, z] = entry.range;
-  let h = `<article class="q drill${pick == null ? '' : pick === num ? ' r-ok' : ' r-bad'}"><div class="qtags"><span class="qn">${esc(E.drillInBatch(n(d.queue.length)))}</span></div>`;
-  h += `<div class="ask">${esc(t ? E.drillAskBayt : E.drillAskAya)}</div><div class="prompt">${refHtml(drillRef(num), corpus, { verseNums: false })}</div>`;
-  h += `<div class="choices" role="group" aria-label="${esc(E.drillChoose)}">${numberChoices(num, a, z, d.seed + ':' + num + ':' + ((d.tries[num] || 0) - (pick == null ? 0 : 1))  /* same choices before and after the tap */).map(c => `${BT}choice${pick != null && c === num ? ' right' : ''}${pick === c && c !== num ? ' wrong' : ''}" data-drill="${c}"${pick != null ? ' disabled' : ''} aria-pressed="${pick === c}">${n(c)}${BE}`).join('')}</div>`;
+  let h = `<article class="q drill${pick == null ? '' : pick === num ? ' r-ok' : ' r-bad'}">${DV}qtags">${SP}qn">${esc(E.drillInBatch(n(d.queue.length)))}</span></div>`;
+  h += `${DV}ask">${esc(t ? E.drillAskBayt : E.drillAskAya)}</div>${DV}prompt">${refHtml(drillRef(num), corpus, { verseNums: false })}</div>`;
+  h += `${DV}choices" role="group" aria-label="${esc(E.drillChoose)}">${numberChoices(num, a, z, d.seed + ':' + num + ':' + ((d.tries[num] || 0) - (pick == null ? 0 : 1))  /* same choices before and after the tap */).map(c => `${BT}choice${pick != null && c === num ? ' right' : ''}${pick === c && c !== num ? ' wrong' : ''}" data-drill="${c}"${pick != null ? ' disabled' : ''} aria-pressed="${pick === c}">${n(c)}${BE}`).join('')}</div>`;
   if (pick != null) {
-    h += `<div class="drill-fb"><div class="bignum">${n(num)}</div><p>${esc(pick === num ? (t ? E.drillRightT : E.drillRight) : (t ? E.drillWrongT : E.drillWrong)(n(num)))}</p></div>`;
+    h += `${DV}drill-fb">${DV}bignum">${n(num)}</div><p>${esc(pick === num ? (t ? E.drillRightT : E.drillRight) : (t ? E.drillWrongT : E.drillWrong)(n(num)))}</p></div>`;
     h += `${RW}${BT}btn primary" data-act="drillNext">${esc(E.drillNext)}${BE}</div>`;
   }
   return h + '</article>';
@@ -286,8 +288,8 @@ async function drillPick(c) {
   d.pick = c; d.tries[num] = (d.tries[num] || 0) + 1;
   if (!d.first[num]) {
     d.first[num] = c === num ? 'ok' : 'bad';
-    const t = ex.kind === 'tuhfa'; const ref = drillRef(num);
-    writeGrade({ session, qid: `${entry.id}/which-number/${num}`, g: d.first[num], tool: 'exam', src: entry.id, type: 'which-number',
+    const t = TU(); const ref = drillRef(num);
+    wg('which-number', num, d.first[num], {
       snap: makeSnap({ ask: t ? E.drillAskBayt : E.drillAskAya, prompt: refText(ref, corpus), answerRefs: [ref], answer: n(num), unit: unit() }) });
   }
   renderRound(); ui.$('[data-act="drillNext"]')?.focus();
@@ -303,7 +305,7 @@ function drillAct(act) {
 function renderRound() {
   const r = ex.rounds.find(x => x.id === st.round) || ex.rounds[0];
   st.round = r.id;
-  ui.$('#rintro').innerHTML = `<h2>${esc(r.title)}</h2><span class="muted">${esc(r.intro)}</span>`;
+  ui.$('#rintro').innerHTML = `<h2>${esc(r.title)}</h2>${SP}muted">${esc(r.intro)}</span>`;
   let h;
   if (r.id === 'summary') h = summaryHtml();
   else if (r.id === 'random-number') h = randomRound();
@@ -314,7 +316,7 @@ function renderRound() {
   else if (r.id === 'page-map') h = pmapRound();
   else h = roundQs(r.id).map(questionHtml).join('');
   const i = ex.rounds.indexOf(r), pv = ex.rounds[i - 1], nx = ex.rounds[i + 1];
-  h += `<div class="roundnav">${pv ? `${BT}btn" data-round="${pv.id}" data-top="1">${esc(E.prev(pv.title))}${BE}` : '<span></span>'}${nx ? `${BT}btn show" data-round="${nx.id}" data-top="1">${esc(E.next(nx.title))}${BE}` : ''}</div>`;
+  h += `${DV}roundnav">${pv ? `${BT}btn" data-round="${pv.id}" data-top="1">${esc(E.prev(pv.title))}${BE}` : '<span></span>'}${nx ? `${BT}btn show" data-round="${nx.id}" data-top="1">${esc(E.next(nx.title))}${BE}` : ''}</div>`;
   ui.$('#qs').innerHTML = h;
   ui.$('#qs').setAttribute('aria-labelledby', 'tab-' + r.id);
 }
@@ -331,7 +333,7 @@ function slipLines() {
 function slips() {
   const l = slipLines();
   ui.$('#slipCount').textContent = l.length ? E.slipsCount(n(l.length)) : '';
-  ui.$('#slips').innerHTML = l.length ? l.map(s => `<li><span class="who-tag${s.g === 'mid' ? ' m' : ''}">${esc(S.grades[s.g])}</span><span>${esc(s.text.slice(S.grades[s.g].length + 1))}</span></li>`).join('') : `<li class="muted">${esc(E.slipsEmpty)}</li>`;
+  ui.$('#slips').innerHTML = l.length ? l.map(s => `<li>${SP}who-tag${s.g === 'mid' ? ' m' : ''}">${esc(S.grades[s.g])}</span><span>${esc(s.text.slice(S.grades[s.g].length + 1))}</span></li>`).join('') : `<li class="muted">${esc(E.slipsEmpty)}</li>`;
   const box = ui.$('#resetBox');
   if (confirmReset && !box.innerHTML) ui.confirmInline(box, E.restartConfirm, E.restartYes, resetAttempt);
 }
@@ -394,7 +396,7 @@ function bind() {
     }
     if (d.open) {
       st.open[d.open] = !st.open[d.open]; if (!st.open[d.open]) delete st.open[d.open];
-      if (st.open[d.open] && ex.kind === 'tuhfa') { const b0 = baytNumbers(ex.byId.get(d.open).answer)[0]; if (b0) ui.setTuhfaContext(b0); }
+      if (st.open[d.open] && TU()) { const b0 = baytNumbers(ex.byId.get(d.open).answer)[0]; if (b0) ui.setTuhfaContext(b0); }
       save(); renderRound(); ui.$(`[data-open="${CSS.escape(d.open)}"]`)?.focus(); return;
     }
     if (d.g) {
@@ -417,7 +419,7 @@ function bind() {
     if (d.act === 'orNext') { const O = drillState('order'); const s0 = O.queue.shift(); if (!O.picked.every((y, i) => y === s0 + i)) O.queue.push(s0); O.picked = []; rt(); near(); await save(); return; }
     if (d.act === 'drillMore' || d.act === 'drillNext' || d.act === 'drillAgain') { drillAct(d.act); await save(); rt(); near(); ui.$('#qs .choice, #qs [data-act]')?.focus({ preventScroll: true }); return; }
     if (d.act === 'roll') { const [a, z] = entry.range; let x; do { x = a + Math.floor(Math.random() * (z - a + 1)); } while (st.rand && x === st.rand.n && z > a); st.rand = { n: x, open: false }; }
-    else if (d.act === 'randShow') { st.rand.open = true; if (ex.kind === 'tuhfa') ui.setTuhfaContext(st.rand.n); }
+    else if (d.act === 'randShow') { st.rand.open = true; if (TU()) ui.setTuhfaContext(st.rand.n); }
     else if (b.id === 'resetBtn') { confirmReset = true; ui.confirmInline(ui.$('#resetBox'), E.restartConfirm, E.restartYes, resetAttempt); return; }
     else if (b.id === 'copyBtn') {
       const txt = slipLines().map(s => s.text).join('\n') || E.slipsEmpty;
@@ -471,11 +473,11 @@ function notFound(msg) {
   // one page load = one session (DATA-41)
   session = newSession(); st.session = session; st.startedAt ||= Date.now();
   header();
-  main.innerHTML = `<div class="score" id="score"></div>
+  main.innerHTML = `${DV}score" id="score"></div>
     <nav class="rounds" role="tablist" id="rounds" aria-label="${esc(E.roundsLabel)}"></nav>
-    <div class="rintro" id="rintro"></div>
+    ${DV}rintro" id="rintro"></div>
     <section class="qs" id="qs" role="tabpanel"></section>
-    <section class="panel"><div class="panel-head"><h2>${esc(E.slipsTitle)}</h2><span ${MS} id="slipCount"></span></div>
+    <section class="panel">${DV}panel-head"><h2>${esc(E.slipsTitle)}</h2><span ${MS} id="slipCount"></span></div>
       <ul class="slips" id="slips"></ul>
       ${RW}<a class="btn" href="${href('history/')}">${esc(E.historyLink)}</a><button class="btn" type="button" id="copyBtn">${esc(E.copyList)}${BE}<button class="btn" type="button" id="resetBtn">${esc(E.restart)}${BE}</div>
       <div id="resetBox"></div></section>`;
