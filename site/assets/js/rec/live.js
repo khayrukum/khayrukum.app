@@ -19,8 +19,8 @@ export function resample(all, rate) {
 
 /**
  * rate: of the blocks pushed; words: the expected words; hear(audio 16 kHz) → text; known(audio, words) → the second
- * opinion of rec/known.js or null; onPart({ marks, known }) after each piece: the marks (o n w m) of the words
- * recited so far.  → { push(block), end() → { text, known }, pieces }
+ * opinion of rec/known.js or null; onPart({ marks, known, text }) after each piece: the marks (o n w m) of the words
+ * recited so far, and the piece as it was heard.  → { push(block), end() → { text, known }, pieces }
  */
 export function session({ rate, words, hear, known, onPart }) {
   let blocks = [], lv = [], peak = 0, failed = null, q = Promise.resolve();
@@ -40,10 +40,11 @@ export function session({ rate, words, hear, known, onPart }) {
     q = q.then(async () => {
       for (let p; (p = pieces.find(x => !x.state));) {
         p.state = 1; p.text = String(await hear(p.audio) || '').trim(); p.state = 2;
+        if (!words.length) p.audio = null; // no text to ask a second opinion about (FRE): a long recitation does not keep its sound
         const i = pieces.indexOf(p), c = compare(words, pieces.slice(0, i + 1).map(x => x.text).join(' '), true);
         p.from = i ? pieces[i - 1].to : 0; p.to = Math.max(p.from, c.done);
         await opinion(i - 1, c); // its end is settled now that the next piece is heard
-        onPart?.({ marks: c.words.slice(0, c.done).map(x => x.state[0]).join(''), known: kn.slice(0, c.done) });
+        onPart?.({ marks: c.words.slice(0, c.done).map(x => x.state[0]).join(''), known: kn.slice(0, c.done), text: p.text }); // text: this piece as heard (FRE-02)
       }
     }).catch(e => { failed ||= e; });
   };

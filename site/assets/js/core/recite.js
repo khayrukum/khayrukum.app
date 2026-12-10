@@ -55,10 +55,11 @@ const mic = ms => new Promise((ok, no) => {
 /**
  * Starts recording; the sound goes to the worker as it comes and is heard there piece by piece (REC-08, rec/live.js).
  * onPart(marks): the marks of the words recited so far, while the recitation goes on.
+ * onText(text): each piece as it was heard (FRE-02: a recitation whose text is not known beforehand).
  * → { level() 0…1, cancel(), stop() → Promise<{ words: [{ w, state, heard }], extra, score, heard }> (the grade: gradeOf) }
  * Rejects when the microphone is refused.
  */
-export async function record(expected, onPart) {
+export async function record(expected, onPart, onText) {
   // iPhone Safari: an audio context made after an `await` is outside the tap and stays suspended (a flat level meter)
   const ac = new (AudioCtx())(); ac.resume?.().catch(() => {});
   // the microphone: the reader may take a moment to allow it; a request that never answers fails
@@ -69,7 +70,7 @@ export async function record(expected, onPart) {
   const src = ac.createMediaStreamSource(stream); const proc = ac.createScriptProcessor(4096, 1, 1); const mute = ac.createGain(); mute.gain.value = 0;
   boot(); const id = ++seq, rate = ac.sampleRate; let peak = 0, top = 0, n = 0, stopped = false;
   worker.postMessage({ type: 'start', id, model: info.model, rate, words: expected });
-  waiting.set(id, { part: m => onPart?.([...m.marks].map((c, i) => soft(c, m.known[i])).join('')) });
+  waiting.set(id, { part: m => { onPart?.([...m.marks].map((c, i) => soft(c, m.known[i])).join('')); onText?.(m.text || ''); } });
   proc.onaudioprocess = e => { if (stopped) return; const x = new Float32Array(e.inputBuffer.getChannelData(0)); let m = 0; for (let i = 0; i < x.length; i += 4) m = Math.max(m, Math.abs(x[i])); peak = m; top = Math.max(top, m); n += x.length; worker?.postMessage({ type: 'pcm', id, x }, [x.buffer]); };
   src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
   const end = () => { stopped = true; try { src.disconnect(); proc.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); };

@@ -12,7 +12,12 @@ import * as audio from '../core/audio.js';
 import { session } from '../core/audio-session.js';
 import { collectionsOfType } from '../core/audio-cache.js';
 import * as R from '../core/range-logic.js';
-import { strength, today } from '../core/hifz-logic.js';
+import { strength, today, rollDay, grade as planGrade } from '../core/hifz-logic.js';
+import { loadQuran } from '../core/content.js';
+import * as rec from '../core/recite.js';
+import { SREC } from '../core/strings.rec.ar.js';
+import { makeIndex, session as freeSession, verses as freeVerses, gradeOf } from '../core/free-logic.js';
+import { grade as writeGrade, makeSnap, newSession } from '../core/grading.js';
 import { NP, chunkOf, juzOfPage, pageOfJuz, spreadOf, hizbOf, suraOfPage } from '../core/mushaf-logic.js';
 
 // read before the address is made canonical (IA-01)
@@ -31,12 +36,13 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   const T = today(), wide = () => matchMedia(WIDE).matches;
   const sname = s => meta.suras[s - 1].name;
   const RUB = {}; for (const [p, li, r] of idx.rub) RUB[p + ':' + li] = r;
-  let sel = null, now = null, nowW = -1, lines = {}, turn = 0;
+  let sel = null, now = null, nowW = -1, lines = {}, turn = 0, free = null;
 
   main.innerHTML = `<div class="row mu-nav"><select id="muSu" aria-label="${esc(MU.sura)}">${meta.suras.map(s => `<option value="${s.n}">${esc(MU.suOpt(n(s.n), s.name))}</option>`).join('')}</select><select id="muJz" aria-label="${esc(MU.juzSel)}">${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">${esc(MU.juz(n(i + 1)))}</option>`).join('')}</select><input id="muPg" type="number" inputmode="numeric" min="1" max="${NP}" aria-label="${esc(MU.pageSel)}"></div>
     <p class="muted small center" id="muLoad" role="status" hidden>${esc(MU.loading)}</p>
     <div class="mt-sp mu" id="muSp"></div>
-    <div id="muTaf" class="mu-taf" hidden></div>
+    <div id="muTaf" class="mu-taf" role="region" aria-label="${esc(MU.tafTitle)}" hidden></div>
+    <div class="row mu-fr" id="muFr" hidden><button type="button" class="btn" id="muFree">${esc(MU.free)}</button><span class="rec-lvl" id="muFrM" hidden><i id="muFrL"></i></span><span class="muted small" id="muFrS" role="status"></span></div>
     <div class="row mt-nav"><button type="button" class="btn" id="muPrev" aria-label="${esc(MU.prev)}">${MU.back}</button><span class="muted small" id="muInfo" aria-live="polite"></span><button type="button" class="btn" id="muPlay" hidden></button><button type="button" class="btn" id="muFull">${esc(MU.full)}</button><button type="button" class="btn primary" id="muNext" aria-label="${esc(MU.next)}">${MU.fwd}</button></div>`;
   const sp = ui.$('#muSp'), $su = ui.$('#muSu'), $jz = ui.$('#muJz'), $pg = ui.$('#muPg');
 
@@ -57,11 +63,14 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   // MSH-14: a word's number in its verse; an item of the print that stands for two words (four in the whole print) covers both
   let count = {};
   const heard = (i, c) => i <= nowW && nowW < i + c;
+  // FRE-03: the mark of a word in «التسميع الحر» (an item of two words takes the worse of the two)
+  const fmark = (k, i, c) => { const g0 = free.vg.get(k); let m = ''; for (let j = 0; j < c; j++) { const x = free.S.marks.get(g0 + i - 1 + j); if (x && 'onwm'.indexOf(x) > 'onwm'.indexOf(m)) m = x; } return m; };
+  const fcls = (k, i, c) => { const m = fmark(k, i, c); return m ? ' f' + m : ''; };
   function line(l, p, li) {
     if (l === 0) return `<div class="mu-l mu-b">\uFB51\uFB52\uFB53</div>`;
     if (typeof l === 'number') return `<div class="mu-h"><span>${esc(MU.ayas(n(meta.suras[l - 1].ayas)))}</span><b>${esc(MU.names[l] || sname(l))}</b><span>${esc(MU.order(n(l)))}</span></div>`;
     const r = RUB[p + ':' + li];
-    return `<div class="mu-l${p <= 2 ? ' c' : ''}">${r ? rub(r) : ''}${l.map(([s, a, g, c = 1]) => { const k = s + ':' + a, i = (count[k] || 0) + 1; count[k] = i + c - 1; return `<span class="w${sel === k ? ' on' : ''}${now === k ? ' hr' + (heard(i, c) ? ' hw' : '') : ''}" data-v="${k}" data-i="${i}"${c > 1 ? ` data-n="${c}"` : ''}>${g}</span>`; }).join(' ')}</div>`;
+    return `<div class="mu-l${p <= 2 ? ' c' : ''}">${r ? rub(r) : ''}${l.map(([s, a, g, c = 1]) => { const k = s + ':' + a, i = (count[k] || 0) + 1; count[k] = i + c - 1; return `<span class="w${sel === k ? ' on' : ''}${now === k ? ' hr' + (heard(i, c) ? ' hw' : '') : ''}${free ? fcls(k, i, c) : ''}" data-v="${k}" data-i="${i}"${c > 1 ? ` data-n="${c}"` : ''}>${g}</span>`; }).join(' ')}</div>`;
   }
   function page(p, alt) {
     const L = lines[p], right = p % 2 === 1, [s0, a0] = meta.pages[p - 1];
@@ -83,6 +92,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     sp.style.setProperty('--qf', size + 'px');
   }
   const info = () => { const [r, l] = spreadOf(st.p), w = wide(); return w ? (l ? MU.two(n(r), n(l)) : MU.one(n(r), MU.right)) : MU.one(n(st.p), st.p % 2 ? MU.right : MU.left); };
+  const $taf = ui.$('#muTaf');
   async function render() {
     const p = st.p, [r, l] = spreadOf(p), my = ++turn, ld = ui.$('#muLoad');
     const tm = setTimeout(() => { ld.hidden = false; }, 250), got = {};
@@ -94,7 +104,9 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     sp.innerHTML = page(r, p !== r) + (l ? page(l, p !== l) : '');
     fit();
     $su.value = lines[p] ? suraOfPage(lines[p]) : meta.pages[p - 1][0]; $jz.value = juzOfPage(meta, p); $pg.value = p;
-    ui.$('#muInfo').textContent = info();
+    // MSH-15: a sheet whose verse is not on the pages shown is closed; with no sheet the room under the page goes
+    if (sel && !$taf.hidden && !ui.$('.w.on', sp)) pick(null); if ($taf.hidden) document.body.classList.remove('mu-open');
+    ui.$('#muInfo').textContent = sel && ui.$('.w.on', sp) ? MU.verse(sname(sel.split(':')[0]), n(sel.split(':')[1]), n(ui.$('.w.on', sp).closest('.mt-pg').dataset.p)) : info();
     const w = wide(); ui.$('#muPrev').disabled = (w ? r : p) <= 1; ui.$('#muNext').disabled = (w ? l || r : p) >= NP;
   }
   const save = () => store.set(KEY, { p: st.p, imm: st.imm });
@@ -107,27 +119,27 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   // MSH-08: a tap on a word marks its verse on both pages and names it
   sp.addEventListener('click', e => {
     if (e.target.closest('[data-retry]')) { render(); return; }
-    const w = e.target.closest('.w'); if (!w) return;
-    pick(sel === w.dataset.v ? null : w.dataset.v, w);
+    const w = e.target.closest('.w'); if (!w || free) return; // FRE-03: no word is picked (nor its tafsir read) in «التسميع الحر»
+    pick(sel === w.dataset.v && !$taf.hidden ? null : w.dataset.v, w); // a verse marked by the hand-over opens at its first tap
   });
   // MSH-15: the marked verse's tafsir (التفسير الميسر, as imported) in a sheet at the foot of the screen; the page
   // gets room under it, so the verse tapped is never left behind the sheet
-  const $taf = ui.$('#muTaf');
   function pick(v, w) {
     sel = v; for (const x of ui.$$('.w', sp)) x.classList.toggle('on', x.dataset.v === sel);
     const [s, a] = (sel || '').split(':');
     ui.$('#muInfo').textContent = sel ? MU.verse(sname(s), n(a), n(w.closest('.mt-pg').dataset.p)) : info();
-    $taf.hidden = !sel; document.body.classList.toggle('mu-open', !!sel); if (!sel) return;
-    const draw = (text, cls = '') => { if (sel !== v) return; $taf.innerHTML = `<div class="row"><b>${esc(MU.tafOf(sname(s), n(a)))}</b><button type="button" class="btn small" id="muTafX" aria-label="${esc(MU.tafClose)}">${MU.x}</button></div><p class="${cls}">${esc(text)}</p><p class="muted small">${esc(MU.tafBy)}</p>`; };
+    // the room under the page stays until the page is drawn again: taking it away would move the page under the finger
+    $taf.hidden = !sel; if (sel) document.body.classList.add('mu-open'); else return;
+    const draw = (text, cls = '', again) => { if (sel !== v) return; $taf.innerHTML = `<div class="row"><b>${esc(MU.tafOf(sname(s), n(a)))}</b><button type="button" class="btn" id="muTafX" aria-label="${esc(MU.tafClose)}">${MU.x}</button></div><p class="${cls}" aria-live="polite">${esc(text)}</p>${again ? `<button type="button" class="btn" id="muTafR">${esc(MU.retry)}</button>` : ''}<p class="muted small">${esc(MU.tafBy)}</p>`; };
     draw(MU.tafLoading, 'muted');
-    loadTafsir(+s).then(t => draw(t.ayat[a - 1] || MU.tafNone, t.ayat[a - 1] ? '' : 'muted'), () => draw(MU.tafFail, 'muted'));
+    loadTafsir(+s).then(t => draw(t.ayat[a - 1] || MU.tafNone, t.ayat[a - 1] ? '' : 'muted'), () => draw(MU.tafFail, 'muted', true));
     $taf.scrollTop = 0; w.scrollIntoView({ block: 'nearest', behavior: ui.glide() });
   }
-  $taf.addEventListener('click', e => { if (e.target.closest('#muTafX')) pick(null); });
+  $taf.addEventListener('click', e => { if (e.target.closest('#muTafX')) pick(null); else if (e.target.closest('#muTafR')) { const w = ui.$('.w.on', sp); if (w) pick(sel, w); } });
   let x0 = null, y0 = 0;
   sp.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   sp.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx > 0 ? 1 : -1); }, { passive: true });
-  addEventListener('keydown', e => { if (e.target.closest('select,input')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && sel) { pick(null); return; } if (e.target.closest('select,input')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
   // MSH-09: «ملء الشاشة» is the whole screen, as «وضع العرض»
   let wasFull = false;
   const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); ui.$('#muFull').textContent = on ? MU.exit : MU.full; save(); return render(); };
@@ -135,6 +147,101 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!platform.fullscreenElement() && st.imm && wasFull) imm(false); wasFull = !!platform.fullscreenElement(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { fit(); ui.$('#muInfo').textContent = info(); }, 120); });
   await (st.imm ? imm(true) : render());
+
+  // «التسميع الحر» (FRE-01…06; owner 2026-12-10: «تفتح المصحف فاضي و تسمع اللي بيسمع و تروح للموضع الصح و تكمل و
+  // تظهر الايات اللي اتصححت بالنتيجة»). The page's words are hidden; what is recited is found in the Quran from the
+  // words heard (core/free-logic.js), the page is turned to it, and each word appears with its mark as it is judged.
+  (async () => {
+    if (!await rec.available().catch(() => null)) return;
+    const $fr = ui.$('#muFr'), $btn = ui.$('#muFree'), $s = ui.$('#muFrS'), $m = ui.$('#muFrM'), F = MU.fr, body = document.body;
+    const pgOf = v => { let p = 1; meta.pages.forEach((x, i) => { if (x[0] < v[0] || (x[0] === v[0] && x[1] <= v[1])) p = i + 1; }); return p; };
+    const say = t => { $s.textContent = t; };
+    let idx = null, sess = newSession();
+    $fr.hidden = false; body.classList.add('mu-hasfr');
+    const paint = () => { for (const x of ui.$$('.w', sp)) { const m = fmark(x.dataset.v, +x.dataset.i, +x.dataset.n || 1); x.className = x.className.replace(/ f[onwm]\b/, '') + (m ? ' f' + m : ''); } };
+    const shown = p => { const [r, l] = spreadOf(st.p); return wide() ? p === r || p === l : p === st.p; };
+    const show = async g => { const [s, a] = idx.vs[idx.vOf(g)], p = pgOf([s, a]); if (shown(p)) paint(); else await go(p); return [s, a, p]; };
+    async function start() {
+      audio.stop(); pick(null);
+      free = { on: true, S: null, vg: new Map(), R: null }; body.classList.add('mu-free'); body.classList.remove('mu-at');
+      $btn.textContent = F.stop; $btn.classList.add('mic', 'on'); $m.hidden = false; say(F.opening); render();
+      // the words of the whole Quran to find the place in (kept by the service worker once read), and the model
+      const me = free, pending = rec.record([], null, text => piece(me, text));
+      const ready = Promise.all([idx || getJson('data/quran/find.json').then(j => { idx = makeIndex(j); }), rec.prepare((a, b) => { if (free === me && b && !rec.isReady()) say(F.model(n(Math.min(99, Math.floor(100 * a / b))))); })]);
+      try { me.R = await pending; } catch (e) { if (free === me) stop(e?.message === 'mic' ? SREC.micSlow : SREC.noMic); return; }
+      if (free !== me) { me.R.cancel(); return; }
+      platform.keepAwake(true); say(F.listen);
+      const tick = () => { if (free !== me || !me.on) return; ui.$('#muFrL').style.inlineSize = Math.round(100 * Math.min(1, me.R.level() * 2)) + '%'; requestAnimationFrame(tick); }; tick();
+      try { await ready; } catch { if (free === me) stop(F.noData); return; }
+      if (free !== me) return;
+      me.S = freeSession(idx); for (const [s, a, g] of idx.vs) me.vg.set(s + ':' + a, g);
+      for (const t of me.early || []) piece(me, t);
+    }
+    // a piece as it was heard: before the index is there it waits; then the place, the page, the marks
+    async function piece(me, text) {
+      if (free !== me) return; if (!me.S) { (me.early ||= []).push(text); return; }
+      const r = me.S.feed(text);
+      if (!r) { if (me.S.pos < 0) say(me.S.heard > 25 ? F.lost : F.seeking); return; }
+      body.classList.add('mu-at'); const [s, a, p] = await show(Math.max(r.from, r.to - 1));
+      if (free === me && me.on) say(F.at(sname(s), n(a), n(p)));
+    }
+    // ends it without a result: the reader's stop before anything was found, or a failure (said in the status line)
+    function stop(msg) {
+      platform.keepAwake(false); const me = free; free = null; me?.R?.cancel?.();
+      body.classList.remove('mu-free', 'mu-at'); $btn.textContent = MU.free; $btn.classList.remove('mic', 'on'); $btn.disabled = false; $m.hidden = true; say(msg || ''); render();
+    }
+    async function finish() {
+      const me = free; me.on = false; $btn.disabled = true; $m.hidden = true; say(F.checking); platform.keepAwake(false);
+      try { await me.R.stop(); } catch (e) { if (!me.S || me.S.pos < 0) { stop(e?.message === 'silence' ? SREC.noSound : e?.message === 'quiet' ? SREC.quiet(n(Math.round(100 * e.level))) : SREC.failed); return; } }
+      if (free !== me) return;
+      $btn.disabled = false; $btn.classList.remove('mic', 'on'); $btn.textContent = F.again;
+      if (!me.S || me.S.pos < 0) { stop(F.none); return; }
+      const vs = freeVerses(idx, me.S.marks); me.vs = vs; paint(); say('');
+      result(me, vs, await keep(vs));
+    }
+    // FRE-05: a grade for each verse recited whole (it is «أكمل بعد الآية» of the verse before it, QZ-04), and for a
+    // page of the plan every verse of which was recited
+    async function keep(vs) {
+      const T = today(), pagesDone = [];
+      try {
+        const g = (await store.get('quiz:g')) || {};
+        for (const v of vs) {
+          const prev = v.a > 1 ? [v.s, v.a - 1] : v.s > 1 ? [v.s - 1, meta.suras[v.s - 2].ayas] : null; if (!prev) continue;
+          g[prev.join(':')] = v.grade;
+          const q = await loadQuran(v.s).catch(() => null);
+          writeGrade({ session: sess, qid: `q/${prev.join(':')}/next`, g: v.grade, tool: 'exam', src: 'quran', type: 'next', snap: makeSnap({ ask: F.ask, prompt: '', answerRefs: [v.s + ':' + v.a], answer: q?.ayat?.[v.a - 1] || '', unit: S.units.quran }) });
+        }
+        await store.set('quiz:g', g);
+        const by = new Map(); for (const v of vs) { const p = pgOf([v.s, v.a]); by.set(p, (by.get(p) || []).concat(v)); }
+        const hz = await store.get('plan:hifz'); let changed = false;
+        for (const [p, l] of by) {
+          const first = meta.pages[p - 1], nx = meta.pages[p], lastV = idx.vs[(nx ? idx.vs.findIndex(v => v[0] === nx[0] && v[1] === nx[1]) : idx.vs.length) - 1];
+          const n0 = idx.vs.findIndex(v => v[0] === first[0] && v[1] === first[1]), n1 = idx.vs.indexOf(lastV);
+          if (l.length !== n1 - n0 + 1) continue;
+          const pg = gradeOf(l.map(v => v.marks).join('')); pagesDone.push([p, pg, !!hz?.pages?.[p]]);
+          if (hz?.pages?.[p]) { rollDay(hz, T); planGrade(hz, p, pg, 'voice', 'other', T); changed = true; }
+        }
+        if (changed) { hz.at = Date.now(); await store.set('plan:hifz', hz); }
+      } catch { say(F.notKept); }
+      return pagesDone;
+    }
+    function result(me, vs, pages) {
+      const k = g => vs.filter(v => v.grade === g).length, inPlan = pages.filter(x => x[2]);
+      sel = null; $taf.hidden = false; body.classList.add('mu-open');
+      $taf.innerHTML = `<div class="row"><b>${esc(F.title)}</b><button type="button" class="btn" id="muFrX">${esc(F.done)}</button></div>
+        <p>${esc(vs.length ? F.sum(n(vs.length), n(k('ok')), n(k('mid')), n(k('bad'))) : F.noVerse)}</p>
+        ${inPlan.length ? `<p class="muted small">${esc(F.plan(inPlan.map(x => n(x[0])).join('، ')))}</p>` : ''}
+        <p class="muted small">${esc(F.note)}</p>
+        <div class="mu-frv">${vs.map(v => `<button type="button" class="btn small g ${v.grade}" data-fv="${v.s}:${v.a}">${esc(F.verse(sname(v.s), n(v.a), S.grades[v.grade]))}</button>`).join('')}</div>`;
+      $taf.scrollTop = 0;
+    }
+    $taf.addEventListener('click', e => {
+      const b = e.target.closest('[data-fv]'); if (b && free) { const [s, a] = b.dataset.fv.split(':').map(Number); go(pgOf([s, a])); return; }
+      if (e.target.closest('#muFrX')) { $taf.hidden = true; stop(''); }
+    });
+    $btn.onclick = () => { if (!free) start(); else if (free.on) { if (free.R) finish(); else stop(''); } else { $taf.hidden = true; free = null; start(); } };
+    addEventListener('pagehide', () => { if (free?.on) free.R?.cancel?.(); });
+  })();
 
   // MSH-13: the recitation on the page. One tap plays the range handed over by the listening page (?from&to&at&loop,
   // from the verse it was at), else the shown face or faces, from the marked verse if one is marked. The verse being

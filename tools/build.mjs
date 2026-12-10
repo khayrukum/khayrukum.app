@@ -187,7 +187,7 @@ fs.writeFileSync(path.join(OUT, 'config.json'), JSON.stringify(outCfg, null, 2) 
 // PLN-20: the suras outside the precached set (data/quran/source.json `precache`) are kept once read (OFF-05a)
 const QPRE = new Set(JSON.parse(fs.readFileSync(path.join(OUT, 'data/quran/source.json'), 'utf8')).precache || []);
 const quranLater = rel => { const m = rel.match(/^data\/quran\/(\d{3})\.json$/); return !!m && QPRE.size > 0 && !QPRE.has(+m[1]); };
-const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !quranLater(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && !rel.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d/.test(rel) && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
+const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !quranLater(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && !rel.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d/.test(rel) && rel !== 'data/quran/find.json' && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
 // SOURCE_DATE_EPOCH (set by the deploy workflows to the commit time) makes a re-deploy of the same commit byte-identical (OFF-10).
 const date = (process.env.SOURCE_DATE_EPOCH ? new Date(+process.env.SOURCE_DATE_EPOCH * 1000) : new Date()).toISOString();
 const files0 = walk(OUT).filter(PRE);
