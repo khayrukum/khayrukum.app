@@ -120,7 +120,7 @@ test('offline after the first visit: every page, reloads and URL variants work; 
   const list = JSON.parse(/const PRECACHE = (\[.*?\]);/s.exec(sw)[1]).map(e => e.url);
   const walk = (d, a = []) => { for (const f of fs.readdirSync(d)) { const x = path.join(d, f); fs.statSync(x).isDirectory() ? walk(x, a) : a.push(path.relative(DIST, x)); } return a; };
   const QPRE = new Set(JSON.parse(fs.readFileSync(path.join(DIST, 'data/quran/source.json'), 'utf8')).precache);
-  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/') && !f.startsWith('data/tafsir/') && !f.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d\d\.json$/.test(f) && !(/^data\/quran\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(11, 14)))); // licence texts are documents; the tafsir (TAF-02) and the suras outside the recitation collections (PLN-20) are kept on first use
+  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/') && !f.startsWith('data/tafsir/') && !f.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d\d\.json$/.test(f) && f !== 'data/quran/find.json' /* FRE-01: kept once read */ && !(/^data\/quran\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(11, 14)))); // licence texts are documents; the tafsir (TAF-02) and the suras outside the recitation collections (PLN-20) are kept on first use
   assert.deepEqual(notPre.sort(), ['CNAME', 'robots.txt', 'sw.js'], 'everything a page can request is precached');
   assert.ok(fs.existsSync(path.join(DIST, 'data/tafsir/muyassar/001.json')), 'the tafsir is in the build');
   assert.equal(walk(DIST).filter(f => /\.(mp3|mp4|m4a|ogg|wav|opus|aac|flac)$/i.test(f)).length, 0, 'no audio file in dist (AUD-40)');

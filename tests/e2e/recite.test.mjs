@@ -199,7 +199,7 @@ test('REC-09 (owner 2026-12-09, «مش لازم ادوس انتهيت»): when t
       if (n === 3) self.postMessage({ type: 'part', id: m.id, marks: 'o'.repeat(self.W.length - 1), known: new Array(self.W.length - 1).fill(null) });
       // a stumble: a repeated word paired with the last word as «wrong» reaches the full length, and is not the end
       if (n === 5) self.postMessage({ type: 'part', id: m.id, marks: 'o'.repeat(self.W.length - 1) + 'w', known: new Array(self.W.length).fill(null) });
-      if (n === 16) self.postMessage({ type: 'part', id: m.id, marks: 'o'.repeat(self.W.length), known: new Array(self.W.length).fill(null) }); }
+      if (n === 45) self.postMessage({ type: 'part', id: m.id, marks: 'o'.repeat(self.W.length), known: new Array(self.W.length).fill(null) }); } // well after the page's «still recording» look, on a busy machine too
     if (m.type === 'end') self.postMessage({ type: 'heard', id: m.id, text: ${JSON.stringify(heard)}, ms: 5 });
   };`);
   try {
