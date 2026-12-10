@@ -217,7 +217,7 @@ const importsOf = (file, seen = new Set()) => {
 for (const page of walk(path.join(OUT, 'assets/js/pages'))) {
   const set = importsOf(path.join(OUT, 'assets/js/pages', page));
   const bytes = [...set].reduce((a, f) => a + fs.statSync(f).size, 0);
-  if (bytes > 120 * 1024) { fail(`${page}: first-party JS ${(bytes / 1024).toFixed(0)} KB > 120 KB`); problems++; }
+  if (bytes > 150 * 1024) { fail(`${page}: first-party JS ${(bytes / 1024).toFixed(0)} KB > 150 KB`); problems++; }
 }
 const cssBytes = walk(path.join(OUT, 'assets/css')).reduce((a, f) => a + fs.statSync(path.join(OUT, 'assets/css', f)).size, 0);
 if (cssBytes > 40 * 1024) { fail(`CSS ${(cssBytes / 1024).toFixed(0)} KB > 40 KB`); problems++; }

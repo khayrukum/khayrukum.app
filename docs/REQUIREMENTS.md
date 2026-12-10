@@ -1009,7 +1009,7 @@ jumpier or less direct is a regression even if every functional test passes.
 ### 7.1 Performance (NFR-PERF)
 - **NFR-PERF-01** SHOULD: Lighthouse mobile on `/` and `/exam/?id=baqarah-1`: Performance ≥ 90, LCP ≤ 2.5 s, CLS ≤ 0.05. This is advisory in CI (TST-26).
 - **NFR-PERF-02** MUST: Bytes transferred until the `load` event, excluding the SW precache: at most 400 KB gzip for `/`, and at most 250 KB more for each other page, excluding the data JSON it needs.
-- **NFR-PERF-03** MUST: First-party JS is at most 120 KB uncompressed per page, as native ES modules with no framework. CSS is at most 40 KB.
+- **NFR-PERF-03** MUST: First-party JS is at most 150 KB uncompressed per page, as native ES modules with no framework (120 KB until 2026-12-10; owner decision that day: «زوده» — six pages had reached 104–120 KB, about 40 KB as transferred, and staying under it cost readable code three times in one day; NFR-PERF-02 and the 2 MB precache keep guarding what a phone downloads). CSS is at most 40 KB.
 - **NFR-PERF-04** MUST: With 20,000 events, in Chromium with 4× CPU throttling, a grade updates the UI within 100 ms and `/history/` renders within 1 s.
 - **NFR-PERF-05** MUST: Fonts are self-hosted WOFF2 with `font-display:swap`. Google Fonts are not used at runtime.
 
