@@ -64,7 +64,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   let count = {};
   const heard = (i, c) => i <= nowW && nowW < i + c;
   // FRE-03: the mark of a word in «التسميع الحر» (an item of two words takes the worse of the two)
-  const fmark = (k, i, c) => { const g0 = free.vg.get(k); let m = ''; for (let j = 0; j < c; j++) { const x = free.S.marks.get(g0 + i - 1 + j); if (x && 'onwm'.indexOf(x) > 'onwm'.indexOf(m)) m = x; } return m; };
+  const fmark = (k, i, c) => { if (!free.S) return ''; const g0 = free.vg.get(k); let m = ''; for (let j = 0; j < c; j++) { const x = free.S.marks.get(g0 + i - 1 + j); if (x && (!m || 'onwm'.indexOf(x) > 'onwm'.indexOf(m))) m = x; } return m; };
   const fcls = (k, i, c) => { const m = fmark(k, i, c); return m ? ' f' + m : ''; };
   function line(l, p, li) {
     if (l === 0) return `<div class="mu-l mu-b">\uFB51\uFB52\uFB53</div>`;
@@ -105,8 +105,9 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     fit();
     $su.value = lines[p] ? suraOfPage(lines[p]) : meta.pages[p - 1][0]; $jz.value = juzOfPage(meta, p); $pg.value = p;
     // MSH-15: a sheet whose verse is not on the pages shown is closed; with no sheet the room under the page goes
-    if (sel && !$taf.hidden && !ui.$('.w.on', sp)) pick(null); if ($taf.hidden) document.body.classList.remove('mu-open');
-    ui.$('#muInfo').textContent = sel && ui.$('.w.on', sp) ? MU.verse(sname(sel.split(':')[0]), n(sel.split(':')[1]), n(ui.$('.w.on', sp).closest('.mt-pg').dataset.p)) : info();
+    const on = ui.$$('.w.on', sp).find(x => x.offsetParent); // on a face that is shown (a narrow screen shows one of the two)
+    if (sel && !$taf.hidden && !on) pick(null); if ($taf.hidden) document.body.classList.remove('mu-open');
+    ui.$('#muInfo').textContent = sel && on ? MU.verse(sname(sel.split(':')[0]), n(sel.split(':')[1]), n(on.closest('.mt-pg').dataset.p)) : info();
     const w = wide(); ui.$('#muPrev').disabled = (w ? r : p) <= 1; ui.$('#muNext').disabled = (w ? l || r : p) >= NP;
   }
   const save = () => store.set(KEY, { p: st.p, imm: st.imm });
@@ -130,6 +131,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     ui.$('#muInfo').textContent = sel ? MU.verse(sname(s), n(a), n(w.closest('.mt-pg').dataset.p)) : info();
     // the room under the page stays until the page is drawn again: taking it away would move the page under the finger
     $taf.hidden = !sel; if (sel) document.body.classList.add('mu-open'); else return;
+    $taf.style.insetBlockEnd = st.imm ? ui.$('.mt-nav').offsetHeight + 'px' : ''; // in «ملء الشاشة»: above the page buttons, whatever their height
     const draw = (text, cls = '', again) => { if (sel !== v) return; $taf.innerHTML = `<div class="row"><b>${esc(MU.tafOf(sname(s), n(a)))}</b><button type="button" class="btn" id="muTafX" aria-label="${esc(MU.tafClose)}">${MU.x}</button></div><p class="${cls}" aria-live="polite">${esc(text)}</p>${again ? `<button type="button" class="btn" id="muTafR">${esc(MU.retry)}</button>` : ''}<p class="muted small">${esc(MU.tafBy)}</p>`; };
     draw(MU.tafLoading, 'muted');
     loadTafsir(+s).then(t => draw(t.ayat[a - 1] || MU.tafNone, t.ayat[a - 1] ? '' : 'muted'), () => draw(MU.tafFail, 'muted', true));

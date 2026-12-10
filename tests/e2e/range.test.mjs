@@ -770,22 +770,70 @@ test('MSH-15 (owner 2026-12-10, «نظهر التفسير تحت»): a tap on a 
   assert.ok(norm(await sheet.textContent()).includes(norm(taf[la - 1])), `the tafsir of ${last}`);
   await clear();
   g = await geo(); assert.ok(g.wBot <= g.sTop, `last verse: word bottom ${g.wBot} above sheet top ${g.sTop}`);
-  // 5
+  // 5: closed by a second tap or «×»: the sheet goes, the room under the page stays until the page is drawn again
+  const open = () => p.evaluate(() => document.body.classList.contains('mu-open'));
   await p.locator('.mt-pg:not(.alt) .w').last().click();
   assert.equal(await sheet.isHidden(), true);
-  assert.ok(!(await p.evaluate(() => document.body.classList.contains('mu-open'))));
+  assert.ok(await open(), 'the room under the page stays after the second tap');
   await p.locator('.mt-pg:not(.alt) .w[data-v="2:3"]').first().click();
   await sheet.waitFor({ state: 'visible' });
   await p.click('#muTafX');
   assert.equal(await sheet.isHidden(), true);
-  assert.ok(!(await p.evaluate(() => document.body.classList.contains('mu-open'))));
+  assert.ok(await open(), 'the room under the page stays after «×»');
   assert.equal(await p.locator('.w.on').count(), 0);
-  // 6: the tafsir of sura 2 is cached in the page; a sura not yet loaded fails
-  await ctx.route('**/data/tafsir/**', r => r.abort());
-  await p.goto(BASE + 'mushaf/?p=50'); await p.waitForSelector('.mt-pg:not(.alt) .w');
+  await p.click('#muNext'); await p.waitForSelector('.mt-pg:not(.alt)[data-p="3"]');
+  assert.ok(!(await open()), 'the room goes when the page is drawn again');
+  // 5b: turning the page with the sheet open closes the sheet
   await p.locator('.mt-pg:not(.alt) .w').first().click();
+  await sheet.waitFor({ state: 'visible' });
+  await p.click('#muNext'); await p.waitForSelector('.mt-pg:not(.alt)[data-p="4"]');
+  // a turn inside a spread (3 → 4): the verse is on the hidden facing page only, the sheet closes
+  assert.equal(await sheet.isHidden(), true, 'a page turn inside a spread closes the sheet');
+  await p.locator('.mt-pg:not(.alt) .w').first().click(); // page 4 (replaces the open sheet)
+  await sheet.waitFor({ state: 'visible' });
+  await p.click('#muNext'); await p.waitForSelector('.mt-pg:not(.alt)[data-p="5"]');
+  assert.equal(await sheet.isHidden(), true, 'a page turn to another spread closes the sheet');
+  assert.ok(!(await open()));
+  // 5c: Escape closes it
+  await p.locator('.mt-pg:not(.alt) .w').first().click();
+  await sheet.waitFor({ state: 'visible' });
+  await p.keyboard.press('Escape');
+  assert.equal(await sheet.isHidden(), true, 'Escape closes the sheet');
+  assert.equal(await p.locator('.w.on').count(), 0);
+  // 6: the tafsir of sura 2 is cached in the page; a sura not yet loaded fails, and «أعد المحاولة» tries again
+  const abort = r => r.abort();
+  await ctx.route('**/data/tafsir/**', abort);
+  await p.goto(BASE + 'mushaf/?p=50'); await p.waitForSelector('.mt-pg:not(.alt) .w');
+  const w50 = p.locator('.mt-pg:not(.alt) .w').first(), v50 = await w50.getAttribute('data-v');
+  await w50.click();
   await p.waitForFunction(() => document.querySelector('#muTaf').textContent.includes('تعذّر تحميل التفسير'), null, { timeout: 3000 });
   assert.ok((await sheet.textContent()).includes('تعذّر تحميل التفسير'));
+  assert.match(await p.textContent('#muTafR'), /أعد المحاولة/);
+  await ctx.unroute('**/data/tafsir/**', abort);
+  await p.click('#muTafR');
+  const [s50, a50] = v50.split(':').map(Number);
+  const t50 = JSON.parse(fs.readFileSync(path.join(ROOT, `site/data/tafsir/muyassar/${String(s50).padStart(3, '0')}.json`), 'utf8')).ayat[a50 - 1];
+  await p.waitForFunction(t => document.querySelector('#muTaf').textContent.replace(/\s+/g, ' ').includes(t), norm(t50), { timeout: 3000 });
+  assert.equal(await p.locator('#muTafR').count(), 0, 'no retry button once the text is there');
+  // 6b: a sura that had no tafsir before (30, page 404): the sheet shows exactly that verse's text
+  await p.goto(BASE + 'mushaf/?p=404'); await p.waitForSelector('.mt-pg:not(.alt) .w');
+  const w404 = p.locator('.mt-pg:not(.alt) .w[data-v^="30:"]').first(), v404 = await w404.getAttribute('data-v');
+  const [s4, a4] = v404.split(':').map(Number); assert.equal(s4, 30);
+  const t404 = norm(JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/tafsir/muyassar/030.json'), 'utf8')).ayat[a4 - 1]);
+  await w404.click();
+  await p.waitForFunction(t => document.querySelector('#muTaf p:not(.small)')?.textContent.replace(/\s+/g, ' ').trim() === t, t404, { timeout: 3000 });
+  assert.equal(norm(await p.locator('#muTaf p[aria-live]').textContent()), t404, `the tafsir of ${v404}`);
+  assert.deepEqual(p.errors, []);
+  // 6c: «ملء الشاشة»: a word in the last line is scrolled clear of the sheet, and the sheet clear of the page buttons
+  await p.click('#muTafX'); await p.click('#muFull');
+  await p.waitForFunction(() => document.body.classList.contains('mt-imm'));
+  const lastLine = p.locator('.mt-pg:not(.alt) .mu-l').last();
+  await lastLine.locator('.w').first().click();
+  await sheet.waitFor({ state: 'visible' });
+  await p.waitForFunction(() => { const s = document.querySelector('#muTaf').getBoundingClientRect(), w = document.querySelector('.w.on').getBoundingClientRect(); return w.bottom <= s.top; }, null, { timeout: 3000 }).catch(() => {});
+  const fg = await p.evaluate(() => { const s = document.querySelector('#muTaf').getBoundingClientRect(), w = document.querySelector('.w.on').getBoundingClientRect(), n = document.querySelector('.mt-nav').getBoundingClientRect(); return { sTop: s.top, sBot: s.bottom, wBot: w.bottom, nTop: n.top }; });
+  assert.ok(fg.wBot <= fg.sTop, `full screen: word bottom ${fg.wBot} above sheet top ${fg.sTop}`);
+  assert.ok(fg.sBot <= fg.nTop + 1, `full screen: sheet bottom ${fg.sBot} above the page buttons ${fg.nTop}`);
   // 7
   assert.deepEqual(p.errors, []);
 });
