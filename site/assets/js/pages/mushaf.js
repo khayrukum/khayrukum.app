@@ -16,8 +16,9 @@ import { strength, today, rollDay, grade as planGrade } from '../core/hifz-logic
 import { loadQuran } from '../core/content.js';
 import * as rec from '../core/recite.js';
 import { SREC } from '../core/strings.rec.ar.js';
-import { makeIndex, session as freeSession, verses as freeVerses, gradeOf } from '../core/free-logic.js';
-import { grade as writeGrade, makeSnap, newSession } from '../core/grading.js';
+import { makeIndex, session as freeSession, verses as freeVerses } from '../core/free-logic.js';
+import { gradeOfPage } from '../core/recite-page.js';
+import { planGrade as planEvent, makeSnap, newSession } from '../core/grading.js';
 import { NP, chunkOf, juzOfPage, pageOfJuz, spreadOf, hizbOf, suraOfPage } from '../core/mushaf-logic.js';
 
 // read before the address is made canonical (IA-01)
@@ -158,7 +159,10 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     const $fr = ui.$('#muFr'), $btn = ui.$('#muFree'), $s = ui.$('#muFrS'), $m = ui.$('#muFrM'), F = MU.fr, body = document.body;
     const pgOf = v => { let p = 1; meta.pages.forEach((x, i) => { if (x[0] < v[0] || (x[0] === v[0] && x[1] <= v[1])) p = i + 1; }); return p; };
     const say = t => { $s.textContent = t; };
-    let idx = null, sess = newSession();
+    let idx = null;
+    // the words of the whole Quran, fetched when the page opens so that the first recitation can be offline (FRE-01)
+    const data = () => (idx ? Promise.resolve() : getJson('data/quran/find.json').then(j => { idx = makeIndex(j); }));
+    data().catch(() => {});
     $fr.hidden = false; body.classList.add('mu-hasfr');
     const paint = () => { for (const x of ui.$$('.w', sp)) { const m = fmark(x.dataset.v, +x.dataset.i, +x.dataset.n || 1); x.className = x.className.replace(/ f[onwm]\b/, '') + (m ? ' f' + m : ''); } };
     const shown = p => { const [r, l] = spreadOf(st.p); return wide() ? p === r || p === l : p === st.p; };
@@ -169,14 +173,15 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
       $btn.textContent = F.stop; $btn.classList.add('mic', 'on'); $m.hidden = false; say(F.opening); render();
       // the words of the whole Quran to find the place in (kept by the service worker once read), and the model
       const me = free, pending = rec.record([], null, text => piece(me, text));
-      const ready = Promise.all([idx || getJson('data/quran/find.json').then(j => { idx = makeIndex(j); }), rec.prepare((a, b) => { if (free === me && b && !rec.isReady()) say(F.model(n(Math.min(99, Math.floor(100 * a / b))))); })]);
+      me.ready = Promise.all([data(), rec.prepare((a, b) => { if (free === me && me.on && b && !rec.isReady()) say(F.model(n(Math.min(99, Math.floor(100 * a / b))))); })]); me.ready.catch(() => {});
+      const ready = me.ready;
       try { me.R = await pending; } catch (e) { if (free === me) stop(e?.message === 'mic' ? SREC.micSlow : SREC.noMic); return; }
       if (free !== me) { me.R.cancel(); return; }
       platform.keepAwake(true); say(F.listen);
       const tick = () => { if (free !== me || !me.on) return; ui.$('#muFrL').style.inlineSize = Math.round(100 * Math.min(1, me.R.level() * 2)) + '%'; requestAnimationFrame(tick); }; tick();
       try { await ready; } catch { if (free === me) stop(F.noData); return; }
       if (free !== me) return;
-      me.S = freeSession(idx); for (const [s, a, g] of idx.vs) me.vg.set(s + ':' + a, g);
+      me.S = freeSession(idx); for (const [s, a, g] of idx.vs) me.vg.set(s + ':' + a, g); if (me.on) say(F.listen);
       for (const t of me.early || []) piece(me, t);
     }
     // a piece as it was heard: before the index is there it waits; then the place, the page, the marks
@@ -194,55 +199,62 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     }
     async function finish() {
       const me = free; me.on = false; $btn.disabled = true; $m.hidden = true; say(F.checking); platform.keepAwake(false);
-      try { await me.R.stop(); } catch (e) { if (!me.S || me.S.pos < 0) { stop(e?.message === 'silence' ? SREC.noSound : e?.message === 'quiet' ? SREC.quiet(n(Math.round(100 * e.level))) : SREC.failed); return; } }
+      await me.ready?.catch(() => {});
+      // what is left to hear: with a place known, a minute at most — then the result of what was judged (FRE-06)
+      const left = me.R.stop().then(() => null, e => e), late = new Promise(ok => setTimeout(() => ok('late'), 6e4));
+      const e = await (me.S && me.S.pos >= 0 ? Promise.race([left, late]) : left); if (e === 'late') me.R.cancel();
       if (free !== me) return;
-      $btn.disabled = false; $btn.classList.remove('mic', 'on'); $btn.textContent = F.again;
-      if (!me.S || me.S.pos < 0) { stop(F.none); return; }
-      const vs = freeVerses(idx, me.S.marks); me.vs = vs; paint(); say('');
-      result(me, vs, await keep(vs));
+      if (!me.S || me.S.pos < 0) { stop(e?.message === 'silence' ? SREC.noSound : e?.message === 'quiet' ? SREC.quiet(n(Math.round(100 * e.level))) : e ? SREC.failed : F.none); return; }
+      $btn.disabled = false; $btn.classList.remove('mic', 'on'); $btn.textContent = SREC.again;
+      me.S.close(); const vs = freeVerses(idx, me.S.marks); me.vs = vs; paint(); say('');
+      const pages = await keep(vs); if (free !== me) return;
+      result(me, vs, pages);
     }
-    // FRE-05: a grade for each verse recited whole (it is «أكمل بعد الآية» of the verse before it, QZ-04), and for a
-    // page of the plan every verse of which was recited
+    // FRE-05: for a verse recited whole after the verse before it (also whole, in this recitation) the grade of
+    // «أكمل بعد الآية» of that verse (QZ-04) — the first verse of a stretch was not recalled from the one before it,
+    // a verse skipped has no grade; and a page of the plan every verse of which was recited is reviewed by voice
     async function keep(vs) {
-      const T = today(), pagesDone = [];
+      const T = today(), pagesDone = [], sess = newSession(), done = new Map(vs.filter(v => !v.skipped).map(v => [v.v, v]));
       try {
-        const g = (await store.get('quiz:g')) || {};
-        for (const v of vs) {
-          const prev = v.a > 1 ? [v.s, v.a - 1] : v.s > 1 ? [v.s - 1, meta.suras[v.s - 2].ayas] : null; if (!prev) continue;
-          g[prev.join(':')] = v.grade;
+        const g = (await store.get('quiz:g')) || {}, [all, dev] = await Promise.all([store.events(), store.device()]), ev = [], now = Date.now();
+        for (const v of done.values()) {
+          if (!done.has(v.v - 1)) continue; const [ps, pa] = idx.vs[v.v - 1];
+          g[ps + ':' + pa] = v.grade; v.kept = true;
           const q = await loadQuran(v.s).catch(() => null);
-          writeGrade({ session: sess, qid: `q/${prev.join(':')}/next`, g: v.grade, tool: 'exam', src: 'quran', type: 'next', snap: makeSnap({ ask: F.ask, prompt: '', answerRefs: [v.s + ':' + v.a], answer: q?.ayat?.[v.a - 1] || '', unit: S.units.quran }) });
+          ev.push(...planEvent(all, { session: sess, qid: `q/${ps}:${pa}/next`, g: v.grade, tool: 'exam', src: 'quran', type: 'next', dev: dev.id, snap: makeSnap({ ask: F.ask, prompt: '', answerRefs: [v.s + ':' + v.a], answer: q?.ayat?.[v.a - 1] || '', unit: S.units.quran }) }, now, store.uuid));
         }
-        await store.set('quiz:g', g);
-        const by = new Map(); for (const v of vs) { const p = pgOf([v.s, v.a]); by.set(p, (by.get(p) || []).concat(v)); }
+        if (ev.length) { await store.set('quiz:g', g); await store.putEvents(ev); }
+        const by = new Map(); for (const v of done.values()) { const p = pgOf([v.s, v.a]); by.set(p, (by.get(p) || []).concat(v)); }
         const hz = await store.get('plan:hifz'); let changed = false;
         for (const [p, l] of by) {
-          const first = meta.pages[p - 1], nx = meta.pages[p], lastV = idx.vs[(nx ? idx.vs.findIndex(v => v[0] === nx[0] && v[1] === nx[1]) : idx.vs.length) - 1];
-          const n0 = idx.vs.findIndex(v => v[0] === first[0] && v[1] === first[1]), n1 = idx.vs.indexOf(lastV);
+          const first = meta.pages[p - 1], nx = meta.pages[p], n0 = idx.vs.findIndex(v => v[0] === first[0] && v[1] === first[1]), n1 = (nx ? idx.vs.findIndex(v => v[0] === nx[0] && v[1] === nx[1]) : idx.vs.length) - 1;
           if (l.length !== n1 - n0 + 1) continue;
-          const pg = gradeOf(l.map(v => v.marks).join('')); pagesDone.push([p, pg, !!hz?.pages?.[p]]);
-          if (hz?.pages?.[p]) { rollDay(hz, T); planGrade(hz, p, pg, 'voice', 'other', T); changed = true; }
+          // the page's own rule (PLN-21), not a verse's; the page stays in the list it was given in today
+          const pg = gradeOfPage(l.map(v => v.marks).join('')); pagesDone.push([p, pg, !!hz?.pages?.[p]]);
+          if (hz?.pages?.[p]) { rollDay(hz, T); planGrade(hz, p, pg, 'voice', hz.day.k[p] || 'other', T); changed = true; }
         }
         if (changed) { hz.at = Date.now(); await store.set('plan:hifz', hz); }
       } catch { say(F.notKept); }
       return pagesDone;
     }
     function result(me, vs, pages) {
-      const k = g => vs.filter(v => v.grade === g).length, inPlan = pages.filter(x => x[2]);
-      sel = null; $taf.hidden = false; body.classList.add('mu-open');
+      const gr = vs.filter(v => !v.skipped), k = g => gr.filter(v => v.grade === g).length, inPlan = pages.filter(x => x[2]), sk = vs.length - gr.length;
+      sel = null; $taf.hidden = false; $taf.setAttribute('aria-label', F.title); body.classList.add('mu-open');
+      $taf.style.insetBlockEnd = st.imm ? ui.$('.mt-nav').offsetHeight + 'px' : '';
       $taf.innerHTML = `<div class="row"><b>${esc(F.title)}</b><button type="button" class="btn" id="muFrX">${esc(F.done)}</button></div>
-        <p>${esc(vs.length ? F.sum(n(vs.length), n(k('ok')), n(k('mid')), n(k('bad'))) : F.noVerse)}</p>
-        ${inPlan.length ? `<p class="muted small">${esc(F.plan(inPlan.map(x => n(x[0])).join('، ')))}</p>` : ''}
+        <p>${esc(gr.length ? F.sum(n(gr.length), n(k('ok')), n(k('mid')), n(k('bad'))) : F.noVerse)}${sk ? ' ' + esc(F.skipped(n(sk))) : ''}</p>
+        ${inPlan.length ? `<p class="muted small">${esc(F.plan(inPlan.map(x => F.planPage(n(x[0]), H.grades[x[1]])).join('، ')))}</p>` : ''}
         <p class="muted small">${esc(F.note)}</p>
-        <div class="mu-frv">${vs.map(v => `<button type="button" class="btn small g ${v.grade}" data-fv="${v.s}:${v.a}">${esc(F.verse(sname(v.s), n(v.a), S.grades[v.grade]))}</button>`).join('')}</div>`;
+        <div class="mu-frv">${vs.map(v => `<button type="button" class="btn small g ${v.grade || 'skip'}" data-fv="${v.s}:${v.a}">${esc(F.verse(sname(v.s), n(v.a), v.skipped ? F.skip : S.grades[v.grade]))}</button>`).join('')}</div>`;
       $taf.scrollTop = 0;
     }
     $taf.addEventListener('click', e => {
       const b = e.target.closest('[data-fv]'); if (b && free) { const [s, a] = b.dataset.fv.split(':').map(Number); go(pgOf([s, a])); return; }
-      if (e.target.closest('#muFrX')) { $taf.hidden = true; stop(''); }
+      if (e.target.closest('#muFrX')) { $taf.hidden = true; $taf.setAttribute('aria-label', MU.tafTitle); stop(''); }
     });
-    $btn.onclick = () => { if (!free) start(); else if (free.on) { if (free.R) finish(); else stop(''); } else { $taf.hidden = true; free = null; start(); } };
-    addEventListener('pagehide', () => { if (free?.on) free.R?.cancel?.(); });
+    $btn.onclick = () => { if (!free) start(); else if (free.on) { if (free.R) finish(); else stop(''); } else { $taf.hidden = true; $taf.setAttribute('aria-label', MU.tafTitle); free = null; start(); } };
+    // leaving the page ends it (the microphone is closed, the mushaf is as it was if the page comes back)
+    addEventListener('pagehide', () => { if (free) { $taf.hidden = true; stop(''); } });
   })();
 
   // MSH-13: the recitation on the page. One tap plays the range handed over by the listening page (?from&to&at&loop,

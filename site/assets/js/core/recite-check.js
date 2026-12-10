@@ -37,9 +37,9 @@ export const OK = 0.12, NEAR = 0.34, JOIN = 0.15;
  * Compare the expected words (as stored, with marks) with what was heard (plain text).
  * → { words: [{ w, state: 'ok'|'near'|'wrong'|'missing', heard }], extra: [heard words that fit nowhere], score 0…1 }
  * A heard word may stand for two expected words and the other way round (the recogniser joins and splits freely).
- * `open`: see `done` below.
+ * `open`: see `done` below. `tight`: see «one expected word heard as two» below.
  */
-export function compare(expected, heardText, open) {
+export function compare(expected, heardText, open, tight) {
   const E = expected.map(skeleton), H = heardText.split(/\s+/).map(skeleton).filter(Boolean);
   const n = E.length, m = H.length, MISS = 1, EXTRA = 0.6;
   const D = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(Infinity)), B = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(null));
@@ -49,11 +49,15 @@ export function compare(expected, heardText, open) {
     const go = (i2, j2, c, how) => { if (d + c < D[i2][j2]) { D[i2][j2] = d + c; B[i2][j2] = [i, j, how, c]; } };
     if (i < n) go(i + 1, j, MISS, 'miss');
     if (j < m) go(i, j + 1, EXTRA, 'extra');
-    if (i < n && j < m) go(i + 1, j + 1, distance(E[i], H[j]), 'one');
+    // `tight`: a heard word that is not the expected one costs more as that word than as a surplus word — unrelated
+    // words are often 0.5–0.7 apart, and words repeated at the end of a piece were taken for the words to come
+    if (i < n && j < m) { const d1 = distance(E[i], H[j]); go(i + 1, j + 1, tight && d1 > NEAR ? Math.max(d1, 0.8) : d1, 'one'); }
     // two expected words heard as one: only when it is plainly both of them — a looser rule would hide a skipped word
     if (i + 1 < n && j < m) { const d2 = distance(E[i] + E[i + 1], H[j]); if (d2 <= JOIN) go(i + 2, j + 1, 2 * d2 + 0.05, 'two-one'); }
     // one expected word heard as two: no word can hide there
-    if (i < n && j + 1 < m) go(i + 1, j + 2, distance(E[i], H[j] + H[j + 1]) + 0.05, 'one-two');
+    // `tight` (FRE: a long recitation, where words are repeated after a breath): only when the two heard words do
+    // make the expected one — else two surplus words would be glued onto the next word as «wrong»
+    if (i < n && j + 1 < m) { const d2 = distance(E[i], H[j] + H[j + 1]); if (!tight || d2 <= NEAR) go(i + 1, j + 2, d2 + 0.05, 'one-two'); }
   }
   const words = expected.map(w => ({ w, state: 'missing', heard: '' })), extra = [];
   const state = d => (d <= OK ? 'ok' : d <= NEAR ? 'near' : 'wrong');
