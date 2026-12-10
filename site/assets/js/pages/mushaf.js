@@ -171,12 +171,12 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     async function start() {
       audio.stop(); pick(null);
       free = { on: true, S: null, vg: new Map(), R: null }; body.classList.add('mu-free'); body.classList.remove('mu-at');
-      $btn.textContent = F.stop; $btn.classList.add('mic', 'on'); $m.hidden = false; say(F.opening); render();
+      $btn.textContent = F.stop; $btn.classList.add('mic', 'on'); ui.$('#muFrL').style.inlineSize = '0'; $m.hidden = false; say(F.opening); render();
       // the words of the whole Quran to find the place in (kept by the service worker once read), and the model
       const me = free, pending = rec.record([], null, text => piece(me, text));
       me.ready = Promise.all([data(), rec.prepare((a, b) => { if (free === me && me.on && b && !rec.isReady()) say(F.model(n(Math.min(99, Math.floor(100 * a / b))))); })]); me.ready.catch(() => {});
       const ready = me.ready;
-      try { me.R = await pending; } catch (e) { if (free === me) stop(e?.message === 'mic' ? SREC.micSlow : SREC.noMic + (e?.name ? ` (${e.name})` : '')); return; }
+      try { me.R = await pending; } catch (e) { if (free === me) stop(e?.message === 'mic' ? SREC.micSlow : (e?.name === 'NotAllowedError' ? SREC.noMic : SREC.micFail) + rec.why(e)); return; }
       if (free !== me) { me.R.cancel(); return; }
       platform.keepAwake(true); say(F.listen);
       const tick = () => { if (free !== me || !me.on) return; ui.$('#muFrL').style.inlineSize = Math.round(100 * Math.min(1, me.R.level() * 2)) + '%'; requestAnimationFrame(tick); }; tick();
@@ -301,7 +301,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   const timed = new Set(await loadWordParts().catch(() => [])), wd = {};
   const wordAt = (c, k, t) => {
     const id = c.part.id; if (!timed.has(id)) return -1;
-    if (!(id in wd)) { wd[id] = null; loadWords(id).then(w => { wd[id] = w; }, () => { setTimeout(() => { delete wd[id]; }, 15e3); }); } // offline: asked again later, not at every tick
+    if (!(id in wd)) { wd[id] = null; loadWords(id).then(w => { wd[id] = w; }, () => { wd[id] = false; setTimeout(() => { delete wd[id]; }, 15e3); }); } // offline: asked again later, not at every tick
     const ev = wd[id]?.[k]; let w = -1; if (!ev) return w;
     for (let i = 0; i < ev.length && (i ? ev[i] - 0.05 <= t : ev[i] + 0.05 < t); i += 2) w = ev[i + 1];
     return w;
@@ -310,7 +310,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   const follow = s => {
     btn(); if (!mine(s)) { if (now) { now = null; nowW = -1; mark(); } return; }
     const e = R.entryAt(clips[s.idx], s.abs); if (!e?.sura) { if (nowW !== -1) { nowW = -1; mark(); } return; } // a basmala: no word of the verse before stays marked
-    const k = e.sura + ':' + e.aya, w = wordAt(clips[s.idx], k, s.abs), t = !!wd[clips[s.idx].part.id]?.[k];
+    const k = e.sura + ':' + e.aya, w = wordAt(clips[s.idx], k, s.abs), pid = clips[s.idx].part.id, t = timed.has(pid) && wd[pid] !== false && (wd[pid] == null || !!wd[pid][k]); // no tint while the word times are coming: it would flash
     // MSH-14a: a verse that has word times is marked by its word alone, as «وضع العرض» (no tint under the verse)
     if (k === now && w === nowW && t === nowT) return; nowT = t;
     const moved = k !== now; now = k; nowW = w; const p = pageOf([e.sura, e.aya]), [r, l] = spreadOf(st.p);

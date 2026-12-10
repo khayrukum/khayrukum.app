@@ -45,20 +45,26 @@ export function prepare(onProgress) {
 // itself, finds likely enough was said, unclearly — it is let off as «near» (threshold: tools/asr/combine.mjs)
 const soft = (c, k) => ((c === 'w' || c === 'm') && k?.[1] >= KNOWN_TH ? 'n' : c);
 
-// REC-13: a page that is left gives the microphone back at once — a page kept in the browser's memory with an open
-// microphone (back/forward cache, another tab) makes the next request on the phone fail or hang until the browser
-// is closed (owner 2026-12-09 and 2026-12-10: «بتشتغل بس لما اقفل البراوزر و افتحه تاني»)
+// REC-13: a page that is left gives the microphone back at once. One of the candidates for «the microphone is
+// refused until the browser is closed» on the iPhone (owner 2026-12-09 and 2026-12-10); the others are handled in
+// `record` (the audio session's type) and by asking once only (no second request outside the tap).
 const open = new Set();
 globalThis.addEventListener?.('pagehide', () => { for (const end of [...open]) end(); });
 
-// the microphone, or 'mic' after `ms`; one that opens after that is closed again, never left on
+// the microphone, or 'mic' after `ms` or when the page is left; one that opens after that is closed again, never left on
 let granted = false;
 const mic = ms => new Promise((ok, no) => {
-  let t = setTimeout(() => { t = 0; no(new Error('mic')); }, ms);
-  const gone = () => { if (t) { clearTimeout(t); t = 0; no(new Error('mic')); } };
-  globalThis.addEventListener?.('pagehide', gone, { once: true });
-  navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { if (t) { clearTimeout(t); ok(s); } else s.getTracks().forEach(x => x.stop()); }, no);
+  const done = () => { clearTimeout(t); t = 0; globalThis.removeEventListener?.('pagehide', gone); };
+  const gone = () => { if (t) { done(); no(new Error('mic')); } };
+  let t = setTimeout(gone, ms);
+  globalThis.addEventListener?.('pagehide', gone);
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { if (t) { done(); ok(s); } else s.getTracks().forEach(x => x.stop()); }, e => { if (t) { done(); no(e); } });
 });
+// iPhone: a page that has played sound keeps the audio session for playing only (core/audio.js, AUD-02), and a
+// microphone asked for in that state can be refused: the session is opened for both while recording, then given back
+const session = type => { try { const a = navigator.audioSession; if (!a) return null; const was = a.type; a.type = type; return was; } catch { return null; } };
+/** What the browser said when it refused or failed, for the reader to pass on: « (Name: message, 120 ms)». */
+export const why = e => (e?.name ? ` (${e.name}${e.message ? ': ' + String(e.message).slice(0, 70) : ''}${e.ms != null ? ', ' + e.ms + ' ms' : ''})` : '');
 
 /**
  * Starts recording; the sound goes to the worker as it comes and is heard there piece by piece (REC-08, rec/live.js).
@@ -70,19 +76,22 @@ const mic = ms => new Promise((ok, no) => {
 export async function record(expected, onPart, onText) {
   // iPhone Safari: an audio context made after an `await` is outside the tap and stays suspended (a flat level meter)
   const ac = new (AudioCtx())(); ac.resume?.().catch(() => {});
-  // the microphone: the reader may take a moment to allow it; a request that never answers fails
-  // (REC-10) once it was allowed on this page it opens at once: one that does not within 5 s is asked for again
-  let stream; try { stream = await (granted ? mic(5e3).catch(e => { if (e.message !== 'mic') throw e; return mic(8e3); }) : mic(3e4)); granted = true; } catch (e) { granted = false; ac.close().catch(() => {}); throw e; }
+  // the microphone: the reader may take a moment to allow it; a request that never answers fails (REC-10: 30 s the
+  // first time, 8 s once it was allowed on this page). Asked once only: a second request would be outside the tap.
+  const t0 = Date.now(), was = session('play-and-record');
+  let stream; try { stream = await mic(granted ? 8e3 : 3e4); granted = true; } catch (e) { granted = false; if (was) session(was); ac.close().catch(() => {}); try { e.ms = Date.now() - t0; } catch { /* frozen */ } throw e; }
   ac.resume?.().catch(() => {});
+  let stopped = false, src, proc;
+  const end = () => { stopped = true; open.delete(end); try { src?.disconnect(); proc?.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); if (was) session(was); };
+  open.add(end);
+  try {
   // the samples themselves, from the audio graph (no MediaRecorder: on iPhone its file could not always be read back)
-  const src = ac.createMediaStreamSource(stream); const proc = ac.createScriptProcessor(4096, 1, 1); const mute = ac.createGain(); mute.gain.value = 0;
-  boot(); const id = ++seq, rate = ac.sampleRate; let peak = 0, top = 0, n = 0, stopped = false;
+  src = ac.createMediaStreamSource(stream); proc = ac.createScriptProcessor(4096, 1, 1); const mute = ac.createGain(); mute.gain.value = 0;
+  boot(); const id = ++seq, rate = ac.sampleRate; let peak = 0, top = 0, n = 0;
   worker.postMessage({ type: 'start', id, model: info.model, rate, words: expected });
   waiting.set(id, { part: m => { onPart?.([...m.marks].map((c, i) => soft(c, m.known[i])).join('')); onText?.(m.text || ''); } });
   proc.onaudioprocess = e => { if (stopped) return; const x = new Float32Array(e.inputBuffer.getChannelData(0)); let m = 0; for (let i = 0; i < x.length; i += 4) m = Math.max(m, Math.abs(x[i])); peak = m; top = Math.max(top, m); n += x.length; worker?.postMessage({ type: 'pcm', id, x }, [x.buffer]); };
   src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
-  const end = () => { stopped = true; open.delete(end); try { src.disconnect(); proc.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); };
-  open.add(end);
   const drop = () => { waiting.get(id)?.no?.(new Error('cancelled')); waiting.delete(id); worker?.postMessage({ type: 'drop', id }); };
   return {
     level: () => peak,
@@ -103,6 +112,7 @@ export async function record(expected, onPart, onText) {
       return { ...r, heard: m.text };
     }
   };
+  } catch (e) { end(); throw e; } // a microphone opened and then a failure: it is not left on
 }
 
 // mean token log-probability. asr-bench 2026-12-02, the page's own code and 8-bit model (node-check --known): on the

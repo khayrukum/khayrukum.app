@@ -251,7 +251,7 @@ test('FRE-06: nothing heard that has a place → a plain message, no sheet, the 
   await d.p.goto(BASEC + 'mushaf/?p=5'); await d.p.waitForSelector('.mt-pg:not(.alt) .w'); await d.p.waitForSelector('#muFree', { state: 'visible' });
   await d.p.click('#muFree');
   await d.p.waitForFunction(() => /لم يُسمح بالميكروفون|تعذّر فتح الميكروفون/.test(document.querySelector('#muFrS').textContent), null, { timeout: 15000 }).catch(async e => { console.log('STATUS', await status(d.p), d.p.errors); throw e; });
-  assert.match(await status(d.p), /لم يُسمح بالميكروفون/);
+  assert.match(await status(d.p), /(لم يُسمح بالميكروفون|تعذّر فتح الميكروفون)[^(]*\(\w+Error/); // REC-13: the refusal says what the browser said (here it has no microphone to give)
   assert.ok(!(await d.p.evaluate(() => document.body.classList.contains('mu-free'))), 'mushaf shown again');
   assert.equal((await d.p.textContent('#muFree')).trim(), FREE);
   assert.ok((await colour(d.p)).every(x => !x.clear), 'the words are visible again');

@@ -248,7 +248,7 @@ test('REC-10a (owner 2026-12-09): a tap while the microphone is still opening gi
   await ctx.close();
 });
 
-test('REC-10b (owner 2026-12-09): once the microphone was allowed, a request that does not answer within 5 s is made again; the late stream is closed', { timeout: 90000 }, async () => {
+test('REC-10b / REC-13: once the microphone was allowed, a request that does not answer in 8 s says so and is NOT made again (a second request would be outside the tap); the late stream is closed', { timeout: 90000 }, async () => {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, permissions: ['microphone'] });
   const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.addInitScript(() => {
@@ -256,7 +256,7 @@ test('REC-10b (owner 2026-12-09): once the microphone was allowed, a request tha
     navigator.mediaDevices.getUserMedia = c => {
       const k = ++window.__calls;
       if (k !== 2) return orig(c);
-      return new Promise((ok, no) => setTimeout(() => orig(c).then(s => { window.__late = s; ok(s); }, no), 7000));
+      return new Promise((ok, no) => setTimeout(() => orig(c).then(s => { window.__late = s; ok(s); }, no), 11000));
     };
   });
   await p.goto(BASER + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
@@ -266,16 +266,17 @@ test('REC-10b (owner 2026-12-09): once the microphone was allowed, a request tha
   await card.locator('[data-rec]').click();
   await card.locator('.rec-w button.rw').first().waitFor({ timeout: 10000 });
   assert.equal(await p.evaluate(() => window.__calls), 1);
-  await card.locator('[data-rec]').click(); // call 2 hangs; call 3 follows after 5 s
-  await p.waitForFunction(() => window.__calls === 3, null, { timeout: 8000 });
-  await p.waitForTimeout(500);
-  assert.equal(await card.locator('[data-rec].on').count(), 1, 'recording (started through the retry)');
-  assert.equal(await card.locator('[role=alert]').count(), 0, 'no error');
-  assert.equal(await p.evaluate(() => window.__calls), 3, 'asked a second time');
-  for (let i = 0; i < 40 && !(await p.evaluate(() => !!window.__late)); i++) await p.waitForTimeout(100);
-  assert.ok(await p.evaluate(() => !!window.__late), 'the late stream arrived');
-  await p.waitForTimeout(200);
-  assert.deepEqual(await p.evaluate(() => [...new Set(window.__late.getTracks().map(t => t.readyState))]), ['ended'], 'the late stream was closed');
+  await card.locator('[data-rec]').click(); // call 2 hangs
+  await card.locator('[role=alert]').waitFor({ timeout: 12000 });
+  assert.match(await card.locator('[role=alert]').innerText(), /تعذّر فتح الميكروفون\. أعد المحاولة\./);
+  assert.equal(await p.evaluate(() => window.__calls), 2, 'not asked a second time by itself');
+  assert.equal(await card.locator('[data-rec].on').count(), 0, 'the card is back to its button');
+  for (let i = 0; i < 60 && !(await p.evaluate(() => !!window.__late)); i++) await p.waitForTimeout(100);
+  await p.waitForTimeout(300);
+  assert.deepEqual(await p.evaluate(() => window.__late.getTracks().map(t => t.readyState)), ['ended'], 'the microphone that opened late is closed');
+  // the next tap asks again, and records
+  await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor();
+  assert.equal(await p.evaluate(() => window.__calls), 3);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

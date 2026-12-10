@@ -71,7 +71,7 @@ export async function tap(id, ws, host, auto) {
   if (Date.now() < hold) return;
   if (me) { clearTimeout(me.t); me.R?.cancel(); }
   // one recitation is one object: what comes late from an earlier one (its microphone, its marks, its timer) is told apart
-  me = live = { id, phase: 'rec', p: rec.isReady() ? null : 0 };
+  me = live = { id, phase: 'rec', p: rec.isReady() ? null : 0, host };
   const was = host.get(); if (was?.err) { const { err, ...rest } = was; host.set(rest); }
   // the model starts coming at the first tap (REC-03), while the reader recites
   rec.prepare((a, b) => { if (live === me && b) { me.p = Math.min(99, Math.floor(100 * a / b)); say(); } }).then(() => { if (live === me) { me.p = null; say(); } }, () => {});
@@ -85,7 +85,7 @@ export async function tap(id, ws, host, auto) {
     if (was) m.scrollIntoView({ block: 'nearest', behavior: ui.glide() });
     if (s.length >= ws.length && !/[wm]/.test(s.slice(-2)) && me.R && me.phase === 'rec') tap(id, ws, host, 1);
   }); host.render();
-  let R; try { R = await pending; } catch (e) { fail(e?.message === 'mic' ? E.micSlow : E.noMic + (e?.name && e.name !== 'NotAllowedError' ? ` (${e.name})` : ' ' + micHow())); return; }
+  let R; try { R = await pending; } catch (e) { fail(e?.message === 'mic' ? E.micSlow : e?.name === 'NotAllowedError' ? E.noMic + ' ' + micHow() + rec.why(e) : E.micFail + rec.why(e)); return; } // REC-13: what the browser said, for the reader to pass on
   if (live !== me) { R.cancel(); return; }
   me.R = R;
   const tick = () => { const el = ui.$('#recLvl'); if (live !== me || me.phase !== 'rec' || !el) return; el.style.inlineSize = Math.round(100 * Math.min(1, R.level() * 2)) + '%'; requestAnimationFrame(tick); };
@@ -102,4 +102,6 @@ export function retag(id, i, host) {
 }
 
 /** Leaving the question (the random exam moves on): a recitation in progress is dropped. */
+// REC-13: the page is left — the microphone is closed (core/recite.js), and the card must not come back saying it listens
+globalThis.addEventListener?.('pagehide', () => { if (live) { const h = live.host; drop(); h?.render(); } });
 export function drop() { clearTimeout(live?.t); live?.R?.cancel(); live = null; }
