@@ -467,6 +467,8 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
 .mu-l{position:relative;font-size:var(--qf);line-height:1.05;white-space:nowrap;text-align:justify;text-align-last:justify;color:var(--qi)}
 .mu-l.c,.mu-b{text-align:center;text-align-last:center}.meas .mu-l{text-align-last:start}.meas .mu-r{display:none}
 .mu-l .w{font-family:var(--pf),serif;cursor:pointer;border-radius:.25rem}.mu-l .on{background:var(--hl)}.mu-l .hr{background:var(--bd)}.mu-l .hw{color:var(--accent)}
+.mu-taf{position:fixed;inset-inline:0;inset-block-end:0;z-index:42;max-block-size:40vh;overflow-y:auto;background:var(--surface);border-block-start:1px solid var(--line);padding:.6rem max(.9rem,env(safe-area-inset-left,0)) calc(.6rem + env(safe-area-inset-bottom,0));display:flex;flex-direction:column;gap:.4rem}.mu-taf[hidden]{display:none}.mu-taf .row{justify-content:space-between;flex-wrap:nowrap}.mu-taf p{margin:0;line-height:1.9}
+.mu-open #app{padding-block-end:42vh}.mu-open .w{scroll-margin-block-end:44vh}.mt-imm .mu-taf{inset-block-end:3.6rem}.mu-open.mt-imm .mt-sp{padding-block-end:calc(3.6rem + 42vh)}
 .mu-b{font-family:qpcB,serif}
 .mu-h{display:flex;align-items:center;justify-content:space-between;block-size:calc(var(--qf)*1.35);border:.06rem solid var(--fr);outline:.12rem solid var(--f2);outline-offset:.06rem;background:linear-gradient(to right,var(--bd),var(--pa) 30%,var(--pa) 70%,var(--bd));padding-inline:.5em;font-size:calc(var(--qf)*.42);color:var(--f2);white-space:nowrap}
 .mu-h b{font:400 3.6em/1 surahs;color:var(--qi)}

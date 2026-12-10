@@ -733,6 +733,63 @@ test('MSH-14: an item of the print that stands for two words (2:181 «بعد م�
   assert.deepEqual(p.errors, []);
 });
 
+test('MSH-15 (owner 2026-12-10, «نظهر التفسير تحت»): a tap on a verse shows its tafsir in a sheet, and the verse stays clear of it', async () => {
+  const { ctx, p } = await page({ serviceWorkers: 'block' });
+  const stand = fs.readFileSync(path.join(ROOT, 'site/assets/fonts/amiri-400.woff2'));
+  await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
+  await ctx.route('**/assets/mushaf/*', r => r.fulfill({ body: stand, contentType: 'font/woff2' }));
+  await ctx.route('**/data/mushaf/*', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'site/data/mushaf', r.request().url().split('/').pop().split('?')[0])), contentType: 'application/json' }));
+  await p.goto(BASE + 'mushaf/?p=2'); await p.waitForSelector('.w[data-v="2:3"]');
+  const norm = s => s.replace(/\s+/g, ' ').trim();
+  const taf = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/tafsir/muyassar/002.json'), 'utf8')).ayat;
+  const sheet = p.locator('#muTaf');
+  const geo = () => p.evaluate(() => { const s = document.querySelector('#muTaf').getBoundingClientRect(), w = document.querySelector('.w.on').getBoundingClientRect(); return { sTop: s.top, sBot: s.bottom, sH: s.height, wBot: w.bottom, vh: innerHeight }; });
+  const clear = () => p.waitForFunction(() => { const s = document.querySelector('#muTaf').getBoundingClientRect(), w = document.querySelector('.w.on').getBoundingClientRect(); return w.bottom <= s.top; }, null, { timeout: 2000 });
+  // 1
+  assert.equal(await sheet.isHidden(), true);
+  // 2
+  await p.locator('.mt-pg:not(.alt) .w[data-v="2:3"]').first().click();
+  await sheet.waitFor({ state: 'visible' });
+  await p.waitForFunction(t => document.querySelector('#muTaf').textContent.replace(/\s+/g, ' ').includes(t), norm(taf[2]), { timeout: 3000 });
+  const txt = norm(await sheet.textContent());
+  assert.ok(txt.includes(norm(taf[2])), 'the tafsir of 2:3');
+  assert.ok(txt.includes('التفسير الميسر'));
+  assert.ok(await p.evaluate(() => document.body.classList.contains('mu-open')));
+  // 3
+  await clear();
+  let g = await geo();
+  assert.ok(Math.abs(g.sBot - g.vh) <= 2, `sheet bottom ${g.sBot} vs viewport ${g.vh}`);
+  assert.ok(g.sH <= g.vh * 0.4 + 2, `sheet height ${g.sH} of ${g.vh}`);
+  assert.ok(g.wBot <= g.sTop, `word bottom ${g.wBot} above sheet top ${g.sTop}`);
+  // 4
+  const last = await p.evaluate(() => { const ws = document.querySelectorAll('.mt-pg:not(.alt) .w'); return ws[ws.length - 1].dataset.v; });
+  const [ls, la] = last.split(':').map(Number);
+  assert.equal(ls, 2);
+  await p.locator('.mt-pg:not(.alt) .w').last().click();
+  await p.waitForFunction(t => document.querySelector('#muTaf').textContent.replace(/\s+/g, ' ').includes(t), norm(taf[la - 1]), { timeout: 3000 });
+  assert.ok(norm(await sheet.textContent()).includes(norm(taf[la - 1])), `the tafsir of ${last}`);
+  await clear();
+  g = await geo(); assert.ok(g.wBot <= g.sTop, `last verse: word bottom ${g.wBot} above sheet top ${g.sTop}`);
+  // 5
+  await p.locator('.mt-pg:not(.alt) .w').last().click();
+  assert.equal(await sheet.isHidden(), true);
+  assert.ok(!(await p.evaluate(() => document.body.classList.contains('mu-open'))));
+  await p.locator('.mt-pg:not(.alt) .w[data-v="2:3"]').first().click();
+  await sheet.waitFor({ state: 'visible' });
+  await p.click('#muTafX');
+  assert.equal(await sheet.isHidden(), true);
+  assert.ok(!(await p.evaluate(() => document.body.classList.contains('mu-open'))));
+  assert.equal(await p.locator('.w.on').count(), 0);
+  // 6: the tafsir of sura 2 is cached in the page; a sura not yet loaded fails
+  await ctx.route('**/data/tafsir/**', r => r.abort());
+  await p.goto(BASE + 'mushaf/?p=50'); await p.waitForSelector('.mt-pg:not(.alt) .w');
+  await p.locator('.mt-pg:not(.alt) .w').first().click();
+  await p.waitForFunction(() => document.querySelector('#muTaf').textContent.includes('تعذّر تحميل التفسير'), null, { timeout: 3000 });
+  assert.ok((await sheet.textContent()).includes('تعذّر تحميل التفسير'));
+  // 7
+  assert.deepEqual(p.errors, []);
+});
+
 test('AUD-14 (owner request 2026-12-02): the lock screen and a car display show the opening words of the verse being recited, then its sura and number', async () => {
   const { p } = await page();
   await p.addInitScript(() => { window.__ps = []; const f = navigator.mediaSession.setPositionState?.bind(navigator.mediaSession); if (f) navigator.mediaSession.setPositionState = s => { window.__ps.push(s); return f(s); }; });

@@ -4,7 +4,7 @@ import { MU } from '../core/strings.mushaf.ar.js';
 import { H } from '../core/strings.hifz.ar.js';
 import { esc, n } from '../core/fmt.js';
 import { getJson, config, url } from '../core/base.js';
-import { loadMeta, loadWordParts, loadWords } from '../core/content.js';
+import { loadMeta, loadWordParts, loadWords, loadTafsir } from '../core/content.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
@@ -36,6 +36,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   main.innerHTML = `<div class="row mu-nav"><select id="muSu" aria-label="${esc(MU.sura)}">${meta.suras.map(s => `<option value="${s.n}">${esc(MU.suOpt(n(s.n), s.name))}</option>`).join('')}</select><select id="muJz" aria-label="${esc(MU.juzSel)}">${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">${esc(MU.juz(n(i + 1)))}</option>`).join('')}</select><input id="muPg" type="number" inputmode="numeric" min="1" max="${NP}" aria-label="${esc(MU.pageSel)}"></div>
     <p class="muted small center" id="muLoad" role="status" hidden>${esc(MU.loading)}</p>
     <div class="mt-sp mu" id="muSp"></div>
+    <div id="muTaf" class="mu-taf" hidden></div>
     <div class="row mt-nav"><button type="button" class="btn" id="muPrev" aria-label="${esc(MU.prev)}">${MU.back}</button><span class="muted small" id="muInfo" aria-live="polite"></span><button type="button" class="btn" id="muPlay" hidden></button><button type="button" class="btn" id="muFull">${esc(MU.full)}</button><button type="button" class="btn primary" id="muNext" aria-label="${esc(MU.next)}">${MU.fwd}</button></div>`;
   const sp = ui.$('#muSp'), $su = ui.$('#muSu'), $jz = ui.$('#muJz'), $pg = ui.$('#muPg');
 
@@ -107,11 +108,22 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   sp.addEventListener('click', e => {
     if (e.target.closest('[data-retry]')) { render(); return; }
     const w = e.target.closest('.w'); if (!w) return;
-    sel = sel === w.dataset.v ? null : w.dataset.v;
-    for (const x of ui.$$('.w', sp)) x.classList.toggle('on', x.dataset.v === sel);
+    pick(sel === w.dataset.v ? null : w.dataset.v, w);
+  });
+  // MSH-15: the marked verse's tafsir (التفسير الميسر, as imported) in a sheet at the foot of the screen; the page
+  // gets room under it, so the verse tapped is never left behind the sheet
+  const $taf = ui.$('#muTaf');
+  function pick(v, w) {
+    sel = v; for (const x of ui.$$('.w', sp)) x.classList.toggle('on', x.dataset.v === sel);
     const [s, a] = (sel || '').split(':');
     ui.$('#muInfo').textContent = sel ? MU.verse(sname(s), n(a), n(w.closest('.mt-pg').dataset.p)) : info();
-  });
+    $taf.hidden = !sel; document.body.classList.toggle('mu-open', !!sel); if (!sel) return;
+    const draw = (text, cls = '') => { if (sel !== v) return; $taf.innerHTML = `<div class="row"><b>${esc(MU.tafOf(sname(s), n(a)))}</b><button type="button" class="btn small" id="muTafX" aria-label="${esc(MU.tafClose)}">${MU.x}</button></div><p class="${cls}">${esc(text)}</p><p class="muted small">${esc(MU.tafBy)}</p>`; };
+    draw(MU.tafLoading, 'muted');
+    loadTafsir(+s).then(t => draw(t.ayat[a - 1] || MU.tafNone, t.ayat[a - 1] ? '' : 'muted'), () => draw(MU.tafFail, 'muted'));
+    $taf.scrollTop = 0; w.scrollIntoView({ block: 'nearest', behavior: ui.glide() });
+  }
+  $taf.addEventListener('click', e => { if (e.target.closest('#muTafX')) pick(null); });
   let x0 = null, y0 = 0;
   sp.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   sp.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx > 0 ? 1 : -1); }, { passive: true });
