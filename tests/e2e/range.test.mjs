@@ -708,6 +708,31 @@ test('MSH-14 (owner 2026-12-10, «تعلم كلمة كلمة»): in «المصح
   assert.deepEqual(p.errors, []);
 });
 
+test('MSH-14: an item of the print that stands for two words (2:181 «بعد ما») covers both numbers, and the words after it keep theirs', async () => {
+  const { ctx, p } = await page({ serviceWorkers: 'block' });
+  const stand = fs.readFileSync(path.join(ROOT, 'site/assets/fonts/amiri-400.woff2'));
+  await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
+  await ctx.route('**/assets/mushaf/*', r => r.fulfill({ body: stand, contentType: 'font/woff2' }));
+  await ctx.route('**/data/mushaf/*', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'site/data/mushaf', r.request().url().split('/').pop().split('?')[0])), contentType: 'application/json' }));
+  await p.goto(BASE + 'mushaf/?p=27'); await p.waitForSelector('.w[data-v="2:181"]');
+  const got = await p.evaluate(() => [...document.querySelectorAll('.mt-pg:not(.alt) .w[data-v="2:181"]')].map(x => [+x.dataset.i, +x.dataset.n || 1]));
+  // the verse has 14 words (Tanzil, pause marks apart); the third item holds words 3 and 4
+  const words = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/quran/002.json'), 'utf8')).ayat[180].split(' ').filter(w => !/^[ۖ-ۭ]+$/.test(w)).length;
+  assert.deepEqual(got.slice(0, 4), [[1, 1], [2, 1], [3, 2], [5, 1]]);
+  { const [i, c] = got.filter(([i]) => i <= words).at(-1); assert.equal(i + c - 1, words, 'the last word item ends at the verse\'s last word'); }
+  // in the whole print: every verse's items tile its words (a number standing alone comes last and is no word)
+  for (const f of fs.readdirSync(path.join(ROOT, 'site/data/mushaf')).filter(x => /^l\d+\.json$/.test(x))) {
+    const count = {};
+    for (const pg of JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/mushaf', f), 'utf8'))) for (const ln of pg) if (Array.isArray(ln)) for (const [s, a, , c = 1] of ln) count[s + ':' + a] = (count[s + ':' + a] || 0) + c;
+    for (const [k, c] of Object.entries(count)) {
+      const [s, a] = k.split(':').map(Number), q = (p.__q ||= {})[s] ||= JSON.parse(fs.readFileSync(path.join(ROOT, `site/data/quran/${String(s).padStart(3, '0')}.json`), 'utf8'));
+      const w = q.ayat[a - 1].split(' ').filter(x => x && !/^[ۖ-ۭ]+$/.test(x)).length;
+      assert.ok(c === w || c === w + 1, `${k}: ${c} items for ${w} words`);
+    }
+  }
+  assert.deepEqual(p.errors, []);
+});
+
 test('AUD-14 (owner request 2026-12-02): the lock screen and a car display show the opening words of the verse being recited, then its sura and number', async () => {
   const { p } = await page();
   await p.addInitScript(() => { window.__ps = []; const f = navigator.mediaSession.setPositionState?.bind(navigator.mediaSession); if (f) navigator.mediaSession.setPositionState = s => { window.__ps.push(s); return f(s); }; });

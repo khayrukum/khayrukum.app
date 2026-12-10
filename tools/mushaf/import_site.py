@@ -1,7 +1,8 @@
 # «المصحف» on the site (MSH): from a checkout of github.com/zonetecde/mushaf-layout (branch v2, the data of Quran.com
 # for the KFGQPC page fonts «QPC v2», the newer Madinah print) write
 #   site/data/mushaf/lNN.json   the lines of 50 pages each: a number = a sura heading, 0 = a basmala line, else the
-#                               words of the line as [sura, aya, glyphs of that page's font]
+#                               words of the line as [sura, aya, glyphs of that page's font] (a fourth element: the
+#                               number of Tanzil words the item stands for, when not one — four items in the print)
 #   site/data/mushaf/index.json the page each sura's heading is on, and the line of each page where a rub' begins
 #   site/data/quran/meta.json   `pages`: the first verse of each page of that print
 #   tools/mushaf/qpc2.json      the pinned commit, the sha256 of every font file (tools/mushaf/fetch-fonts.mjs) and
@@ -34,8 +35,9 @@ for p in range(1,605):
             g=w['qpcV2'].strip()   # the space the print leaves between a sign (۞, a verse number) and its word stays
             if re.fullmatch(r'[٠-٩\s]+',w['word']): ws.append([s,a,g]); continue  # a verse number on its own
             ch=[x for x in re.sub(r'[٠-٩۩‏‎]','',w['word']).split() if not MARK.match(x)]
-            seen[(s,a)]=seen.get((s,a),0)+len([x for x in ch if not x.startswith('ة')])
-            ws.append([s,a,g])
+            n=len([x for x in ch if not x.startswith('ة')]); assert n>=1,(p,w['location'])
+            seen[(s,a)]=seen.get((s,a),0)+n
+            ws.append([s,a,g] if n==1 else [s,a,g,n])   # MSH-14: an item that stands for more than one word says how many
         out.append(ws)
     assert len(out)<=15, p
     pages.append(out); first.append(f)

@@ -53,12 +53,14 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     return `<span class="mu-pl hz-${k}">${esc(x.t === 'near' ? H.track.near : H.strNow[k])}</span>`;
   };
   const rub = r => { const [h, q] = hizbOf(r); return `<span class="mu-r"><b>${MU.star}</b>${q ? esc(MU.rubShort[q]) + '<br>' : ''}${esc(MU.hizb)}<i>${n(h)}</i></span>`; };
+  // MSH-14: a word's number in its verse; an item of the print that stands for two words (four in the whole print) covers both
   let count = {};
+  const heard = (i, c) => i <= nowW && nowW < i + c;
   function line(l, p, li) {
     if (l === 0) return `<div class="mu-l mu-b">\uFB51\uFB52\uFB53</div>`;
     if (typeof l === 'number') return `<div class="mu-h"><span>${esc(MU.ayas(n(meta.suras[l - 1].ayas)))}</span><b>${esc(MU.names[l] || sname(l))}</b><span>${esc(MU.order(n(l)))}</span></div>`;
     const r = RUB[p + ':' + li];
-    return `<div class="mu-l${p <= 2 ? ' c' : ''}">${r ? rub(r) : ''}${l.map(([s, a, g]) => { const k = s + ':' + a, i = count[k] = (count[k] || 0) + 1; return `<span class="w${sel === k ? ' on' : ''}${now === k ? ' hr' + (i === nowW ? ' hw' : '') : ''}" data-v="${k}" data-i="${i}">${g}</span>`; }).join(' ')}</div>`;
+    return `<div class="mu-l${p <= 2 ? ' c' : ''}">${r ? rub(r) : ''}${l.map(([s, a, g, c = 1]) => { const k = s + ':' + a, i = (count[k] || 0) + 1; count[k] = i + c - 1; return `<span class="w${sel === k ? ' on' : ''}${now === k ? ' hr' + (heard(i, c) ? ' hw' : '') : ''}" data-v="${k}" data-i="${i}"${c > 1 ? ` data-n="${c}"` : ''}>${g}</span>`; }).join(' ')}</div>`;
   }
   function page(p, alt) {
     const L = lines[p], right = p % 2 === 1, [s0, a0] = meta.pages[p - 1];
@@ -161,15 +163,16 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   const timed = new Set(await loadWordParts().catch(() => [])), wd = {};
   const wordAt = (c, k, t) => {
     const id = c.part.id; if (!timed.has(id)) return -1;
-    if (!(id in wd)) { wd[id] = null; loadWords(id).then(w => { wd[id] = w; }, () => { delete wd[id]; }); }
+    if (!(id in wd)) { wd[id] = null; loadWords(id).then(w => { wd[id] = w; }, () => { setTimeout(() => { delete wd[id]; }, 15e3); }); } // offline: asked again later, not at every tick
     const ev = wd[id]?.[k]; let w = -1; if (!ev) return w;
     for (let i = 0; i < ev.length && (i ? ev[i] - 0.05 <= t : ev[i] + 0.05 < t); i += 2) w = ev[i + 1];
     return w;
   };
-  const mark = () => { for (const x of ui.$$('.w', sp)) { const on = x.dataset.v === now; x.classList.toggle('hr', on); x.classList.toggle('hw', on && +x.dataset.i === nowW); } };
+  const mark = () => { for (const x of ui.$$('.w', sp)) { const on = x.dataset.v === now; x.classList.toggle('hr', on); x.classList.toggle('hw', on && heard(+x.dataset.i, +x.dataset.n || 1)); } };
   const follow = s => {
     btn(); if (!mine(s)) { if (now) { now = null; nowW = -1; mark(); } return; }
-    const e = R.entryAt(clips[s.idx], s.abs); if (!e?.sura) return; const k = e.sura + ':' + e.aya, w = wordAt(clips[s.idx], k, s.abs);
+    const e = R.entryAt(clips[s.idx], s.abs); if (!e?.sura) { if (nowW !== -1) { nowW = -1; mark(); } return; } // a basmala: no word of the verse before stays marked
+    const k = e.sura + ':' + e.aya, w = wordAt(clips[s.idx], k, s.abs);
     if (k === now && w === nowW) return;
     const moved = k !== now; now = k; nowW = w; const p = pageOf([e.sura, e.aya]), [r, l] = spreadOf(st.p);
     if (moved && (wide() ? p !== r && p !== l : p !== st.p)) go(p); else mark();
