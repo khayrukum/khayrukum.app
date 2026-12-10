@@ -114,7 +114,7 @@ test('«أوائل الحروف»: first letters only, tap reveals a word, a non
   const score = await p.locator('#score').innerText();
   await p.click('.rt[data-round="first-letters"]'); await p.click('[data-act="drillMore"]'); await p.waitForSelector('#qs article.drill');
   const letters = await p.locator('#qs button.fl').allInnerTexts();
-  assert.ok(letters.length >= 3 && letters.every(x => [...x].length === 1), 'one letter per word');
+  assert.ok(letters.length >= 3 && letters.every(x => [...x].length === 1), 'one letter per word: ' + JSON.stringify(letters.slice(0, 12)));
   await p.locator('#qs button.fl').first().click(); await p.waitForTimeout(80);
   assert.ok([...(await p.locator('#qs .fl.open').first().innerText())].length > 1, 'the tapped letter shows its whole word');
   const first = await p.locator('#qs .qtag').innerText();

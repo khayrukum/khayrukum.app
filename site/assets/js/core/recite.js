@@ -45,10 +45,18 @@ export function prepare(onProgress) {
 // itself, finds likely enough was said, unclearly — it is let off as «near» (threshold: tools/asr/combine.mjs)
 const soft = (c, k) => ((c === 'w' || c === 'm') && k?.[1] >= KNOWN_TH ? 'n' : c);
 
+// REC-13: a page that is left gives the microphone back at once — a page kept in the browser's memory with an open
+// microphone (back/forward cache, another tab) makes the next request on the phone fail or hang until the browser
+// is closed (owner 2026-12-09 and 2026-12-10: «بتشتغل بس لما اقفل البراوزر و افتحه تاني»)
+const open = new Set();
+globalThis.addEventListener?.('pagehide', () => { for (const end of [...open]) end(); });
+
 // the microphone, or 'mic' after `ms`; one that opens after that is closed again, never left on
 let granted = false;
 const mic = ms => new Promise((ok, no) => {
   let t = setTimeout(() => { t = 0; no(new Error('mic')); }, ms);
+  const gone = () => { if (t) { clearTimeout(t); t = 0; no(new Error('mic')); } };
+  globalThis.addEventListener?.('pagehide', gone, { once: true });
   navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { if (t) { clearTimeout(t); ok(s); } else s.getTracks().forEach(x => x.stop()); }, no);
 });
 
@@ -73,7 +81,8 @@ export async function record(expected, onPart, onText) {
   waiting.set(id, { part: m => { onPart?.([...m.marks].map((c, i) => soft(c, m.known[i])).join('')); onText?.(m.text || ''); } });
   proc.onaudioprocess = e => { if (stopped) return; const x = new Float32Array(e.inputBuffer.getChannelData(0)); let m = 0; for (let i = 0; i < x.length; i += 4) m = Math.max(m, Math.abs(x[i])); peak = m; top = Math.max(top, m); n += x.length; worker?.postMessage({ type: 'pcm', id, x }, [x.buffer]); };
   src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
-  const end = () => { stopped = true; try { src.disconnect(); proc.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); };
+  const end = () => { stopped = true; open.delete(end); try { src.disconnect(); proc.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); };
+  open.add(end);
   const drop = () => { waiting.get(id)?.no?.(new Error('cancelled')); waiting.delete(id); worker?.postMessage({ type: 'drop', id }); };
   return {
     level: () => peak,
