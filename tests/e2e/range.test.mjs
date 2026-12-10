@@ -687,18 +687,20 @@ test('MSH-14 (owner 2026-12-10, «تعلم كلمة كلمة»): in «المصح
   await p.waitForSelector('#muPlay.primary:not([hidden])');
   await p.click('#muPlay'); await playing(p);
   const hw = () => p.evaluate(() => [...document.querySelectorAll('.w.hw')].map(x => [x.dataset.v, +x.dataset.i]));
-  // inside verse 1:2 but before its first word sounds: the verse is tinted, no word
+  // inside verse 1:2 but before its first word sounds: no word; and once its word times are there, no tint under
+  // the verse either (MSH-14a: the word alone marks it)
   await au(p, (a, t) => { a.currentTime = t; }, start(1) + 0.02);
-  await p.waitForFunction(() => { const h = [...document.querySelectorAll('.w.hr')]; return h.length > 0 && h.every(x => x.dataset.v === '1:2'); }, null, { timeout: 5000 });
+  await p.waitForFunction(() => document.querySelectorAll('.w.hr').length === 0 && document.querySelectorAll('.w.hw').length === 0, null, { timeout: 5000 });
   assert.deepEqual(await hw(), [], 'no word before the first one sounds');
   // the word times, with the step back
   for (const [d, w] of WORDS_1_2) {
     await au(p, (a, t) => { a.currentTime = t; }, start(1) + d + 0.15);
     await p.waitForFunction(x => { const o = [...document.querySelectorAll('.w.hw')]; return o.length === 1 && o[0].dataset.v === '1:2' && +o[0].dataset.i === x; }, w, { timeout: 5000 });
+    assert.equal(await p.locator('.w.hr').count(), 0, 'MSH-14a: no tint under a verse that has word times');
   }
   assert.deepEqual(await hw(), [['1:2', 4]]);
-  // the marked word differs from the tinted rest, and stays inline
-  const st = await p.evaluate(() => { const h = document.querySelector('.w.hw'), r = document.querySelector('.w.hr:not(.hw)'); return { hw: getComputedStyle(h).color, hr: getComputedStyle(r).color, d: getComputedStyle(h).display }; });
+  // the marked word differs from the other words of its verse, and stays inline
+  const st = await p.evaluate(() => { const h = document.querySelector('.w.hw'), r = document.querySelector('.w[data-v="1:2"]:not(.hw)'); return { hw: getComputedStyle(h).color, hr: getComputedStyle(r).color, d: getComputedStyle(h).display }; });
   assert.notEqual(st.hw, st.hr); assert.equal(st.d, 'inline');
   // a verse without word times: tinted, no word
   await au(p, (a, t) => { a.currentTime = t; }, 8.2);

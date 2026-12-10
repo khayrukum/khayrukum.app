@@ -95,6 +95,9 @@ test('FRE-02/03/04/05: the place is found, the page turned to it, the words appe
   await p.click('#muFree');
   assert.ok(await p.evaluate(() => document.body.classList.contains('mu-free')), 'body.mu-free');
   assert.equal((await p.textContent('#muFree')).trim(), STOP);
+  // the level meter shows that the microphone hears (owner 2026-12-10: «مفيش حاجة تبين ان الصوت شغال»): visible, with a track, and it moves
+  { const m = await p.locator('#muFrM').boundingBox(); assert.ok(m && m.width >= 40 && m.height >= 4, 'the meter is drawn: ' + JSON.stringify(m)); }
+  await p.waitForFunction(() => document.querySelector('#muFrL').getBoundingClientRect().width > 2, null, { timeout: 5000 });
   // FRE-05: the reciter's player is hidden while the mode is on (also when something would show it)
   assert.equal(await p.locator('#muPlay').isVisible(), false, '#muPlay not visible while mu-free');
   assert.equal(await p.evaluate(() => { const b = document.querySelector('#muPlay'); b.hidden = false; return getComputedStyle(b).display; }), 'none', '#muPlay has display:none while mu-free even when not [hidden]');

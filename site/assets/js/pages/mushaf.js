@@ -37,13 +37,13 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   const T = today(), wide = () => matchMedia(WIDE).matches;
   const sname = s => meta.suras[s - 1].name;
   const RUB = {}; for (const [p, li, r] of idx.rub) RUB[p + ':' + li] = r;
-  let sel = null, now = null, nowW = -1, lines = {}, turn = 0, free = null;
+  let sel = null, now = null, nowW = -1, nowT = false, lines = {}, turn = 0, free = null;
 
   main.innerHTML = `<div class="row mu-nav"><select id="muSu" aria-label="${esc(MU.sura)}">${meta.suras.map(s => `<option value="${s.n}">${esc(MU.suOpt(n(s.n), s.name))}</option>`).join('')}</select><select id="muJz" aria-label="${esc(MU.juzSel)}">${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">${esc(MU.juz(n(i + 1)))}</option>`).join('')}</select><input id="muPg" type="number" inputmode="numeric" min="1" max="${NP}" aria-label="${esc(MU.pageSel)}"></div>
     <p class="muted small center" id="muLoad" role="status" hidden>${esc(MU.loading)}</p>
     <div class="mt-sp mu" id="muSp"></div>
     <div id="muTaf" class="mu-taf" role="region" aria-label="${esc(MU.tafTitle)}" hidden></div>
-    <div class="row mu-fr" id="muFr" hidden><button type="button" class="btn" id="muFree">${esc(MU.free)}</button><span class="rec-lvl" id="muFrM" hidden><i id="muFrL"></i></span><span class="muted small" id="muFrS" role="status"></span></div>
+    <div class="row mu-fr" id="muFr" hidden><button type="button" class="btn" id="muFree">${esc(MU.free)}</button><div class="meter" id="muFrM" hidden><span id="muFrL"></span></div><span class="muted small" id="muFrS" role="status"></span></div>
     <div class="row mt-nav"><button type="button" class="btn" id="muPrev" aria-label="${esc(MU.prev)}">${MU.back}</button><span class="muted small" id="muInfo" aria-live="polite"></span><button type="button" class="btn" id="muPlay" hidden></button><button type="button" class="btn" id="muFull">${esc(MU.full)}</button><button type="button" class="btn primary" id="muNext" aria-label="${esc(MU.next)}">${MU.fwd}</button></div>`;
   const sp = ui.$('#muSp'), $su = ui.$('#muSu'), $jz = ui.$('#muJz'), $pg = ui.$('#muPg');
 
@@ -71,7 +71,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     if (l === 0) return `<div class="mu-l mu-b">\uFB51\uFB52\uFB53</div>`;
     if (typeof l === 'number') return `<div class="mu-h"><span>${esc(MU.ayas(n(meta.suras[l - 1].ayas)))}</span><b>${esc(MU.names[l] || sname(l))}</b><span>${esc(MU.order(n(l)))}</span></div>`;
     const r = RUB[p + ':' + li];
-    return `<div class="mu-l${p <= 2 ? ' c' : ''}">${r ? rub(r) : ''}${l.map(([s, a, g, c = 1]) => { const k = s + ':' + a, i = (count[k] || 0) + 1; count[k] = i + c - 1; return `<span class="w${sel === k ? ' on' : ''}${now === k ? ' hr' + (heard(i, c) ? ' hw' : '') : ''}${free ? fcls(k, i, c) : ''}" data-v="${k}" data-i="${i}"${c > 1 ? ` data-n="${c}"` : ''}>${g}</span>`; }).join(' ')}</div>`;
+    return `<div class="mu-l${p <= 2 ? ' c' : ''}">${r ? rub(r) : ''}${l.map(([s, a, g, c = 1]) => { const k = s + ':' + a, i = (count[k] || 0) + 1; count[k] = i + c - 1; return `<span class="w${sel === k ? ' on' : ''}${now === k ? (nowT ? '' : ' hr') + (heard(i, c) ? ' hw' : '') : ''}${free ? fcls(k, i, c) : ''}" data-v="${k}" data-i="${i}"${c > 1 ? ` data-n="${c}"` : ''}>${g}</span>`; }).join(' ')}</div>`;
   }
   function page(p, alt) {
     const L = lines[p], right = p % 2 === 1, [s0, a0] = meta.pages[p - 1];
@@ -306,12 +306,13 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     for (let i = 0; i < ev.length && (i ? ev[i] - 0.05 <= t : ev[i] + 0.05 < t); i += 2) w = ev[i + 1];
     return w;
   };
-  const mark = () => { for (const x of ui.$$('.w', sp)) { const on = x.dataset.v === now; x.classList.toggle('hr', on); x.classList.toggle('hw', on && heard(+x.dataset.i, +x.dataset.n || 1)); } };
+  const mark = () => { for (const x of ui.$$('.w', sp)) { const on = x.dataset.v === now; x.classList.toggle('hr', on && !nowT); x.classList.toggle('hw', on && heard(+x.dataset.i, +x.dataset.n || 1)); } };
   const follow = s => {
     btn(); if (!mine(s)) { if (now) { now = null; nowW = -1; mark(); } return; }
     const e = R.entryAt(clips[s.idx], s.abs); if (!e?.sura) { if (nowW !== -1) { nowW = -1; mark(); } return; } // a basmala: no word of the verse before stays marked
-    const k = e.sura + ':' + e.aya, w = wordAt(clips[s.idx], k, s.abs);
-    if (k === now && w === nowW) return;
+    const k = e.sura + ':' + e.aya, w = wordAt(clips[s.idx], k, s.abs), t = !!wd[clips[s.idx].part.id]?.[k];
+    // MSH-14a: a verse that has word times is marked by its word alone, as «وضع العرض» (no tint under the verse)
+    if (k === now && w === nowW && t === nowT) return; nowT = t;
     const moved = k !== now; now = k; nowW = w; const p = pageOf([e.sura, e.aya]), [r, l] = spreadOf(st.p);
     if (moved && (wide() ? p !== r && p !== l : p !== st.p)) go(p); else mark();
     if (moved && !sel) ui.$('#muInfo').textContent = MU.nowT(label(e));
