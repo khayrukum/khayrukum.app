@@ -15,7 +15,8 @@ export function makeIndex(find) {
   const tri = new Map(), c = w.map(bare);
   for (let i = 0; i + 2 < w.length; i++) { const k = c[i] + ' ' + c[i + 1] + ' ' + c[i + 2]; const l = tri.get(k); if (l) l.push(i); else tri.set(k, [i]); }
   const vOf = g => { let a = 0, b = vs.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (vs[m][2] <= g) a = m; else b = m - 1; } return a; };
-  return { w, vs, tri, vOf };
+  const at = (su, a) => vs.find(v => v[0] === su && v[1] === a), v97 = at(23, 97), v98 = at(16, 98);
+  return { w, vs, tri, vOf, basm: w.slice(0, 4), isti: [w[v97[2] + 2], ...w.slice(v98[2] + v98[3] - 4, v98[2] + v98[3])] };
 }
 
 // A place is taken when at least MIN runs of three words in a row lie on one line of the text and the next best line
@@ -47,7 +48,8 @@ export function locate(idx, H) {
 export const WIN = 160, GAP = 50, BACK = 24;
 
 // What a reader says that is no word of the text where he is: the isti'adha anywhere, the basmala between two suras.
-const ISTI = ['اعوذ', 'بالله', 'من', 'الشيطان', 'الرجيم'].map(skeleton), BASM = ['بسم', 'الله', 'الرحمن', 'الرحيم'].map(skeleton);
+// Their words are taken from the text itself (makeIndex): the basmala is 1:1; the isti'adha is the third word of 23:97
+// and the last four of 16:98.
 const like = (a, b) => distance(a, b) <= NEAR;
 // H without every run P; `at`: for each word kept, where it stood in H
 const without = (H, P, at) => { const out = []; for (let i = 0; i < H.length; i++) { if (i + P.length <= H.length && P.every((x, k) => like(x, H[i + k]))) { i += P.length - 1; continue; } out.push(H[i]); at?.push(i); } return out; };
@@ -81,14 +83,14 @@ export function session(idx) {
     // the first matched word may come after a word or two the recogniser got wrong: begin with the verse when it is that near
     const v = idx.vs[idx.vOf(loc.g)], g = loc.g - v[2] <= Math.min(2, loc.i) ? v[2] : loc.g; let T = H.slice(Math.max(0, loc.i - (loc.g - g)));
     // (the Fatiha's own basmala is its first verse: only what follows it can be the basmala of the next sura)
-    if (suraAhead(g, T.length + 4)) T = g === 0 ? T.slice(0, 4).concat(without(T.slice(4), BASM)) : without(T, BASM);
+    if (suraAhead(g, T.length + 4)) T = g === 0 ? T.slice(0, 4).concat(without(T.slice(4), idx.basm)) : without(T, idx.basm);
     const c = cmp(g, T); put(g, c); return { g, c };
   };
   // anywhere: searched without the basmalas (between two suras they shift the line of the text by four words); the
   // Fatiha's own basmala is its first verse, and is given back to it
   const find = H => {
-    const at = [], loc = locate(idx, without(H, BASM, at)); if (!loc) return null;
-    const i = at[loc.i]; return loc.g === 4 && i >= 4 && BASM.every((x, k) => like(x, H[i - 4 + k])) ? { ...loc, g: 0, i: i - 4 } : { ...loc, i };
+    const at = [], loc = locate(idx, without(H, idx.basm, at)); if (!loc) return null;
+    const i = at[loc.i]; return loc.g === 4 && i >= 4 && idx.basm.every((x, k) => like(x, H[i - 4 + k])) ? { ...loc, g: 0, i: i - 4 } : { ...loc, i };
   };
   // near by: the offset on which most heard words stand on their own word
   const nearBy = H => {
@@ -105,14 +107,14 @@ export function session(idx) {
     marks,
     get pos() { return pos; }, get heard() { return heard; },
     feed(text) {
-      let H = without(skel(text), ISTI); if (!H.length) return null; heard += H.length;
+      let H = without(skel(text), idx.isti); if (!H.length) return null; heard += H.length;
       if (pos < 0) {
         wait.push(...H); if (wait.length > 120) wait.splice(0, wait.length - 120);
         const loc = find(wait); if (!loc) return null;
         const { g, c } = start(wait, loc); wait.length = 0; pos = g + c.done;
         return { at: g, from: g, to: pos, moved: true };
       }
-      if (suraAhead(pos, H.length + 4)) H = without(H, BASM); if (!H.length) return null;
+      if (suraAhead(pos, H.length + 4)) H = without(H, idx.basm); if (!H.length) return null;
       // where it was: also without the words repeated from before the breath (the reading with more right words; a tie drops them)
       let c = cmp(pos, H), used = H;
       for (let k = Math.min(4, H.length - 1, pos); k >= 1; k--) {
