@@ -12,7 +12,7 @@ import * as audio from '../core/audio.js';
 import { session } from '../core/audio-session.js';
 import { collectionsOfType } from '../core/audio-cache.js';
 import * as R from '../core/range-logic.js';
-import { strength, today, rollDay, grade as planGrade } from '../core/hifz-logic.js';
+import { strength, today, rollDay, grade as planGrade, plan as planToday } from '../core/hifz-logic.js';
 import { loadQuran } from '../core/content.js';
 import * as rec from '../core/recite.js';
 import { SREC } from '../core/strings.rec.ar.js';
@@ -161,8 +161,9 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     const say = t => { $s.textContent = t; };
     let idx = null;
     // the words of the whole Quran, fetched when the page opens so that the first recitation can be offline (FRE-01)
-    const data = () => (idx ? Promise.resolve() : getJson('data/quran/find.json').then(j => { idx = makeIndex(j); }));
-    data().catch(() => {});
+    // (fetched at open; the index is built at the first recitation, not at every opening of the page)
+    const data = () => (idx ? Promise.resolve() : getJson('data/quran/find.json').then(j => { idx ||= makeIndex(j); }));
+    getJson('data/quran/find.json').catch(() => {});
     $fr.hidden = false; body.classList.add('mu-hasfr');
     const paint = () => { for (const x of ui.$$('.w', sp)) { const m = fmark(x.dataset.v, +x.dataset.i, +x.dataset.n || 1); x.className = x.className.replace(/ f[onwm]\b/, '') + (m ? ' f' + m : ''); } };
     const shown = p => { const [r, l] = spreadOf(st.p); return wide() ? p === r || p === l : p === st.p; };
@@ -195,16 +196,16 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     // ends it without a result: the reader's stop before anything was found, or a failure (said in the status line)
     function stop(msg) {
       platform.keepAwake(false); const me = free; free = null; me?.R?.cancel?.();
-      body.classList.remove('mu-free', 'mu-at'); $btn.textContent = MU.free; $btn.classList.remove('mic', 'on'); $btn.disabled = false; $m.hidden = true; say(msg || ''); render();
+      body.classList.remove('mu-free', 'mu-at'); $taf.setAttribute('aria-label', MU.tafTitle); $btn.textContent = MU.free; $btn.classList.remove('mic', 'on'); $btn.disabled = false; $m.hidden = true; say(msg || ''); render();
     }
     async function finish() {
       const me = free; me.on = false; $btn.disabled = true; $m.hidden = true; say(F.checking); platform.keepAwake(false);
       await me.ready?.catch(() => {});
       // what is left to hear: with a place known, a minute at most — then the result of what was judged (FRE-06)
-      const left = me.R.stop().then(() => null, e => e), late = new Promise(ok => setTimeout(() => ok('late'), 6e4));
-      const e = await (me.S && me.S.pos >= 0 ? Promise.race([left, late]) : left); if (e === 'late') me.R.cancel();
+      let tm; const left = me.R.stop().then(() => null, e => e), late = new Promise(ok => { tm = setTimeout(() => ok('late'), 6e4); });
+      const e = await Promise.race([left, late]); clearTimeout(tm); if (e === 'late') me.R.cancel();
       if (free !== me) return;
-      if (!me.S || me.S.pos < 0) { stop(e?.message === 'silence' ? SREC.noSound : e?.message === 'quiet' ? SREC.quiet(n(Math.round(100 * e.level))) : e ? SREC.failed : F.none); return; }
+      if (!me.S || me.S.pos < 0) { stop(e?.message === 'silence' ? SREC.noSound : e?.message === 'quiet' ? SREC.quiet(n(Math.round(100 * e.level))) : e && e !== 'late' ? SREC.failed : F.none); return; }
       $btn.disabled = false; $btn.classList.remove('mic', 'on'); $btn.textContent = SREC.again;
       me.S.close(); const vs = freeVerses(idx, me.S.marks); me.vs = vs; paint(); say('');
       const pages = await keep(vs); if (free !== me) return;
@@ -219,19 +220,23 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
         const g = (await store.get('quiz:g')) || {}, [all, dev] = await Promise.all([store.events(), store.device()]), ev = [], now = Date.now();
         for (const v of done.values()) {
           if (!done.has(v.v - 1)) continue; const [ps, pa] = idx.vs[v.v - 1];
-          g[ps + ':' + pa] = v.grade; v.kept = true;
+          g[ps + ':' + pa] = v.grade;
           const q = await loadQuran(v.s).catch(() => null);
           ev.push(...planEvent(all, { session: sess, qid: `q/${ps}:${pa}/next`, g: v.grade, tool: 'exam', src: 'quran', type: 'next', dev: dev.id, snap: makeSnap({ ask: F.ask, prompt: '', answerRefs: [v.s + ':' + v.a], answer: q?.ayat?.[v.a - 1] || '', unit: S.units.quran }) }, now, store.uuid));
         }
         if (ev.length) { await store.set('quiz:g', g); await store.putEvents(ev); }
         const by = new Map(); for (const v of done.values()) { const p = pgOf([v.s, v.a]); by.set(p, (by.get(p) || []).concat(v)); }
-        const hz = await store.get('plan:hifz'); let changed = false;
+        const hz = await store.get('plan:hifz'); let changed = false, pl = null;
         for (const [p, l] of by) {
           const first = meta.pages[p - 1], nx = meta.pages[p], n0 = idx.vs.findIndex(v => v[0] === first[0] && v[1] === first[1]), n1 = (nx ? idx.vs.findIndex(v => v[0] === nx[0] && v[1] === nx[1]) : idx.vs.length) - 1;
           if (l.length !== n1 - n0 + 1) continue;
           // the page's own rule (PLN-21), not a verse's; the page stays in the list it was given in today
           const pg = gradeOfPage(l.map(v => v.marks).join('')); pagesDone.push([p, pg, !!hz?.pages?.[p]]);
-          if (hz?.pages?.[p]) { rollDay(hz, T); planGrade(hz, p, pg, 'voice', hz.day.k[p] || 'other', T); changed = true; }
+          if (hz?.pages?.[p]) {
+            // the list the page is in today, read before any grade: a page due today must stay in its list (PLN-07)
+            if (!pl) { rollDay(hz, T); pl = planToday(hz, T); }
+            planGrade(hz, p, pg, 'voice', hz.day.k[p] || (pl.morning?.includes(p) ? 'morning' : pl.near?.includes(p) ? 'near' : pl.far?.includes(p) ? 'far' : 'other'), T); changed = true;
+          }
         }
         if (changed) { hz.at = Date.now(); await store.set('plan:hifz', hz); }
       } catch { say(F.notKept); }

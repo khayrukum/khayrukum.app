@@ -72,7 +72,8 @@ export function session(idx) {
   const marks = new Map(), wait = []; let pos = -1, heard = 0;
   const skel = t => String(t || '').split(/\s+/).map(skeleton).filter(Boolean);
   const good = c => c.words.slice(0, c.done).filter(x => x.state === 'ok' || x.state === 'near').length;
-  const cmp = (g, H) => compare(idx.w.slice(g, g + WIN), H.join(' '), true, true);
+  // (a piece cannot go further than about twice its words: a shorter window is the same result, sooner)
+  const cmp = (g, H) => compare(idx.w.slice(g, g + Math.min(WIN, 2 * H.length + 12)), H.join(' '), true, true);
   // it fits: half of what was heard found its words, and of the words judged at most half are not right
   const fits = (c, H) => c.done > 0 && good(c) >= Math.max(1, 0.5 * H.length) && good(c) >= 0.5 * c.done;
   // `lead`: words not heard at the head of the piece are left unjudged — a piece before it found no place, and may have been them
@@ -124,8 +125,9 @@ export function session(idx) {
       const from0 = pos;
       if (fits(c, used)) { put(pos, c, wait.length > 0); pos += c.done; wait.length = 0; return { at: from0, from: from0, to: pos, moved: false }; }
       const nb = nearBy(H), g1 = nb?.g, H1 = nb && H.slice(nb.j), c1 = nb && cmp(g1, H1);
-      if (c1 && fits(c1, H1)) {
-        if (g1 > pos && !wait.length) for (let k = pos; k < g1; k++) if (!marks.has(k)) marks.set(k, 'm');
+      // a place further on needs more than two words that happen to stand there: three right words and most of the piece
+      if (c1 && fits(c1, H1) && !(g1 - pos > Math.max(4, H.length) && (good(c1) < 3 || good(c1) < 0.6 * H.length))) {
+        if (g1 > pos && g1 - pos <= GAP && !wait.length) for (let k = pos; k < g1; k++) if (!marks.has(k)) marks.set(k, 'm');
         put(g1, c1); pos = g1 + c1.done; wait.length = 0; return { at: g1, from: Math.min(from0, g1), to: pos, moved: g1 < from0 };
       }
       const all = wait.concat(H), loc = find(all);
@@ -137,7 +139,7 @@ export function session(idx) {
     },
     close() {
       if (pos < 1) return; const v = idx.vs[idx.vOf(pos - 1)], end = v[2] + v[3];
-      if (pos < end && end - pos <= 2 && marks.has(pos - 1)) { for (let k = pos; k < end; k++) if (!marks.has(k)) marks.set(k, 'm'); pos = end; }
+      if (pos < end && end - pos <= 2 && marks.has(pos - 1) && !wait.length) { /* not when a piece is waiting unplaced: it may have been these words */ for (let k = pos; k < end; k++) if (!marks.has(k)) marks.set(k, 'm'); pos = end; }
     }
   };
 }
