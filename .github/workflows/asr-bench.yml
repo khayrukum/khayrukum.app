@@ -1,5 +1,10 @@
 # Which speech model can check a recitation (tools/asr/bench.py). Started by a push to the branch «asr-bench».
 # Models: .github/asr-bench-models (comma separated Hugging Face ids). Nothing is published.
+# REC-14: .github/asr-bench-clips names recordings from outside (its first line: a folder of the private bucket that holds
+# them with their clips.json, e.g. «members/tuhfa-1»), measured instead of the parts. «self» writes the reciter's own
+# clips (the parts, or the Tuhfa with .github/asr-bench-tuhfa) out as such a folder first: the way the group's voices
+# will be measured, checked on audio whose numbers are known. The recordings are never uploaded or printed: only
+# what the models heard leaves the job.
 name: asr-bench
 on:
   push:
@@ -31,7 +36,7 @@ jobs:
         with: { node-version: 22 }
       - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - run: pip install -q numpy scipy torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple && pip install -q transformers==4.46.3 onnxruntime huggingface_hub sentencepiece pyyaml torchaudio==2.5.1 --extra-index-url https://download.pytorch.org/whl/cpu
-      - name: Fetch the parts from R2
+      - name: Fetch the audio from R2 (the parts, the Tuhfa or the clips of REC-14; never published)
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -39,19 +44,9 @@ jobs:
           AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-        run: |
-          if [ -f .github/asr-bench-tuhfa ]; then
-            # REC-06: the Tuhfa recitation (folder tuhfa/ or the «…tuhfa….zip»), as the trial deployment fetches it; never published
-            mkdir -p audio; aws s3 sync s3://khayrukum-audio/tuhfa audio/tuhfa --only-show-errors
-            if [ ! -d audio/tuhfa/chapter ]; then
-              aws s3 ls s3://khayrukum-audio/ --recursive | awk '{ $1=$2=$3=""; sub(/^ +/, ""); print }' > keys.txt
-              ZIP=$(grep -i 'tuhfa.*\.zip$' keys.txt | head -1); aws s3 cp "s3://khayrukum-audio/$ZIP" t.zip --only-show-errors && unzip -q -o t.zip -d audio
-            fi
-            find audio/tuhfa -name '*.mp3' | wc -l
-          else
-            for p in m01 m05 m61; do aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "audio/$p.mp3" --only-show-errors; done
-          fi
-      - run: python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 $( [ -f .github/asr-bench-tuhfa ] && echo --tuhfa audio/tuhfa ) --models "${{ matrix.model }}" --out bench.json --per-part 25 --known
+        run: bash tools/asr/bench-source.sh fetch
+      - run: python3 tools/asr/bench.py --selftest
+      - run: python3 tools/asr/bench.py $(bash tools/asr/bench-source.sh args) --models "${{ matrix.model }}" --out bench.json --known
       - id: n
         run: echo "n=$(echo '${{ matrix.model }}' | tr '/' '_')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
@@ -70,6 +65,9 @@ jobs:
         with: { pattern: 'asr-bench-*', path: parts }
       - run: jq -s 'add' parts/*/bench.json > bench.json
       - run: node tools/asr/score.mjs bench.json | tee -a "$GITHUB_STEP_SUMMARY"
+      # REC-14: recordings from outside, reader by reader
+      - if: hashFiles('.github/asr-bench-clips') != ''
+        run: (echo; echo '### Reader by reader'; node tools/asr/score.mjs bench.json --by reader) | tee -a "$GITHUB_STEP_SUMMARY"
       - run: pip install -q numpy && python3 tools/asr/known.py bench.json | tee -a "$GITHUB_STEP_SUMMARY"
       - run: node tools/asr/combine.mjs bench.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
@@ -93,6 +91,10 @@ jobs:
         run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - if: steps.on.outputs.list != ''
         run: pip install -q numpy scipy && npm install --no-audit --no-fund && npm install --no-save --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.8.1
+      # forced alignment (tools/asr/fa.py): the word times of clips from outside (REC-14), the judge of
+      # .github/asr-bench-fa (REC-15: every clip aligned on its known words, judged by tools/asr/fa-score.mjs)
+      - if: steps.on.outputs.list != '' && (hashFiles('.github/asr-bench-clips') != '' || hashFiles('.github/asr-bench-fa') != '')
+        run: pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
       - if: steps.on.outputs.list != ''
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -102,32 +104,27 @@ jobs:
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
         run: |
-          if [ -f .github/asr-bench-tuhfa ]; then
-            mkdir -p audio; aws s3 sync s3://khayrukum-audio/tuhfa audio/tuhfa --only-show-errors
-            if [ ! -d audio/tuhfa/chapter ]; then
-              aws s3 ls s3://khayrukum-audio/ --recursive | awk '{ $1=$2=$3=""; sub(/^ +/, ""); print }' > keys.txt
-              ZIP=$(grep -i 'tuhfa.*\.zip$' keys.txt | head -1); aws s3 cp "s3://khayrukum-audio/$ZIP" t.zip --only-show-errors && unzip -q -o t.zip -d audio
-            fi
-          else
-            for p in m01 m05 m61; do aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "audio/$p.mp3" --only-show-errors; done
-          fi
+          bash tools/asr/bench-source.sh fetch
           for m in ${{ steps.on.outputs.list }}; do aws s3 sync "s3://khayrukum-audio/models/$m" "models/$m" --only-show-errors; done
       - if: steps.on.outputs.list != ''
-        run: python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 $( [ -f .github/asr-bench-tuhfa ] && echo --tuhfa audio/tuhfa ) --models "" --per-part 25 --out /dev/null --dump clips
+        run: python3 tools/asr/bench.py $(bash tools/asr/bench-source.sh args) $( [ -f .github/asr-bench-fa ] && echo --fa ) --models "" --out /dev/null --dump clips
       - if: steps.on.outputs.list != ''
         run: |
           for m in ${{ steps.on.outputs.list }}; do
             node tools/asr/node-check.mjs "models/$m" clips --known > "js-$m.json"
             node tools/asr/score.mjs "js-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ -f .github/asr-bench-clips ]; then (echo '### Reader by reader (REC-14)'; node tools/asr/score.mjs "js-$m.json" --by reader) | tee -a "$GITHUB_STEP_SUMMARY"; fi
+            if [ -f .github/asr-bench-fa ]; then (echo "### Forced alignment as the judge (REC-15): $m"; node tools/asr/fa-score.mjs "js-$m.json") | tee -a "$GITHUB_STEP_SUMMARY"; fi
             node tools/asr/combine.mjs "js-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
             # REC-08: the same clips heard piece by piece, as the page hears a recitation
             node tools/asr/node-check.mjs "models/$m" clips --live > "live-$m.json"
             echo "### Heard piece by piece (REC-08): $m" >> "$GITHUB_STEP_SUMMARY"
             node tools/asr/score.mjs "live-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
             node tools/asr/combine.mjs "live-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ -f .github/asr-bench-fa ]; then (echo "### Forced alignment as the judge, heard piece by piece: $m"; node tools/asr/fa-score.mjs "live-$m.json") | tee -a "$GITHUB_STEP_SUMMARY"; fi
           done
-      # PLN-21: whole pages, as the memorization plan checks them (no Tuhfa)
-      - if: steps.on.outputs.list != '' && hashFiles('.github/asr-bench-tuhfa') == ''
+      # PLN-21: whole pages, as the memorization plan checks them (no Tuhfa, no clips from outside)
+      - if: steps.on.outputs.list != '' && hashFiles('.github/asr-bench-tuhfa') == '' && hashFiles('.github/asr-bench-clips') == ''
         run: |
           python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 --pages 6 --models "" --out /dev/null --dump pages
           for m in ${{ steps.on.outputs.list }}; do

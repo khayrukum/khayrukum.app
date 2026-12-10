@@ -41,3 +41,23 @@ Each stage is tried on the trial address first (DEP-11), then reviewed with the 
 - 2026-12-02 — stage 1, round 1: Tarteel Whisper base chosen for the exams (REC-02). FastConformer CTC models for live following: the Quran fine-tune (Muno459/fastconformer-quran, no-profit licence) is gated — it needs the owner's Hugging Face account to accept its licence; NVIDIA's Arabic base could not be loaded yet.
 - 2026-12-02 — stage 2 built (REC-01…05), on the trial address once the model export is in R2.
 - 2026-12-02 — REC-06 measured (asr-bench with `.github/asr-bench-tuhfa`, Ahmad Mahdi's recitation, 61 abyat × 4 cases): correct abyat without a false alarm — Tarteel base 38 % (14.2 % of words wrongly flagged), Whisper base 21 % (20.1 %), Whisper small 62 % (7.2 %); a cut or replaced word is caught 93–97 % by all. None is good enough to grade the Tuhfa: on the Quran the chosen model wrongs no correct verse. Held until a model fit for recited poetry, or another way (scoring the known text directly), is found.
+- 2026-12-10 — REC-14 (handover task 3): the bench measures the group's own recordings (below). REC-15 (task 4): forced alignment of the known text as the judge, to compare with the 62 % above; tried on five verses of al-Minshawi only (every cut word caught, half the replaced ones), not yet on the Tuhfa.
+
+## Measuring recordings from outside (REC-14, REC-15)
+
+The group's recordings are private: they go to the bucket, never to Git or an artifact.
+
+1. One folder per set in the bucket, e.g. `members/tuhfa-1/`: the audio files (wav, mp3, m4a, ogg, webm, flac;
+   plain names, `r1-t12.m4a`) and a `clips.json`:
+   ```json
+   { "schema": "asr-clips", "version": "1", "set": "tuhfa-1",
+     "items": [
+       { "file": "r1-t12.m4a", "reader": "r1", "ref": "t:12", "case": "ok" },
+       { "file": "r2-2-255.m4a", "reader": "r2", "ref": "2:255", "case": "del", "word": 5 } ] }
+   ```
+   `reader` is a number kept apart from names; `ref` is a reference (`2:255`, `2:1-3`, `2:255:3-9`, `t:12`,
+   `t:12:2`), never the text; `del` / `sub` mark a real mistake and the word (from 1) it is on.
+   `node tools/asr/clips.mjs <folder> --no-files` checks the file before uploading.
+2. On the `asr-bench` branch, `.github/asr-bench-clips` holds the folder's name (`members/tuhfa-1`). `self` instead
+   measures the reciter's own clips through the same path: its `ok` / `phone` must match the usual tables.
+3. `.github/asr-bench-fa` adds the forced-alignment judge (REC-15) to the JS job's tables.
