@@ -80,7 +80,8 @@ export function session(idx) {
   const start = (H, loc) => {
     // the first matched word may come after a word or two the recogniser got wrong: begin with the verse when it is that near
     const v = idx.vs[idx.vOf(loc.g)], g = loc.g - v[2] <= Math.min(2, loc.i) ? v[2] : loc.g; let T = H.slice(Math.max(0, loc.i - (loc.g - g)));
-    if (suraAhead(g, T.length + 4)) T = without(T, BASM);
+    // (the Fatiha's own basmala is its first verse: only what follows it can be the basmala of the next sura)
+    if (suraAhead(g, T.length + 4)) T = g === 0 ? T.slice(0, 4).concat(without(T.slice(4), BASM)) : without(T, BASM);
     const c = cmp(g, T); put(g, c); return { g, c };
   };
   // anywhere: searched without the basmalas (between two suras they shift the line of the text by four words); the
@@ -96,7 +97,9 @@ export function session(idx) {
     let best = null, n = 0, next = 0; for (const [d, v] of votes) { if (v.n > n) { next = n; n = v.n; best = d; } else if (v.n > next) next = v.n; }
     // it begins at the first heard word that stands on its word: what was said before it (an attempt begun again) is no word of the place
     if (best == null || n < Math.max(2, Math.ceil(0.4 * H.length)) || n <= next) return null;
-    const j = votes.get(best).j; return { g: best + j, j };
+    // … and as far back as the words before it are the words heard before it (a long verse repeated from its start)
+    let j = votes.get(best).j, g = best + j; while (j > 0 && g > 0 && like(idx.w[g - 1], H[j - 1])) { j--; g--; }
+    return { g, j };
   };
   return {
     marks,
