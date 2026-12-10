@@ -671,6 +671,43 @@ test('MSH-13 (owner 2026-12-07): the range goes on in «المصحف» — the l
   assert.deepEqual(p.errors, []);
 });
 
+test('MSH-14 (owner 2026-12-10, «تعلم كلمة كلمة»): in «المصحف» the word being heard is marked, as in «وضع العرض»', async () => {
+  const { ctx, p } = await page({ serviceWorkers: 'block' });
+  const stand = fs.readFileSync(path.join(ROOT, 'site/assets/fonts/amiri-400.woff2'));
+  await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
+  await ctx.route('**/assets/mushaf/*', r => r.fulfill({ body: stand, contentType: 'font/woff2' }));
+  await ctx.route('**/data/mushaf/*', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'site/data/mushaf', r.request().url().split('/').pop().split('?')[0])), contentType: 'application/json' }));
+  await p.goto(BASE + 'range/'); await settle(p);
+  await p.click('#pp'); await playing(p); await au(p, a => { a.currentTime = 8.2; });
+  await p.waitForFunction(() => /at=1:3/.test(document.querySelector('#toMushaf').href));
+  await p.click('#toMushaf'); await p.waitForSelector('.mt-pg:not(.alt) .w.on');
+  // every word of the page has its number in the verse; verse 1:2 has 1…4
+  assert.equal(await p.evaluate(() => [...document.querySelectorAll('.w')].every(x => /^\d+$/.test(x.dataset.i || ''))), true, 'every word has data-i');
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.w[data-v="1:2"]')].map(x => +x.dataset.i)), [1, 2, 3, 4]);
+  await p.waitForSelector('#muPlay.primary:not([hidden])');
+  await p.click('#muPlay'); await playing(p);
+  const hw = () => p.evaluate(() => [...document.querySelectorAll('.w.hw')].map(x => [x.dataset.v, +x.dataset.i]));
+  // inside verse 1:2 but before its first word sounds: the verse is tinted, no word
+  await au(p, (a, t) => { a.currentTime = t; }, start(1) + 0.02);
+  await p.waitForFunction(() => { const h = [...document.querySelectorAll('.w.hr')]; return h.length > 0 && h.every(x => x.dataset.v === '1:2'); }, null, { timeout: 5000 });
+  assert.deepEqual(await hw(), [], 'no word before the first one sounds');
+  // the word times, with the step back
+  for (const [d, w] of WORDS_1_2) {
+    await au(p, (a, t) => { a.currentTime = t; }, start(1) + d + 0.15);
+    await p.waitForFunction(x => { const o = [...document.querySelectorAll('.w.hw')]; return o.length === 1 && o[0].dataset.v === '1:2' && +o[0].dataset.i === x; }, w, { timeout: 5000 });
+  }
+  assert.deepEqual(await hw(), [['1:2', 4]]);
+  // the marked word differs from the tinted rest, and stays inline
+  const st = await p.evaluate(() => { const h = document.querySelector('.w.hw'), r = document.querySelector('.w.hr:not(.hw)'); return { hw: getComputedStyle(h).color, hr: getComputedStyle(r).color, d: getComputedStyle(h).display }; });
+  assert.notEqual(st.hw, st.hr); assert.equal(st.d, 'inline');
+  // a verse without word times: tinted, no word
+  await au(p, (a, t) => { a.currentTime = t; }, 8.2);
+  await p.waitForFunction(() => { const h = [...document.querySelectorAll('.w.hr')]; return h.length > 0 && h.every(x => x.dataset.v === '1:3'); }, null, { timeout: 5000 });
+  assert.deepEqual(await hw(), []);
+  await p.click('#muPlay'); await p.waitForFunction(() => document.querySelector('audio').paused);
+  assert.deepEqual(p.errors, []);
+});
+
 test('AUD-14 (owner request 2026-12-02): the lock screen and a car display show the opening words of the verse being recited, then its sura and number', async () => {
   const { p } = await page();
   await p.addInitScript(() => { window.__ps = []; const f = navigator.mediaSession.setPositionState?.bind(navigator.mediaSession); if (f) navigator.mediaSession.setPositionState = s => { window.__ps.push(s); return f(s); }; });

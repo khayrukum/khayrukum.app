@@ -4,7 +4,7 @@ import { MU } from '../core/strings.mushaf.ar.js';
 import { H } from '../core/strings.hifz.ar.js';
 import { esc, n } from '../core/fmt.js';
 import { getJson, config, url } from '../core/base.js';
-import { loadMeta } from '../core/content.js';
+import { loadMeta, loadWordParts, loadWords } from '../core/content.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
@@ -31,7 +31,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   const T = today(), wide = () => matchMedia(WIDE).matches;
   const sname = s => meta.suras[s - 1].name;
   const RUB = {}; for (const [p, li, r] of idx.rub) RUB[p + ':' + li] = r;
-  let sel = null, now = null, lines = {}, turn = 0;
+  let sel = null, now = null, nowW = -1, lines = {}, turn = 0;
 
   main.innerHTML = `<div class="row mu-nav"><select id="muSu" aria-label="${esc(MU.sura)}">${meta.suras.map(s => `<option value="${s.n}">${esc(MU.suOpt(n(s.n), s.name))}</option>`).join('')}</select><select id="muJz" aria-label="${esc(MU.juzSel)}">${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">${esc(MU.juz(n(i + 1)))}</option>`).join('')}</select><input id="muPg" type="number" inputmode="numeric" min="1" max="${NP}" aria-label="${esc(MU.pageSel)}"></div>
     <p class="muted small center" id="muLoad" role="status" hidden>${esc(MU.loading)}</p>
@@ -53,14 +53,16 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     return `<span class="mu-pl hz-${k}">${esc(x.t === 'near' ? H.track.near : H.strNow[k])}</span>`;
   };
   const rub = r => { const [h, q] = hizbOf(r); return `<span class="mu-r"><b>${MU.star}</b>${q ? esc(MU.rubShort[q]) + '<br>' : ''}${esc(MU.hizb)}<i>${n(h)}</i></span>`; };
+  let count = {};
   function line(l, p, li) {
     if (l === 0) return `<div class="mu-l mu-b">\uFB51\uFB52\uFB53</div>`;
     if (typeof l === 'number') return `<div class="mu-h"><span>${esc(MU.ayas(n(meta.suras[l - 1].ayas)))}</span><b>${esc(MU.names[l] || sname(l))}</b><span>${esc(MU.order(n(l)))}</span></div>`;
     const r = RUB[p + ':' + li];
-    return `<div class="mu-l${p <= 2 ? ' c' : ''}">${r ? rub(r) : ''}${l.map(([s, a, g]) => `<span class="w${sel === s + ':' + a ? ' on' : ''}${now === s + ':' + a ? ' hr' : ''}" data-v="${s}:${a}">${g}</span>`).join(' ')}</div>`;
+    return `<div class="mu-l${p <= 2 ? ' c' : ''}">${r ? rub(r) : ''}${l.map(([s, a, g]) => { const k = s + ':' + a, i = count[k] = (count[k] || 0) + 1; return `<span class="w${sel === k ? ' on' : ''}${now === k ? ' hr' + (i === nowW ? ' hw' : '') : ''}" data-v="${k}" data-i="${i}">${g}</span>`; }).join(' ')}</div>`;
   }
   function page(p, alt) {
     const L = lines[p], right = p % 2 === 1, [s0, a0] = meta.pages[p - 1];
+    count = {}; // MSH-14: a word's number in its verse (every page of this print ends with a verse)
     return `<section class="mt-pg ${right ? 'r' : 'l'}${alt ? ' alt' : ''}" data-p="${p}" aria-label="${esc(MU.page(n(p)) + MU.sep + MU.verse(sname(s0), n(a0), n(p)))}">
       <div class="ph"><span>${esc(sname(L ? suraOfPage(L) : s0))}</span><span>${esc(MU.juz(n(juzOfPage(meta, p))))}</span></div>
       <div class="mu-ln" data-f="qpc${p}" aria-hidden="${!!L}">${L ? L.map((l, li) => line(l, p, li)).join('') : `<p class="muted small center">${esc(MU.noFont)} <button type="button" class="btn small" data-retry>${esc(MU.retry)}</button></p>`}</div>
@@ -154,12 +156,24 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     audio.setLoop(loop); audio.playSequence(items, { start: i, from: t });
   }
   $play.onclick = () => { const s = audio.state(); if (mine(s)) audio.toggle(); else start(); };
+  // MSH-14: the word being heard, from the measured word times of the part (STG-34), as in «وضع العرض»: the last
+  // word whose time has come; none before the verse's first word sounds
+  const timed = new Set(await loadWordParts().catch(() => [])), wd = {};
+  const wordAt = (c, k, t) => {
+    const id = c.part.id; if (!timed.has(id)) return -1;
+    if (!(id in wd)) { wd[id] = null; loadWords(id).then(w => { wd[id] = w; }, () => { delete wd[id]; }); }
+    const ev = wd[id]?.[k]; let w = -1; if (!ev) return w;
+    for (let i = 0; i < ev.length && (i ? ev[i] - 0.05 <= t : ev[i] + 0.05 < t); i += 2) w = ev[i + 1];
+    return w;
+  };
+  const mark = () => { for (const x of ui.$$('.w', sp)) { const on = x.dataset.v === now; x.classList.toggle('hr', on); x.classList.toggle('hw', on && +x.dataset.i === nowW); } };
   const follow = s => {
-    btn(); if (!mine(s)) { if (now) { now = null; for (const x of ui.$$('.hr', sp)) x.classList.remove('hr'); } return; }
-    const e = R.entryAt(clips[s.idx], s.abs); if (!e?.sura) return; const k = e.sura + ':' + e.aya; if (k === now) return;
-    now = k; const p = pageOf([e.sura, e.aya]), [r, l] = spreadOf(st.p);
-    if (wide() ? p !== r && p !== l : p !== st.p) { go(p); } else for (const x of ui.$$('.w', sp)) x.classList.toggle('hr', x.dataset.v === now);
-    if (!sel) ui.$('#muInfo').textContent = MU.nowT(label(e));
+    btn(); if (!mine(s)) { if (now) { now = null; nowW = -1; mark(); } return; }
+    const e = R.entryAt(clips[s.idx], s.abs); if (!e?.sura) return; const k = e.sura + ':' + e.aya, w = wordAt(clips[s.idx], k, s.abs);
+    if (k === now && w === nowW) return;
+    const moved = k !== now; now = k; nowW = w; const p = pageOf([e.sura, e.aya]), [r, l] = spreadOf(st.p);
+    if (moved && (wide() ? p !== r && p !== l : p !== st.p)) go(p); else mark();
+    if (moved && !sel) ui.$('#muInfo').textContent = MU.nowT(label(e));
   };
   audio.on('time', follow); audio.on('change', follow);
 })();
