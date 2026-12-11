@@ -1,6 +1,8 @@
 // Scores bench.json (tools/asr/bench.py) with the page's own comparison (core/recite-check.js).
-//   node tools/asr/score.mjs bench.json [--by reader]
-// --by reader (REC-14): one row per reader as well as per model and case — recordings from outside carry `reader`
+//   node tools/asr/score.mjs bench.json [--by reader|origin] [--no-examples]
+// --by reader (REC-14): one row per reader as well as per model and case — recordings from outside carry `reader`;
+//   --by origin: the clips as recorded apart from those derived from them (phone, cut and replaced words)
+// --no-examples: the tables only, without what the model heard (REC-14: members' recordings, whose run summary is public)
 import fs from 'node:fs';
 import { compare } from '../../site/assets/js/core/recite-check.js';
 
@@ -26,5 +28,7 @@ for (const [k, g] of by) {
   lines.push(`| ${m.split('/').pop()} | ${c} | ${BY ? who + ' | ' : ''}${g.n} | ${(100 * g.clean / g.n).toFixed(0)} % | ${(100 * g.alarms / g.words).toFixed(1)} % | ${c === 'del' || c === 'sub' || c === 'skipv' ? (100 * g.caught / g.n).toFixed(0) + ' %' : '—'} | ${(g.took / g.secs).toFixed(2)} |`);
 }
 console.log(lines.join('\n'));
-console.log('\nExamples of false alarms:');
-for (const [k, g] of by) for (const e of g.ex) console.log(`- ${k}: ${e}`);
+if (!process.argv.includes('--no-examples')) {
+  console.log('\nExamples of false alarms:');
+  for (const [k, g] of by) for (const e of g.ex) console.log(`- ${k}: ${e}`);
+}

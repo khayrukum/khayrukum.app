@@ -4,7 +4,12 @@
 // reference of the site's grammar («2:255», «2:1-3», «2:27:5-9», «t:12», «t:12:2»), never by typed text (LIC-01); the
 // expected words come from the site's own Tanzil and Tuhfa files through core/refs.js, as the pages read them.
 //   node tools/asr/clips.mjs <dir> [--no-files]   → JSON on stdout: { set, items: [{ file, reader, ref, case, k, expected }] }
-// k is the 0-based index of the word a recorded mistake is on (clips.json gives it 1-based, as `word`).
+// k is the 0-based index of the word a recorded mistake is on (clips.json gives it 1-based, as `word`). `word` counts
+// inside the reference: for «2:255:3-9», word 1 is the verse's third word; for «t:12», word 5 is the first of the second
+// hemistich when the first has four.
+// No name in a folder: readers are numbers (r12), a file name starts with its reader's number (r12-2-255.m4a), and the
+// set's name and note are printed with the results. Members' recordings are measured only with their consent to what a
+// run makes public (docs/RECITATION.md, «What becomes public»).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +47,7 @@ export function readClips(dir, { files = true, corpus = siteCorpus() } = {}) {
   man.items.forEach((it, i) => {
     const at = `items[${i}] (${it.file})`;
     if (seen.has(it.file)) errs.push(`${at}: the file is listed twice`); seen.add(it.file);
+    if (!it.file.startsWith(it.reader + '-')) errs.push(`${at}: the file name starts with its reader's number («${it.reader}-…»)`);
     if (files && !fs.existsSync(path.join(dir, it.file))) errs.push(`${at}: no such file in ${dir}`);
     let expected;
     try { expected = wordsOf(it.ref, corpus); } catch (e) { errs.push(`${at}: ${e.message}`); return; }

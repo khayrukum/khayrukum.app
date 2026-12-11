@@ -1,10 +1,11 @@
 # Which speech model can check a recitation (tools/asr/bench.py). Started by a push to the branch «asr-bench».
 # Models: .github/asr-bench-models (comma separated Hugging Face ids). Nothing is published.
-# REC-14: .github/asr-bench-clips names recordings from outside (its first line: a folder of the private bucket that holds
-# them with their clips.json, e.g. «members/tuhfa-1»), measured instead of the parts. «self» writes the reciter's own
-# clips (the parts, or the Tuhfa with .github/asr-bench-tuhfa) out as such a folder first: the way the group's voices
-# will be measured, checked on audio whose numbers are known. The recordings are never uploaded or printed: only
-# what the models heard leaves the job.
+# REC-14: .github/asr-bench-clips switches to recordings from outside (tools/asr/bench-source.sh): its first line names
+# a set of the private bucket's members/ folder, or «self» — the reciter's own clips (the parts, or the Tuhfa with
+# .github/asr-bench-tuhfa) written out as such a set first, checked on audio whose numbers are known. The repository is
+# public, so are this run's summary, log and artifacts: the recordings are never uploaded or printed; what the models
+# heard stays in the artifacts, kept 1 day, and out of the summary (score.mjs --no-examples). What becomes public and
+# the consent it needs: docs/RECITATION.md. Naming a members' set is the owner's decision.
 name: asr-bench
 on:
   push:
@@ -18,8 +19,9 @@ jobs:
     outputs: { list: '${{ steps.m.outputs.list }}' }
     steps:
       - uses: actions/checkout@v4
+      # «[]» when the file is missing or empty: then the Python jobs and their tables are skipped
       - id: m
-        run: echo "list=$(tr -d ' \n' < .github/asr-bench-models | jq -Rc 'split(",") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+        run: echo "list=$( (cat .github/asr-bench-models 2>/dev/null || true) | tr -d ' \n\r' | jq -Rsc 'split(",") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
   bench:
     needs: models
     if: needs.models.outputs.list != '[]'
@@ -36,6 +38,7 @@ jobs:
         with: { node-version: 22 }
       - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - run: pip install -q numpy scipy torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple && pip install -q transformers==4.46.3 onnxruntime huggingface_hub sentencepiece pyyaml torchaudio==2.5.1 --extra-index-url https://download.pytorch.org/whl/cpu
+      - run: python3 tools/asr/bench.py --selftest
       - name: Fetch the audio from R2 (the parts, the Tuhfa or the clips of REC-14; never published)
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -45,12 +48,11 @@ jobs:
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
         run: bash tools/asr/bench-source.sh fetch
-      - run: python3 tools/asr/bench.py --selftest
       - run: python3 tools/asr/bench.py $(bash tools/asr/bench-source.sh args) --models "${{ matrix.model }}" --out bench.json --known
       - id: n
         run: echo "n=$(echo '${{ matrix.model }}' | tr '/' '_')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
-        with: { name: 'asr-bench-${{ steps.n.outputs.n }}', path: bench.json }
+        with: { name: 'asr-bench-${{ steps.n.outputs.n }}', path: bench.json, retention-days: "${{ hashFiles('.github/asr-bench-clips') != '' && 1 || 0 }}" }
   tables:
     needs: [models, bench]
     if: always() && needs.models.outputs.list != '[]'
@@ -64,14 +66,16 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { pattern: 'asr-bench-*', path: parts }
       - run: jq -s 'add' parts/*/bench.json > bench.json
-      - run: node tools/asr/score.mjs bench.json | tee -a "$GITHUB_STEP_SUMMARY"
-      # REC-14: recordings from outside, reader by reader
+      - run: node tools/asr/score.mjs bench.json $( [ -f .github/asr-bench-clips ] && echo --no-examples ) | tee -a "$GITHUB_STEP_SUMMARY"
+      # REC-14: recordings from outside, reader by reader and recorded apart from derived
       - if: hashFiles('.github/asr-bench-clips') != ''
-        run: (echo; echo '### Reader by reader'; node tools/asr/score.mjs bench.json --by reader) | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          (echo; echo '### Reader by reader'; node tools/asr/score.mjs bench.json --by reader --no-examples) | tee -a "$GITHUB_STEP_SUMMARY"
+          (echo; echo '### As recorded, and derived from them'; node tools/asr/score.mjs bench.json --by origin --no-examples) | tee -a "$GITHUB_STEP_SUMMARY"
       - run: pip install -q numpy && python3 tools/asr/known.py bench.json | tee -a "$GITHUB_STEP_SUMMARY"
       - run: node tools/asr/combine.mjs bench.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        with: { name: asr-bench, path: bench.json }
+        with: { name: asr-bench, path: bench.json, retention-days: "${{ hashFiles('.github/asr-bench-clips') != '' && 1 || 0 }}" }
   # the page's own second opinion (site/assets/js/rec/known.js) through Transformers.js, on the exported models
   # named in .github/asr-bench-js (folders under models/ in R2) — it should match the Python numbers above
   js:
@@ -96,6 +100,8 @@ jobs:
       - if: steps.on.outputs.list != '' && (hashFiles('.github/asr-bench-clips') != '' || hashFiles('.github/asr-bench-fa') != '')
         run: pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
       - if: steps.on.outputs.list != ''
+        run: python3 tools/asr/bench.py --selftest
+      - if: steps.on.outputs.list != ''
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -110,16 +116,20 @@ jobs:
         run: python3 tools/asr/bench.py $(bash tools/asr/bench-source.sh args) $( [ -f .github/asr-bench-fa ] && echo --fa ) --models "" --out /dev/null --dump clips
       - if: steps.on.outputs.list != ''
         run: |
+          NOEX=$( [ -f .github/asr-bench-clips ] && echo --no-examples || true )
           for m in ${{ steps.on.outputs.list }}; do
             node tools/asr/node-check.mjs "models/$m" clips --known > "js-$m.json"
-            node tools/asr/score.mjs "js-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
-            if [ -f .github/asr-bench-clips ]; then (echo '### Reader by reader (REC-14)'; node tools/asr/score.mjs "js-$m.json" --by reader) | tee -a "$GITHUB_STEP_SUMMARY"; fi
+            node tools/asr/score.mjs "js-$m.json" $NOEX | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ -f .github/asr-bench-clips ]; then
+              (echo '### Reader by reader (REC-14)'; node tools/asr/score.mjs "js-$m.json" --by reader $NOEX) | tee -a "$GITHUB_STEP_SUMMARY"
+              (echo '### As recorded, and derived from them (REC-14)'; node tools/asr/score.mjs "js-$m.json" --by origin $NOEX) | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
             if [ -f .github/asr-bench-fa ]; then (echo "### Forced alignment as the judge (REC-15): $m"; node tools/asr/fa-score.mjs "js-$m.json") | tee -a "$GITHUB_STEP_SUMMARY"; fi
             node tools/asr/combine.mjs "js-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
             # REC-08: the same clips heard piece by piece, as the page hears a recitation
             node tools/asr/node-check.mjs "models/$m" clips --live > "live-$m.json"
             echo "### Heard piece by piece (REC-08): $m" >> "$GITHUB_STEP_SUMMARY"
-            node tools/asr/score.mjs "live-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            node tools/asr/score.mjs "live-$m.json" $NOEX | tee -a "$GITHUB_STEP_SUMMARY"
             node tools/asr/combine.mjs "live-$m.json" | tee -a "$GITHUB_STEP_SUMMARY"
             if [ -f .github/asr-bench-fa ]; then (echo "### Forced alignment as the judge, heard piece by piece: $m"; node tools/asr/fa-score.mjs "live-$m.json") | tee -a "$GITHUB_STEP_SUMMARY"; fi
           done
@@ -139,4 +149,4 @@ jobs:
           done
       - if: steps.on.outputs.list != ''
         uses: actions/upload-artifact@v4
-        with: { name: asr-bench-js, path: '*-*.json' }
+        with: { name: asr-bench-js, path: '*-*.json', retention-days: "${{ hashFiles('.github/asr-bench-clips') != '' && 1 || 0 }}" }

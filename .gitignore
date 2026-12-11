@@ -2,8 +2,17 @@
 *.mp3
 *.mp4
 *.m4a
+*.wav
+*.ogg
+*.webm
+*.flac
 site/audio/
 local-audio/
+# the bench's audio (tools/asr/bench.py, REC-14): the reciters' and the members' recordings, never committed
+/audio/
+/clips/
+/clips-in/
+/pages/
 # build output and tooling
 dist/
 dist-*/
