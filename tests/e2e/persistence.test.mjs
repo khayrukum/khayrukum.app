@@ -126,7 +126,9 @@ test('offline after the first visit: every page, reloads and URL variants work; 
   assert.equal(walk(DIST).filter(f => /\.(mp3|mp4|m4a|ogg|wav|opus|aac|flac)$/i.test(f)).length, 0, 'no audio file in dist (AUD-40)');
 
   const { ctx, p } = await launch(profile());
-  const failed = []; p.on('requestfailed', r => failed.push(r.url())); p.on('response', r => { if (r.status() >= 400) failed.push(r.status() + ' ' + r.url()); });
+  // a request still on its way when the test leaves a page is aborted by the browser: that is no failure of the site
+  // (on the slower CI machine such requests were counted, and the check was red from 2026-12-09 to 2026-12-11)
+  const failed = []; p.on('requestfailed', r => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') failed.push(r.url()); }); p.on('response', r => { if (r.status() >= 400) failed.push(r.status() + ' ' + r.url()); });
   await p.goto(BASE); await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
   await p.getByText('جاهز للعمل دون إنترنت').waitFor({ timeout: 10000 });
   assert.deepEqual(failed, [], 'no failed request on the first visit (missing fonts must not 404)');

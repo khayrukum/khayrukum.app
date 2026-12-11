@@ -311,7 +311,7 @@ test('QZ-13 i: after the reveal the answer can be heard in the reciter\'s voice:
   // a card whose next verse is recorded in the fixture (2:2…2:25)
   let found = null;
   for (let t = 0; t < 4 && !found; t++) {
-    for (const c of await p.locator('#qs article[id^="q-"]').all()) { const i = +(await c.getAttribute('id')).slice(2); if (list[i][1] <= 24) { found = i; break; } }
+    for (const c of await p.locator('#qs article[id^="q-"]').all()) { const i = +(await c.getAttribute('id')).slice(2); if (list[i][0] === 2 && list[i][1] <= 24) { found = i; break; } /* a verse of al-Baqarah: the first rub' begins with the Fatiha, whose times `startOf` does not give */ }
     if (found == null && await p.locator('[data-act="more"]').count()) { await p.click('[data-act="more"]'); await p.waitForTimeout(200); }
   }
   assert.notEqual(found, null, 'a card with a recorded answer');
@@ -384,7 +384,7 @@ test('QZ-13 m: the voice check and the answer audio together: the revealed answe
   const list = listOf('rub', 1, 1);
   let card = null;
   for (let t = 0; t < 4 && !card; t++) {
-    for (const c of await p.locator('#qs article[id^="q-"]').all()) { const i = +(await c.getAttribute('id')).slice(2); if (list[i][1] <= 24) { card = c; break; } }
+    for (const c of await p.locator('#qs article[id^="q-"]').all()) { const i = +(await c.getAttribute('id')).slice(2); if (list[i][0] === 2 && list[i][1] <= 24) { card = c; break; } }
     if (!card && await p.locator('[data-act="more"]').count()) { await p.click('[data-act="more"]'); await p.waitForTimeout(200); }
   }
   assert.ok(card);
