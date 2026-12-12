@@ -27,18 +27,30 @@ function boot() {
   };
 }
 
-/** Starts fetching the model (once); `onProgress(loaded, total)` while it comes. */
+/** Starts fetching the model (once); `onProgress(loaded, total)` while it comes. A model that cannot start on several
+ *  cores (REC-16: a browser that refuses the extra workers) is started again, once, on one. */
+let single = false, prep = null;
 export function prepare(onProgress) {
-  boot(); if (onProgress) progress.add(onProgress);
+  if (onProgress) progress.add(onProgress);
+  // one start shared by every caller; a start that fails (a stall too: a thread that never comes may hang) is tried
+  // again once on one core, and a worker lost later (ready cleared) starts anew
+  if (!prep || !ready) prep = prepare1().catch(e => {
+    if (single) throw e;
+    single = true; worker?.terminate(); worker = null; ready = null; return prepare1();
+  }).catch(e => { prep = null; throw e; });
+  return prep.finally(() => onProgress && progress.delete(onProgress));
+}
+function prepare1() {
+  boot();
   if (!ready) ready = new Promise((ok, no) => {
-    fail.add(no);
+    fail.add(e => { done(); no(e); });
     // a download or a model start that stops moving for a minute fails (and can be tried again), never hangs
     let dog; const pet = () => { clearTimeout(dog); dog = setTimeout(() => { worker?.terminate(); worker = null; ready = null; progress.delete(pet); no(new Error('stalled')); }, 6e4); };
     const f = ({ data: m }) => { if (m.type === 'ready') { done(); loaded = true; ok(); } else if (m.type === 'error' && !m.id) { done(); ready = null; no(new Error(m.message)); } };
     const done = () => { clearTimeout(dog); progress.delete(pet); worker?.removeEventListener('message', f); };
-    progress.add(pet); pet(); worker.addEventListener('message', f); worker.postMessage({ type: 'load', model: info.model });
+    progress.add(pet); pet(); worker.addEventListener('message', f); worker.postMessage({ type: 'load', model: info.model, single });
   });
-  return ready.finally(() => onProgress && progress.delete(onProgress));
+  return ready;
 }
 
 // the second opinion (rec/known.js): a word marked wrong or missing that the model, asked about the known word

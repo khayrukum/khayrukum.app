@@ -19,7 +19,8 @@ env.allowLocalModels = true;
 env.localModelPath = BASE + 'models/';
 env.useBrowserCache = false; // the service worker keeps the files (one copy)
 env.backends.onnx.wasm.wasmPaths = { wasm: BASE + 'assets/asr/ort-wasm-simd-threaded.wasm', mjs: BASE + 'assets/asr/ort-wasm-simd-threaded.mjs' };
-env.backends.onnx.wasm.numThreads = 1; // no cross-origin isolation, so no shared memory
+// REC-16: with cross-origin isolation (sw.js, _headers) the model uses up to 4 cores, one left for the page
+env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
 
 let asr = null, loading = null, parts = {}, loaded = 0, total = 0;
 const post = m => self.postMessage(m), live = new Map();
@@ -47,17 +48,21 @@ self.fetch = async (url, init) => {
   return new Response(body, { status: 200, headers: { 'content-type': rs[0].headers.get('content-type') || 'application/octet-stream', ...(size ? { 'content-length': String(size) } : {}) } });
 };
 
-async function load(model) {
+async function load(model, single) {
+  if (single) env.backends.onnx.wasm.numThreads = 1;
   if (!loading) loading = (async () => {
     parts[model] = await baseFetch(`${BASE}models/${model}/parts.json`).then(r => (r.ok ? r.json() : {}), () => ({}));
     asr = await pipeline('automatic-speech-recognition', model, { dtype: 'q8', device: 'wasm' });
+    // REC-16: half a second of silence heard once, so that a fault of the extra cores shows here (and the page starts
+    // the model again on one) rather than at the reader's first recitation; a hang counts as a fault
+    if (env.backends.onnx.wasm.numThreads > 1) await Promise.race([asr(new Float32Array(8000), { language: 'arabic', task: 'transcribe', max_new_tokens: 2 }), new Promise((_, no) => setTimeout(() => no(new Error('threads')), 30000))]); // two tokens: the encoder pass is what tests the cores
   })();
   return loading;
 }
 
 self.onmessage = async ({ data: m }) => {
   if (m.type === 'load') {
-    try { await load(m.model); post({ type: 'ready' }); } catch (e) { loading = null; post({ type: 'error', message: String(e?.message || e) }); }
+    try { await load(m.model, m.single); post({ type: 'ready' }); } catch (e) { loading = null; post({ type: 'error', message: String(e?.message || e) }); }
   } else if (m.type === 'start') {
     const t = performance.now();
     const hear = async a => { await load(m.model); const o = { language: 'arabic', task: 'transcribe' }; return (await asr(a, o).catch(() => asr(a))).text; };

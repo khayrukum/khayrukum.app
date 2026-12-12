@@ -153,6 +153,8 @@ if (audioOn) {
   if (kept.length < aidx.collections.length) fs.writeFileSync(path.join(OUT, 'data/audio/index.json'), JSON.stringify({ ...aidx, collections: kept }, null, 2) + '\n');
 } else ok('audio disabled: no audio files, no audio manifest in the build (AUD-40)');
 fs.writeFileSync(path.join(OUT, 'config.json'), JSON.stringify(outCfg, null, 2) + '\n');
+// REC-16: cross-origin isolation on every page (Cloudflare Pages reads _headers; sw.js adds the same to the pages it serves)
+fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n');
 
 // ---------- speech model for «التسميع» (REC) ----------
 // The model (tools/asr/export.py → R2 models/<name>/) and the runtime (tools/asr/vendor.mjs → site/assets/asr/) are

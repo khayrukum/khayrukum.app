@@ -54,7 +54,7 @@ after(async () => { await browser?.close(); await browserDeny?.close(); srvC?.cl
 // a mushaf page with the stand-in worker hearing `pieces`; `seed` runs in the page before anything else (IndexedDB)
 async function mk(pieces, { br = browser, mic = true, seed = null, url = BASEC } = {}) {
   const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ...(mic ? { permissions: ['microphone'] } : {}) }); open.add(ctx);
-  await ctx.route('**/assets/js/rec/worker.js', r => r.fulfill({ body: workerSrc(pieces), contentType: 'text/javascript' }));
+  await ctx.route('**/assets/js/rec/worker.js', r => r.fulfill({ body: workerSrc(pieces), contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp' } })); // a worker of an isolated page must carry COEP (REC-16)
   await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { ...(x.mushaf || {}), enabled: true }; r.fulfill({ json: x }); });
   await ctx.route('**/assets/mushaf/*', r => r.fulfill({ body: stand, contentType: 'font/woff2' }));
   await ctx.route('**/data/mushaf/*', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'site/data/mushaf', r.request().url().split('/').pop().split('?')[0])), contentType: 'application/json' }));

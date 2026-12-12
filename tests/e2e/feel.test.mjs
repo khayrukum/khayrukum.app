@@ -146,3 +146,25 @@ test('TST-101 c: «المدى» — choosing, playing, سابق/تالي, seek, 
   const before = await keep();
   await act('reload', () => p.reload().then(() => p.waitForSelector('#rFrom option', { state: 'attached' })), { load: true, check: async () => (await keep()) === before });
 });
+
+test('REC-16: every page is cross-origin isolated (several cores for the speech model), also when served offline by the worker', async () => {
+  const { ctx, p } = await walker(BASED);
+  for (const u of ['', 'quiz/', 'mushaf/', 'range/']) {
+    await p.goto(BASED + u); assert.equal(await p.evaluate(() => self.crossOriginIsolated), true, u + ' from the host');
+  }
+  assert.equal(await p.evaluate(() => typeof SharedArrayBuffer), 'function', 'shared memory, which the model needs for several cores');
+  await ctx.setOffline(true);
+  for (const u of ['', 'quiz/', 'mushaf/']) {
+    await p.goto(BASED + u); assert.equal(await p.evaluate(() => self.crossOriginIsolated), true, u + ' from the worker, offline');
+  }
+});
+
+test('REC-16: on a host that sends no headers (GitHub Pages), the worker isolates the pages it serves and the scripts of the speech worker', async () => {
+  const bare = createServer(DIST, { bare: true }); await new Promise(r => bare.listen(0, r)); const B = `http://localhost:${bare.address().port}/`;
+  try {
+    const { p } = await walker(B);
+    await p.goto(B + 'quiz/'); assert.equal(await p.evaluate(() => self.crossOriginIsolated), true, 'a page served by the worker');
+    const h = await p.evaluate(async () => Object.fromEntries(await Promise.all(['assets/js/rec/worker.js', 'assets/asr/ort-wasm-simd-threaded.mjs'].map(async f => [f, (await fetch('../' + f)).headers.get('cross-origin-embedder-policy')]))));
+    assert.deepEqual(Object.values(h), ['require-corp', 'require-corp'], JSON.stringify(h));
+  } finally { bare.close(); }
+});

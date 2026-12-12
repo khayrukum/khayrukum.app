@@ -14,7 +14,7 @@ const t0 = Date.now(); await card.locator('[data-rec]').click(); await card.loca
 await p.waitForTimeout(19500);
 await card.locator('[data-rec]').click(); console.log('stopped; checking (model download included)…');
 await card.locator('.rec-w').waitFor({ timeout: 600000 });
-console.log('done in', Math.round((Date.now() - t0) / 1000), 's; model bytes', Math.round(bytes / 1048576), 'MB');
+console.log('cross-origin isolated', await p.evaluate(() => self.crossOriginIsolated), '- cores', await p.evaluate(() => navigator.hardwareConcurrency)); console.log('done in', Math.round((Date.now() - t0) / 1000), 's; model bytes', Math.round(bytes / 1048576), 'MB');
 const marks = await card.locator('.rec-w .rw').evaluateAll(x => x.map(e => e.className.split(' ')[1]).join('')); console.log('marks', marks);
 console.log(await card.locator('.rec').innerText());
 console.log('grade', await card.locator('[data-v][aria-pressed="true"]').getAttribute('data-v').catch(() => null));

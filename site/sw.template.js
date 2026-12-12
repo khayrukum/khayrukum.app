@@ -77,6 +77,14 @@ function blobOf(key, cached) {
   if (!p) { p = cached.blob(); BLOBS.set(key, p); p.catch(() => { if (BLOBS.get(key) === p) BLOBS.delete(key); }); if (BLOBS.size > 2) BLOBS.delete(BLOBS.keys().next().value); }
   return p;
 }
+// REC-16: every page is cross-origin isolated, so the speech model may use several cores (shared memory). The host
+// sends these headers too (_headers); a page served from the cache gets them here, on any host
+const ISOLATE = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
+async function isolate(p) {
+  const r = await p; if (!r || r.type === 'opaqueredirect' || r.type === 'opaque' || r.type === 'error' || r.status < 200 || (r.status >= 300 && r.status < 400)) return r;
+  const h = new Headers(r.headers); for (const [k, v] of Object.entries(ISOLATE)) h.set(k, v);
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+}
 /** OFF-07: answer a Range request from a cached full body. */
 async function rangeResponse(cached, rangeHeader, key) {
   const buf = await (cached ? blobOf(key, cached) : BLOBS.get(key)); const total = buf.size; // a Blob: the part asked for is sliced, not the whole file copied
@@ -97,20 +105,20 @@ self.addEventListener('fetch', event => {
 
   // audio: served from khayr-audio-v1 (full or Range); never store a 206 (OFF-08)
   if (/\.(mp3|mp4|m4a)$/i.test(url.pathname)) {
-    event.respondWith((async () => {
+    event.respondWith(isolate((async () => {
       const range = req.headers.get('range');
       if (range && BLOBS.has(req.url)) { try { return await rangeResponse(null, range, req.url); } catch { BLOBS.delete(req.url); } } // AUD-49: no second read of the cache
       const ac = await caches.open(AUDIO_CACHE);
       const hit = await ac.match(req.url);
       if (hit) return range ? rangeResponse(hit, range, req.url) : hit;
       return fetch(req); // uncached Range requests go to the network unchanged
-    })());
+    })()));
     return;
   }
 
   // navigations: cache-first ignoring the query string, 404.html as the fallback (OFF-04)
   if (req.mode === 'navigate') {
-    event.respondWith((async () => {
+    event.respondWith(isolate((async () => {
       const app = await caches.open(APP_CACHE);
       let path = url.pathname; if (path.endsWith('/')) path += 'index.html';
       const hit = await app.match(new URL(path, url.origin).href) || await app.match(new URL(path + '/index.html', url.origin).href);
@@ -121,12 +129,13 @@ self.addEventListener('fetch', event => {
       }
       try { const r = await fetch(req); if (r.status === 404) return (await app.match(abs('404.html'))) || r; return r; }
       catch (e) { return (await app.match(abs('404.html'))) || Response.error(); }
-    })());
+    })()));
     return;
   }
 
-  // app assets and /data/**: cache-first from the app cache
-  event.respondWith((async () => {
+  // app assets and /data/**: cache-first from the app cache (isolated too: the speech worker and the runtime's own
+  // workers must carry the headers, or a page without them on its host could not start them)
+  event.respondWith(isolate((async () => {
     const app = await caches.open(APP_CACHE);
     const clean = url.searchParams.has('__v') ? url.origin + url.pathname : req.url;
     const hit = await app.match(clean, { ignoreSearch: url.pathname.includes('/data/') });
@@ -146,5 +155,5 @@ self.addEventListener('fetch', event => {
       return fresh;
     }
     return fetch(req);
-  })());
+  })()));
 });

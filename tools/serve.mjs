@@ -12,6 +12,9 @@ const cacheControl = ccI > 0 ? process.argv[ccI + 1] : 'no-cache';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.mp4': 'audio/mp4', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon' };
 
+// REC-16: as the host sends them (tools/build.mjs writes _headers), so the tests run cross-origin isolated
+const ISOLATE = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
+
 export function createServer(dir = root, opts = {}) {
   return http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
@@ -21,12 +24,12 @@ export function createServer(dir = root, opts = {}) {
     try { if (fs.statSync(p).isDirectory()) { if (!u.pathname.endsWith('/')) { res.writeHead(301, { Location: u.pathname + '/' + u.search }); return res.end(); } p = path.join(p, 'index.html'); } } catch { /* 404 below */ }
     if (!fs.existsSync(p)) {
       const nf = path.join(dir, '404.html');
-      res.writeHead(404, { 'Content-Type': TYPES['.html'] });
+      res.writeHead(404, { 'Content-Type': TYPES['.html'], ...(opts.bare ? {} : ISOLATE) });
       return res.end(fs.existsSync(nf) ? fs.readFileSync(nf) : 'not found');
     }
     const body = fs.readFileSync(p);
     const type = TYPES[path.extname(p)] || 'application/octet-stream';
-    const headers = { 'Content-Type': type, 'Cache-Control': opts.cacheControl || cacheControl, 'Accept-Ranges': 'bytes' };
+    const headers = { 'Content-Type': type, 'Cache-Control': opts.cacheControl || cacheControl, 'Accept-Ranges': 'bytes', ...(opts.bare ? {} : ISOLATE) };
     const range = req.headers.range && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
     if (range) {
       let s = range[1] === '' ? body.length - +range[2] : +range[1];
