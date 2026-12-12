@@ -476,7 +476,7 @@ test('E: random verse across suras names the right sura', async () => {
 });
 
 // ---- persistence
-test('F: round, batch place, picks mid-card and the roll survive a reload; a new span starts afresh; again restarts', async () => {
+test('F: round, batch place, picks mid-card and the roll survive a reload; a new span starts afresh, the old one comes back as it was (QZ-16); again restarts', async () => {
   const list = listOf(P3), { ctx, p } = await page();
   await openSpan(p, P3); await goTab(p, 'which'); await startBatch(p);
   await whichAnswer(p, list, false); await whichAnswer(p, list, true); await whichAnswer(p, list, true);
@@ -501,9 +501,10 @@ test('F: round, batch place, picks mid-card and the roll survive a reload; a new
   const l4 = listOf(['page', 4, 4]);
   assert.equal(await p.getAttribute('#tab-which', 'aria-selected'), 'true');
   await startScreen(p, 'which', l4.length, 10);
-  await p.selectOption('#qzA', '3'); await p.waitForTimeout(400);
-  await startScreen(p, 'which', list.length, 10);
-  assert.equal(await txt(p, 'div.q.drill .muted'), E.drillLeft(n(11), n(11)), 'the old batch is gone');
+  // QZ-16 (owner 2026-12-12): coming back to the span brings its batch back, the judged card as it was (until then it
+  // started afresh); «أعد» still starts it over
+  await p.selectOption('#qzA', '3'); await p.waitForTimeout(400); await waitCard(p);
+  assert.equal(await count(p, CARD + ' button.choice.wrong'), 1, 'the batch is kept (QZ-16)');
   // order: partial taps survive
   await goTab(p, 'order'); await startBatch(p);
   const { shown } = await orderCard(p, list);
