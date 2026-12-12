@@ -49,14 +49,16 @@ const P = SR.poem || SR;
   // MTN-04: one type size for the whole poem; the few longest hemistichs are set a little smaller, so that every
   // bayt keeps the same width
   function measure() {
+    // once, in one layout (not once per hemistich), and again only when a font has come in: a page turn measures nothing
     const box = document.createElement('div'); box.style.cssText = 'position:absolute;inset:0 auto auto 0;visibility:hidden;white-space:nowrap;font:100px Amiri,serif';
     const ks = Object.keys(T.abyat); box.innerHTML = ks.map(k => `<span>${esc(T.abyat[k][0])}</span><span>${esc(T.abyat[k][1])}</span>`).join('');
-    document.body.append(box); const w = [...box.children].map(x => { x.style.display = 'inline-block'; return x.getBoundingClientRect().width / 100; }); box.remove();
+    const xs = [...box.children]; for (const x of xs) x.style.display = 'inline-block'; // all written, then all read
+    document.body.append(box); const w = xs.map(x => x.getBoundingClientRect().width / 100); box.remove();
     ems = {}; ks.forEach((k, i) => { ems[k] = [w[2 * i], w[2 * i + 1]]; }); ems.all = w;
   }
   function fit() {
     const rows = ui.$('.mt-pg:not(.alt) .rows', sp) || ui.$('.rows', sp); if (!rows) return;
-    measure();
+    if (!ems) measure();
     const { size, half } = typeSize(ems.all, rows.clientWidth, 3.6, Math.min(34, rows.clientHeight / 13 / 2.05));
     sp.style.setProperty('--qf', size + 'px');
     for (const b of ui.$$('.mt-b', sp)) ui.$$('.h', b).forEach((h, i) => { const r = half / (ems[b.dataset.b][i] * 1.02); h.style.fontSize = r < 1 ? (r * 100).toFixed(1) + '%' : ''; });
@@ -91,6 +93,7 @@ const P = SR.poem || SR;
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!platform.fullscreenElement() && st.imm && wasFull) imm(false); wasFull = !!platform.fullscreenElement(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 120); });
   if (st.imm) imm(true); else render();
-  document.fonts?.ready.then(fit); document.fonts?.addEventListener?.('loadingdone', fit);
+  if (T.abyat[hb]) Promise.resolve(save()).then(() => ui.dropParam('b'), () => {});
+  const refit = () => { ems = null; fit(); }; document.fonts?.ready.then(refit); document.fonts?.addEventListener?.('loadingdone', refit);
   Promise.all([loadTuhfaSharh(), loadMeta()]).then(([x, meta]) => { sh = { ...x, meta }; sharh(); }).catch(() => {});
 })();

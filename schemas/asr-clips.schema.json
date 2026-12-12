@@ -18,7 +18,7 @@
         "required": ["file", "reader", "ref", "case"],
         "additionalProperties": false,
         "properties": {
-          "file": { "type": "string", "pattern": "^r[0-9]{1,4}-[A-Za-z0-9._-]{1,80}\\.(wav|mp3|m4a|ogg|webm|flac)$" },
+          "file": { "type": "string", "pattern": "^r[0-9]{1,4}-([0-9t][0-9t.-]{0,40}(-[a-z])?|[a-z])\\.(wav|mp3|m4a|ogg|webm|flac)$" },
           "reader": { "type": "string", "pattern": "^r[0-9]{1,4}$" },
           "ref": { "type": "string", "pattern": "^(\\d+:\\d+(-\\d+|:[0-9-]+)?|t:\\d+(:[12](:[0-9-]+)?)?)$" },
           "case": { "enum": ["ok", "del", "sub"] },

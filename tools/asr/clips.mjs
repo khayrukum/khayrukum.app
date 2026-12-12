@@ -45,7 +45,7 @@ export function readClips(dir, { files = true, corpus = siteCorpus() } = {}) {
   if (errs.length) throw new Error(errs.join('\n'));
   const seen = new Set(), items = [];
   man.items.forEach((it, i) => {
-    const at = `items[${i}] (${it.file})`;
+    const at = `items[${i}]`; // no file name in the public log: it may carry what it must not
     if (seen.has(it.file)) errs.push(`${at}: the file is listed twice`); seen.add(it.file);
     if (!it.file.startsWith(it.reader + '-')) errs.push(`${at}: the file name starts with its reader's number («${it.reader}-…»)`);
     if (files && !fs.existsSync(path.join(dir, it.file))) errs.push(`${at}: no such file in ${dir}`);

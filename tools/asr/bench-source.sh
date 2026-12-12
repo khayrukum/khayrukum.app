@@ -22,7 +22,7 @@ if [ -f .github/asr-bench-tuhfa ]; then PARTS="$PARTS --tuhfa audio/tuhfa"; fi
 case "${1:-}" in
   fetch)
     if [ -n "$CLIPS" ] && [ "$CLIPS" != self ]; then
-      aws s3 sync "s3://khayrukum-audio/members/$CLIPS" clips-in --only-show-errors
+      aws s3 sync "s3://khayrukum-audio/members/$CLIPS/" clips-in --only-show-errors
       echo "$(find clips-in -type f | wc -l) files" >&2
     elif [ -f .github/asr-bench-tuhfa ]; then
       # the Tuhfa recitation (folder tuhfa/ or the «…tuhfa….zip»), as the trial deployment fetches it

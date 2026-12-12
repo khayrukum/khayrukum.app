@@ -8,13 +8,17 @@ const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--us
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] }); const p = await ctx.newPage();
 const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text().slice(0, 200)));
 let bytes = 0; p.on('response', r => { if (/models\//.test(r.url())) r.body().then(x => { bytes += x.length; }, () => {}); });
-await p.goto(base.replace(/\/?$/, '/') + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
+const res = await p.goto(base.replace(/\/?$/, '/') + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
+// REC-16: what the host sent, and whether the page is isolated straight from it and once the worker serves it
+const hh = res.headers(); console.log('host headers: COOP', hh['cross-origin-opener-policy'] ?? '-', 'COEP', hh['cross-origin-embedder-policy'] ?? '-', '- isolated', await p.evaluate(() => self.crossOriginIsolated));
+await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60000 }).catch(() => {});
+await p.reload(); await p.waitForLoadState('networkidle'); console.log('served by the worker: isolated', await p.evaluate(() => self.crossOriginIsolated));
 await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
 const t0 = Date.now(); await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor();
 await p.waitForTimeout(19500);
 await card.locator('[data-rec]').click(); console.log('stopped; checking (model download included)…');
 await card.locator('.rec-w').waitFor({ timeout: 600000 });
-console.log('done in', Math.round((Date.now() - t0) / 1000), 's; model bytes', Math.round(bytes / 1048576), 'MB');
+console.log('cross-origin isolated', await p.evaluate(() => self.crossOriginIsolated), '- cores', await p.evaluate(() => navigator.hardwareConcurrency)); console.log('done in', Math.round((Date.now() - t0) / 1000), 's; model bytes', Math.round(bytes / 1048576), 'MB');
 const marks = await card.locator('.rec-w .rw').evaluateAll(x => x.map(e => e.className.split(' ')[1]).join('')); console.log('marks', marks);
 console.log(await card.locator('.rec').innerText());
 console.log('grade', await card.locator('[data-v][aria-pressed="true"]').getAttribute('data-v').catch(() => null));
@@ -32,6 +36,16 @@ console.log('answer audio trace [time, readyState, seekable end, seeking, muted,
 const at = await p.evaluate(() => { const a = document.querySelector('audio'); return { t: a.currentTime, src: a.currentSrc.replace(/.*\//, '') }; });
 console.log('answer audio', at, await ans.textContent());
 const ansOk = at.t > 88 && at.t < 107.6; // from m01, or its blob on a first play (AUD-06)
+// REC-16 diagnosis, never failing: the same short check with several cores asked for (`?asr=threads`)
+try {
+  const logs = []; p.on('console', m => logs.push(m.type() + ': ' + m.text().slice(0, 200)));
+  await p.goto(base.replace(/\/?$/, '/') + 'exam/?id=baqarah-1&asr=threads'); await p.waitForLoadState('networkidle');
+  await p.click('#tab-next'); const c2 = p.locator('#q-baqarah-1_next_01');
+  const t2 = Date.now(); await c2.locator('[data-rec]').click(); await c2.locator('[data-rec].on').waitFor(); await p.waitForTimeout(3000); await c2.locator('[data-rec]').click();
+  const ok2 = await c2.locator('.rec-w .rw').first().waitFor({ timeout: 120000 }).then(() => true, () => false);
+  console.log('several cores: isolated', await p.evaluate(() => self.crossOriginIsolated), ok2 ? `- check (3 s of silence, model start included) in ${Math.round((Date.now() - t2) / 1000)} s` : '- did not finish in 120 s');
+  console.log('several cores, console:', JSON.stringify(logs.filter(x => /asr|thread|error|wasm|worker/i.test(x)).slice(0, 15)));
+} catch (e) { console.log('several cores: diagnosis failed', e.message.split('\n')[0]); }
 await b.close();
 if (!ansOk) { console.log('FAIL: the answer audio is not 2:4'); process.exit(1); }
 const off = [...marks].filter(c => c !== 'o').length;

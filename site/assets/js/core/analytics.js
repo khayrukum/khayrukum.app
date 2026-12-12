@@ -10,7 +10,7 @@ export async function loadAnalytics() {
     // phase-2 apps
     if (/^(capacitor|ionic):/.test(location.protocol) || location.hostname === 'localhost' && location.protocol === 'https:') return;
     const s = document.createElement('script');
-    s.defer = true; s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+    s.defer = true; s.crossOrigin = 'anonymous'; s.src = 'https://static.cloudflareinsights.com/beacon.min.js'; // REC-16: a page with COEP takes a cross-origin script only with CORS
     s.dataset.cfBeacon = JSON.stringify({ token, spa: false });
     s.onerror = () => {};
     document.head.appendChild(s);

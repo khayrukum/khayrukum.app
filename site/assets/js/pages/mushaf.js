@@ -150,6 +150,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!platform.fullscreenElement() && st.imm && wasFull) imm(false); wasFull = !!platform.fullscreenElement(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { fit(); ui.$('#muInfo').textContent = info(); }, 120); });
   await (st.imm ? imm(true) : render());
+  if (hp >= 1 && hp <= NP) Promise.resolve(save()).then(() => ui.dropParam('p'), () => {}); // saved first: a tab closed in between still has its link
 
   // «التسميع الحر» (FRE-01…06; owner 2026-12-10: «تفتح المصحف فاضي و تسمع اللي بيسمع و تروح للموضع الصح و تكمل و
   // تظهر الايات اللي اتصححت بالنتيجة»). The page's words are hidden; what is recited is found in the Quran from the
@@ -211,15 +212,16 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
       const pages = await keep(vs); if (free !== me) return;
       result(me, vs, pages);
     }
-    // FRE-05: for a verse recited whole after the verse before it (also whole, in this recitation) the grade of
-    // «أكمل بعد الآية» of that verse (QZ-04) — the first verse of a stretch was not recalled from the one before it,
-    // a verse skipped has no grade; and a page of the plan every verse of which was recited is reviewed by voice
+    // FRE-05: for every verse recited whole the grade of «أكمل بعد الآية» of the verse before it (QZ-04) — also the
+    // first verse of a stretch (owner 2026-12-12); a verse skipped has no grade, the Quran's first verse has no verse
+    // before it; and a page of the plan every verse of which was recited is reviewed by voice
     async function keep(vs) {
       const T = today(), pagesDone = [], sess = newSession(), done = new Map(vs.filter(v => !v.skipped).map(v => [v.v, v]));
       try {
-        const g = (await store.get('quiz:g')) || {}, [all, dev] = await Promise.all([store.events(), store.device()]), ev = [], now = Date.now();
+        const g = (await store.get('quiz:g')) || {}, [all, dev, K] = await Promise.all([store.events(), store.device(), getJson('data/quran/next-prompts.json').then(j => j.k).catch(() => null)]), ev = [], now = Date.now();
         for (const v of done.values()) {
-          if (!done.has(v.v - 1)) continue; const [ps, pa] = idx.vs[v.v - 1];
+          // (a verse whose end is never asked — 29 of them, QZ-04 — has no «أكمل بعد الآية» to grade)
+          if (v.v < 1) continue; const [ps, pa] = idx.vs[v.v - 1]; if (K && !K[ps]?.[pa - 1]) continue;
           g[ps + ':' + pa] = v.grade;
           const q = await loadQuran(v.s).catch(() => null);
           ev.push(...planEvent(all, { session: sess, qid: `q/${ps}:${pa}/next`, g: v.grade, tool: 'exam', src: 'quran', type: 'next', dev: dev.id, snap: makeSnap({ ask: F.ask, prompt: '', answerRefs: [v.s + ':' + v.a], answer: q?.ayat?.[v.a - 1] || '', unit: S.units.quran }) }, now, store.uuid));

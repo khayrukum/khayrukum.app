@@ -3,7 +3,7 @@
 import { makeType } from './generic.js';
 import { refHtml, answerLines } from '../core/render.js';
 
-const refOf = q => (q.kind === 'tuhfa' ? `t:${q.number}` : `2:${q.number}`);
+const refOf = q => q.ref || (q.kind === 'tuhfa' ? `t:${q.number}` : `2:${q.number}`); // `ref`: a verse of any sura (QZ-17)
 export default makeType('which-number', { exam: false, random: true }, {
   choice: true,
   render(q, ctx) { return `<div class="prompt">${refHtml(refOf(q), ctx.corpus, { verseNums: false })}</div>`; },

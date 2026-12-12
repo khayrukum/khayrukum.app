@@ -295,7 +295,7 @@ test('offline after the first visit: every canonical URL and grading work (OFF-0
   await ctx.close();
 });
 
-test('audio build: Range requests answered from the audio cache (OFF-07/08, TST-22), one media element, play (AUD-03)', { skip: !fs.existsSync(path.join(DISTA, 'sw.js')) }, async () => {
+test('audio build: Range requests answered from the audio cache (OFF-07/08, TST-22), the file read once (AUD-49)', { skip: !fs.existsSync(path.join(DISTA, 'sw.js')) }, async () => {
   const { ctx, p } = await page();
   await p.goto(BASEA + 'range/'); await settle(p);
   await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 45000 });
@@ -308,6 +308,9 @@ test('audio build: Range requests answered from the audio cache (OFF-07/08, TST-
     await c.put(url, new Response(full, { headers: { 'Content-Type': 'audio/mpeg' } }));
     const go = async h => { const x = await fetch(url, { headers: { Range: h } }); return { s: x.status, cr: x.headers.get('content-range'), cl: x.headers.get('content-length'), ar: x.headers.get('accept-ranges'), n: (await x.arrayBuffer()).byteLength }; };
     const res = { total: full.byteLength, a: await go('bytes=0-1'), b: await go('bytes=1000-'), c: await go('bytes=-500'), d: await go('bytes=99999999-') };
+    // AUD-49: a later Range request is answered from the file kept in memory, not from a second read of the cache
+    await c.put(url, new Response(full.slice(0, 3000), { headers: { 'Content-Type': 'audio/mpeg' } }));
+    res.e = await go('bytes=0-1'); await c.put(url, new Response(full, { headers: { 'Content-Type': 'audio/mpeg' } }));
     const keys = await c.keys(); res.only200 = (await Promise.all(keys.map(k => c.match(k)))).every(x => x.status === 200);
     return res;
   });
@@ -315,13 +318,8 @@ test('audio build: Range requests answered from the audio cache (OFF-07/08, TST-
   assert.deepEqual([r.b.s, r.b.cr, r.b.n], [206, `bytes 1000-${r.total - 1}/${r.total}`, r.total - 1000]);
   assert.deepEqual([r.c.s, r.c.cr, r.c.n], [206, `bytes ${r.total - 500}-${r.total - 1}/${r.total}`, 500]);
   assert.deepEqual([r.d.s, r.d.cr], [416, `bytes */${r.total}`]);
+  assert.deepEqual([r.e.s, r.e.cr], [206, `bytes 0-1/${r.total}`], 'a second Range request read the cache again (AUD-49)');
   assert.equal(r.only200, true);
-  await p.click('details[data-open="1"] > summary');
-  await p.click('[data-bayt="1"]');
-  await p.waitForTimeout(800);
-  assert.equal(await p.locator('audio').count(), 1);
-  assert.match(await p.textContent('#nowT'), /بيت ١/);
-  await p.click('#selMode'); await p.click('.byt[data-b="2"]'); await p.click('.byt[data-b="3"]');
-  assert.match(await p.textContent('#selCount'), /٢ أبيات مختارة|٢ بيت/);
+  // the page's own play and selection are covered by range.test.mjs (that page changed since; this part had gone stale unseen)
   await ctx.close();
 });

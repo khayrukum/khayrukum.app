@@ -63,7 +63,7 @@ def put_word(x, t, k, y, u, j):
 
 # A clip is cut only when every word fits the sound (its word times can be trusted): the worst word's gop (tools/asr/fa.py)
 # at least this. PROVISIONAL, from five verses of one reciter only (al-Minshawi 2:2–6, 2026-12-11; n = 5, and his word
-# times are MMS_FA's own): see FA_TRUST_NOTE in docs/RECITATION.md. A clip not trusted is measured `ok` / `phone` only.
+# times are MMS_FA's own): see «Reading the numbers», caution 4, in docs/RECITATION.md. A clip not trusted is measured `ok` / `phone` only.
 FA_TRUST = -1.5
 
 _aligner = None
