@@ -354,7 +354,7 @@ cited and reviewed (rule 6).
 - **QZ-05** MUST: a grade is kept on its verse (`quiz:g`), not on the span: any span that holds the verse shows it, and
   the page counts what was answered in the span shown. Pressing the same grade again clears it.
 - **QZ-06** MUST: every grade is also a history event (`qid` `q/<sura>:<aya>/next`, source `quran`), shown in «سجلي» as
-  «اختبار أي مدى»; the review of due questions ignores it until it learns to ask by verse.
+  «اختبار أي مدى»; the review of due questions asks it by its verse (QZ-17).
 - **QZ-07** MUST: questions come in batches from a shuffled deck of the span, the verses not answered yet first
   («أسئلة أخرى», «السابقة» to go back), then «أعد المدى من أوله».
 - **QZ-08** MUST: «أوائل الحروف» and «الإخفاء التدريجي» go through the span's verses in order, with the same tapping as in
@@ -385,7 +385,9 @@ cited and reviewed (rule 6).
   is missing here, so the home page no longer lists them: «اختبار أي مدى» is the one way into the Quran exams. Their
   addresses (`exam/?id=baqarah-N`, with or without `&rub=`) still open as before, for whoever kept one, with the same
   grades. The Tuhfa exam stays an exam page.
-- Not yet: opening today's rub's from «خطة الحفظ»; the review of due questions asking by verse.
+- **QZ-15** MUST (v2.9; owner 2026-12-12: «زود»): «من خطة اليوم» — when «خطة الحفظ» has pages, the picker offers today's pages of each of its lists («الجديد»: the page being learnt and those learnt today; «القريب»: the near pages due and yesterday's pages to recite in the morning; «البعيد»: the far pages taken today), each run of pages in a row as one choice («القريب: ص ١٢–١٤»). A tap makes it the span (by page) and brings the rounds into view; the choice that is the span shown is marked. The plan is only read here, on a copy: nothing of it is changed by this page.
+- **QZ-16** MUST (v2.9; owner 2026-12-12: «زود»): «كمّل من حيث وقفت» — above the picker, the last four spans left with something done in them (a deck moved on, an answer shown, a drill answered), the latest first, each with its span, its round and how far it got («٨ من ٤٠»). A tap brings the span back with its round and its place in every deck as they were. The span shown is not in the list; one without progress is not kept. (The span shown itself was already restored on return, QZ-10.)
+- **QZ-17** MUST (v2.9; owner 2026-12-12: «زود»): «وِرد اليوم» (the review of due questions) asks the questions of this page by their verse: «أكمل بعد الآية» of any verse (the same end of the verse as here, `core/next-prompt.js`) and «ما رقمها؟» (its numbers within its sura), made again from the Tanzil text; the text of their suras is read first and kept offline. A grade given there to «أكمل بعد الآية» is the verse's grade here too (`quiz:g`). Its «رتّب الآيات» and «خريطة الصفحة» are not asked in the review yet, and are not counted on the home page's card either (`srs.js` `askable`), so the count there is what the review shows.
 
 ### 3.4 Random exam `/random/` (RND)
 - **RND-01** MUST: Source chips, one per published exam, show the short name and sub-line (e.g. «البقرة ١ · آية ١–٤٣»). By default all are selected.
@@ -1248,6 +1250,7 @@ CI runs Playwright on Chromium (Pixel 7 profile), WebKit (iPhone 14 profile; rea
 | TST-94 | v2.9: MSH-14 — `range.test.mjs` (the word marked follows the word times, none before the first word, exactly one at a time; a verse without word times keeps the tint only; the item of two words in 2:181) |
 | TST-95 | v2.9: MSH-15 — `range.test.mjs` (the sheet shows the verse's imported tafsir and its source, the verse stays visible above it, another verse replaces it, «×» and a second tap close it, a failed fetch says so) |
 | TST-96 | v2.9: FRE-01…06 — `free.test.mjs` (the index; places found, look-alikes wait, ordinary spelling; marks; repeats and moves; grades), `free.e2e` in `range.test.mjs` (words hidden, the page turned to the place, marks appear, the result sheet, the grades kept in `quiz:g`, the history and the plan) |
+| TST-99 | v2.9: QZ-15…17 — `quiz-plan.test.mjs` (today's pages of a plan as spans, the plan unchanged; the spans left lately with their places, restored; the review asks «أكمل بعد الآية» and «ما رقمها؟» of a verse of another sura, its grade reaches `quiz:g`, the home page's count matches) |
 | TST-40 | Backup: export → import into a clean profile gives identical state; second import adds nothing; pasted-text path; invalid file rejected | Playwright | SET-04, DATA-60/61 |
 | TST-50 | Manual on real devices: iPhone (current and previous iOS major; Safari and home-screen app) and Android (Chrome and Samsung Internet). M-01 first tap plays. M-02 silent switch on still plays. M-03 lock-screen controls and artwork. M-04 selection continues with screen locked; listener confirms the gap ≤ 300 ms. M-05 airplane mode: cached bayt plays and seeks. M-06 download all survives a restart. M-07 install steps correct for the current iOS; HUB-08 shown. M-08 speeds 0.5× and 3× keep pitch. M-09 seek drag does not pan. M-10 link opened from WhatsApp. M-11 fonts and marks render correctly on 2:2 and 2:21. | manual | AUD-*, OFF-*, HUB-07/08, NFR-BRW-01, AUD-16 |
 | TST-61 | `release-check.mjs` (was a second TST-60): LIC-11 verified (or the owner accepted «قيد المراجعة»); LIC-20 granted (or audio disabled); Quran notice present; CI green | node | LIC-11/20, DEP-09 |

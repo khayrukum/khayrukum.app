@@ -13,7 +13,7 @@ import { attemptTally, live } from '../core/stats.js';
 import { collection, cachedCount } from '../core/audio-cache.js';
 import { summary, today } from '../core/hifz-logic.js';
 import { H } from '../core/strings.hifz.ar.js';
-import { dueNow } from '../core/srs.js';
+import { dueNow, askable } from '../core/srs.js';
 
 const main = ui.$('#main');
 const card = (link, num, numCls, title, sub, key) =>
@@ -91,7 +91,7 @@ async function progress(idx) {
   } else put('random', '');
   // HUB-04: history card
   const ev = live(await store.events());
-  const d = dueNow(ev);
+  const d = dueNow(ev.filter(e => askable(e.qid))); // QZ-17: what the review can ask
   put('due', `<span>${esc(d.due.length ? SH.dueCount(n(d.due.length)) : d.nextAt ? SH.dueLater(soon(d.nextAt, S.days)) : SH.dueClear)}</span>`);
   if (ev.length) {
     const ok = ev.filter(x => x.g === 'ok').length, last = Math.max(...ev.map(x => x.t));

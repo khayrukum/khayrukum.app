@@ -3,6 +3,9 @@
 // step along STEPS (days until it comes back); «متردد» repeats the step; «خطأ» restarts. After the last
 // step it leaves the queue, and re-enters if it is missed again.
 export const STEPS = [1, 3, 7, 16, 35];
+/** QZ-17: a question the review can ask: an exam's, or one of «اختبار أي مدى» asked by its verse («أكمل بعد الآية»,
+ *  «ما رقمها؟»); its «رتّب الآيات» and «خريطة الصفحة» are not asked in the review yet, so they are not counted either. */
+export const askable = qid => !/^q\//.test(qid) || /^q\/\d+:\d+\/(next|which-number)$/.test(qid);
 const DAY = 86400000;
 const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 

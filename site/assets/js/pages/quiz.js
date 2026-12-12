@@ -16,7 +16,9 @@ import * as ui from '../core/ui.js';
 import { grade as writeGrade, newSession, makeSnap } from '../core/grading.js';
 import { refHtml, refText, promptHtml, inlineHtml, inlineText, itemText } from '../core/render.js';
 import { parseRef } from '../core/refs.js';
-import { wordCount } from '../core/refs.js';
+import { nextOf as nextIn, promptRefs as promptIn } from '../core/next-prompt.js';
+import { plan as planToday, rollDay, today } from '../core/hifz-logic.js';
+import { H } from '../core/strings.hifz.ar.js';
 import { shuffle, numberChoices } from '../core/choices.js';
 import { pageOf } from '../core/pages.js';
 import { SPAN, windows, shownOrder, openWords, opening } from '../types/order-verses.js';
@@ -39,13 +41,7 @@ const optLabel = (kind, k) => { const u = unit(meta, kind, k), [s, a] = u.from; 
 const cur = () => span(meta, st.kind, st.a, st.b);
 
 // the end of verse v shown in «أكمل بعد الآية»: its last k words, reaching into the verses before it when it must
-function promptRefs([s, a]) {
-  let k = K[s][a - 1]; if (!k) return null;
-  const out = [];
-  for (let x = a; k > 0 && x >= 1; x--) { const c = wordCount(corpus.verse(s, x), 'q'); out.unshift(k >= c ? `${s}:${x}` : `${s}:${x}:-${k}`); k -= c; }
-  return out;
-}
-const nextOf = ([s, a]) => (a < meta.suras[s - 1].ayas ? [s, a + 1] : s < 114 ? [s + 1, 1] : null);
+const promptRefs = v => promptIn(K, corpus.verse, v), nextOf = v => nextIn(meta, v);
 
 // a round's deck over the span: verse positions in the list, shuffled for «أكمل» and in order for the reading rounds
 function deck(r) {
@@ -56,9 +52,48 @@ function deck(r) {
   return (st.decks[r] = { of: st.kind + st.a + '-' + st.b, ids: r === 'next' ? [...shuffle(ids.filter(un)), ...shuffle(ids.filter(i => !un(i)))] : ids, at: 0, open: {} });
 }
 
+// QZ-15: today's pages of «خطة الحفظ», each of its lists as runs of pages in a row — a span in one tap. The plan is
+// only read here (on a copy: nothing of it is changed or saved by this page)
+let todays = [];
+async function loadToday() {
+  todays = [];
+  const hz = await store.get('plan:hifz').catch(() => null); if (!hz?.pages || !Object.keys(hz.pages).length) return;
+  const s0 = structuredClone(hz), T = today(); rollDay(s0, T); const pl = planToday(s0, T);
+  const runs = ps => { const r = []; for (const p of [...new Set(ps)].filter(p => p >= 1 && p <= 604).sort((x, y) => x - y)) { const x = r.at(-1); if (x && x[1] === p - 1) x[1] = p; else r.push([p, p]); } return r; };
+  const sec = { new: [s0.cur, ...pl.learnedToday].filter(Boolean), near: [...pl.morning, ...pl.near], far: pl.far };
+  for (const k of ['new', 'near', 'far']) for (const [a, b] of runs(sec[k])) todays.push({ k, a, b });
+}
+const todayHtml = () => (todays.length ? `<b>${esc(QZ.today)}</b><div class="chips">${todays.map((t, i) => `<button type="button" class="chip" data-today="${i}" aria-pressed="${st.kind === 'page' && st.a === t.a && st.b === t.b}">${esc(QZ.todayPages(H.track[t.k], n(t.a), t.b !== t.a ? n(t.b) : ''))}</button>`).join('')}</div>` : '');
+
+// QZ-16: «كمّل من حيث وقفت» — the spans left lately with something done in them, each with its round and its place
+// in every deck, to go back to where it was left
+const spanKey = x => x.kind + x.a + '-' + x.b;
+const worked = d => d && (d.at > 0 || Object.keys(d.open || {}).length || Object.keys(d.first || {}).length);
+function remember() {
+  const k = spanKey(st), decks = {}; for (const [r, d] of Object.entries(st.decks || {})) if (d && d.of === k) decks[r] = d;
+  const rest = (st.recent || []).filter(x => spanKey(x) !== k);
+  st.recent = Object.values(decks).some(worked) ? [{ kind: st.kind, a: st.a, b: st.b, round: st.round, decks }, ...rest].slice(0, 4) : rest;
+}
+function setSpan(kind, a, b, from) {
+  remember(); st.kind = kind; st.a = a; st.b = b;
+  if (from) { st.round = from.round; st.decks = { ...st.decks, ...from.decks }; }
+  st.recent = (st.recent || []).filter(x => spanKey(x) !== spanKey(st));
+}
+const spanLabel = x => (x.a === x.b ? optLabel(x.kind, x.a) : QZ.spanTo(optLabel(x.kind, x.a), x.kind === 'sura' ? name(x.b) : QZ.unitShort[x.kind](n(x.b))));
+function recentHtml() {
+  const R = (st.recent || []).filter(x => unit(meta, x.kind, x.a) && unit(meta, x.kind, x.b)); if (!R.length) return '';
+  return `<b>${esc(QZ.resume)}</b><div class="stack">${R.map((x, i) => {
+    const d = x.decks[x.round], at = !d?.ids ? 0 : DRILLS[x.round] ? d.at : Math.min(d.ids.length, d.at + (BATCH[x.round] || 0));
+    return `<button type="button" class="btn qz-res" data-recent="${i}"><span>${esc(spanLabel(x))}</span><span class="muted small">${esc(title(x.round))}${d?.ids && at ? ' – ' + esc(QZ.left(n(at), n(d.ids.length))) : ''}</span></button>`;
+  }).join('')}</div>`;
+}
+// the two short lists above the picker, drawn again whenever the span changes
+function chrome() { const r = ui.$('#qzRecent'), t = ui.$('#qzToday'); if (r) { r.innerHTML = recentHtml(); r.hidden = !r.innerHTML; } if (t) { t.innerHTML = todayHtml(); t.hidden = !t.innerHTML; } }
+
 function pickerHtml() {
   const N = count(meta, st.kind), opts = sel => Array.from({ length: N }, (_, i) => `<option value="${i + 1}"${i + 1 === sel ? ' selected' : ''}>${esc(optLabel(st.kind, i + 1))}</option>`).join('');
-  return `<section class="panel stack"><p class="muted small">${esc(QZ.intro)}</p>
+  return `<section class="panel stack" id="qzRecent" hidden></section><section class="panel stack"><p class="muted small">${esc(QZ.intro)}</p>
+    <div class="stack" id="qzToday" hidden></div>
     <div class="chips" role="group" aria-label="${esc(QZ.kindLabel)}">${KINDS.map(k => `<button type="button" class="chip" data-kind="${k}" aria-pressed="${st.kind === k}">${esc(QZ.kinds[k])}</button>`).join('')}</div>
     <div class="field"><label for="qzA">${esc(QZ.from)}</label><select id="qzA">${opts(st.a)}</select></div>
     <div class="field"><label for="qzB">${esc(QZ.to)}</label><select id="qzB">${opts(st.b)}</select></div>
@@ -259,7 +294,7 @@ function renderRound() {
 // the text of the span's suras (and of the next sura when the span ends a sura: the answer to its last verse), read
 // once and kept offline
 async function load() {
-  rc.drop(); audio.stop();
+  rc.drop(); audio.stop(); chrome();
   const c = cur(); list = verses(meta, c.from, c.to);
   const need = surasOf(meta, c.from, c.to), nx = nextOf(c.to); if (nx && nx[1] === 1) need.push(nx[0]);
   const miss = need.filter(s => !texts[s]);
@@ -280,23 +315,30 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
   grades = (await store.get(GKEY)) || {};
   exams = (await loadIndex().catch(() => ({ exams: [] }))).exams.filter(e => e.kind === 'quran' && e.status === 'published' && e.sura && e.file);
   // a link may name the span: …?by=rub&from=5&to=6
-  if (KINDS.includes(Q.get('by')) && unit(meta, Q.get('by'), +Q.get('from'))) { st.kind = Q.get('by'); st.a = +Q.get('from'); st.b = unit(meta, st.kind, +Q.get('to')) ? +Q.get('to') : st.a; }
+  if (KINDS.includes(Q.get('by')) && unit(meta, Q.get('by'), +Q.get('from'))) { const k = Q.get('by'), a = +Q.get('from'), b = unit(meta, k, +Q.get('to')) ? +Q.get('to') : a; if (spanKey({ kind: k, a, b }) !== spanKey(st)) setSpan(k, a, b); }
   if (!unit(meta, st.kind, st.a) || !unit(meta, st.kind, st.b)) { st.kind = 'rub'; st.a = st.b = 1; }
   asr = await rc.available(); await aa.init(); audio.on('change', aa.sync);
+  await loadToday();
   await draw();
 
   main.addEventListener('change', async e => {
     if (e.target.id !== 'qzA' && e.target.id !== 'qzB') return;
-    st.a = +ui.$('#qzA').value; st.b = +ui.$('#qzB').value;
+    let a = +ui.$('#qzA').value, b = +ui.$('#qzB').value;
     // «إلى» follows «من»: one unit by default, never before it
-    if (e.target.id === 'qzA' || st.b < st.a) { st.b = st.a; ui.$('#qzB').value = st.b; }
-    save(); await load();
+    if (e.target.id === 'qzA' || b < a) { b = a; ui.$('#qzB').value = b; }
+    setSpan(st.kind, a, b); save(); await load();
   });
   main.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.kind) {
       // the same place in the new unit: the unit that holds the span's first verse
-      const from = cur().from; st.kind = d.kind; st.a = st.b = unitOf(meta, st.kind, ...from); save(); await draw(); ui.$(`[data-kind="${st.kind}"]`)?.focus(); return;
+      const from = cur().from, u = unitOf(meta, d.kind, ...from); setSpan(d.kind, u, u); save(); await draw(); ui.$(`[data-kind="${st.kind}"]`)?.focus(); return;
+    }
+    // QZ-15 / QZ-16: a span of today's plan, or one left lately with its place
+    if (d.today != null || d.recent != null) {
+      const x = d.today != null ? { kind: 'page', ...todays[+d.today] } : st.recent[+d.recent];
+      if (x && spanKey(x) !== spanKey(st)) { setSpan(x.kind, x.a, x.b, d.recent != null ? x : null); save(); await draw(); }
+      ui.$('#rounds')?.scrollIntoView({ block: 'start', behavior: ui.glide() }); return;
     }
     if (b.getAttribute('role') === 'tab' || d.go) { rc.drop(); audio.stop(); st.round = d.go || b.id.slice(4); save(); tabs(); renderRound(); if (d.go) ui.$('#rounds').scrollIntoView({ block: 'start' }); ui.$('#tab-' + st.round)?.focus({ preventScroll: true }); return; }
     if (d.wopen) { const q = ofType(st.round)[d.wopen]; wopen[q.id] = !wopen[q.id]; renderRound(); ui.$(`[data-wopen="${d.wopen}"]`)?.focus({ preventScroll: true }); return; }

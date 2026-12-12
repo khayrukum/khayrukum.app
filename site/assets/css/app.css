@@ -467,6 +467,7 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
 .mu-l{position:relative;font-size:var(--qf);line-height:1.05;white-space:nowrap;text-align:justify;text-align-last:justify;color:var(--qi)}
 .mu-l.c,.mu-b{text-align:center;text-align-last:center}.meas .mu-l{text-align-last:start}.meas .mu-r{display:none}
 .mu-l .w{font-family:var(--pf),serif;cursor:pointer;border-radius:.25rem}.mu-l .on{background:var(--hl)}.mu-l .hr{background:var(--bd)}.mu-l .hw{color:var(--accent)}
+.qz-res{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;text-align:start;inline-size:100%}
 .mu-fr{flex-wrap:nowrap;align-items:center;gap:.6rem}.mu-fr .meter{flex:0 0 4.5rem;margin:0}.mu-fr .small{flex:1;min-inline-size:0}
 .mt-imm .mu-fr{position:fixed;inset-inline:0;inset-block-start:0;z-index:41;margin:0;background:var(--bg);padding:calc(.3rem + env(safe-area-inset-top,0)) .6rem .3rem}.mt-imm.mu-hasfr .mt-sp{padding-block-start:calc(3.4rem + env(safe-area-inset-top,0))}
 .mu-free .mu-l .w{color:transparent;cursor:default}.mu-free .mu-b,.mu-free:not(.mu-at) .mu-h,.mu-free:not(.mu-at) .ph{visibility:hidden}

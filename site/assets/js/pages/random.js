@@ -2,16 +2,18 @@
 import { S } from '../core/strings.ar.js';
 import { SRND } from '../core/strings.random.ar.js';
 import { esc, n } from '../core/fmt.js';
-import { href } from '../core/base.js';
+import { href, getJson } from '../core/base.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
-import { publishedExams, loadExam, loadCorpus, loadMeta, suraRubs, answerRefs } from '../core/content.js';
+import { publishedExams, loadExam, loadCorpus, loadMeta, loadQuran, suraRubs, answerRefs } from '../core/content.js';
+import { verseQuestion } from '../core/next-prompt.js';
+import { QZ } from '../core/strings.quiz.ar.js';
 import { getType, isGradable } from '../core/registry.js';
 import { inlineHtml, inlineText, itemText } from '../core/render.js';
 import { grade as writeGrade, newSession, makeSnap } from '../core/grading.js';
 import { buildPool, orderSet, shuffle, numberChoices, pickBalanced } from '../core/random-logic.js';
 import { parseRef } from '../core/refs.js';
-import { dueNow } from '../core/srs.js';
+import { dueNow, askable } from '../core/srs.js';
 import { live } from '../core/stats.js';
 import { soon } from '../core/fmt.js';
 import * as rc from '../core/rec-card.js';
@@ -26,6 +28,24 @@ const DUE = new URLSearchParams(location.search).has('due');
 const CUR_KEY = DUE ? 'review:current' : 'random:current';
 const DUE_MAX = 20;
 let dueInfo = { due: [], nextAt: null, waiting: 0 };
+// QZ-17: the questions of «اختبار أي مدى» are asked by their verse — «أكمل بعد الآية» and «ما رقمها؟» of any verse, made
+// again from the Tanzil text; the text of their suras is read first (and kept offline by the service worker)
+const QV = /^q\/(\d+):(\d+)\/(next|which-number)$/, qtexts = {};
+let K = null;
+async function prepVerses(ids) {
+  const vs = ids.map(id => QV.exec(id)).filter(Boolean).map(m => [+m[1], +m[2]]); if (!vs.length || !meta) return;
+  if (!K) K = await getJson('data/quran/next-prompts.json').then(j => j.k).catch(() => null);
+  const need = new Set(); for (const [s, a] of vs) { need.add(s); if (a === meta.suras[s - 1]?.ayas && s < 114) need.add(s + 1); }
+  await Promise.all([...need].filter(s => !qtexts[s]).map(s => loadQuran(s).then(q => { qtexts[s] = q.ayat; }, () => {})));
+}
+function verseQ(qid) {
+  const m = QV.exec(qid), s = +m[1], a = +m[2], name = meta?.suras[s - 1]?.name; if (!name || !corpus.verse(s, a)) return null;
+  if (m[3] === 'which-number') return { id: qid, type: 'which-number', src: 'quran', kind: 'quran', number: a, ref: `${s}:${a}`, range: [1, meta.suras[s - 1].ayas], title: QZ.rounds.which, ask: R.whichAya, prompt: [{ ref: `${s}:${a}` }], answer: [{ ref: `${s}:${a}` }] };
+  const q = K && verseQuestion(meta, K, corpus.verse, [s, a], `${name} – ${QZ.after}`); if (!q || !corpus.verse(...q.answer[0].ref.split(':').map(Number))) return null;
+  q.title = QZ.rounds.next; return q;
+}
+// a grade given here to «أكمل بعد الآية» is the verse's grade in «اختبار أي مدى» too (QZ-05)
+const keepVerse = (q, g) => { const m = /^q\/(\d+:\d+)\/next$/.exec(q.id); if (m) store.get('quiz:g').then(G => { G = G || {}; if (g) G[m[1]] = g; else delete G[m[1]]; return store.set('quiz:g', G); }).catch(() => {}); };
 const fam = e => (e.kind === 'tuhfa' ? 'tuhfa' : 'quran2');
 
 function covered() { // RND-02: only verses covered by published Baqarah exams
@@ -40,6 +60,7 @@ function pool() {
   return buildPool(sel.map(e => ({ id: e.entry.id, kind: e.entry.kind, range: e.entry.range, questions: e.questions.filter(q => isGradable(q.type, 'random')) })), prefs.ranges);
 }
 function resolveQ(qid) {
+  if (QV.test(qid)) return verseQ(qid);
   const fl = /^(.+)\/(first-letters|progressive-hide|order-verses|page-map)\/(\d+)$/.exec(qid);
   if (fl) { const e = exams.find(x => x.entry.id === fl[1]); if (!e) return null; const num = +fl[3]; const t = e.entry.kind === 'tuhfa'; const hd = fl[2] === 'progressive-hide'; return { id: qid, type: fl[2], src: fl[1], kind: e.entry.kind, number: num, ask: fl[2] === 'page-map' ? S.exam.pmAsk : fl[2] === 'order-verses' ? (t ? S.exam.orAskT : S.exam.orAsk) : hd ? (t ? S.exam.hdAskBayt : S.exam.hdAskAya) : t ? S.exam.flAskBayt : S.exam.flAskAya, prompt: [], answer: [{ ref: t ? `t:${num}` : `2:${num}` }] }; }
   const m = /^(.+)\/(random|which)-number\/(\d+)$/.exec(qid);
@@ -54,7 +75,8 @@ function resolveQ(qid) {
 
 async function newSet() {
   if (DUE) {
-    store.invalidate(); dueInfo = dueNow(live(await store.events()));
+    store.invalidate(); dueInfo = dueNow(live(await store.events()).filter(e => askable(e.qid)));
+    await prepVerses(dueInfo.due.map(x => x.qid));
     const ids = dueInfo.due.map(x => x.qid).filter(id => resolveQ(id)).slice(0, DUE_MAX);
     cur = ids.length ? { set: ids, idx: 0, grades: ids.map(() => null), session: newSession(), startedAt: Date.now(), done: false, updatedAt: Date.now() } : null;
     revealed = false; resumedNote = false;
@@ -118,12 +140,12 @@ function questionView() {
   const g = cur.grades[i] || '';
   let h = '';
   if (resumedNote && !DUE) h += `<p class="banner">${esc(R.resumed(n(cur.grades.filter(Boolean).length), n(N)))}</p>`;
-  h += `<article class="q${g ? ' r-' + g : ''}" id="rq"><div class="qtags"><span class="qtag">${esc(e ? `${e.entry.short} – ${e.entry.sub}` : q.src)}</span><span class="qtag alt">${esc(round?.title || (t.choice ? (q.kind === 'tuhfa' ? R.whichTitleT : R.whichTitleQ) : q.type))}</span><span class="qn">${esc(R.qOf(n(i + 1), n(N)))}</span>${g ? `<span class="gradetag">– ${esc(S.grades[g])}</span>` : ''}</div>`;
+  h += `<article class="q${g ? ' r-' + g : ''}" id="rq"><div class="qtags"><span class="qtag">${esc(e ? `${e.entry.short} – ${e.entry.sub}` : q.src === 'quran' ? QZ.pageTitle : q.src)}</span><span class="qtag alt">${esc(round?.title || q.title || (t.choice ? (q.kind === 'tuhfa' ? R.whichTitleT : R.whichTitleQ) : q.type))}</span><span class="qn">${esc(R.qOf(n(i + 1), n(N)))}</span>${g ? `<span class="gradetag">– ${esc(S.grades[g])}</span>` : ''}</div>`;
   h += `<div class="ask">${q.ask ? inlineHtml(q.ask, corpus) : esc(round?.intro || '')}</div>`;
   h += t.render(q, { corpus });
   if (t.choice) {
     // multiple choice: a tap answers and grades the question; the choice is kept with the set
-    const pick = cur.picks?.[i]; const fam2 = fam(e.entry); const lo = Math.max(q.range[0], prefs.ranges[fam2]?.[0] ?? q.range[0]), hi = Math.min(q.range[1], prefs.ranges[fam2]?.[1] ?? q.range[1]);
+    const pick = cur.picks?.[i]; const fam2 = e ? fam(e.entry) : ''; const lo = Math.max(q.range[0], prefs.ranges[fam2]?.[0] ?? q.range[0]), hi = Math.min(q.range[1], prefs.ranges[fam2]?.[1] ?? q.range[1]);
     const [a, b] = lo <= q.number && q.number <= hi && hi - lo >= 3 ? [lo, hi] : q.range;
     h += `<div class="choices" role="group" aria-label="${esc(R.choose)}">${numberChoices(q.number, a, b, cur.session + q.id).map(c => `<button type="button" class="choice${pick != null && c === q.number ? ' right' : ''}${pick === c && c !== q.number ? ' wrong' : ''}" data-pick="${c}"${pick != null ? ' disabled' : ''} aria-pressed="${pick === c}">${n(c)}</button>`).join('')}</div>`;
     if (pick != null) h += `<p class="banner ${pick === q.number ? 'good' : 'warn'}" role="status">${esc(pick === q.number ? R.pickRight : R.pickWrong(n(q.number)))}</p>`;
@@ -141,7 +163,7 @@ function questionView() {
 
 async function setGrade(q, g) {
   cur.grades[cur.idx] = g; render(); // drawn first, saved after (rule 1)
-  writeGrade({ session: cur.session, qid: q.id, g, tool: DUE ? 'review' : 'random', src: q.src, type: q.type, snap: g ? snapOf(q) : undefined });
+  writeGrade({ session: cur.session, qid: q.id, g, tool: DUE ? 'review' : 'random', src: q.src, type: q.type, snap: g ? snapOf(q) : undefined }); keepVerse(q, g);
   await saveCur();
 }
 // the random exam's side of a recitation: the result is kept with the set; its grade opens the answer
@@ -154,7 +176,7 @@ function results() {
   const c = { ok: 0, mid: 0, bad: 0 }; cur.grades.forEach(g => g && c[g]++);
   const bad = cur.set.map((id, k) => ({ q: resolveQ(id), g: cur.grades[k] })).filter(x => x.q && (x.g === 'mid' || x.g === 'bad'));
   return `<section class="panel"><h2>${esc(DUE ? R.dueDoneH : R.done)}</h2><p>${esc(R.counts(n(c.ok), n(c.mid), n(c.bad)))}</p>
-    ${bad.length ? `<h3>${esc(R.reviewThese)}</h3><ul class="slips">${bad.map(x => `<li><span class="who-tag${x.g === 'mid' ? ' m' : ''}">${esc(S.grades[x.g])}</span><span>${esc(exams.find(e => e.entry.id === x.q.src)?.entry.short || '')}: ${esc(x.q.ask ? inlineText(x.q.ask, corpus) : (x.q.prompt || []).map(it => itemText(it, corpus)).join(' ').slice(0, 80))}</span></li>`).join('')}</ul>` : `<p>${esc(R.noMistakes)}</p>`}
+    ${bad.length ? `<h3>${esc(R.reviewThese)}</h3><ul class="slips">${bad.map(x => `<li><span class="who-tag${x.g === 'mid' ? ' m' : ''}">${esc(S.grades[x.g])}</span><span>${esc(exams.find(e => e.entry.id === x.q.src)?.entry.short || (x.q.src === 'quran' ? QZ.pageTitle : ''))}: ${esc(x.q.ask ? inlineText(x.q.ask, corpus) : (x.q.prompt || []).map(it => itemText(it, corpus)).join(' ').slice(0, 80))}</span></li>`).join('')}</ul>` : `<p>${esc(R.noMistakes)}</p>`}
     ${DUE ? `<p class="muted">${esc(R.dueDone)}</p>` : ''}
     <div class="row">${DUE ? `<a class="btn primary" href="${href('')}">${esc(S.home)}</a>` : `<button type="button" class="btn primary" id="newSet2">${esc(R.newSet)}</button>`}<button type="button" class="btn" id="again">${esc(R.restartReview)}</button><a class="btn" href="${href('history/')}">${esc(R.historyLink)}</a></div></section>`;
 }
@@ -207,12 +229,14 @@ function bind() {
   try {
     const entries = await publishedExams();
     [corpus, meta] = await Promise.all([loadCorpus(), loadMeta().catch(() => null)]);
+    { const base = corpus.verse; corpus.verse = (s, a) => qtexts[s]?.[a - 1] ?? base(s, a); } // QZ-17: any sura read for a question
     exams = (await Promise.all(entries.map(e => loadExam(e).catch(() => null)))).filter(Boolean);
     const d = defaultRanges();
     prefs = Object.assign({ src: exams.map(e => e.entry.id), n: 15, ranges: d }, (await store.get('random:prefs')) || {});
     prefs.src = prefs.src.filter(id => exams.some(e => e.entry.id === id));
     prefs.ranges = { ...d, ...prefs.ranges };
     cur = await store.get(CUR_KEY);
+    if (cur) await prepVerses(cur.set);
     if (cur && cur.set.some(id => !resolveQ(id))) cur = null;
     // «وِرد اليوم»: continue today's unfinished round; otherwise draw what is due now
     if (DUE && cur && (cur.done || new Date(cur.startedAt).toDateString() !== new Date().toDateString())) cur = null;
