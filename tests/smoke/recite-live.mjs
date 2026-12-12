@@ -36,6 +36,16 @@ console.log('answer audio trace [time, readyState, seekable end, seeking, muted,
 const at = await p.evaluate(() => { const a = document.querySelector('audio'); return { t: a.currentTime, src: a.currentSrc.replace(/.*\//, '') }; });
 console.log('answer audio', at, await ans.textContent());
 const ansOk = at.t > 88 && at.t < 107.6; // from m01, or its blob on a first play (AUD-06)
+// REC-16 diagnosis, never failing: the same short check with several cores asked for (`?asr=threads`)
+try {
+  const logs = []; p.on('console', m => logs.push(m.type() + ': ' + m.text().slice(0, 200)));
+  await p.goto(base.replace(/\/?$/, '/') + 'exam/?id=baqarah-1&asr=threads'); await p.waitForLoadState('networkidle');
+  await p.click('#tab-next'); const c2 = p.locator('#q-baqarah-1_next_01');
+  const t2 = Date.now(); await c2.locator('[data-rec]').click(); await c2.locator('[data-rec].on').waitFor(); await p.waitForTimeout(3000); await c2.locator('[data-rec]').click();
+  const ok2 = await c2.locator('.rec-w .rw').first().waitFor({ timeout: 120000 }).then(() => true, () => false);
+  console.log('several cores: isolated', await p.evaluate(() => self.crossOriginIsolated), ok2 ? `- check (3 s of silence, model start included) in ${Math.round((Date.now() - t2) / 1000)} s` : '- did not finish in 120 s');
+  console.log('several cores, console:', JSON.stringify(logs.filter(x => /asr|thread|error|wasm|worker/i.test(x)).slice(0, 15)));
+} catch (e) { console.log('several cores: diagnosis failed', e.message.split('\n')[0]); }
 await b.close();
 if (!ansOk) { console.log('FAIL: the answer audio is not 2:4'); process.exit(1); }
 const off = [...marks].filter(c => c !== 'o').length;

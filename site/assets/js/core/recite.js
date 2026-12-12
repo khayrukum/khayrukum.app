@@ -29,7 +29,10 @@ function boot() {
 
 /** Starts fetching the model (once); `onProgress(loaded, total)` while it comes. A model that cannot start on several
  *  cores (REC-16: a browser that refuses the extra workers) is started again, once, on one. */
-let single = false, prep = null;
+// REC-16: several cores only where asked (`?asr=threads`, the trial smoke): on the trial site (2026-12-12) the check on
+// several cores never finished, and the fallback did not see it. One core until that is understood
+const many = new URLSearchParams(globalThis.location?.search || '').get('asr') === 'threads';
+let single = !many, prep = null;
 export function prepare(onProgress) {
   if (onProgress) progress.add(onProgress);
   // one start shared by every caller; a start that fails (a stall too: a thread that never comes may hang) is tried

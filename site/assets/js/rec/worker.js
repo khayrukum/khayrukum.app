@@ -49,13 +49,15 @@ self.fetch = async (url, init) => {
 };
 
 async function load(model, single) {
-  if (single) env.backends.onnx.wasm.numThreads = 1;
+  if (single !== false) env.backends.onnx.wasm.numThreads = 1; // only an explicit «several» (recite.js) leaves the cores on
   if (!loading) loading = (async () => {
     parts[model] = await baseFetch(`${BASE}models/${model}/parts.json`).then(r => (r.ok ? r.json() : {}), () => ({}));
     asr = await pipeline('automatic-speech-recognition', model, { dtype: 'q8', device: 'wasm' });
     // REC-16: half a second of silence heard once, so that a fault of the extra cores shows here (and the page starts
     // the model again on one) rather than at the reader's first recitation; a hang counts as a fault
-    if (env.backends.onnx.wasm.numThreads > 1) await Promise.race([asr(new Float32Array(8000), { language: 'arabic', task: 'transcribe', max_new_tokens: 2 }), new Promise((_, no) => setTimeout(() => no(new Error('threads')), 30000))]); // two tokens: the encoder pass is what tests the cores
+    const n = env.backends.onnx.wasm.numThreads, tw = Date.now(); console.info('asr: threads', n, 'isolated', self.crossOriginIsolated); // REC-16 diagnosis
+    if (n > 1) await Promise.race([asr(new Float32Array(8000), { language: 'arabic', task: 'transcribe', max_new_tokens: 2 }), new Promise((_, no) => setTimeout(() => no(new Error('threads')), 30000))]); // two tokens: the encoder pass is what tests the cores
+    if (n > 1) console.info('asr: warm-up on', n, 'threads in', Date.now() - tw, 'ms');
   })();
   return loading;
 }
