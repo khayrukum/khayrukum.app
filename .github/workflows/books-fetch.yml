@@ -1,0 +1,23 @@
+# The mutashabihat references (CLAUDE.md rule 6), fetched from shamela.ws for reading: al-Kirmani's al-Burhan
+# (book 3580) and al-Iskafi's Durrat al-Tanzil (book 1340). Started by a push to the branch «books»; the text is
+# uploaded as an artifact and never committed.
+name: books-fetch
+on:
+  push:
+    branches: [books]
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh tools/books/probe.sh
+      - if: hashFiles('.github/books-probe-only') == ''
+        run: python3 tools/books/fetch_shamela.py 3580 1 258 kirmani.json
+      - if: hashFiles('.github/books-probe-only') == ''
+        run: python3 tools/books/fetch_shamela.py 1340 1 1400 iskafi.json
+      - if: hashFiles('.github/books-probe-only') == ''
+        uses: actions/upload-artifact@v4
+        with: { name: books, path: '*.json', retention-days: 30 }

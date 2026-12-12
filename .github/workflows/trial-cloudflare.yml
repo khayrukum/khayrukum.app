@@ -1,0 +1,91 @@
+# Trial deployment (DEP-11): the owner tries everything, with every recitation that is in the R2 bucket, on a Cloudflare
+# Pages PREVIEW address (https://trial.khayrukum.pages.dev), never on the production address. It is not a release:
+#   - started by a push to the branch «trial» (git push origin v1:trial; the workflow file of that commit runs);
+#   - no release gate and no --strict: a recitation without a recorded grant (the Tuhfa, CLAUDE.md rule 5) is included
+#     here by the owner's decision of 2026-11-30, for his own trial only; production still leaves it out;
+#   - every page is served with «X-Robots-Tag: noindex».
+# Needs the secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY.
+name: trial-cloudflare
+on:
+  push:
+    branches: [trial]
+permissions:
+  contents: read
+concurrency: { group: cloudflare-pages-trial, cancel-in-progress: true }
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: node tools/validate-data.mjs
+      - run: node tools/content-lint.mjs
+      - run: node --test tests/unit/*.test.mjs
+      # The bucket holds minshawi/mNN.mp3 (written by audio-import) and, for the Tuhfa, either the folder tuhfa/ (bayt/NN.mp3,
+      # chapter/NN.mp3, full.mp3) or one zip file named «…tuhfa….zip» with that folder inside. What is not there is left out.
+      - name: Fetch the recitations from R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          mkdir -p local-audio/minshawi local-audio/tuhfa
+          if [ -n "$AWS_ACCESS_KEY_ID" ]; then
+            aws s3 sync s3://khayrukum-audio/minshawi local-audio/minshawi --only-show-errors
+            aws s3 sync s3://khayrukum-audio/tuhfa local-audio/tuhfa --only-show-errors
+            if [ ! -f local-audio/tuhfa/full.mp3 ]; then
+              # the zip, wherever it was put and whatever the upload renamed it to («tuhfa-audio (1).zip», inside a folder…)
+              aws s3 ls s3://khayrukum-audio --recursive | awk '{ $1=$2=$3=""; sub(/^ +/, ""); print }' > keys.txt
+              echo "objects in the bucket outside minshawi/ and originals/:"; grep -v -e '^minshawi/' -e '^originals/' -e '^timings/' keys.txt | head -40 || true
+              ZIP=$(grep -i 'tuhfa.*\.zip$' keys.txt | head -1 || true)
+              if [ -n "$ZIP" ] && aws s3 cp "s3://khayrukum-audio/$ZIP" tuhfa-audio.zip --only-show-errors; then
+                unzip -q -o tuhfa-audio.zip -d local-audio && rm tuhfa-audio.zip
+              fi
+            fi
+          fi
+          ls local-audio/minshawi | wc -l; find local-audio/tuhfa -type f | wc -l
+          # REC: the speech model (tools/asr/export.py in the model-export workflow)
+          if [ -n "$AWS_ACCESS_KEY_ID" ]; then aws s3 sync s3://khayrukum-audio/models local-models --only-show-errors || true; fi
+          du -sh local-models/* 2>/dev/null || true
+      - run: node tools/asr/vendor.mjs && node --test tests/unit/recite-check.test.mjs
+      # MSH-07: the page fonts of «المصحف» (96 MB, outside Git), from the pinned commit named in tools/mushaf/qpc2.json
+      - uses: actions/cache@v4
+        with:
+          path: local-mushaf
+          key: mushaf-${{ hashFiles('tools/mushaf/qpc2.json') }}
+      - run: node tools/mushaf/fetch-fonts.mjs
+      - run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node tools/build.mjs --audio auto --audio-dir local-audio --models local-models --out dist-trial --version "0.0.0-trial.${GITHUB_RUN_NUMBER}"
+      - name: Not for search engines; not the production domain
+        run: |
+          rm -f dist-trial/CNAME
+          printf '/*\n  X-Robots-Tag: noindex, nofollow\n' >> dist-trial/_headers
+      - name: Deploy to the preview address
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist-trial --project-name=khayrukum --branch=trial
+      # The e2e suite knows Chromium only; the owner's phone is an iPhone. Open the deployed pages in WebKit.
+      - name: The deployed pages in WebKit (iPhone profile)
+        run: |
+          npx playwright install --with-deps webkit > /dev/null
+          sleep 20
+          node tests/smoke/live.mjs https://trial.khayrukum.pages.dev/
+      # REC end to end: Minshawi's 2:4 into a fake microphone, the real model on the deployed page
+      - name: Recite by voice on the deployed site
+        if: hashFiles('local-models/whisper-base-ar-quran/config.json') != ''
+        run: |
+          npx playwright install chromium > /dev/null
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          ffmpeg -v error -y -f lavfi -i anullsrc=r=48000:cl=mono -t 1 sil.wav
+          ffmpeg -v error -y -ss 89.6 -to 107.6 -i local-audio/minshawi/m01.mp3 -ar 48000 -ac 1 v.wav
+          ffmpeg -v error -y -i sil.wav -i v.wav -i sil.wav -filter_complex concat=n=3:v=0:a=1 -c:a pcm_s16le mic.wav
+          node tests/smoke/recite-live.mjs https://trial.khayrukum.pages.dev/ mic.wav recite.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: trial-shots, path: recite.png, if-no-files-found: ignore }

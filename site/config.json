@@ -1,0 +1,10 @@
+{
+  "schema": "config",
+  "version": "1.0.0",
+  "appVersion": "1.0.0",
+  "audio": { "enabled": false, "base": "audio/" },
+  "analytics": { "cloudflareToken": "" },
+  "contact": "info@khayrukum.app",
+  "admin": { "hash": "1de2e2d6da54c08be0eee4ff30ef6df1e121868ea5d2eb72e6ba7e34c57c1e99" },
+  "repo": "https://github.com/khayrukum/khayrukum.app"
+}

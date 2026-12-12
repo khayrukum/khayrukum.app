@@ -1,0 +1,37 @@
+# Repairs the verse starts of parts that an audio-import run could not place (tools/audio/align/repair.py) and writes
+# the repaired reports back into that run's folder in R2; re-running the run's failed «collect» job then merges them.
+# Started by a push to the branch «audio-repair»; .github/audio-repair = «<run id> <part> <part> …».
+name: audio-repair
+on:
+  push:
+    branches: [audio-repair]
+permissions:
+  contents: read
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/torch, key: mms-fa-v1 }
+      - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: pip install -q numpy torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - name: Repair and store
+        run: |
+          read -r RUN PARTS < .github/audio-repair
+          for p in $PARTS; do
+            aws s3 cp "s3://khayrukum-audio/timings/run-$RUN/$p.json" "$p.json" --only-show-errors
+            aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "$p.mp3" --only-show-errors
+            python3 tools/audio/align/repair.py --report "$p.json" --mp3 "$p.mp3" --quran data/source/quran-uthmani.txt | tee -a "$GITHUB_STEP_SUMMARY"
+            aws s3 cp "$p.json" "s3://khayrukum-audio/timings/run-$RUN/$p.json" --only-show-errors
+          done

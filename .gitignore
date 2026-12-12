@@ -1,0 +1,29 @@
+# Audio is never committed: the Tuhfa until the written permission (AUD-41, LIC-20); a published recitation is fetched at build time (AUD-42).
+*.mp3
+*.mp4
+*.m4a
+*.wav
+*.ogg
+*.webm
+*.flac
+site/audio/
+local-audio/
+# the bench's audio (tools/asr/bench.py, REC-14): the reciters' and the members' recordings, never committed
+/audio/
+/clips/
+/clips-in/
+/pages/
+# build output and tooling
+dist/
+dist-*/
+node_modules/
+test-results/
+playwright-report/
+site/config.local.json
+.DS_Store
+__pycache__/
+site/assets/asr/
+dist-rec/
+local-models/
+# the page fonts of «المصحف» (MSH-07): fetched by tools/mushaf/fetch-fonts.mjs
+local-mushaf/

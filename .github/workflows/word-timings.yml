@@ -1,0 +1,89 @@
+# Word timing of the recitation (STG-32): where every word starts, measured by forced alignment against the site's own
+# text (tools/audio/align/wordalign.py). Started by a push to the branch «word-timings» (git push origin v1:word-timings).
+# Parts: the ids in .github/word-timings-parts (comma separated; empty = every part of the manifest, and «tuhfa»).
+# The result is pushed as the branch «words-result» (data/source/recitation/words/<id>.json, each with a report of how
+# far the model is from the verse and phrase starts already checked by ear). Nothing is published by this workflow.
+# Needs the secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and CLOUDFLARE_ACCOUNT_ID.
+name: word-timings
+on:
+  push:
+    branches: [word-timings]
+permissions:
+  contents: write
+concurrency: { group: word-timings, cancel-in-progress: true }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          want = [x.strip() for x in open('.github/word-timings-parts').read().replace('\n', ',').split(',') if x.strip()] if os.path.exists('.github/word-timings-parts') else []
+          ids = [it['id'].split(':', 1)[1] for it in json.load(open('site/data/audio/minshawi.json'))['items']]
+          ids += ['tuhfa']  # the poem: tools/audio/align/poemalign.py
+          print('parts=' + json.dumps([i for i in ids if not want or i in want]))
+          PY
+  part:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        id: ${{ fromJson(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/torch, key: mms-fa-v1 }
+      - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      # forced_align was removed from torchaudio 2.9
+      - run: pip install -q numpy torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - run: python3 tools/audio/align/wordalign.py --selftest
+      - name: Fetch the part from R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          if [ "${{ matrix.id }}" = tuhfa ]; then
+            ZIP=$(aws s3 ls s3://khayrukum-audio --recursive | awk '{ $1=$2=$3=""; sub(/^ +/, ""); print }' | grep -i 'tuhfa.*\.zip$' | head -1)
+            aws s3 cp "s3://khayrukum-audio/$ZIP" tuhfa.zip --only-show-errors && unzip -q -o tuhfa.zip -d local-audio
+          else
+            aws s3 cp "s3://khayrukum-audio/minshawi/${{ matrix.id }}.mp3" part.mp3 --only-show-errors
+          fi
+      - name: Align
+        run: |
+          if [ "${{ matrix.id }}" = tuhfa ]; then
+            python3 tools/audio/align/poemalign.py --dir local-audio/tuhfa --manifest site/data/audio/tuhfa.json --text site/data/tuhfa/abyat.json --out tuhfa.json | tee report.json
+          else
+            python3 tools/audio/align/wordalign.py --id "${{ matrix.id }}" --mp3 part.mp3 --manifest site/data/audio/minshawi.json --quran site/data/quran --out "${{ matrix.id }}.json" | tee report.json
+          fi
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"; cat report.json >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'words-${{ matrix.id }}', path: '${{ matrix.id }}.json' }
+  collect:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: got, pattern: 'words-*', merge-multiple: true }
+      - run: |
+          ls got || exit 0
+          mkdir -p data/source/recitation/words && cp got/*.json data/source/recitation/words/
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -B words-result
+          git add data/source/recitation/words
+          git commit -q -m "Word timings from run $GITHUB_RUN_ID" || exit 0
+          git push -q -f origin words-result

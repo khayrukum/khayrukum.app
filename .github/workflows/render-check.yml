@@ -1,0 +1,22 @@
+# How «وضع العرض» draws the Quran text on an Apple text engine (Core Text, as on every iPhone browser) next to
+# Chromium. Started by a push to the branch «render-check»; the screenshots are the artifact «render».
+name: render-check
+on:
+  push:
+    branches: [render-check]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install webkit chromium
+      - run: node tools/build.mjs
+      - run: node tests/render/render.mjs dist shots
+      - uses: actions/upload-artifact@v4
+        with: { name: render, path: shots }

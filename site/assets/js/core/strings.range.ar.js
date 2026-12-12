@@ -1,0 +1,37 @@
+// UI strings of the listening page «الاستماع والتكرار» and its materials (RNG, MAT), kept apart from strings.ar.js so
+// that the other pages stay inside their JS budget (NFR-PERF-03). Modern Standard Arabic only (GEN-01).
+export const SR = {
+    usage: 'اختر المادة ثم المدى، وشغّله: يُسمَع متتابعًا ويُعاد حتى توقفه.',
+    material: 'المادة', matQuran: 'القرآن الكريم', matSoon: list => `لم يُضَف صوتها إلى الموقع بعد: ${list}.`,
+    text: 'نص المدى', textWait: 'يُحمَّل النص…', readT: t => `نص ${t}`,
+    poem: {
+      units: { C: 'بالباب', B: 'بالبيت' }, examples: 'أمثلة من القرآن:', exWhere: (sura, a) => `${sura} ${a}`, kicker: 'منظومة الشيخ سليمان الجمزوري – ٦١ بيتًا – ١٠ أبواب',
+      optC: (n, name) => `${n} – ${name}`, optB: (n, h) => `بيت ${n} – ${h}`, bayt: n => `بيت ${n}`, rec: (title, range) => `${title} – ${range}`,
+      sum: { C: (k, d) => `عدد الأبواب: ${k} – المدة ${d}`, B: (k, d) => `عدد الأبيات: ${k} – المدة ${d}` },
+      label: (chapter, b) => `${chapter} – بيت ${b}`, sub: (h, loop) => `${h}${loop ? ' – يتكرر' : ''}`,
+      prev: 'البيت السابق', next: 'البيت التالي', prevT: '→ البيت', nextT: 'البيت ←'
+    },
+    unit: 'الوحدة', units: { P: 'بالصفحة', Q: 'بالربع', S: 'بالسورة', A: 'بالآية' },
+    sura: 'السورة', from: 'من', to: 'إلى',
+    optP: (n, sura, aya) => `ص ${n} – ${sura} ${aya}`, optQ: (n, sura, aya) => `الربع ${n} – ${sura} ${aya}`, optA: n => `آية ${n}`, optAw: (n, w, more) => `آية ${n} – ${w}${more ? '…' : ''}`, optS: sura => `سورة ${sura}`,
+    extra: { 'dua-khatm': 'دعاء ختم القرآن' }, rub: n => `الربع ${n}`,
+    wrap: '↻ يدور من آخر القائمة إلى أولها',
+    recent: 'آخر ما استمعت إليه', shPrev: '→ المدى السابق', shNext: 'المدى التالي ←',
+    sum: { P: (k, d) => `عدد الصفحات: ${k} – المدة ${d}`, Q: (k, d) => `عدد الأرباع: ${k} – المدة ${d}`, A: (k, d) => `عدد الآيات: ${k} – المدة ${d}`, S: (k, d) => `عدد السور: ${k} – المدة ${d}` },
+    span: (a, b) => `${a} ← ${b}`, verse: (sura, aya) => `${sura} ${aya}`,
+    idleT: 'اضغط ▶ ليبدأ المدى', nowT: label => `يُقرأ الآن: ${label}`, pausedT: label => `متوقف عند: ${label}`,
+    label: (sura, aya) => `سورة ${sura} – آية ${aya}`, media: (words, more) => `${words}${more ? '…' : ''}`, basmala: sura => `بسملة سورة ${sura}`, istiadha: 'الاستعاذة',
+    sub: (page, loop) => `ص ${page}${loop ? ' – يتكرر' : ''}`, page: n => `ص ${n}`,
+    play: 'تشغيل', pause: 'إيقاف مؤقت', prev: 'الآية السابقة', next: 'الآية التالية', prevT: '→ الآية', nextT: 'الآية ←',
+    stage: '⛶ وضع العرض', toMushaf: 'تابِع في المصحف',
+    tune: 'ضبط بداية المدى ونهايته', tuneHint: 'إن بدأ المقطع أو انتهى في غير موضعه فقدّمه أو أخّره ثانية. يُحفظ الضبط على هذا الجهاز.',
+    tuneStart: 'البداية', tuneEnd: 'النهاية', minus: '− ثانية', plus: '+ ثانية', tuneReset: 'أعد الضبط الأصلي',
+    tuneVal: d => `${d} ث`, tuneZero: 'كما هي', earlier: label => `قدّم ${label} ثانية`, later: label => `أخّر ${label} ثانية`,
+    dl: mb => `احفظ تلاوة هذا المدى للاستماع دون إنترنت (≈ ${mb} م.ب)`, dlBusy: (k, n) => `يُحفظ الآن: ${k} من ${n}`, dlDone: 'تلاوة هذا المدى محفوظة على الجهاز ✓',
+    dlSpace: 'لا توجد مساحة كافية على الجهاز', dlFail: 'تعذّر حفظ التلاوة. تحقّق من الاتصال ثم أعد المحاولة.',
+    covered: list => `المتاح الآن: ${list}.`, coveredPart: (sura, a, b) => `${sura} ${a}–${b}`, listSep: '، ',
+    accuracy: 'حُدِّدت بدايات الآيات آليًّا بمطابقة التلاوة بنص المصحف، فقد يتقدّم تمييز العبارة أو يتأخّر قليلًا.',
+    none: 'الاستماع غير متاح في هذه النسخة بعد.',
+    noneWhy: 'ملفات الصوت لم تُضَف إلى الموقع بعد. إلى أن تُضاف، يمكنك المراجعة بما يلي:',
+    noneLinks: { due: 'وِرد اليوم', random: 'الاختبار العشوائي', home: 'الصفحة الرئيسية' }
+  };
