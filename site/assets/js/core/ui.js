@@ -120,3 +120,13 @@ export function onRefresh(fn) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { store.invalidate(); run(); } });
   store.onMessage(m => { if (m && (m.type === 'kv' || m.type === 'events' || m.type === 'wipe')) run(); });
 }
+
+// «ملء الشاشة» (NFR-FEEL-08): the page takes the room between the bars as they are drawn — the page buttons may take two
+// lines, and «التسميع الحر» a row at the top — measured, and again when they change
+let barsRO = null;
+export function immBars(on, nav, top) {
+  const s = document.body.style; barsRO?.disconnect(); barsRO = null;
+  if (!on) { s.removeProperty('--nb'); s.removeProperty('--nt'); return; }
+  const set = () => { s.setProperty('--nb', nav.offsetHeight + 'px'); if (top && !top.hidden && top.offsetHeight) s.setProperty('--nt', top.offsetHeight + 'px'); else s.removeProperty('--nt'); };
+  set(); barsRO = new ResizeObserver(set); barsRO.observe(nav); if (top) barsRO.observe(top);
+}

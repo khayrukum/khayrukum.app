@@ -101,11 +101,17 @@ test('TST-101 b: «المصحف» — turns, sura/juz/page, tafsir sheet, full s
   await act('verse → tafsir', () => p.locator('.mt-pg .w').filter({ visible: true }).nth(20).click(), { check: () => p.waitForSelector('#muTaf:not([hidden])', { timeout: 3000 }).then(() => true) });
   await p.waitForFunction(() => document.querySelector('#muTaf').textContent.trim().length > 40, null, { timeout: 5000 });
   await act('tafsir ✕', () => p.click('#muTafX'), { check: () => p.$eval('#muTaf', x => x.hidden) });
+  assert.ok(await p.$eval('#app', x => parseFloat(getComputedStyle(x).paddingBlockEnd) < 100), 'the room made for the sheet goes with it');
   await act('verse, Escape', async () => { await p.locator('.mt-pg .w').filter({ visible: true }).nth(5).click(); await p.waitForTimeout(300); await p.keyboard.press('Escape'); }, { check: () => p.$eval('#muTaf', x => x.hidden) });
   await act('verse, then next closes it', async () => { await p.locator('.mt-pg .w').filter({ visible: true }).nth(5).click(); await p.waitForTimeout(300); await p.click('#muNext'); }, { check: () => p.$eval('#muTaf', x => x.hidden) });
   pg = await val(p, '#muPg');
   await act('full screen on', () => p.click('#muFull'), { grows: true });
   await act('next in full screen', () => p.click('#muNext'), { check: moved });
+  // NFR-FEEL-08: the page lies between the bars as drawn, also with the buttons on two lines
+  await p.evaluate(() => { const b = document.querySelector('#muPlay'); b.hidden = false; b.textContent = '▶ تلاوة'; }); await p.waitForTimeout(300);
+  const g = await p.evaluate(() => { const pg = [...document.querySelectorAll('.mt-pg')].find(x => x.offsetParent).getBoundingClientRect(), nav = document.querySelector('.mt-nav').getBoundingClientRect(); return [pg.top, pg.bottom, nav.top]; });
+  assert.ok(g[0] >= -1 && g[1] <= g[2] + 1, `full screen: the page ${g[0]}–${g[1]} runs under the bar at ${g[2]}`);
+  await p.evaluate(() => { document.querySelector('#muPlay').hidden = true; });
   await act('full screen off', () => p.click('#muFull'), { grows: true });
   await act('key ←', () => p.keyboard.press('ArrowLeft'), { check: moved });
   assert.ok(!new URL(p.url()).searchParams.has('p'), 'the page from the link is dropped from the address');

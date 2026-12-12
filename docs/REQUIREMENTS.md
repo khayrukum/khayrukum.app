@@ -1039,6 +1039,8 @@ jumpier or less direct is a regression even if every functional test passes.
 - **NFR-FEEL-05 Gate** MUST: Every feature is checked against FEEL-01..04 before release, on a phone-width
   viewport, and the check is recorded in its commit or PR. Measurable parts become automated tests (TST-60).
 - **NFR-FEEL-06** MUST (2026-12-12, TST-101): a place given by a link (`?p=` in «المصحف», `?b=` in «متن التحفة») is used once and dropped from the address, and saved, so that a reload — or Safari bringing a tab back — returns to where the reader is.
+- **NFR-FEEL-07** MUST (owner 2026-12-12: «ليه عالكمبيوتر الشاشة بتبان صغيرة كأنها تليفون؟»): on a wide screen (≥ 64em) everything is drawn larger (112.5 %, 125 % from 90em), the hub's cards stand in two columns (62rem), and «المصحف» / «متن التحفة» drop the page title (the sura and juz choosers say it) so that the two pages take the height of the screen with the buttons still in view (1440×820: 378×590 each; 1920×1080: 544×850). A phone is unchanged.
+- **NFR-FEEL-08** MUST (owner 2026-12-12, a phone screenshot: the page ran under the bar in «ملء الشاشة», and closing the tafsir left a large empty room): in «ملء الشاشة» the page takes exactly the room between the bars as drawn (measured: the page buttons may take two lines, «التسميع الحر» adds a row at the top); the room made under the page for the tafsir sheet goes when the sheet closes (TST-101 b).
 
 ### 7.1 Performance (NFR-PERF)
 - **NFR-PERF-01** SHOULD: Lighthouse mobile on `/` and `/exam/?id=baqarah-1`: Performance ≥ 90, LCP ≤ 2.5 s, CLS ≤ 0.05. This is advisory in CI (TST-26).

@@ -130,8 +130,8 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     sel = v; for (const x of ui.$$('.w', sp)) x.classList.toggle('on', x.dataset.v === sel);
     const [s, a] = (sel || '').split(':');
     ui.$('#muInfo').textContent = sel ? MU.verse(sname(s), n(a), n(w.closest('.mt-pg').dataset.p)) : info();
-    // the room under the page stays until the page is drawn again: taking it away would move the page under the finger
-    $taf.hidden = !sel; if (sel) document.body.classList.add('mu-open'); else return;
+    // the room under the page goes with the sheet (owner 2026-12-12: no empty room left under the page)
+    $taf.hidden = !sel; document.body.classList.toggle('mu-open', !!sel); if (!sel) return;
     $taf.style.insetBlockEnd = st.imm ? ui.$('.mt-nav').offsetHeight + 'px' : ''; // in «ملء الشاشة»: above the page buttons, whatever their height
     const draw = (text, cls = '', again) => { if (sel !== v) return; $taf.innerHTML = `<div class="row"><b>${esc(MU.tafOf(sname(s), n(a)))}</b><button type="button" class="btn" id="muTafX" aria-label="${esc(MU.tafClose)}">${MU.x}</button></div><p class="${cls}" aria-live="polite">${esc(text)}</p>${again ? `<button type="button" class="btn" id="muTafR">${esc(MU.retry)}</button>` : ''}<p class="muted small">${esc(MU.tafBy)}</p>`; };
     draw(MU.tafLoading, 'muted');
@@ -145,7 +145,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   addEventListener('keydown', e => { if (e.key === 'Escape' && sel) { pick(null); return; } if (e.target.closest('select,input')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
   // MSH-09: «ملء الشاشة» is the whole screen, as «وضع العرض»
   let wasFull = false;
-  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); ui.$('#muFull').textContent = on ? MU.exit : MU.full; save(); return render(); };
+  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); ui.immBars(on, ui.$('.mt-nav'), ui.$('#muFr')); ui.$('#muFull').textContent = on ? MU.exit : MU.full; save(); return render(); };
   ui.$('#muFull').onclick = () => { const on = !st.imm; imm(on); if (on) platform.enterFullscreen(document.documentElement); else platform.exitFullscreen(); };
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!platform.fullscreenElement() && st.imm && wasFull) imm(false); wasFull = !!platform.fullscreenElement(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { fit(); ui.$('#muInfo').textContent = info(); }, 120); });
@@ -257,11 +257,11 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     }
     $taf.addEventListener('click', e => {
       const b = e.target.closest('[data-fv]'); if (b && free) { const [s, a] = b.dataset.fv.split(':').map(Number); go(pgOf([s, a])); return; }
-      if (e.target.closest('#muFrX')) { $taf.hidden = true; $taf.setAttribute('aria-label', MU.tafTitle); stop(''); }
+      if (e.target.closest('#muFrX')) { $taf.hidden = true; body.classList.remove('mu-open'); $taf.setAttribute('aria-label', MU.tafTitle); stop(''); }
     });
-    $btn.onclick = () => { if (!free) start(); else if (free.on) { if (free.R) finish(); else stop(''); } else { $taf.hidden = true; $taf.setAttribute('aria-label', MU.tafTitle); free = null; start(); } };
+    $btn.onclick = () => { if (!free) start(); else if (free.on) { if (free.R) finish(); else stop(''); } else { $taf.hidden = true; body.classList.remove('mu-open'); $taf.setAttribute('aria-label', MU.tafTitle); free = null; start(); } };
     // leaving the page ends it (the microphone is closed, the mushaf is as it was if the page comes back)
-    addEventListener('pagehide', () => { if (free) { $taf.hidden = true; stop(''); } });
+    addEventListener('pagehide', () => { if (free) { $taf.hidden = true; body.classList.remove('mu-open'); stop(''); } });
   })();
 
   // MSH-13: the recitation on the page. One tap plays the range handed over by the listening page (?from&to&at&loop,

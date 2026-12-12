@@ -15,7 +15,7 @@ import { summary, today } from '../core/hifz-logic.js';
 import { H } from '../core/strings.hifz.ar.js';
 import { dueNow, askable } from '../core/srs.js';
 
-const main = ui.$('#main');
+const main = ui.$('#main'); ui.$('#app').classList.add('hub-w'); // two columns of cards on a wide screen
 const card = (link, num, numCls, title, sub, key) =>
   `<li><a class="card" href="${href(link)}"><span class="num${numCls}" aria-hidden="true">${num}</span><span class="t"><b>${esc(title)}</b><span class="s">${esc(sub)}</span><span class="prg" data-prg="${esc(key)}" hidden></span></span><span class="arrow" aria-hidden="true">←</span></a></li>`;
 

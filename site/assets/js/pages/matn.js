@@ -88,7 +88,7 @@ const P = SR.poem || SR;
   addEventListener('keydown', e => { if (e.target.closest('select,input')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
   // MTN-07: «ملء الشاشة» is the whole screen, as «وضع العرض»: only the pages and the page buttons, and the browser's
   // own full screen where it has one
-  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); ui.$('#mtFull').textContent = on ? M.exit : M.full; render(); save(); };
+  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); ui.immBars(on, ui.$('.mt-nav')); ui.$('#mtFull').textContent = on ? M.exit : M.full; render(); save(); };
   ui.$('#mtFull').onclick = () => { const on = !st.imm; imm(on); if (on) platform.enterFullscreen(document.documentElement); else platform.exitFullscreen(); };
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!platform.fullscreenElement() && st.imm && wasFull) imm(false); wasFull = !!platform.fullscreenElement(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 120); });
