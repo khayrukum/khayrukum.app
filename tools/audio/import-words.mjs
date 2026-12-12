@@ -4,7 +4,9 @@
 //
 //   node tools/audio/import-words.mjs [--check]
 //
-// The site file keeps only what the page needs: { schema, version, id, words: { "<verse key>": [time, word, …] } }.
+// The site file keeps only what the page needs: { schema, version, id, words: { "<verse key>": [time, word, …] } },
+// and the reciter's silences when they were measured (RNG-40, data/source/recitation/pauses/<part>.json from the
+// audio-pauses workflow): pauses: [[start, end], …], in order, inside the part.
 // Checked here: every key is a verse of that part; every word of the verse is there; word numbers exist in the site's
 // text; times do not go back and lie inside the part.
 import fs from 'node:fs';
@@ -44,6 +46,12 @@ for (const f of files) {
     if (fine) words[key] = ev;
   }
   const out = { schema: 'recitation-words', version: String(src.version || '2'), id, words };
+  const pz = path.join(ROOT, 'data/source/recitation/pauses', f);
+  if (fs.existsSync(pz)) {
+    const p = readJson(pz).pauses; let last = -1; const dur = poem ? Infinity : item.dur;
+    const okp = Array.isArray(p) && p.every(x => Array.isArray(x) && x.length === 2 && x[0] >= last && x[1] > x[0] && x[1] <= dur + 0.5 && ((last = x[1]), true));
+    if (okp) out.pauses = p; else { fail(`${f}: pauses not [[start, end], …] in order inside the part`); bad++; }
+  }
   const dest = path.join(OUT, f);
   if (check) { if (!same(dest, out)) { fail(`${path.relative(ROOT, dest)} is not what the importer writes (run tools/audio/import-words.mjs)`); bad++; } }
   else { fs.mkdirSync(OUT, { recursive: true }); writeJson(dest, out); }

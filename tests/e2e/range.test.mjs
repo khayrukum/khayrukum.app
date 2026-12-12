@@ -772,19 +772,18 @@ test('MSH-15 (owner 2026-12-10, «نظهر التفسير تحت»): a tap on a 
   assert.ok(norm(await sheet.textContent()).includes(norm(taf[la - 1])), `the tafsir of ${last}`);
   await clear();
   g = await geo(); assert.ok(g.wBot <= g.sTop, `last verse: word bottom ${g.wBot} above sheet top ${g.sTop}`);
-  // 5: closed by a second tap or «×»: the sheet goes, the room under the page stays until the page is drawn again
+  // 5: closed by a second tap or «×»: the sheet goes and the room under the page with it (owner 2026-12-12, NFR-FEEL-08)
   const open = () => p.evaluate(() => document.body.classList.contains('mu-open'));
   await p.locator('.mt-pg:not(.alt) .w').last().click();
   assert.equal(await sheet.isHidden(), true);
-  assert.ok(await open(), 'the room under the page stays after the second tap');
+  assert.ok(!(await open()), 'the room under the page goes after the second tap');
   await p.locator('.mt-pg:not(.alt) .w[data-v="2:3"]').first().click();
   await sheet.waitFor({ state: 'visible' });
   await p.click('#muTafX');
   assert.equal(await sheet.isHidden(), true);
-  assert.ok(await open(), 'the room under the page stays after «×»');
+  assert.ok(!(await open()), 'the room under the page goes after «×»');
   assert.equal(await p.locator('.w.on').count(), 0);
   await p.click('#muNext'); await p.waitForSelector('.mt-pg:not(.alt)[data-p="3"]');
-  assert.ok(!(await open()), 'the room goes when the page is drawn again');
   // 5b: turning the page with the sheet open closes the sheet
   await p.locator('.mt-pg:not(.alt) .w').first().click();
   await sheet.waitFor({ state: 'visible' });
