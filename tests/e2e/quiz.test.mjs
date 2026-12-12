@@ -277,7 +277,7 @@ test('NFR-FEEL (owner 2026-12-08): a page whose data never arrives says so after
   const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, serviceWorkers: 'block' });
   const p = await ctx.newPage(); await p.clock.install();
   let held = true; await ctx.route('**/data/quran/meta.json*', r => (held ? new Promise(() => {}) : r.continue()));
-  await p.goto(BASE + 'quiz/'); await p.waitForSelector('#footer a');
+  await p.goto(BASE + 'quiz/'); await p.waitForSelector('#footer a', { state: 'attached' }); // hidden while the page is empty (TST-101)
   assert.equal(await p.locator('#main > *').count(), 0, 'nothing drawn yet');
   await p.clock.fastForward(11000); assert.equal(await p.locator('#main > a.btn[role="alert"]').count(), 0, 'not before 12 s');
   await p.clock.fastForward(2000);

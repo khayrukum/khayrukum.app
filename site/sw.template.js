@@ -61,7 +61,7 @@ self.addEventListener('activate', event => {
         const man = await r.json();
         for (const it of man.items || []) keep.add(abs(it.src) + (it.sha256 ? '?v=' + it.sha256.slice(0, 8) : ''));
       }
-      if (keep.size) { const ac = await caches.open(AUDIO_CACHE); for (const req of await ac.keys()) if (!keep.has(req.url)) await ac.delete(req); }
+      if (keep.size) { const ac = await caches.open(AUDIO_CACHE); for (const req of await ac.keys()) if (!keep.has(req.url)) { BLOBS.delete(req.url); await ac.delete(req); } }
     }
     await self.clients.claim();
     announce({ type: 'activated', hash: BUILD_HASH });
@@ -74,7 +74,7 @@ self.addEventListener('activate', event => {
 const BLOBS = new Map();
 function blobOf(key, cached) {
   let p = BLOBS.get(key);
-  if (!p) { p = cached.blob(); BLOBS.set(key, p); p.catch(() => BLOBS.delete(key)); if (BLOBS.size > 2) BLOBS.delete(BLOBS.keys().next().value); }
+  if (!p) { p = cached.blob(); BLOBS.set(key, p); p.catch(() => { if (BLOBS.get(key) === p) BLOBS.delete(key); }); if (BLOBS.size > 2) BLOBS.delete(BLOBS.keys().next().value); }
   return p;
 }
 /** OFF-07: answer a Range request from a cached full body. */
@@ -86,7 +86,7 @@ async function rangeResponse(cached, rangeHeader, key) {
   else if (m && m[1] !== '') { s = +m[1]; e = m[2] === '' ? total - 1 : Math.min(+m[2], total - 1); }
   if (!m || s === undefined || s >= total || s > e) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${total}` } });
   return new Response(buf.slice(s, e + 1), { status: 206, statusText: 'Partial Content', headers: {
-    'Content-Range': `bytes ${s}-${e}/${total}`, 'Content-Length': String(e - s + 1), 'Accept-Ranges': 'bytes', 'Content-Type': cached.headers.get('Content-Type') || 'audio/mpeg' } });
+    'Content-Range': `bytes ${s}-${e}/${total}`, 'Content-Length': String(e - s + 1), 'Accept-Ranges': 'bytes', 'Content-Type': buf.type || 'audio/mpeg' } }); // the Blob keeps the type: a second request has no `cached`
 }
 
 self.addEventListener('fetch', event => {

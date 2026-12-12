@@ -1,0 +1,148 @@
+// TST-101 (NFR-FEEL §7.0, NFR-PERF-06; owner 2026-12-12: «اختبر كل خطوة في الصفحة و كل نقلة»): every control of
+// «متن التحفة», «المصحف» and «المدى» is used in turn at phone width with 4× CPU throttling, and each action must
+//   - answer within 200 ms (Event Timing: input to next paint, NFR-FEEL-02),
+//   - move nothing that was on the screen (layout shift ≤ 0.01, NFR-FEEL-03) — except where the reader changes the
+//     layout himself (full screen on/off) or opens a section that grows downwards below the finger,
+//   - throw no error, and
+//   - keep the reader's place across reload and offline (NFR-FEEL-04).
+// «المصحف» gets a stand-in font (its page fonts are not in Git); «المدى» runs on the synthetic tones of
+// tests/lib/media-fixture.mjs, so this runs everywhere. «التسميع الحر» has its own test (free.test.mjs).
+import { test, before, after, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { createServer } from '../../tools/serve.mjs';
+import { makeSite, ROOT } from '../lib/media-fixture.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const DIST = path.join(ROOT, 'dist');
+const stand = fs.readFileSync(path.join(ROOT, 'site/assets/fonts/amiri-400.woff2'));
+const PAINT = process.env.CI ? 300 : 200, SHIFT = 0.01; // NFR-FEEL-02: INP ≤ 200; a shared CI runner gets a margin
+let srvD, srvM, site, BASED, BASEM, browser; const open = new Set();
+
+before(async () => {
+  assert.ok(fs.existsSync(path.join(DIST, 'sw.js')), 'run node tools/build.mjs first');
+  srvD = createServer(DIST); await new Promise(r => srvD.listen(0, r)); BASED = `http://localhost:${srvD.address().port}/`;
+  site = makeSite(); srvM = createServer(site.dir); await new Promise(r => srvM.listen(0, r)); BASEM = `http://localhost:${srvM.address().port}/`;
+  browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+});
+afterEach(async () => { for (const c of open) await c.close().catch(() => {}); open.clear(); });
+after(async () => { await browser?.close(); srvD?.close(); srvM?.close(); site?.cleanup(); });
+
+async function walker(base, { sw = true } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: sw ? 'allow' : 'block' }); open.add(ctx);
+  await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
+  await ctx.route('**/assets/mushaf/*', r => r.fulfill({ body: stand, contentType: 'font/woff2' }));
+  const p = await ctx.newPage(); const errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  await p.addInitScript(() => {
+    window.__ev = []; window.__ls = [];
+    new PerformanceObserver(l => { for (const e of l.getEntries()) if (/click|pointer|key|change|input/.test(e.name)) window.__ev.push(e.duration); }).observe({ type: 'event', durationThreshold: 16, buffered: true });
+    new PerformanceObserver(l => { for (const e of l.getEntries()) window.__ls.push(e.value); }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await p.goto(base);
+  if (sw) await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 45000 });
+  await p.waitForTimeout(800);
+  const cdp = await ctx.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const log = [];
+  /** one action; `grows`: a section opened below the finger may push what is under it (not a shift of what is read) */
+  // `still`: what the reader pressed must stay under the finger (checked by its place on the screen, for a change above it
+  // that the page corrects by scrolling)
+  // `load`: a page opened or reloaded is held to NFR-PERF-01 (CLS ≤ 0.05); a tap to 0.01
+  async function act(label, f, { check, grows = false, still, load = false } = {}) {
+    await p.evaluate(() => { window.__ev = []; window.__ls = []; });
+    const y0 = still && await p.$eval(still, x => x.getBoundingClientRect().top);
+    await f(); await p.waitForTimeout(600);
+    if (still) { const y1 = await p.$eval(still, x => x.getBoundingClientRect().top); assert.ok(Math.abs(y1 - y0) <= 2, `${label}: what was pressed moved ${Math.round(y1 - y0)} px`); grows = true; }
+    if (check) assert.equal(await check(), true, `${label}: check`);
+    const m = await p.evaluate(() => ({ ev: Math.round(Math.max(0, ...window.__ev)), ls: window.__ls.reduce((a, x) => a + x, 0) }));
+    log.push(`${label}: ${m.ev} ms, shift ${m.ls.toFixed(3)}`);
+    assert.ok(m.ev <= PAINT, `${label}: ${m.ev} ms from input to paint (≤ ${PAINT} at 4×)`);
+    if (!grows) assert.ok(m.ls <= (load ? 0.05 : SHIFT), `${label}: layout shift ${m.ls.toFixed(3)}`);
+    assert.deepEqual(errs.splice(0), [], `${label}: errors`);
+  }
+  return { ctx, p, act, log };
+}
+const txt = (p, s) => p.$eval(s, x => x.textContent);
+const val = (p, s) => p.$eval(s, x => x.value);
+
+test('TST-101 a: «متن التحفة» — every control, no shift, fast, place kept across reload and offline', async () => {
+  const { ctx, p, act } = await walker(BASED);
+  await act('open', () => p.goto(BASED + 'matn/').then(() => p.waitForSelector('.mt-b')), { load: true });
+  let info = await txt(p, '#mtInfo');
+  const moved = async () => { const x = await txt(p, '#mtInfo'); const ok = x !== info; info = x; return ok; };
+  for (let i = 0; i < 3; i++) await act('next ' + i, () => p.click('#mtNext'), { check: moved });
+  for (let i = 0; i < 2; i++) await act('prev ' + i, () => p.click('#mtPrev'), { check: moved });
+  await act('chapter', () => p.selectOption('#mtCh', '5'), { check: moved });
+  await act('bayt → sharh', () => p.locator('.mt-pg:visible .mt-b').first().click(), { check: async () => !!(await p.$('#mtBox')), grows: true });
+  await act('bayt again → closed', () => p.locator('.mt-pg:visible .mt-b[aria-pressed=true]').first().click(), { check: async () => !(await p.$('#mtBox')), grows: true });
+  await act('full screen on', () => p.click('#mtFull'), { check: () => p.evaluate(() => document.body.classList.contains('mt-imm')), grows: true });
+  await act('next in full screen', () => p.click('#mtNext'), { check: moved });
+  await act('full screen off', () => p.click('#mtFull'), { grows: true });
+  await act('key ←', () => p.keyboard.press('ArrowLeft'), { check: moved });
+  await act('reload', () => p.reload().then(() => p.waitForSelector('.mt-b')), { load: true, check: async () => (await txt(p, '#mtInfo')) === info });
+  await ctx.setOffline(true);
+  await act('reload offline', () => p.reload().then(() => p.waitForSelector('.mt-b')), { load: true, check: async () => (await txt(p, '#mtInfo')) === info });
+});
+
+test('TST-101 b: «المصحف» — turns, sura/juz/page, tafsir sheet, full screen; a page from the link is left for the place reached', async () => {
+  // no worker: the stand-in config and font must reach the page (CI has no page fonts); offline is walked in (a)
+  const { p, act } = await walker(BASED, { sw: false });
+  await act('open ?p=42', () => p.goto(BASED + 'mushaf/?p=42').then(() => p.waitForSelector('.mt-pg .w', { state: 'attached' })), { load: true });
+  let pg = await val(p, '#muPg');
+  const moved = async () => { await p.waitForFunction(o => document.querySelector('#muPg').value !== o, pg, { timeout: 3000 }).catch(() => {}); const x = await val(p, '#muPg'); const ok = x !== pg; pg = x; return ok; };
+  for (let i = 0; i < 3; i++) await act('next ' + i, () => p.click('#muNext'), { check: moved });
+  for (let i = 0; i < 2; i++) await act('prev ' + i, () => p.click('#muPrev'), { check: moved });
+  await act('sura 3', () => p.selectOption('#muSu', '3'), { check: async () => (await val(p, '#muPg')) === '50' });
+  await act('juz 3', () => p.selectOption('#muJz', '3'), { check: async () => (await val(p, '#muPg')) === '42' });
+  await act('page 45', async () => { await p.fill('#muPg', '45'); await p.press('#muPg', 'Enter'); }, { check: async () => (await txt(p, '#muInfo')).includes('٤٥') });
+  await act('verse → tafsir', () => p.locator('.mt-pg .w').filter({ visible: true }).nth(20).click(), { check: () => p.waitForSelector('#muTaf:not([hidden])', { timeout: 3000 }).then(() => true) });
+  await p.waitForFunction(() => document.querySelector('#muTaf').textContent.trim().length > 40, null, { timeout: 5000 });
+  await act('tafsir ✕', () => p.click('#muTafX'), { check: () => p.$eval('#muTaf', x => x.hidden) });
+  await act('verse, Escape', async () => { await p.locator('.mt-pg .w').filter({ visible: true }).nth(5).click(); await p.waitForTimeout(300); await p.keyboard.press('Escape'); }, { check: () => p.$eval('#muTaf', x => x.hidden) });
+  await act('verse, then next closes it', async () => { await p.locator('.mt-pg .w').filter({ visible: true }).nth(5).click(); await p.waitForTimeout(300); await p.click('#muNext'); }, { check: () => p.$eval('#muTaf', x => x.hidden) });
+  pg = await val(p, '#muPg');
+  await act('full screen on', () => p.click('#muFull'), { grows: true });
+  await act('next in full screen', () => p.click('#muNext'), { check: moved });
+  await act('full screen off', () => p.click('#muFull'), { grows: true });
+  await act('key ←', () => p.keyboard.press('ArrowLeft'), { check: moved });
+  assert.ok(!new URL(p.url()).searchParams.has('p'), 'the page from the link is dropped from the address');
+  await act('reload', () => p.reload().then(() => p.waitForSelector('.mt-pg .w', { state: 'attached' })), { load: true, check: async () => (await val(p, '#muPg')) === pg });
+});
+
+test('TST-101 c: «المدى» — choosing, playing, سابق/تالي, seek, loop, speed, fine-tune, «وضع العرض»; settings kept', async () => {
+  const { p, act } = await walker(BASEM, { sw: false });
+  await act('open', () => p.goto(BASEM + 'range/').then(() => p.waitForSelector('[data-mat]')), { load: true });
+  await act('material', () => p.locator('[data-mat]:not([disabled])').first().click(), { check: async () => (await p.$eval('#rFrom', x => x.options.length)) > 0 });
+  const units = await p.$$eval('#units [data-unit]:not([disabled])', x => x.map(y => y.dataset.unit));
+  for (const u of [...units.slice(1), units[0]]) await act('unit ' + u, () => p.click(`#units [data-unit="${u}"]`));
+  await act('from', () => p.selectOption('#rFrom', { index: 1 }));
+  const nTo = await p.$eval('#rTo', x => x.options.length);
+  await act('to', () => p.selectOption('#rTo', { index: Math.min(4, nTo - 1) }));
+  await act('next stretch', () => p.click('#shNext'));
+  await act('previous stretch', () => p.click('#shPrev'));
+  await act('play', () => p.click('#pp'), { check: () => p.waitForFunction(() => { const a = document.querySelector('audio'); return a && !a.paused && a.currentTime > 0.1; }, null, { timeout: 8000 }).then(() => true) });
+  let t = await txt(p, '#nowT');
+  const changed = async () => { await p.waitForTimeout(300); const x = await txt(p, '#nowT'); const ok = x !== t; t = x; return ok; };
+  for (let i = 0; i < 2; i++) await act('تالي ' + i, () => p.click('#nextV'), { check: changed });
+  await act('سابق', () => p.click('#prevV'), { check: changed });
+  await act('+5 s', () => p.click('#fwd5'));
+  await act('−5 s', () => p.click('#back5'), { check: () => p.evaluate(() => !document.querySelector('audio').paused) });
+  const lp = await p.$eval('#loop', x => x.getAttribute('aria-pressed'));
+  await act('loop', () => p.click('#loop'), { check: async () => (await p.$eval('#loop', x => x.getAttribute('aria-pressed'))) !== lp });
+  await act('speed menu', () => p.click('#speedBtn'), { grows: true });
+  await act('speed 1.25', () => p.click('#speeds [data-rate="1.25"]'), { check: () => p.evaluate(() => document.querySelector('audio').playbackRate === 1.25) });
+  await act('text', () => p.click('#textBox > summary'), { grows: true });
+  await act('fine-tune', () => p.click('#tune > summary'), { grows: true });
+  await act('fine-tune +', () => p.click('[data-tune="s"][data-d="1"]'), { still: '[data-tune="s"][data-d="1"]' });
+  await act('fine-tune reset', () => p.click('#tuneReset'), { still: '#tuneReset' });
+  await act('«وضع العرض»', () => p.click('#stageBtn'), { check: async () => !!(await p.$('[data-st="close"]')) });
+  await act('stage: next', () => p.click('[data-st="next"]'));
+  await act('stage: pause', () => p.click('[data-st="toggle"]'));
+  await act('stage: Escape', () => p.keyboard.press('Escape'), { check: async () => !(await p.$('[data-st="close"]:visible')) });
+  const keep = async () => JSON.stringify([await val(p, '#rFrom'), await val(p, '#rTo'), await p.$eval('[data-rate][aria-pressed=true]', x => x.dataset.rate), await p.$eval('#loop', x => x.getAttribute('aria-pressed'))]);
+  const before = await keep();
+  await act('reload', () => p.reload().then(() => p.waitForSelector('#rFrom option', { state: 'attached' })), { load: true, check: async () => (await keep()) === before });
+});

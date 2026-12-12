@@ -129,15 +129,17 @@ const recLabel = r => mats.find(x => x.id === r.m)?.m?.recLabel(r) || null;
 /** A range that is played goes to the front of «آخر ما استمعت إليه» (8 kept, all materials together). */
 function remember() {
   const r = selRecord(); if (prefs.recent[0] && sameSel(prefs.recent[0], r)) return;
-  prefs.recent = [r, ...prefs.recent.filter(x => !sameSel(x, r))].slice(0, 8); savePrefs(); recentUi();
+  prefs.recent = [r, ...prefs.recent.filter(x => !sameSel(x, r))].slice(0, 8); savePrefs(); recentUi(false);
 }
 /** A range chosen while something is playing counts once it has been heard for a moment (not every step of choosing). */
 let remT = 0;
 function rememberSoon() { clearTimeout(remT); remT = setTimeout(() => { const s = audio.state(); if (mine(s) && s.playing) remember(); }, 2500); }
-function recentUi() {
+// a row that was hidden is not opened above the player as it plays (the panel would drop under the finger,
+// NFR-FEEL-03): it shows from the next visit
+function recentUi(show = true) {
   const box = ui.$('#recent'); if (!box) return; const cur = selRecord();
   const chips = prefs.recent.map((r, i) => ({ r, i, t: recLabel(r) })).filter(x => x.t);
-  box.hidden = !chips.length;
+  box.hidden = !chips.length || (!show && box.hidden);
   ui.$('#recentChips').innerHTML = chips.map(x => `<button type="button" class="chip" data-recent="${x.i}" aria-pressed="${sameSel(x.r, cur)}">${esc(x.t)}</button>`).join('');
 }
 function useRecent(i) {
@@ -175,7 +177,7 @@ function textUi(force) {
   const rows = flat.map((x, k) => ({ k, t: M.text(x.e) })).filter(x => x.t);
   const key = rangeKey() + '/' + rows.length; if (!force && key === textKey) return; textKey = key;
   box.innerHTML = rows.length ? rowsHtml(rows.map(x => x.t), i => `button type="button" data-go="${rows[i].k}"`, 'button') : `<p class="muted small">${esc(L.textWait)}</p>`;
-  markText(current(audio.state()));
+  markText(current(audio.state())); anchor?.();
 }
 function markText(c) {
   const box = ui.$('#text'); if (!box || !box.firstChild || !c) return;
@@ -287,6 +289,17 @@ function mushafLink() {
 }
 function keep() { const v = { k: rangeKey(), p: Math.round(resume * 10) / 10 }; if (prefs.pos?.k === v.k && prefs.pos.p === v.p) return; lastSave = Date.now(); prefs.pos = v; savePrefs(); }
 
+// NFR-FEEL-03: the text above the fine-tune grows or shrinks by a verse when an edge moves; the button pressed stays
+// under the finger (the page is moved by what changed above it)
+let anchor = null;
+function stay(b) {
+  const y0 = b.getBoundingClientRect().top, at = Date.now(), off = () => { anchor = null; };
+  // the text is drawn again when its verses come (textUi): corrected in the same task, before anything is painted.
+  // Only for this press: a new touch, key or wheel, or a second, ends it (the reader may have moved on)
+  for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(ev, off, { once: true, capture: true, passive: true });
+  anchor = () => { if (Date.now() - at > 1000 || !b.isConnected) { anchor = null; return; } const dy = b.getBoundingClientRect().top - y0; if (Math.abs(dy) > 0.5) scrollBy({ top: dy, behavior: 'instant' }); };
+  return anchor;
+}
 function bind() {
   main.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -313,10 +326,11 @@ function bind() {
       if (v) prefs.tune[key] = v; else delete prefs.tune[key];
       // playing: replay the edge that moved
       const s = audio.state(); const held = mine(s) && s.playing ? null : pos(s);
+      const y = stay(b);
       apply(() => (held != null ? Math.min(held, Math.max(0, total - 0.1)) : d.tune === 's' ? 0 : Math.max(0, total - 3)));
-      savePrefs(); sync(audio.state()); return;
+      savePrefs(); sync(audio.state()); y(); return;
     }
-    if (b.id === 'tuneReset') { delete prefs.tune[clips[0].startKey]; delete prefs.tune[clips[clips.length - 1].endKey]; apply(0); savePrefs(); return; }
+    if (b.id === 'tuneReset') { const y = stay(b); delete prefs.tune[clips[0].startKey]; delete prefs.tune[clips[clips.length - 1].endKey]; apply(0); savePrefs(); y(); return; }
     if (b.id === 'dlBtn') return download();
   });
   main.addEventListener('change', e => {

@@ -60,6 +60,9 @@ async function renderNotes() {
   notesEl.innerHTML = parts.join('');
 }
 
+/** NFR-FEEL-04: a place given by the link (`?p=`) is used once; a reload then comes back where the reader is, not to it. */
+export function dropParam(k) { const u = new URL(location.href); if (!u.searchParams.has(k)) return; u.searchParams.delete(k); history.replaceState(history.state, '', u); }
+
 /** Rewrite variants to the canonical URL (IA-01). keep = query params that belong to the canonical form. */
 export function canonicalize(keep = []) {
   const u = new URL(location.href);

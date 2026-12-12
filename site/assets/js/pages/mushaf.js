@@ -150,6 +150,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!platform.fullscreenElement() && st.imm && wasFull) imm(false); wasFull = !!platform.fullscreenElement(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { fit(); ui.$('#muInfo').textContent = info(); }, 120); });
   await (st.imm ? imm(true) : render());
+  if (hp >= 1 && hp <= NP) Promise.resolve(save()).then(() => ui.dropParam('p'), () => {}); // saved first: a tab closed in between still has its link
 
   // «التسميع الحر» (FRE-01…06; owner 2026-12-10: «تفتح المصحف فاضي و تسمع اللي بيسمع و تروح للموضع الصح و تكمل و
   // تظهر الايات اللي اتصححت بالنتيجة»). The page's words are hidden; what is recited is found in the Quran from the

@@ -473,7 +473,7 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
 .mu-free .mu-l .w{color:transparent;cursor:default}.mu-free .mu-b,.mu-free:not(.mu-at) .mu-h,.mu-free:not(.mu-at) .ph{visibility:hidden}
 .mu-free .mu-l .fo{color:var(--qi)}.mu-free .mu-l .fn{color:var(--mid)}.mu-free .mu-l .fw{color:var(--bad);text-decoration:underline wavy}.mu-free .mu-l .fm{color:var(--muted);text-decoration:line-through}
 .mu-free #muPlay{display:none}.mu-frv .skip{color:var(--muted)}.mu-frv{display:flex;flex-wrap:wrap;gap:.4rem}.mu-frv .ok{border-color:var(--ok);color:var(--ok)}.mu-frv .mid{border-color:var(--mid);color:var(--mid)}.mu-frv .bad{border-color:var(--bad);color:var(--bad)}
-.mu-taf{overscroll-behavior:contain;position:fixed;inset-inline:0;inset-block-end:0;z-index:42;max-block-size:40vh;overflow-y:auto;background:var(--surface);border-block-start:1px solid var(--line);padding:.6rem max(.9rem,env(safe-area-inset-left,0)) calc(.6rem + env(safe-area-inset-bottom,0));display:flex;flex-direction:column;gap:.4rem}.mu-taf[hidden]{display:none}.mu-taf .row{justify-content:space-between;flex-wrap:nowrap}.mu-taf p{margin:0;line-height:1.9}
+.mu-taf{overscroll-behavior:contain;position:fixed;inset-inline:0;inset-block-end:0;z-index:42;block-size:40vh;overflow-y:auto;background:var(--surface);border-block-start:1px solid var(--line);padding:.6rem max(.9rem,env(safe-area-inset-left,0)) calc(.6rem + env(safe-area-inset-bottom,0));display:flex;flex-direction:column;gap:.4rem}.mu-taf[hidden]{display:none}.mu-taf .row{justify-content:space-between;flex-wrap:nowrap}.mu-taf p{margin:0;line-height:1.9}
 .mu-open #app{padding-block-end:42vh}.mu-open .w{scroll-margin-block-end:44vh}.mt-imm .mu-taf{inset-block-end:calc(4.7rem + env(safe-area-inset-bottom,0));padding-block-end:.6rem}.mu-open.mt-imm .mt-sp{padding-block-end:calc(5rem + 46vh + env(safe-area-inset-bottom,0))}.mu-open.mt-imm .w{scroll-margin-block-end:calc(46vh + 5rem + env(safe-area-inset-bottom,0))}
 .mu-b{font-family:qpcB,serif}
 .mu-h{display:flex;align-items:center;justify-content:space-between;block-size:calc(var(--qf)*1.35);border:.06rem solid var(--fr);outline:.12rem solid var(--f2);outline-offset:.06rem;background:linear-gradient(to right,var(--bd),var(--pa) 30%,var(--pa) 70%,var(--bd));padding-inline:.5em;font-size:calc(var(--qf)*.42);color:var(--f2);white-space:nowrap}
@@ -483,3 +483,10 @@ button.ord-i { cursor: pointer; min-block-size: 3rem; }
 .mu-r b{font:400 1.7em/1 var(--f-quran);color:var(--fr)}.mu-r i{font-style:normal;font-weight:600}
 .mu-pl{border-radius:62rem;padding:0 .6em;font-size:.75rem}.mu-nav{flex-wrap:nowrap}.mu-nav>*{flex:1 1 0;min-inline-size:0}
 @media (max-width:47.49em) and (max-aspect-ratio:11/10){.mt-imm .mt-pg{aspect-ratio:auto;min-block-size:calc(100dvh - 3.6rem - env(safe-area-inset-top,0))}.mt-imm .mt-sp{align-items:stretch}}
+/* NFR-FEEL-03: the footer is not drawn under an empty page and then pushed down when the page comes (a layout shift of 0.1–0.2 on opening) */
+#main:empty + #footer { display: none; }
+/* the place of the pages is kept while their lines and font come in, so the page buttons do not drop (NFR-FEEL-03) */
+.mt-sp:empty::before{content:'';flex:1 1 0;aspect-ratio:.64}
+@media (min-width:47.5em),(min-aspect-ratio:11/10){.mt-sp:empty::before{aspect-ratio:1.28}}
+@media (min-width:47.5em) and (min-height:43.75em){.mt-sp:empty::before{max-inline-size:calc((100dvh - 15rem)*1.28)}}
+@media (max-width:47.49em) and (max-aspect-ratio:11/10){.mt-imm .mt-sp:empty::before{aspect-ratio:auto;min-block-size:calc(100dvh - 3.6rem - env(safe-area-inset-top,0))}}
