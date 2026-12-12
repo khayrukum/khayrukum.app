@@ -10,6 +10,16 @@ times (data/audio/words/) let us make mistakes in it on purpose:
 The model only writes what it heard; core/recite-check.js (the page's own code) decides per word (score.mjs).
 
   bench.py --audio <dir with mNN.mp3> --parts m01,m61 --models a,b --out bench.json [--per-part 30]
+
+Recordings from outside the reciters' parts (REC-14, handover task 3: the group's own voices):
+  bench.py --clips <dir> [--derive] --models a,b --out bench.json
+<dir> holds the audio files and clips.json (schemas/asr-clips.schema.json, read by tools/asr/clips.mjs: the text of
+every clip by reference, from the site's own files). A clip recorded as it should be gives `ok` and `phone`; with
+--derive its words are found by forced alignment (tools/asr/fa.py) and `del` / `sub` are cut from it as above. A clip
+recorded with a real mistake (`del` / `sub` and the word it is on) is measured as it is. Rows carry `reader` and
+`origin` (`recorded` / `derived`); score.mjs --by reader splits the tables per reader.
+  bench.py ... --export-clips <dir>   writes the `ok` clips of the parts (or of --tuhfa) as such a folder: the same
+                                       recitation measured through --clips must give the same `ok` / `phone` numbers
 """
 import argparse, json, os, random, subprocess, sys, time
 import numpy as np
@@ -32,6 +42,133 @@ def phone(x, rng):
     y = sosfilt(sos, x).astype(np.float32)
     rms = float(np.sqrt(np.mean(y ** 2)) + 1e-9)
     return (y + rng.normal(0, rms * 10 ** (-20 / 20), y.shape)).astype(np.float32)  # noise 20 dB below the voice
+
+
+def write_wav(path, x):
+    import wave as W
+    with W.open(path, 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes((np.clip(x, -1, 1) * 32767).astype('<i2').tobytes())
+
+
+def cut_word(x, t, k):
+    """Word k cut out of a clip whose word k starts at t[k] and the next at t[k + 1] (s): its pause goes with it."""
+    return np.concatenate([x[:int(t[k] * SR)], x[int(t[k + 1] * SR):]])
+
+
+def put_word(x, t, k, y, u, j):
+    """Word k of x replaced by word j of y (word times t of x, u of y)."""
+    return np.concatenate([x[:int(t[k] * SR)], y[int(u[j] * SR):int(u[j + 1] * SR)], x[int(t[k + 1] * SR):]])
+
+
+# A clip is cut only when every word fits the sound (its word times can be trusted): the worst word's gop (tools/asr/fa.py)
+# at least this. PROVISIONAL, from five verses of one reciter only (al-Minshawi 2:2–6, 2026-12-11; n = 5, and his word
+# times are MMS_FA's own): see FA_TRUST_NOTE in docs/RECITATION.md. A clip not trusted is measured `ok` / `phone` only.
+FA_TRUST = -1.5
+
+_aligner = None
+
+
+def aligner():
+    """MMS_FA, loaded once however many steps of a run use it (--derive and --fa)."""
+    global _aligner
+    if _aligner is None:
+        from fa import Aligner
+        _aligner = Aligner()
+    return _aligner
+
+
+def derive_cases(items, align, rng, nrng):
+    """REC-14: the cases of clips from outside. items: [{base: row fields, case, k, audio}] as clips.json lists them;
+    align: (audio, words) → word times as tools/asr/fa.py gives them, or None (no --derive).
+    Every clip gives its own case (`origin: recorded`). A clip recited as it should be also gives `phone` and, with
+    align, `del` / `sub` cut at its word times (`origin: derived`) — when it has 3 words or more and every word's gop
+    is at least FA_TRUST. The replaced word comes from another text of the SAME reader (never another voice).
+    → (cases, number of clips timed, number not trusted)."""
+    cases, timed, untrusted = [], [], 0
+    for it in items:
+        base, x = it['base'], it['audio']
+        if it['case'] != 'ok':  # a mistake the reader really made: measured as recorded
+            cases.append(dict(base, case=it['case'], k=it['k'], origin='recorded', audio=x)); continue
+        cases.append(dict(base, case='ok', k=None, origin='recorded', audio=x))
+        cases.append(dict(base, case='phone', k=None, origin='derived', audio=phone(x, nrng)))
+        if align and len(base['expected']) >= 3:
+            al = align(x, base['expected'])
+            if al and min(w['gop'] for w in al) >= FA_TRUST:
+                timed.append((base, x, [w['start'] for w in al] + [al[-1]['end']]))
+            else:
+                untrusted += 1
+    for base, x, t in timed:
+        n = len(base['expected']); k = rng.randrange(1, n - 1)  # a middle word, as for the reciters' clips
+        cases.append(dict(base, case='del', k=k, origin='derived', audio=cut_word(x, t, k)))
+        others = [d for d in timed if d[0]['reader'] == base['reader'] and d[0]['key'] != base['key']]
+        if others:
+            db, dx, du = rng.choice(others); j = rng.randrange(0, len(du) - 1)
+            cases.append(dict(base, case='sub', k=k, origin='derived', donor=f"{db['key']} word {j + 1}", audio=put_word(x, t, k, dx, du, j)))
+    return cases, len(timed), untrusted
+
+
+def clip_cases(folder, rng, nrng, derive):
+    """REC-14: the clips of a folder from outside (clips.json, tools/asr/clips.mjs). The audio stays where it was read
+    from; what the models heard goes to the run's artifacts (see «What becomes public» in docs/RECITATION.md)."""
+    r = subprocess.run(['node', os.path.join(ROOT, 'tools/asr/clips.mjs'), folder], capture_output=True, text=True)
+    if r.returncode:
+        sys.exit('clips.json:\n' + r.stderr.strip())
+    man = json.loads(r.stdout)
+    items = [dict(base=dict(part=man['set'], key=it['ref'], reader=it['reader'], expected=it['expected']),
+                  case=it['case'], k=it['k'], audio=load(os.path.join(folder, it['file']))) for it in man['items']]
+    cases, timed, untrusted = derive_cases(items, aligner() if derive else None, rng, nrng)
+    if derive:
+        print(f'{man["set"]}: {timed} clips timed by forced alignment and cut; {untrusted} not cut (a word with gop below {FA_TRUST})', file=sys.stderr)
+    return cases
+
+
+def selftest():
+    """The cutting of REC-14 on made-up clips and a made-up aligner: no model, no audio file."""
+    x = np.arange(5 * SR, dtype=np.float32); t = [0.0, 1.0, 2.5, 4.0, 5.0]
+    d = cut_word(x, t, 1)
+    assert len(d) == len(x) - int(1.5 * SR) and d[SR] == x[int(2.5 * SR)], 'cut_word'
+    y = -np.arange(3 * SR, dtype=np.float32); u = [0.0, 0.5, 3.0]
+    s = put_word(x, t, 2, y, u, 1)
+    assert len(s) == len(x) - int(1.5 * SR) + int(2.5 * SR) and s[int(2.5 * SR)] == y[int(0.5 * SR)], 'put_word'
+    p = phone(np.sin(np.arange(SR) / 5).astype(np.float32), np.random.default_rng(7))
+    assert p.dtype == np.float32 and len(p) == SR, 'phone'
+
+    # derive_cases: which clips are cut, where, and from whom the replaced word comes
+    def clip(reader, key, n, case='ok', k=None, fits=True):
+        return dict(base=dict(part='t', key=key, reader=reader, expected=[f'w{i}' for i in range(n)]), case=case, k=k,
+                    audio=np.full(n * SR, ord(reader[-1]) * 100 + int(key[2:]), dtype=np.float32), fits=fits)
+    items = [clip('r1', 't:1', 4), clip('r1', 't:2', 5), clip('r2', 't:1', 4), clip('r2', 't:3', 2),
+             clip('r1', 't:4', 4, fits=False), clip('r2', 't:5', 4, case='del', k=2)]
+    seen = []
+    def fake(audio, words):  # one word a second; a clip that does not fit gets a word at gop −9
+        it = next(i for i in items if i['audio'] is audio); seen.append(it['base']['key'] + it['base']['reader'])
+        return [dict(start=float(i), end=i + 1.0, gop=-0.2 if it['fits'] or i else -9.0) for i in range(len(words))]
+    cases, timed, untrusted = derive_cases(items, fake, random.Random(1), np.random.default_rng(1))
+    kinds = sorted((c['reader'], c['key'], c['case'], c['origin']) for c in cases)
+    assert kinds == sorted([
+        ('r1', 't:1', 'ok', 'recorded'), ('r1', 't:1', 'phone', 'derived'), ('r1', 't:1', 'del', 'derived'), ('r1', 't:1', 'sub', 'derived'),
+        ('r1', 't:2', 'ok', 'recorded'), ('r1', 't:2', 'phone', 'derived'), ('r1', 't:2', 'del', 'derived'), ('r1', 't:2', 'sub', 'derived'),
+        ('r2', 't:1', 'ok', 'recorded'), ('r2', 't:1', 'phone', 'derived'), ('r2', 't:1', 'del', 'derived'),  # r2 has no other timed text: no sub
+        ('r2', 't:3', 'ok', 'recorded'), ('r2', 't:3', 'phone', 'derived'),  # two words: never cut
+        ('r1', 't:4', 'ok', 'recorded'), ('r1', 't:4', 'phone', 'derived'),  # alignment not trusted: not cut
+        ('r2', 't:5', 'del', 'recorded')]), kinds  # a real mistake: as recorded, never aligned
+    assert (timed, untrusted) == (3, 1) and 't:3r2' not in seen and 't:5r2' not in seen, (timed, untrusted, seen)
+    for c in cases:
+        if c['origin'] == 'derived' and c['case'] in ('del', 'sub'):
+            n = len(c['expected']); assert 1 <= c['k'] <= n - 2, c['k']  # never the first or the last word
+            if c['case'] == 'del':
+                assert len(c['audio']) == (n - 1) * SR, 'one second (one word) cut out'
+            else:
+                donor = c['donor'].split(' ')[0]
+                assert donor != c['key'] and len(c['audio']) == n * SR, c['donor']
+                own = ord(c['reader'][-1]) * 100
+                assert {int(v) // 100 * 100 for v in set(c['audio'].tolist())} == {own}, 'the replaced word is the same reader\'s'
+    recorded = next(c for c in cases if c['origin'] == 'recorded' and c['case'] == 'del')
+    assert recorded['k'] == 2 and recorded['audio'] is items[5]['audio']
+    from fa import selftest as fa_selftest  # the word statistics of tools/asr/fa.py (no model)
+    fa_selftest()
+    print('selftest: ok')
 
 
 class NemoCTC:
@@ -209,7 +346,14 @@ def main():
     ap.add_argument('--tuhfa', help='the Tuhfa recitation folder (chapter/NN.mp3): its abyat instead of the Quran parts (REC-06)')
     ap.add_argument('--pages', type=int, default=0, help='whole mushaf pages instead of verses (PLN-21): up to N pages per part, as recited, over a phone, a word cut, a verse left out')
     ap.add_argument('--dump', help='also write the clips as <dir>/<n>.wav and <dir>/cases.json (for tools/asr/node-check.mjs)')
+    ap.add_argument('--clips', help='a folder of recordings from outside with its clips.json, instead of the parts (REC-14)')
+    ap.add_argument('--derive', action='store_true', help='with --clips: cut a word out of / into every clip recorded as it should be, at the word times found by forced alignment')
+    ap.add_argument('--export-clips', help='write the `ok` clips as a folder for --clips (REC-14: the new way checked against the old one)')
+    ap.add_argument('--selftest', action='store_true', help='check the cutting of REC-14 (no model, no audio)')
+    ap.add_argument('--fa', action='store_true', help='REC-15: every clip gets `fa`, its expected words forced-aligned on it (tools/asr/fa.py): per word [score, frames per letter, gop, gopmin, gopl], or null — judged by tools/asr/fa-score.mjs')
     a = ap.parse_args()
+    if a.selftest:
+        return selftest()
     rng = random.Random(7); nrng = np.random.default_rng(7)
     man = json.load(open(os.path.join(ROOT, 'site/data/audio/minshawi.json'), encoding='utf-8'))
     suras = {}
@@ -218,9 +362,11 @@ def main():
             suras[n] = json.load(open(os.path.join(ROOT, 'site/data/quran', f'{n:03d}.json'), encoding='utf-8'))
         return suras[n]
     cases = []
-    if a.tuhfa:
+    if a.clips:
+        cases = clip_cases(a.clips, rng, nrng, a.derive)
+    elif a.tuhfa:
         cases = tuhfa_cases(a.tuhfa, rng, nrng)
-    for pid in ([] if a.tuhfa else a.parts.split(',')):
+    for pid in ([] if a.tuhfa or a.clips else a.parts.split(',')):
         wave = load(os.path.join(a.audio, pid + '.mp3'))
         words = json.load(open(os.path.join(ROOT, 'site/data/audio/words', pid + '.json'), encoding='utf-8'))['words']
         verses = man['segments'][pid]['verses']
@@ -255,13 +401,26 @@ def main():
             cases.append(dict(part=pid, key=key, case='sub', k=k, expected=ws, donor=f'{dk} word {j + 1}',
                               audio=np.concatenate([clip(start, tk), clip(dp[j][0], dp[j + 1][0]), clip(tk1, end)])))
     print(f'{len(cases)} clips', file=sys.stderr)
+    if a.fa:  # REC-15 (handover task 4): the known words laid on each clip — a word left out or changed should fit badly
+        align, t0, none = aligner(), time.time(), 0
+        for c in cases:
+            al = align(c['audio'], c['expected'])
+            c['fa'] = [[w['score'], w['frames'], w['gop'], w['gopmin'], w['gopl']] for w in al] if al else None
+            none += al is None
+        print(f'forced alignment: {len(cases)} clips in {time.time() - t0:.0f} s, {none} could not be aligned', file=sys.stderr)
+    if a.export_clips:
+        os.makedirs(a.export_clips, exist_ok=True); items = []
+        for i, c in enumerate(x for x in cases if x['case'] == 'ok'):
+            write_wav(os.path.join(a.export_clips, f'r0-{i}.wav'), c['audio'])
+            items.append({'file': f'r0-{i}.wav', 'reader': 'r0', 'ref': c['key'], 'case': 'ok'})
+        name = 'self-' + ('tuhfa' if a.tuhfa else 'quran')
+        json.dump({'schema': 'asr-clips', 'version': '1', 'set': name, 'note': 'the reciter\'s own clips, written by bench.py --export-clips', 'items': items},
+                  open(os.path.join(a.export_clips, 'clips.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+        print(f'{len(items)} clips written to {a.export_clips} ({name})', file=sys.stderr)
     if a.dump:
-        import wave as W
         os.makedirs(a.dump, exist_ok=True); meta = []
         for i, c in enumerate(cases):
-            with W.open(os.path.join(a.dump, f'{i}.wav'), 'wb') as w:
-                w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-                w.writeframes((np.clip(c['audio'], -1, 1) * 32767).astype('<i2').tobytes())
+            write_wav(os.path.join(a.dump, f'{i}.wav'), c['audio'])
             meta.append({k: v for k, v in c.items() if k != 'audio'} | {'wav': f'{i}.wav', 'secs': round(len(c['audio']) / SR, 2)})
         json.dump(meta, open(os.path.join(a.dump, 'cases.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     if not a.models:
