@@ -24,7 +24,7 @@ const vw = (s, a) => FIND.suras[s - 1].split('|')[a - 1].split(' ');
 const vt = (s, a) => vw(s, a).join(' ');
 const pgOf = (s, a) => { let p = 1; META.pages.forEach((x, i) => { if (x[0] < s || (x[0] === s && x[1] <= a)) p = i + 1; }); return p; };
 const stand = fs.readFileSync(path.join(ROOT, 'site/assets/fonts/amiri-400.woff2'));
-const FREE = 'تسميع حر', STOP = 'انتهيت', AGAIN = 'سمّع مرة أخرى', NOTE = 'يُحفظ في «اختبار أي مدى» والسجل تقدير كل آية قُرئت كاملة بعد التي قبلها';
+const FREE = 'تسميع حر', STOP = 'انتهيت', AGAIN = 'سمّع مرة أخرى', NOTE = 'يُحفظ في «اختبار أي مدى» والسجل تقدير كل آية قُرئت كاملة';
 
 let srvC, srvD, BASEC, BASED, browser, browserDeny; const open = new Set();
 // pieces: [{ at: number of pcm blocks heard so far (about 85 ms each), text }]
@@ -136,12 +136,12 @@ test('FRE-02/03/04/05: the place is found, the page turned to it, the words appe
   assert.deepEqual(await sheet.locator('[data-fv]').evaluateAll(x => x.map(e => e.dataset.fv)), ['2:255', '2:256'], 'verses recited whole only');
   assert.ok(txt.includes('الآيات المكتملة: ٢ – صحيح ١، متردد ١، خطأ ٠'), 'the counts: ' + txt);
   assert.ok(txt.includes(NOTE), 'the note: ' + txt);
-  // kept (FRE-05): a verse recited whole AFTER the verse before it (also whole here): 2:256 after 2:255 → the grade of 2:256 under «2:255»;
-  // 2:255 is the first of the stretch and has no verse before it: no «2:254», one history event
-  await p.waitForFunction(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('quiz:g'); g.onsuccess = () => { q.result.close(); res(!!g.result && Object.keys(g.result).length >= 1); }; }; }), null, { timeout: 5000 });
-  assert.deepEqual(await kv(p, 'quiz:g'), { '2:255': exp.b });
+  // kept (FRE-05): every verse recited whole, under the verse before it — also the first of the stretch (owner 2026-12-12):
+  // 2:255 under «2:254», 2:256 under «2:255»; two history events
+  await p.waitForFunction(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('quiz:g'); g.onsuccess = () => { q.result.close(); res(!!g.result && Object.keys(g.result).length >= 2); }; }; }), null, { timeout: 5000 });
+  assert.deepEqual(await kv(p, 'quiz:g'), { '2:254': exp.a, '2:255': exp.b });
   let ev = (await events(p)).filter(e => !e.deleted);
-  assert.deepEqual(ev.map(e => [e.qid, e.g, e.tool, e.src, e.type]), [['q/2:255/next', exp.b, 'exam', 'quran', 'next']]);
+  assert.deepEqual(ev.map(e => [e.qid, e.g, e.tool, e.src, e.type]).sort(), [['q/2:254/next', exp.a, 'exam', 'quran', 'next'], ['q/2:255/next', exp.b, 'exam', 'quran', 'next']]);
   const sess1 = ev[0].session; assert.ok(typeof sess1 === 'string' && sess1.length > 3, 'session id: ' + sess1);
   // «سمّع مرة أخرى»: a second recitation of the same → the same qid in a session of its own is a new event
   assert.equal((await p.textContent('#muFree')).trim(), AGAIN);
@@ -155,7 +155,7 @@ test('FRE-02/03/04/05: the place is found, the page turned to it, the words appe
   ev = (await events(p)).filter(e => !e.deleted && e.qid === 'q/2:255/next');
   soft(F, 'second recitation: two events for q/2:255/next', () => assert.equal(ev.length, 2, JSON.stringify(ev.map(e => [e.qid, e.session, e.g]))));
   soft(F, 'second recitation: sessions differ', () => assert.equal(new Set(ev.map(e => e.session)).size, ev.length, JSON.stringify(ev.map(e => e.session))));
-  assert.deepEqual(await kv(p, 'quiz:g'), { '2:255': exp.b });
+  assert.deepEqual(await kv(p, 'quiz:g'), { '2:254': exp.a, '2:255': exp.b });
   // a tap on a verse turns to its page
   await sheet.locator('[data-fv="2:256"]').click();
   await p.waitForTimeout(300);
@@ -194,9 +194,9 @@ test('FRE-05 plan: every verse of a page of «خطة الحفظ» recited → a 
   const st = await kv(p, 'plan:hifz');
   assert.ok(st.day.g[PG], 'day.g[604] set: ' + JSON.stringify(st.day.g));
   soft(F, 'day.g[604] is gradeOfPage of the page\'s marks', () => assert.equal(st.day.g[PG], PGRADE));
-  // quiz:g: the grade of every verse of the page but the first one recited (112:1), under the verse BEFORE it (across suras: «112:4» for 113:1)
-  const keys = vs.slice(0, -1).map(v => v.join(':')), q = await kv(p, 'quiz:g');
-  assert.equal(keys.length, 14); assert.ok(keys.includes('112:4') && keys.includes('113:5') && !keys.includes('114:6'));
+  // quiz:g: the grade of every verse of the page, the first one recited (112:1) too, under the verse BEFORE it (across suras: «111:5» for 112:1, «112:4» for 113:1)
+  const keys = ['111:5', ...vs.slice(0, -1).map(v => v.join(':'))], q = await kv(p, 'quiz:g');
+  assert.equal(keys.length, 15); assert.ok(keys.includes('111:5') && keys.includes('112:4') && keys.includes('113:5') && !keys.includes('114:6'));
   assert.deepEqual(Object.keys(q || {}).sort(), keys.slice().sort(), 'quiz:g keys');
   soft(F, 'quiz:g grades of whole clean verses', () => assert.ok(Object.values(q).every(g => g === 'ok'), JSON.stringify(q)));
   const ev = (await events(p)).filter(x => !x.deleted);
@@ -225,9 +225,10 @@ test('FRE-05: a verse skipped whole (2:255, then 2:257) shows «لم تُقرأ�
   for (const v of ['2:255', '2:257']) assert.ok(!(await sheet.locator(`[data-fv="${v}"]`).textContent()).includes('لم تُقرأ'), v);
   assert.ok(txt.includes('الآيات المكتملة: ٢ – صحيح ٢، متردد ٠، خطأ ٠'), 'the counts (the skipped verse is not counted): ' + txt);
   assert.ok(txt.includes('لم تُقرأ ١'), 'the sheet counts the verse not recited: ' + txt);
-  // no verse is both whole and after the verse before it: no grade, no event
-  assert.deepEqual(Object.keys((await kv(p, 'quiz:g')) || {}), [], 'quiz:g holds no grade');
-  assert.deepEqual((await events(p)).filter(e => !e.deleted), [], 'no history event');
+  // the two verses recited whole are kept, each under the verse before it; the skipped verse gives no grade
+  await p.waitForFunction(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('quiz:g'); g.onsuccess = () => { q.result.close(); res(!!g.result && Object.keys(g.result).length >= 2); }; }; }), null, { timeout: 5000 });
+  assert.deepEqual(Object.keys((await kv(p, 'quiz:g')) || {}).sort(), ['2:254', '2:256'], 'quiz:g: 2:255 under 2:254, 2:257 under 2:256, nothing for the skipped 2:256');
+  assert.deepEqual((await events(p)).filter(e => !e.deleted).map(e => e.qid).sort(), ['q/2:254/next', 'q/2:256/next'], 'two history events');
   soft(F, 'page errors', () => assert.ok(!p.errors.length, JSON.stringify(p.errors)));
   assert.deepEqual(F, []);
 });

@@ -211,15 +211,15 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
       const pages = await keep(vs); if (free !== me) return;
       result(me, vs, pages);
     }
-    // FRE-05: for a verse recited whole after the verse before it (also whole, in this recitation) the grade of
-    // «أكمل بعد الآية» of that verse (QZ-04) — the first verse of a stretch was not recalled from the one before it,
-    // a verse skipped has no grade; and a page of the plan every verse of which was recited is reviewed by voice
+    // FRE-05: for every verse recited whole the grade of «أكمل بعد الآية» of the verse before it (QZ-04) — also the
+    // first verse of a stretch (owner 2026-12-12); a verse skipped has no grade, the Quran's first verse has no verse
+    // before it; and a page of the plan every verse of which was recited is reviewed by voice
     async function keep(vs) {
       const T = today(), pagesDone = [], sess = newSession(), done = new Map(vs.filter(v => !v.skipped).map(v => [v.v, v]));
       try {
         const g = (await store.get('quiz:g')) || {}, [all, dev] = await Promise.all([store.events(), store.device()]), ev = [], now = Date.now();
         for (const v of done.values()) {
-          if (!done.has(v.v - 1)) continue; const [ps, pa] = idx.vs[v.v - 1];
+          if (v.v < 1) continue; const [ps, pa] = idx.vs[v.v - 1];
           g[ps + ':' + pa] = v.grade;
           const q = await loadQuran(v.s).catch(() => null);
           ev.push(...planEvent(all, { session: sess, qid: `q/${ps}:${pa}/next`, g: v.grade, tool: 'exam', src: 'quran', type: 'next', dev: dev.id, snap: makeSnap({ ask: F.ask, prompt: '', answerRefs: [v.s + ':' + v.a], answer: q?.ayat?.[v.a - 1] || '', unit: S.units.quran }) }, now, store.uuid));
