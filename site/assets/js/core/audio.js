@@ -71,6 +71,7 @@ function revokeBlob() { if (st.blob) { URL.revokeObjectURL(st.blob); st.blob = n
 
 /** AUD-05: src + play() run synchronously inside the caller's tap handler. `from` is relative to a clip's start. */
 function start(item, from = 0) {
+  st.held = null; st.heldAt = null; if (!hold) st.pass = false;
   const a = media();
   // the file is already loaded (AUD-35)
   const same = !!st.item && st.item.it === item.it && isClip(item) && !!a.currentSrc && !a.error;
@@ -137,7 +138,10 @@ function onEnded() {
 /** AUD-35: a clip reached its `end` — next clip, the same range again (loop), or stop at the end of the range. */
 let clipTimer = null;
 function clipEnd() {
-  disarm();
+  disarm(); if (st.held) return; // a queued «ended» after the end hold
+  // RNG-40: «الترديد» holds at the end of the clip too, and goes on from the next one when released
+  if (hold?.end && !st.held && !st.pass) { el.pause(); st.held = { end: true }; emit('hold', { idx: st.idx, at: st.item.end, end: true }); return; }
+  st.held = null; st.pass = false;
   const seq = st.seq;
   if (seq) {
     let i = st.idx + 1;
@@ -149,7 +153,15 @@ function clipEnd() {
   clipStop();
 }
 function clipStop() { el.pause(); finish(); }
-const disarm = () => { clearTimeout(clipTimer); clipTimer = null; };
+const disarm = () => { clearTimeout(clipTimer); clipTimer = null; clearTimeout(holdTimer); holdTimer = null; };
+// RNG-40 «الترديد»: setHold({ next(idx, t) → time of the next stop in clip idx after t (or null), end: hold at a clip's
+// end too }) — the player pauses there and emits 'hold' { idx, at, end }; release() goes on (from the next clip after
+// an end). setHold(null) turns it off. Pressing play while held goes on the same way.
+let hold = null, holdTimer = null;
+function holdAt(at) { disarm(); el.pause(); st.held = { at }; st.heldAt = at; emit('hold', { idx: st.idx, at, end: false }); }
+export const setHold = h => { hold = h || null; if (!hold) { st.held = null; st.pass = false; st.heldAt = null; } };
+export const held = () => st.held;
+export function release() { const h = st.held; if (!h) return play1(); st.held = null; if (h.end) { if (st.item) { st.pass = true; clipEnd(); } } else play1(); }
 /**
  * Ends a clip exactly at `end`. `timeupdate` alone is too coarse (up to 250 ms late: the next verse's first sound
  * would be heard), so once less than half a second of playing time is left a one-shot timer is set for exactly that
@@ -175,11 +187,18 @@ function refit() {
 let tail = 0; export const setTail = v => { tail = Math.max(0, Math.min(1, +v || 0)); };
 function clipWatch() {
   const item = st.item; if (!isClip(item) || !el || el.paused || el.seeking || st.loading) return;
+  // RNG-40: a stop inside the clip (where the reciter stopped), with the same one-shot timer as the clip's end
+  const h = hold?.next(st.idx, Math.max(el.currentTime, st.heldAt ?? 0));
+  if (h != null && h < item.end) {
+    const r = (h - el.currentTime) / (el.playbackRate || 1) - tail;
+    if (r <= 0) return holdAt(h);
+    if (r < 0.5 && !holdTimer) holdTimer = setTimeout(() => { holdTimer = null; if (st.item === item && !el.paused) holdAt(h); }, r * 1000);
+  }
   const rem = (item.end - el.currentTime) / (el.playbackRate || 1) - tail;
   if (rem <= 0) return clipEnd();
   if (rem < 0.5 && !clipTimer) clipTimer = setTimeout(() => { clipTimer = null; if (st.item === item && !el.paused) clipEnd(); }, rem * 1000);
 }
-function finish() { st.playing = false; st.item = null; st.seq = null; stopPoll(); emit('change', state()); emit('ended'); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none'; }
+function finish() { st.held = null; st.pass = false; st.heldAt = null; st.playing = false; st.item = null; st.seq = null; stopPoll(); emit('change', state()); emit('ended'); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none'; }
 // AUD-11
 function prefetchNext() { if (!st.seq) return; for (let k = 1; k <= (isClip(st.item) ? 1 : 3); k++) { const x = st.seq[(st.idx + k) % st.seq.length]; if (x && (st.idx + k < st.seq.length || st.loop)) warm(x.it); } }
 
@@ -187,11 +206,12 @@ function prefetchNext() { if (!st.seq) return; for (let k = 1; k <= (isClip(st.i
 export function play(item, opts = {}) { st.seq = null; st.idx = 0; start(item, opts.from || 0); }
 export function playSequence(items, opts = {}) { if (!items.length) return; st.seq = items; st.idx = opts.start || 0; start(items[st.idx], opts.from || 0); prefetchNext(); }
 export function pause() { if (el) el.pause(); }
-export function resume() { if (el && st.item) { const p = el.play(); if (p) p.catch(() => mediaError()); } }
+function play1() { if (el && st.item) { const p = el.play(); if (p) p.catch(() => mediaError()); } }
+export function resume() { if (st.held) return release(); play1(); }
 export function toggle() { if (st.playing) pause(); else resume(); }
 export function stop() { st.loading = null; if (el) { el.pause(); el.removeAttribute('src'); el.load(); } revokeBlob(); finish(); }
 export function seek(t) {
-  if (!el || !st.item) return;
+  if (!el || !st.item) return; st.held = null; st.heldAt = null;
   const d = duration(); t = Math.max(0, Math.min(t, Math.max(0, d - 0.1))) + (isClip(st.item) ? st.item.start : 0);
   disarm();
   const s = el.seekable; let ok = !s || s.length === 0;

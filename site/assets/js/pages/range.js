@@ -16,6 +16,9 @@ import { loadMaterials } from '../core/materials.js';
 import * as R from '../core/range-logic.js';
 import { seekbar } from '../core/seekbar.js';
 import * as stage from '../core/stage.js';
+import * as E from '../core/echo-logic.js';
+import { ear } from '../core/recite.js';
+import { loadPauses } from '../core/content.js';
 
 const L = SR;
 // read before the address is made canonical (IA-01)
@@ -31,7 +34,7 @@ const rangeKey = () => `${M.id}|${M.key()}`;
 function rebuild() {
   clips = M.build(prefs.tune);
   items = clips.map((c, i) => ({ key: 'range:' + i, it: c.part.it, start: c.start, end: c.end, title: M.label(c.first), artist: M.artist, album: M.album }));
-  flat = R.flatEntries(clips); total = R.totalDur(clips);
+  flat = R.flatEntries(clips); total = R.totalDur(clips); stopsAt.clear();
   M.prepare(flat, () => { sync(audio.state()); textUi(); });
 }
 
@@ -45,18 +48,18 @@ function current(s) {
 }
 function play(p = 0) {
   if (!clips.length) return;
-  const at = R.locate(clips, p);
+  const at = R.locate(clips, p); entered = { i: at.i, t: at.t }; // RNG-40: the reader heard from here
   audio.setRate(prefs.rate); audio.setLoop(!!prefs.loop);
   // AUD-05: inside the tap
   audio.playSequence(items, { start: at.i, from: at.t - clips[at.i].start });
 }
-function toggle() { const s = audio.state(); if (mine(s)) audio.toggle(); else { remember(); play(resume); } }
+function toggle() { const s = audio.state(); if (mine(s)) { if (turnOn) goOn(); else audio.toggle(); } else { remember(); play(resume); } if (prefs.echo === 'v' && !mic && !micNo && !s.playing) hearOn(); }
 function seekTo(p) {
   const s = audio.state(); p = Math.max(0, Math.min(p, Math.max(0, total - 0.1)));
   if (!mine(s)) { resume = p; sync(s); return; }
-  const at = R.locate(clips, p);
-  if (at.i === s.idx) audio.seek(at.t - clips[at.i].start);
-  else { play(p); if (!s.playing) audio.pause(); }
+  const at = R.locate(clips, p), was = s.playing || !!audio.held(); entered = { i: at.i, t: at.t }; // a move during «الترديد»'s turn goes on playing
+  if (at.i === s.idx) { audio.seek(at.t - clips[at.i].start); if (was && !s.playing) audio.resume(); }
+  else { play(p); if (!was) audio.pause(); }
 }
 /** Position in the range just before the first sound of flat entry k. */
 const posOf = k => { const x = flat[k]; return k === 0 ? 0 : R.rangePos(clips, x.i, Math.max(clips[x.i].start, x.e.s - 0.1)); };
@@ -217,8 +220,10 @@ function render() {
         <button type="button" class="skip" id="fwd5" aria-label="${esc(S.listen.fwd5)}">${esc(S.listen.fwd5t)}</button></div>
       <div class="times"><span id="tCur">${clock(0)}</span><span id="tDur">${clock(0)}</span></div></div>
     <div class="side"><button class="btn" type="button" id="loop" aria-pressed="${!!prefs.loop}">${esc(S.listen.loop)}</button><button class="btn" type="button" id="speedBtn" aria-expanded="false" aria-controls="speeds" aria-label="${esc(S.listen.speedBtn + ' ' + fmtRate(prefs.rate))}">${esc(fmtRate(prefs.rate))}</button></div>
-  </div><div class="speeds" id="speeds" hidden><span>${esc(S.listen.speed)}</span>${SPEEDS.map(r => `<button type="button" class="chip" data-rate="${r}" aria-pressed="${r === prefs.rate}">${esc(fmtRate(r))}</button>`).join('')}</div></div>
+  </div><div class="speeds" id="speeds" hidden><span>${esc(S.listen.speed)}</span>${SPEEDS.map(r => `<button type="button" class="chip" data-rate="${r}" aria-pressed="${r === prefs.rate}">${esc(fmtRate(r))}</button>`).join('')}</div>
+  <div class="row echo-turn" id="turn" hidden role="status"><span class="grow" id="turnT"></span><div class="meter"><span id="turnL"></span></div><button type="button" class="btn" id="turnGo">${esc(L.turnGo)}</button></div></div>
   <div class="row"><button type="button" class="btn primary grow" id="stageBtn">${esc(L.stage)}</button><button type="button" class="btn" id="prevV"></button><button type="button" class="btn" id="nextV"></button></div>
+  <section class="panel" aria-labelledby="echoL"><span class="muted small" id="echoL">${esc(L.echo)} – ${esc(L.echoHint)}</span><div class="chips" role="group" aria-labelledby="echoL">${L.echoOpts.map(([v, t]) => `<button type="button" class="chip" data-echo="${v}" aria-pressed="${String(prefs.echo ?? '0') === v}">${esc(t)}</button>`).join('')}</div></section>
   <a class="btn" id="toMushaf" href="${href('mushaf/')}" hidden>${esc(L.toMushaf)}</a>
   <details class="panel" id="textBox"><summary>${esc(L.text)}</summary><div id="text" class="txs"></div></details>
   <details class="panel" id="tune"><summary>${esc(L.tune)}</summary><p class="muted small">${esc(L.tuneHint)}</p>
@@ -227,7 +232,7 @@ function render() {
   <div id="dl" class="small"></div>
   <p class="muted small" id="cover"></p>${readHtml()}`;
   ui.$('#textBox').open = !!prefs.text;
-  fill(); summary(); tuneUi(); dlState(); textUi();
+  fill(); summary(); tuneUi(); dlState(); textUi(); armEcho();
   bar = seekbar(ui.$('#seek'), {
     now: () => ({ active: clips.length > 0, time: pos(audio.state()), dur: total }),
     seek: seekTo, skip: d => seekTo(pos(audio.state()) + d), text: (t, d) => S.listen.timeOf(clock(t), clock(d)),
@@ -300,10 +305,58 @@ function stay(b) {
   anchor = () => { if (Date.now() - at > 1000 || !b.isConnected) { anchor = null; return; } const dy = b.getBoundingClientRect().top - y0; if (Math.abs(dy) > 0.5) scrollBy({ top: dy, behavior: 'instant' }); };
   return anchor;
 }
+// ---------- RNG-40 «الترديد»: stop where the reciter stopped; the reader repeats; then on ----------
+let mic = null, micAsk = null, micNo = false, turnOn = null, entered = null;
+const stopsAt = new Map(), pz = new Map();
+const factor = () => (prefs.echo === 'v' ? 1.5 : +prefs.echo || 0);
+function stopsOf(i) {
+  const c = clips[i]; if (!c) return [];
+  const id = c.part?.cues ? c.part.id : null; if (id && !pz.has(id)) { pz.set(id, null); loadPauses(id).then(p => { pz.set(id, p); stopsAt.clear(); }); }
+  if (!stopsAt.has(i)) stopsAt.set(i, E.stopsOf(c, (id && pz.get(id)) || null));
+  return stopsAt.get(i);
+}
+function armEcho() {
+  stopsAt.clear();
+  audio.setHold(prefs.echo && prefs.echo !== '0' ? { next: (i, t) => (mine(audio.state()) ? E.nextStop(stopsOf(i), t)?.at ?? null : null), end: true } : null);
+}
+function setEcho(v) {
+  prefs.echo = v; savePrefs();
+  for (const c of ui.$$('[data-echo]')) c.setAttribute('aria-pressed', String(c.dataset.echo === v));
+  if (v === 'v') { micNo = false; hearOn(); } else hearOff();
+  if (v === '0') goOn(); armEcho();
+}
+function hearOn() { if (mic || micAsk) return; micAsk = ear().then(m => { mic = m; micNo = false; if (prefs.echo !== 'v') hearOff(); }, () => { micNo = true; ui.toast(L.echoNoMic); }).finally(() => { micAsk = null; }); }
+function hearOff() { mic?.close(); mic = null; }
+function endTurn() { if (!turnOn) return; clearTimeout(turnOn.t); clearInterval(turnOn.iv); turnOn = null; ui.$('#turn').hidden = true; }
+function goOn() { const was = !!turnOn; endTurn(); if (was || audio.held()) audio.release(); }
+audio.on('hold', h => {
+  if (!mine(audio.state())) return;
+  const c = clips[h.idx]; if (!c) return;
+  const st = stopsOf(h.idx), at = h.end ? c.end : h.at;
+  let from = Math.max(c.start, entered?.i === h.idx && entered.t < at ? entered.t : 0); for (const x of st) if (x.at < at - 0.05 && x.at > from) from = x.at;
+  entered = null; endTurn(); turnOn = {}; const voice = prefs.echo === 'v' && mic, bar = ui.$('#turnL');
+  ui.$('#turnT').textContent = voice ? L.turnVoice : L.turn; ui.$('#turn').hidden = false;
+  if (voice) {
+    const tr = E.turn(); let last = performance.now();
+    turnOn.iv = setInterval(() => { const now = performance.now(), lv = mic ? mic.level() : 0; const r = tr.feed(lv, Math.min(100, now - last)); last = now; bar.style.inlineSize = Math.min(100, Math.round(lv * 400)) + '%'; if (r === 'done') goOn(); }, 50);
+    // never a dead end: a microphone that went silent (the phone took it) still lets the recitation go on
+    turnOn.t = setTimeout(goOn, Math.max(8, 3 * E.waitFor(from, at, prefs.rate, 1)) * 1000);
+  } else {
+    const ms = E.waitFor(from, at, prefs.rate, factor()) * 1000, t0 = performance.now();
+    turnOn.iv = setInterval(() => { bar.style.inlineSize = Math.min(100, Math.round(((performance.now() - t0) / ms) * 100)) + '%'; }, 100);
+    turnOn.t = setTimeout(goOn, ms);
+  }
+});
+// the reader moved on by himself (play, a seek, «التالي»): the turn ends
+audio.on('change', () => { if (turnOn && !audio.held()) endTurn(); });
+addEventListener('pagehide', () => { endTurn(); hearOff(); });
+
 function bind() {
   main.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (b.id === 'pp') return toggle();
+    if (d.echo) return setEcho(d.echo);
+    if (b.id === 'turnGo') return goOn();
     if (d.recent) return useRecent(+d.recent);
     if (d.mat) { if (d.mat === M.id) return; useMaterial(d.mat); fill(); apply(); savePrefs(); return; }
     // MAT-05

@@ -18,6 +18,8 @@ export const loadTafsir = sura => once('taf' + sura, () => getJson(`data/tafsir/
 // STG-34: measured word times of a recitation part; `loadWordParts` says which parts have them
 export const loadWordParts = () => once('wdi', () => getJson('data/audio/words.json').then(j => j.parts, () => []));
 export const loadWords = part => once('wd' + part, () => getJson(`data/audio/words/${part}.json`).then(j => j.words));
+// RNG-40: the reciter's measured silences of a part ([] when not measured), from the same file
+export const loadPauses = part => once('pz' + part, () => getJson(`data/audio/words/${part}.json`).then(j => j.pauses || [], () => []));
 export const loadMeta = () => once('meta', () => getJson('data/quran/meta.json'));
 
 /** Corpus accessor used by refs.resolveRef. Missing texts resolve to undefined. */

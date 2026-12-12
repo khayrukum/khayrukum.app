@@ -78,6 +78,23 @@ const mic = ms => new Promise((ok, no) => {
 // iPhone: a page that has played sound keeps the audio session for playing only (core/audio.js, AUD-02), and a
 // microphone asked for in that state can be refused: the session is opened for both while recording, then given back
 const session = type => { try { const a = navigator.audioSession; if (!a) return null; const was = a.type; a.type = type; return was; } catch { return null; } };
+/**
+ * RNG-40 «الترديد» by voice: the microphone's loudness only (no model, nothing recorded or sent), so the recitation
+ * goes on as soon as the reader has repeated and fallen silent. → { level() 0…1 (RMS), close() }. Rejects when refused.
+ * Opened on a tap (iPhone), kept open for the whole session; the audio session plays and records meanwhile.
+ */
+export async function ear() {
+  const ac = new (AudioCtx())(); ac.resume?.().catch(() => {});
+  const t0 = Date.now(), was = session('play-and-record');
+  let stream; try { stream = await mic(granted ? 8e3 : 3e4); granted = true; } catch (e) { granted = false; if (was) session(was); ac.close().catch(() => {}); try { e.ms = Date.now() - t0; } catch { /* frozen */ } throw e; }
+  ac.resume?.().catch(() => {});
+  const src = ac.createMediaStreamSource(stream), an = ac.createAnalyser(), mute = ac.createGain(); an.fftSize = 1024; mute.gain.value = 0;
+  src.connect(an); an.connect(mute); mute.connect(ac.destination); const buf = new Float32Array(an.fftSize);
+  let shut = false;
+  const close = () => { if (shut) return; shut = true; open.delete(close); try { src.disconnect(); an.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); if (was) session(was); };
+  open.add(close);
+  return { level: () => { if (shut) return 0; an.getFloatTimeDomainData(buf); let q = 0; for (let i = 0; i < buf.length; i++) q += buf[i] * buf[i]; return Math.sqrt(q / buf.length); }, close };
+}
 /** What the browser said when it refused or failed, for the reader to pass on: « (Name: message, 120 ms)». */
 export const why = e => (e?.name ? ` (${e.name}${e.message ? ': ' + String(e.message).slice(0, 70) : ''}${e.ms != null ? ', ' + e.ms + ' ms' : ''})` : '');
 

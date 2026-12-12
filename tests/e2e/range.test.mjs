@@ -912,3 +912,44 @@ test('REC-07 / AUD-06: on a server that ignores Range requests (the first visit 
   assert.equal(await p.evaluate(() => document.querySelector('audio').muted), false);
   assert.deepEqual(p.errors, []);
 });
+
+test('RNG-40 «الترديد»: the recitation stops where the reciter stopped, gives the reader the stretch\'s time, then goes on; «أكمل» goes on at once; by voice, the microphone hears the turn', async () => {
+  const { p } = await page({ permissions: ['microphone'] });
+  // a microphone that hears a quiet room (the test machine has none)
+  await p.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { const ac = new AudioContext(), o = ac.createOscillator(), g = ac.createGain(), d = ac.createMediaStreamDestination(); g.gain.value = 0; o.connect(g); g.connect(d); o.start(); window.__voice = v => { g.gain.value = v; }; return d.stream; }; });
+  await p.goto(BASE + 'range/'); await settle(p);
+  await p.click('[data-unit="S"]');
+  await p.click('[data-echo="1"]');
+  assert.equal(await p.getAttribute('[data-echo="1"]', 'aria-pressed'), 'true');
+  await p.click('#pp'); await playing(p);
+  // the fixture's reciter pauses half-way through each verse (a phrase cue) and between verses
+  const turnShown = () => p.waitForSelector('#turn:not([hidden])', { timeout: 12000 });
+  await turnShown();
+  const t1 = await au(p, a => a.currentTime);
+  assert.equal(await au(p, a => a.paused), true, 'held for the reader');
+  assert.equal(await p.textContent('#turnT'), 'دورك: ردِّد ما سمعته');
+  // about the stretch just heard (at least 1.5 s), then on by itself
+  await p.waitForSelector('#turn[hidden]', { state: 'attached', timeout: 6000 }); await playing(p);
+  assert.ok(await au(p, a => a.currentTime) >= t1, 'on from where it stopped');
+  // «أكمل»: on at once
+  await turnShown(); const t2 = Date.now(); await p.click('#turnGo'); await playing(p);
+  assert.ok(Date.now() - t2 < 1500, 'on at once');
+  assert.equal(await p.locator('#turn').isHidden(), true);
+  // kept as the reader's choice
+  assert.equal((await prefs(p)).echo, '1');
+  // «بلا توقف»: no turn
+  await p.click('[data-echo="0"]'); await playing(p);
+  await p.waitForTimeout(4000);
+  assert.equal(await p.locator('#turn').isHidden(), true); assert.equal(await au(p, a => a.paused), false);
+  // by voice: the microphone opens on the tap; the turn says it goes on when the reader is silent; «أكمل» still works
+  await p.click('[data-echo="v"]');
+  await turnShown();
+  assert.equal(await p.textContent('#turnT'), 'دورك: ردِّد، ويكمل حين تسكت');
+  await p.waitForTimeout(3000); assert.equal(await au(p, a => a.paused), true, 'silence alone does not end the turn');
+  // the reader repeats (a second of sound), then is silent: on by itself
+  await p.evaluate(() => window.__voice(0.3)); await p.waitForTimeout(1000); await p.evaluate(() => window.__voice(0));
+  await playing(p); assert.equal(await p.locator('#turn').isHidden(), true);
+  // and «أكمل» still works
+  await turnShown(); await p.click('#turnGo'); await playing(p);
+  assert.deepEqual(p.errors, []);
+});
