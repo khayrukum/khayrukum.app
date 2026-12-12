@@ -65,7 +65,9 @@ carry no name either), anything that links a number to a person (that list stays
 So a member's written consent (handover task 1) must cover: that their recitation is measured; that what the model
 heard of it, with their reader number and the reference recited, is public for a day in the run's artifacts, and that
 anyone may download it in that day and keep it (taking it down later does not take back a copy); that the
-tables with their number stay public with the run, for as long as the repository keeps it. Measuring a members' set — naming it in
+tables with their number stay public with the run (its log and summary, kept by GitHub as long as the repository
+keeps runs); and that totals may be quoted in the repository's docs, where they stay — without reader numbers (the
+rule for every report of a members' set). Measuring a members' set — naming it in
 `.github/asr-bench-clips` — is the owner's decision. **The owner deletes `members/<set>/` from the bucket** when the
 measurement is reported, or when the consent's period ends (its length is the owner's decision, handover), whichever
 comes first; a member who withdraws is taken out of the set before the next run.
@@ -73,7 +75,8 @@ comes first; a member who withdraws is taken out of the set before the next run.
 ### How
 
 1. One folder per set in the bucket under `members/`, e.g. `members/tuhfa-1/`: the audio files (wav, mp3, m4a, ogg,
-   webm, flac; each named from its reader's number: `r1-t12.m4a`) and a `clips.json`:
+   webm, flac; each named from its reader's number and the reference only, e.g. `r1-t12.m4a`, `r2-2-255.m4a`, `r2-2-255-b.m4a` for a
+   second take — any other name is refused, and a refused file is named in the public log by its place in the list only) and a `clips.json`:
    ```json
    { "schema": "asr-clips", "version": "1", "set": "tuhfa-1",
      "items": [

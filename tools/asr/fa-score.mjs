@@ -100,6 +100,7 @@ export function report(all) {
   for (const m of [...new Set(all.map(r => r.model))]) {
     const mine = all.filter(r => r.model === m), name = String(m).split('/').pop();
     const [fit, test, split] = halves(mine);
+    if (!fit.some(aligned)) { out.push(`Forced alignment as the judge (REC-15), ${String(m).split('/').pop()}: no aligned clip in the half that chooses the thresholds — no table.`); continue; }
     const chosen = Object.fromEntries(Object.entries(JUDGES).map(([how, judge]) => [how, choose(fit, judge).th]));
     const origins = [...new Set(mine.map(r => r.origin).filter(Boolean))];
     out.push(`Forced alignment as the judge (REC-15), ${name}: ${mine.filter(aligned).length} of ${mine.length} clips aligned. ` +

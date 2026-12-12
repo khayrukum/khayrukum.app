@@ -68,14 +68,15 @@ test('REC-14: every problem of clips.json is reported at once, before any audio 
   ], ['r1-a.wav', 'r1-b.wav', 'r1-c.wav', 'r1-e.wav', 'r2-g.wav']);
   assert.throws(() => readClips(d), e => {
     for (const s of ['unknown verse 2:300', 'names the word it is on', 'only a «del» or «sub» clip names a word', 'word 8 of 7', 'listed twice',
-      'r1-f.wav): no such file', 'r2-g.wav): the file name starts with its reader\'s number («r1-…»)']) assert.ok(e.message.includes(s), s + '\n' + e.message);
+      'items[5]: no such file', 'items[6]: the file name starts with its reader\'s number («r1-…»)']) assert.ok(e.message.includes(s), s + '\n' + e.message);
+    assert.ok(!/r1-f|r2-g/.test(e.message), 'no file name in the log (it may carry a name)');
     return true;
   });
   assert.doesNotThrow(() => readClips(folder([{ file: 'r1-g.wav', reader: 'r1', ref: '2:2', case: 'ok' }], []), { files: false }), 'the files are not looked for with files: false');
 });
 
 test('REC-14: readers are numbered, never named; file names start with the reader; the text is a reference, never typed', () => {
-  for (const bad of [{ reader: 'ahmed' }, { reader: 'r 1' }, { file: 'ahmed-2-2.wav' }, { file: 'r1-Ahmed Ali.wav' }, { file: 'r1-a.txt' },
+  for (const bad of [{ reader: 'ahmed' }, { reader: 'r 1' }, { file: 'ahmed-2-2.wav' }, { file: 'r1-Ahmed Ali.wav' }, { file: 'r1-ahmed.wav' }, { file: 'r1-2-255-ahmed.wav' }, { file: 'r1-a.txt' },
     { ref: 'any typed text' }, { ref: 'نص مكتوب' }, { case: 'ok?' }]) {
     const d = folder([{ file: 'r1-a.wav', reader: 'r1', ref: '2:2', case: 'ok', ...bad }], []);
     assert.throws(() => readClips(d, { files: false }), /clips\.json \$/, JSON.stringify(bad));
