@@ -8,7 +8,11 @@ const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--us
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] }); const p = await ctx.newPage();
 const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text().slice(0, 200)));
 let bytes = 0; p.on('response', r => { if (/models\//.test(r.url())) r.body().then(x => { bytes += x.length; }, () => {}); });
-await p.goto(base.replace(/\/?$/, '/') + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
+const res = await p.goto(base.replace(/\/?$/, '/') + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
+// REC-16: what the host sent, and whether the page is isolated straight from it and once the worker serves it
+const hh = res.headers(); console.log('host headers: COOP', hh['cross-origin-opener-policy'] ?? '-', 'COEP', hh['cross-origin-embedder-policy'] ?? '-', '- isolated', await p.evaluate(() => self.crossOriginIsolated));
+await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60000 }).catch(() => {});
+await p.reload(); await p.waitForLoadState('networkidle'); console.log('served by the worker: isolated', await p.evaluate(() => self.crossOriginIsolated));
 await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
 const t0 = Date.now(); await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor();
 await p.waitForTimeout(19500);
