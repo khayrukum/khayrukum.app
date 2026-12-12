@@ -103,7 +103,7 @@ test('QZ-15 (owner 2026-12-12, «زود»): today\'s pages of «خطة الحف�
   assert.deepEqual(f.p.errors, []); await f.ctx.close();
 });
 
-test('QZ-16: «كمّل من حيث وقفت» brings a span back with its round and its place', async () => {
+test('QZ-16: «تابِع من حيث توقفت» brings a span back with its round and its place', async () => {
   const { ctx, p } = await page(); await open(p, 'by=rub&from=1&to=1');
   assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true');
   assert.equal(await p.locator('#qzRecent').isHidden(), true, 'nothing left yet');
@@ -113,6 +113,11 @@ test('QZ-16: «كمّل من حيث وقفت» brings a span back with its round
   assert.deepEqual(await counter(p), [Math.min(total, 16), total], 'the counter moved by a batch');
   await pick(p, '#qzA', 3); await p.waitForSelector('#qs article.q');
   assert.equal(await p.locator('#qzRecent').isVisible(), true);
+  // folded under the picker, above the rounds: it never moves the «من» being used
+  { const r = await p.locator('#qzRecent').boundingBox(), a = await p.locator('#qzA').boundingBox(), rt = await p.locator('#rounds').boundingBox(); assert.ok(r.y > a.y && r.y < rt.y, 'between the picker and the rounds'); }
+  assert.equal(await p.locator('#qzRecent details').getAttribute('open'), null, 'folded');
+  assert.ok((await p.textContent('#qzRecent summary')).includes(QZ.resume(n(1))));
+  await p.click('#qzRecent summary'); await p.waitForTimeout(300); // (the state is written when the fold changes)
   assert.equal(await p.locator('#qzRecent [data-recent]').count(), 1);
   const t = (await p.textContent('#qzRecent [data-recent="0"]')).replace(/\s+/g, ' ');
   assert.ok(t.includes('الربع ١'), 'span: ' + t);
@@ -122,6 +127,7 @@ test('QZ-16: «كمّل من حيث وقفت» brings a span back with its round
   // saved: after a reload the list is still there
   await p.reload(); await settle(p); await p.waitForSelector('#qs article.q');
   assert.equal(await p.inputValue('#qzA'), '3');
+  assert.equal(await p.locator('#qzRecent details').getAttribute('open'), '', 'left open: open after a reload');
   assert.equal(await p.locator('#qzRecent [data-recent]').count(), 1, 'the list after a reload');
   assert.ok((await p.textContent('#qzRecent [data-recent="0"]')).includes(place));
   // back to it
@@ -130,6 +136,10 @@ test('QZ-16: «كمّل من حيث وقفت» brings a span back with its round
   assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true');
   assert.deepEqual(await ids(p), noted, 'the same cards as when left');
   assert.equal(await p.locator('#qzRecent').isHidden(), true, 'rub 3 had nothing done, and the span shown is not listed');
+  // chosen again through the picker, a listed span keeps its place too
+  await p.click('[data-act="more"]'); await p.waitForTimeout(300); const noted1 = await ids(p);
+  await pick(p, '#qzA', 4); await p.waitForSelector('#qs article.q'); await pick(p, '#qzA', 1); await p.waitForSelector('#qs article.q');
+  assert.deepEqual(await ids(p), noted1, 'the picker brings back the place');
   assert.deepEqual(p.errors, []); await ctx.close();
   // a span without progress is not kept
   const f = await page(); await open(f.p);

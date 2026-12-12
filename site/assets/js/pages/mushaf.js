@@ -217,9 +217,10 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     async function keep(vs) {
       const T = today(), pagesDone = [], sess = newSession(), done = new Map(vs.filter(v => !v.skipped).map(v => [v.v, v]));
       try {
-        const g = (await store.get('quiz:g')) || {}, [all, dev] = await Promise.all([store.events(), store.device()]), ev = [], now = Date.now();
+        const g = (await store.get('quiz:g')) || {}, [all, dev, K] = await Promise.all([store.events(), store.device(), getJson('data/quran/next-prompts.json').then(j => j.k).catch(() => null)]), ev = [], now = Date.now();
         for (const v of done.values()) {
-          if (v.v < 1) continue; const [ps, pa] = idx.vs[v.v - 1];
+          // (a verse whose end is never asked — 29 of them, QZ-04 — has no «أكمل بعد الآية» to grade)
+          if (v.v < 1) continue; const [ps, pa] = idx.vs[v.v - 1]; if (K && !K[ps]?.[pa - 1]) continue;
           g[ps + ':' + pa] = v.grade;
           const q = await loadQuran(v.s).catch(() => null);
           ev.push(...planEvent(all, { session: sess, qid: `q/${ps}:${pa}/next`, g: v.grade, tool: 'exam', src: 'quran', type: 'next', dev: dev.id, snap: makeSnap({ ask: F.ask, prompt: '', answerRefs: [v.s + ':' + v.a], answer: q?.ayat?.[v.a - 1] || '', unit: S.units.quran }) }, now, store.uuid));

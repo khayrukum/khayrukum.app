@@ -45,7 +45,8 @@ function verseQ(qid) {
   q.title = QZ.rounds.next; return q;
 }
 // a grade given here to «أكمل بعد الآية» is the verse's grade in «اختبار أي مدى» too (QZ-05)
-const keepVerse = (q, g) => { const m = /^q\/(\d+:\d+)\/next$/.exec(q.id); if (m) store.get('quiz:g').then(G => { G = G || {}; if (g) G[m[1]] = g; else delete G[m[1]]; return store.set('quiz:g', G); }).catch(() => {}); };
+let kept = Promise.resolve(); // one write after the other: two quick grades must not lose one
+const keepVerse = (q, g) => { const m = /^q\/(\d+:\d+)\/next$/.exec(q.id); if (m) kept = kept.then(() => store.get('quiz:g')).then(G => { G = G || {}; if (g) G[m[1]] = g; else delete G[m[1]]; return store.set('quiz:g', G); }).catch(() => {}); };
 const fam = e => (e.kind === 'tuhfa' ? 'tuhfa' : 'quran2');
 
 function covered() { // RND-02: only verses covered by published Baqarah exams
@@ -75,9 +76,11 @@ function resolveQ(qid) {
 
 async function newSet() {
   if (DUE) {
-    store.invalidate(); dueInfo = dueNow(live(await store.events()).filter(e => askable(e.qid)));
+    store.invalidate(); if (!K) K = await getJson('data/quran/next-prompts.json').then(j => j.k).catch(() => null);
+    dueInfo = dueNow(live(await store.events()).filter(e => askable(e.qid, K)));
     await prepVerses(dueInfo.due.map(x => x.qid));
-    const ids = dueInfo.due.map(x => x.qid).filter(id => resolveQ(id)).slice(0, DUE_MAX);
+    const ok = dueInfo.due.map(x => x.qid).filter(id => resolveQ(id)), ids = ok.slice(0, DUE_MAX);
+    dueInfo.missing = dueInfo.due.length - ok.length; // a sura's text not on the device yet (offline): said, not hidden
     cur = ids.length ? { set: ids, idx: 0, grades: ids.map(() => null), session: newSession(), startedAt: Date.now(), done: false, updatedAt: Date.now() } : null;
     revealed = false; resumedNote = false;
     if (cur) await store.set(CUR_KEY, cur); else await store.del(CUR_KEY);
@@ -97,8 +100,9 @@ const scrollTop = () => ui.$('#play')?.scrollIntoView({ block: 'start' });
 let ctlOpen = false; // the settings are folded while a set is in progress
 
 function dueHead() {
-  if (cur && cur.set.length) return `<p class="muted">${esc(R.dueIntro)}</p>`;
-  return `<section class="panel"><h2>${esc(R.dueNone)}</h2><p>${esc(dueInfo.nextAt ? R.dueNext(n(dueInfo.waiting), soon(dueInfo.nextAt, S.days)) : R.dueEmpty)}</p><div class="row"><a class="btn primary" href="${href('random/')}">${esc(S.titles.random)}</a><a class="btn" href="${href('history/')}">${esc(R.historyLink)}</a></div></section>`;
+  const miss = dueInfo.missing ? `<p class="muted small" role="note">${esc(QZ.notLoaded(n(dueInfo.missing)))}</p>` : '';
+  if (cur && cur.set.length) return `<p class="muted">${esc(R.dueIntro)}</p>` + miss;
+  return `<section class="panel">${miss}<h2>${esc(R.dueNone)}</h2><p>${esc(dueInfo.nextAt ? R.dueNext(n(dueInfo.waiting), soon(dueInfo.nextAt, S.days)) : R.dueEmpty)}</p><div class="row"><a class="btn primary" href="${href('random/')}">${esc(S.titles.random)}</a><a class="btn" href="${href('history/')}">${esc(R.historyLink)}</a></div></section>`;
 }
 
 function controls() {
@@ -176,7 +180,7 @@ function results() {
   const c = { ok: 0, mid: 0, bad: 0 }; cur.grades.forEach(g => g && c[g]++);
   const bad = cur.set.map((id, k) => ({ q: resolveQ(id), g: cur.grades[k] })).filter(x => x.q && (x.g === 'mid' || x.g === 'bad'));
   return `<section class="panel"><h2>${esc(DUE ? R.dueDoneH : R.done)}</h2><p>${esc(R.counts(n(c.ok), n(c.mid), n(c.bad)))}</p>
-    ${bad.length ? `<h3>${esc(R.reviewThese)}</h3><ul class="slips">${bad.map(x => `<li><span class="who-tag${x.g === 'mid' ? ' m' : ''}">${esc(S.grades[x.g])}</span><span>${esc(exams.find(e => e.entry.id === x.q.src)?.entry.short || (x.q.src === 'quran' ? QZ.pageTitle : ''))}: ${esc(x.q.ask ? inlineText(x.q.ask, corpus) : (x.q.prompt || []).map(it => itemText(it, corpus)).join(' ').slice(0, 80))}</span></li>`).join('')}</ul>` : `<p>${esc(R.noMistakes)}</p>`}
+    ${bad.length ? `<h3>${esc(R.reviewThese)}</h3><ul class="slips">${bad.map(x => `<li><span class="who-tag${x.g === 'mid' ? ' m' : ''}">${esc(S.grades[x.g])}</span><span>${esc(exams.find(e => e.entry.id === x.q.src)?.entry.short || (x.q.src === 'quran' ? QZ.pageTitle : ''))}: ${esc(x.q.src === 'quran' && meta ? QZ.verse(meta.suras[(x.q.sura || +x.q.ref?.split(':')[0]) - 1]?.name || '', n(x.q.aya || x.q.number)) + ' – ' : '')}${esc(x.q.ask ? inlineText(x.q.ask, corpus) : (x.q.prompt || []).map(it => itemText(it, corpus)).join(' ').slice(0, 80))}</span></li>`).join('')}</ul>` : `<p>${esc(R.noMistakes)}</p>`}
     ${DUE ? `<p class="muted">${esc(R.dueDone)}</p>` : ''}
     <div class="row">${DUE ? `<a class="btn primary" href="${href('')}">${esc(S.home)}</a>` : `<button type="button" class="btn primary" id="newSet2">${esc(R.newSet)}</button>`}<button type="button" class="btn" id="again">${esc(R.restartReview)}</button><a class="btn" href="${href('history/')}">${esc(R.historyLink)}</a></div></section>`;
 }

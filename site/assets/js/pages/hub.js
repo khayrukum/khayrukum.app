@@ -2,7 +2,7 @@
 import { S } from '../core/strings.ar.js';
 import { SH } from '../core/strings.hub.ar.js';
 import { esc, n, npct, when, soon } from '../core/fmt.js';
-import { href, url, config } from '../core/base.js';
+import { href, url, config, getJson } from '../core/base.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
@@ -91,7 +91,8 @@ async function progress(idx) {
   } else put('random', '');
   // HUB-04: history card
   const ev = live(await store.events());
-  const d = dueNow(ev.filter(e => askable(e.qid))); // QZ-17: what the review can ask
+  const K = await getJson('data/quran/next-prompts.json').then(j => j.k).catch(() => null);
+  const d = dueNow(ev.filter(e => askable(e.qid, K))); // QZ-17: what the review can ask
   put('due', `<span>${esc(d.due.length ? SH.dueCount(n(d.due.length)) : d.nextAt ? SH.dueLater(soon(d.nextAt, S.days)) : SH.dueClear)}</span>`);
   if (ev.length) {
     const ok = ev.filter(x => x.g === 'ok').length, last = Math.max(...ev.map(x => x.t));

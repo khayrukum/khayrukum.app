@@ -36,6 +36,7 @@ let meta, K, st, grades, list = [], texts = {}, peek = {}, extra = {}, exams = [
 const name = s => meta.suras[s - 1].name, vk = v => v[0] + ':' + v[1];
 const corpus = { verse: (s, a) => texts[s]?.[a - 1] ?? extra[s + ':' + a], bayt: () => undefined, review: () => undefined, chapters: [] };
 const save = () => store.set(KEY, st);
+let gw = Promise.resolve(); // the writes of `quiz:g`, one after the other
 
 const optLabel = (kind, k) => { const u = unit(meta, kind, k), [s, a] = u.from; return kind === 'juz' ? QZ.unit.juz(n(k)) : kind === 'rub' ? QZ.unit.rub(n(k), name(s), n(a)) : QZ.unit[kind](n(k), name(s)); };
 const cur = () => span(meta, st.kind, st.a, st.b);
@@ -70,34 +71,40 @@ const todayHtml = () => (todays.length ? `<b>${esc(QZ.today)}</b><div class="chi
 const spanKey = x => x.kind + x.a + '-' + x.b;
 const worked = d => d && (d.at > 0 || Object.keys(d.open || {}).length || Object.keys(d.first || {}).length);
 function remember() {
-  const k = spanKey(st), decks = {}; for (const [r, d] of Object.entries(st.decks || {})) if (d && d.of === k) decks[r] = d;
+  // only the decks something was done in are kept (a juz' deals hundreds of verses into every round)
+  const k = spanKey(st), decks = {}; for (const [r, d] of Object.entries(st.decks || {})) if (d && d.of === k && worked(d)) decks[r] = d;
   const rest = (st.recent || []).filter(x => spanKey(x) !== k);
-  st.recent = Object.values(decks).some(worked) ? [{ kind: st.kind, a: st.a, b: st.b, round: st.round, decks }, ...rest].slice(0, 4) : rest;
+  st.recent = Object.keys(decks).length ? [{ kind: st.kind, a: st.a, b: st.b, round: st.round, t: title(st.round), decks }, ...rest].slice(0, 4) : rest;
 }
 function setSpan(kind, a, b, from) {
+  // a span in the list keeps its place however it is chosen again (the picker, a chip of today's plan, a link)
+  from ||= (st.recent || []).find(x => spanKey(x) === spanKey({ kind, a, b }));
   remember(); st.kind = kind; st.a = a; st.b = b;
   if (from) { st.round = from.round; st.decks = { ...st.decks, ...from.decks }; }
   st.recent = (st.recent || []).filter(x => spanKey(x) !== spanKey(st));
 }
 const spanLabel = x => (x.a === x.b ? optLabel(x.kind, x.a) : QZ.spanTo(optLabel(x.kind, x.a), x.kind === 'sura' ? name(x.b) : QZ.unitShort[x.kind](n(x.b))));
+const recents = () => (st.recent || []).filter(x => unit(meta, x.kind, x.a) && unit(meta, x.kind, x.b));
+// folded under the picker, above the rounds: it grows as spans are left, and nothing may move the «من» the reader is using
 function recentHtml() {
-  const R = (st.recent || []).filter(x => unit(meta, x.kind, x.a) && unit(meta, x.kind, x.b)); if (!R.length) return '';
-  return `<b>${esc(QZ.resume)}</b><div class="stack">${R.map((x, i) => {
+  const R = recents(); if (!R.length) return '';
+  return `<details class="panel"${st.recentOpen ? ' open' : ''}><summary>${esc(QZ.resume(n(R.length)))}</summary><div class="stack">${R.map((x, i) => {
     const d = x.decks[x.round], at = !d?.ids ? 0 : DRILLS[x.round] ? d.at : Math.min(d.ids.length, d.at + (BATCH[x.round] || 0));
-    return `<button type="button" class="btn qz-res" data-recent="${i}"><span>${esc(spanLabel(x))}</span><span class="muted small">${esc(title(x.round))}${d?.ids && at ? ' – ' + esc(QZ.left(n(at), n(d.ids.length))) : ''}</span></button>`;
-  }).join('')}</div>`;
+    return `<button type="button" class="btn qz-res" data-recent="${i}"><span>${esc(spanLabel(x))}</span><span class="muted small">${esc(x.t || QZ.rounds[x.round] || '')}${d?.ids && at ? ' – ' + esc(QZ.left(n(at), n(d.ids.length))) : ''}</span></button>`;
+  }).join('')}</div></details>`;
 }
-// the two short lists above the picker, drawn again whenever the span changes
+// the two short lists, drawn again whenever the span changes
 function chrome() { const r = ui.$('#qzRecent'), t = ui.$('#qzToday'); if (r) { r.innerHTML = recentHtml(); r.hidden = !r.innerHTML; } if (t) { t.innerHTML = todayHtml(); t.hidden = !t.innerHTML; } }
 
 function pickerHtml() {
   const N = count(meta, st.kind), opts = sel => Array.from({ length: N }, (_, i) => `<option value="${i + 1}"${i + 1 === sel ? ' selected' : ''}>${esc(optLabel(st.kind, i + 1))}</option>`).join('');
-  return `<section class="panel stack" id="qzRecent" hidden></section><section class="panel stack"><p class="muted small">${esc(QZ.intro)}</p>
+  return `<section class="panel stack"><p class="muted small">${esc(QZ.intro)}</p>
     <div class="stack" id="qzToday" hidden></div>
     <div class="chips" role="group" aria-label="${esc(QZ.kindLabel)}">${KINDS.map(k => `<button type="button" class="chip" data-kind="${k}" aria-pressed="${st.kind === k}">${esc(QZ.kinds[k])}</button>`).join('')}</div>
     <div class="field"><label for="qzA">${esc(QZ.from)}</label><select id="qzA">${opts(st.a)}</select></div>
     <div class="field"><label for="qzB">${esc(QZ.to)}</label><select id="qzB">${opts(st.b)}</select></div>
     <p class="small" id="qzSpan" aria-live="polite"></p><p class="muted small" id="qzTally"></p></section>
+    <div id="qzRecent" hidden></div>
     <nav class="rounds" role="tablist" id="rounds" aria-label="${esc(QZ.roundsLabel)}"></nav>
     <div id="qs" role="tabpanel" class="stack"></div>`;
 }
@@ -239,7 +246,9 @@ const byId = id => written.find(q => q.id === id) || asked(list.findIndex(v => `
 function setVerse(i, g) {
   const v = list[i], key = vk(v), nx = nextOf(v);
   if (g) grades[key] = g; else delete grades[key];
-  store.set(GKEY, grades); tally(); renderRound();
+  tally(); renderRound();
+  // merged with what the review or «التسميع الحر» wrote meanwhile (QZ-17): only this verse is this page's to change
+  gw = gw.then(() => store.get(GKEY)).then(G => { G = G || {}; if (g) G[key] = g; else delete G[key]; grades = { ...G, ...grades }; if (!g) delete grades[key]; return store.set(GKEY, G); }).catch(() => {});
   writeGrade({ session, qid: `q/${key}/next`, g, tool: 'exam', src: 'quran', type: 'next',
     snap: g ? makeSnap({ ask: QZ.after, prompt: '… ' + promptRefs(v).map(r => refText(r, corpus)).join(' '), answerRefs: [vk(nx)], answer: refText(vk(nx), corpus), unit: S.units.quran }) : undefined });
 }
@@ -320,6 +329,10 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
   asr = await rc.available(); await aa.init(); audio.on('change', aa.sync);
   await loadToday();
   await draw();
+  // back to the tab, or a new day: what the plan, the review or «التسميع الحر» changed meanwhile is shown
+  ui.onRefresh(async () => { grades = (await store.get(GKEY)) || {}; await loadToday(); chrome(); tally(); renderRound(); });
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+  main.addEventListener('toggle', e => { if (e.target.closest?.('#qzRecent')) { st.recentOpen = e.target.open; save(); } }, true);
 
   main.addEventListener('change', async e => {
     if (e.target.id !== 'qzA' && e.target.id !== 'qzB') return;
@@ -336,9 +349,9 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
     }
     // QZ-15 / QZ-16: a span of today's plan, or one left lately with its place
     if (d.today != null || d.recent != null) {
-      const x = d.today != null ? { kind: 'page', ...todays[+d.today] } : st.recent[+d.recent];
+      const x = d.today != null ? { kind: 'page', ...todays[+d.today] } : recents()[+d.recent];
       if (x && spanKey(x) !== spanKey(st)) { setSpan(x.kind, x.a, x.b, d.recent != null ? x : null); save(); await draw(); }
-      ui.$('#rounds')?.scrollIntoView({ block: 'start', behavior: ui.glide() }); return;
+      ui.$('#rounds')?.scrollIntoView({ block: 'start', behavior: ui.glide() }); ui.$('#tab-' + st.round)?.focus({ preventScroll: true }); return;
     }
     if (b.getAttribute('role') === 'tab' || d.go) { rc.drop(); audio.stop(); st.round = d.go || b.id.slice(4); save(); tabs(); renderRound(); if (d.go) ui.$('#rounds').scrollIntoView({ block: 'start' }); ui.$('#tab-' + st.round)?.focus({ preventScroll: true }); return; }
     if (d.wopen) { const q = ofType(st.round)[d.wopen]; wopen[q.id] = !wopen[q.id]; renderRound(); ui.$(`[data-wopen="${d.wopen}"]`)?.focus({ preventScroll: true }); return; }

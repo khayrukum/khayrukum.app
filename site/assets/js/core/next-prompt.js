@@ -10,7 +10,7 @@ export const nextOf = (meta, [s, a]) => (a < meta.suras[s - 1].ayas ? [s, a + 1]
 export function promptRefs(K, verse, [s, a]) {
   let k = K[s]?.[a - 1]; if (!k) return null;
   const out = [];
-  for (let x = a; k > 0 && x >= 1; x--) { const c = wordCount(verse(s, x), 'q'); out.unshift(k >= c ? `${s}:${x}` : `${s}:${x}:-${k}`); k -= c; }
+  for (let x = a; k > 0 && x >= 1; x--) { const t = verse(s, x); if (t == null) return null; /* a verse whose text is not here (offline) */ const c = wordCount(t, 'q'); out.unshift(k >= c ? `${s}:${x}` : `${s}:${x}:-${k}`); k -= c; }
   return out;
 }
 
