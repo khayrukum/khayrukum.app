@@ -1,0 +1,75 @@
+# The reciter's silences (RNG-40, «الترديد»): where al-Minshawi is silent in each part, so that the echo mode stops where
+# he stopped (tools/audio/pauses.py: loudness every 20 ms against the file's own level; no model). Started by a push to
+# the branch «audio-pauses» (git push origin v1:audio-pauses). Parts: the ids in .github/audio-pauses-parts (comma
+# separated; empty = every part of the manifest). The result is pushed as the branch «pauses-result»
+# (data/source/recitation/pauses/<id>.json, times only) with each part's report in the run's summary. Nothing is
+# published by this workflow. Needs the secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and CLOUDFLARE_ACCOUNT_ID.
+name: audio-pauses
+on:
+  push:
+    branches: [audio-pauses]
+permissions:
+  contents: write
+concurrency: { group: audio-pauses, cancel-in-progress: true }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          want = [x.strip() for x in open('.github/audio-pauses-parts').read().replace('\n', ',').split(',') if x.strip()] if os.path.exists('.github/audio-pauses-parts') else []
+          ids = [it['id'].split(':', 1)[1] for it in json.load(open('site/data/audio/minshawi.json'))['items']]
+          print('parts=' + json.dumps([i for i in ids if not want or i in want]))
+          PY
+  part:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        id: ${{ fromJson(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: pip install -q numpy
+      - run: python3 tools/audio/pauses.py --selftest
+      - name: Fetch the part from R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: aws s3 cp "s3://khayrukum-audio/minshawi/${{ matrix.id }}.mp3" part.mp3 --only-show-errors
+      - name: Find the silences
+        run: |
+          python3 tools/audio/pauses.py --id "${{ matrix.id }}" --mp3 part.mp3 --manifest site/data/audio/minshawi.json --out "${{ matrix.id }}.json" | tee report.json
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"; cat report.json >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'pauses-${{ matrix.id }}', path: '${{ matrix.id }}.json' }
+  collect:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: got, pattern: 'pauses-*', merge-multiple: true }
+      - run: |
+          ls got || exit 0
+          mkdir -p data/source/recitation/pauses && cp got/*.json data/source/recitation/pauses/
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -B pauses-result
+          git add data/source/recitation/pauses
+          git commit -q -m "Pauses from run $GITHUB_RUN_ID" || exit 0
+          git push -q -f origin pauses-result
