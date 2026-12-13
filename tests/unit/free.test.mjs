@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { loadTanzil, ROOT } from '../lib/tanzil.mjs';
-import { makeIndex, locate, session, verses, gradeOf, GAP } from '../../site/assets/js/core/free-logic.js';
+import { makeIndex, locate, session, verses, gradeOf, GAP, AWAY } from '../../site/assets/js/core/free-logic.js';
 import { compare } from '../../site/assets/js/core/recite-check.js';
 
 const find = JSON.parse(readFileSync(join(ROOT, 'site/data/quran/find.json'), 'utf8'));
@@ -166,19 +166,47 @@ test('FRE-04: a piece repeating the previous verse re-judges it from its first w
   assert.equal(verses(idx, s.marks)[0].grade, 'ok');
 });
 
-test('FRE-04: a piece from far away (67:1-3 after 3:190) moves there and marks nothing between', () => {
+test('FRE-07: a piece from far away (67:1-3 after 3:190-191) is wrong here: the page stays, the words due are w', () => {
   const s = session(idx);
   assert.ok(s.feed(words(3, 190, 3, 191)));
   const before = s.pos;
   const r = s.feed(words(67, 1, 67, 3));
   assert.ok(r, 'no result');
-  assert.equal(r.moved, true);
-  assert.equal(r.at, g0(67, 1));
-  assert.equal(r.from, g0(67, 1));
+  assert.equal(r.moved, false);
+  assert.equal(r.at, before);
   assert.ok(s.pos > before);
-  const lo = g0(67, 1), hi = g0(67, 3) + n0(67, 3), a = g0(3, 190), b = g0(3, 191) + n0(3, 191);
-  for (const g of s.marks.keys()) assert.ok((g >= a && g < b) || (g >= lo && g < hi), 'a mark at word ' + g + ' (verse ' + idx.vs[idx.vOf(g)].slice(0, 2).join(':') + ')');
-  assert.equal(mk(s.marks, 67, 1), 'o'.repeat(n0(67, 1)));
+  for (const g of s.marks.keys()) assert.ok(g < g0(67, 1) || g >= g0(67, 3) + n0(67, 3), 'a mark in 67:1-3');
+  assert.match(mk(s.marks, 3, 192), /^w+-*$/);
+});
+
+test('FRE-07: the owner\'s slip — 2:203-208, then 2:169 (both after «انه لكم عدو مبين»): 2:209 is w, nothing at 2:169; back to 2:209 it is judged again', () => {
+  const s = session(idx);
+  for (const a of [203, 204, 205, 206, 207, 208]) s.feed(words(2, a));
+  const r = s.feed(words(2, 169));
+  assert.equal(r.moved, false);
+  assert.match(mk(s.marks, 2, 209), /^w+-*$/);
+  assert.equal(mk(s.marks, 2, 169), '-'.repeat(n0(2, 169)));
+  s.feed(words(2, 209));
+  assert.equal(mk(s.marks, 2, 209), 'o'.repeat(n0(2, 209)));
+});
+
+test('FRE-07: a slip is wrong also when the recitation ends in it; the same far piece said again does not move the page', () => {
+  const s = session(idx);
+  assert.ok(s.feed(words(3, 190, 3, 191)));
+  for (let k = 0; k < AWAY + 1; k++) assert.equal(s.feed(words(67, 1)).moved, false);
+  s.close();
+  const v = verses(idx, s.marks).find(x => x.s === 3 && x.a === 192);
+  assert.ok(v && v.grade === 'bad', JSON.stringify(v));
+});
+
+test(`FRE-07: AWAY (${AWAY}) pieces in a row going on at another place move there; the w marks are taken back`, () => {
+  const s = session(idx);
+  assert.ok(s.feed(words(3, 190, 3, 191)));
+  const marked = new Map(s.marks); let r;
+  for (let a = 1; a <= AWAY; a++) r = s.feed(words(67, a));
+  assert.equal(r.moved, true);
+  for (let a = 1; a <= AWAY; a++) assert.equal(mk(s.marks, 67, a), 'o'.repeat(n0(67, a)), '67:' + a);
+  for (const g of s.marks.keys()) assert.ok(marked.has(g) || g >= g0(67, 1), 'a mark left at ' + idx.vs[idx.vOf(g)].slice(0, 2).join(':'));
 });
 
 test('FRE-04: skipping one short verse between two pieces marks the skipped verse m', () => {
