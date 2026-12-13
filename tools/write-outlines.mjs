@@ -38,7 +38,10 @@ for (const [e, r1, r2] of src.exams) {
     }
     let at = ra; for (const [f, t] of items) { if (f !== at || t < f) { fail(`${id}: rub' ${r}: the item ${f}–${t} should start at ${at}`); bad++; } at = t + 1; }
     if (at !== rz + 1) { fail(`${id}: rub' ${r} ends at ${rz}, its items end at ${at - 1}`); bad++; }
-    return { kind: 'outline', title: `الربع ${ORD[r]} (${ar(ra)}–${ar(rz)}): ${title}`, items: items.map(([f, t, text]) => ({ range: f === t ? `${S}:${f}` : `${S}:${f}-${t}`, text })) };
+    return { kind: 'outline', title: `الربع ${ORD[r]} (${ar(ra)}–${ar(rz)}): ${title}`, items: items.map(([f, t, text, srcs]) => {
+      if (srcs && !(Array.isArray(srcs) && srcs.every(x => Array.isArray(x) && x.length === 2 && /^https:\/\/shamela\.ws\/book\/\d+\/\d+$/.test(x[1])))) { fail(`${id}: ${f}–${t}: src must be [[title, shamela page link]]`); bad++; }
+      return { range: f === t ? `${S}:${f}` : `${S}:${f}-${t}`, text, ...(srcs ? { src: srcs } : {}) };
+    }) };
   });
   const starts = meta.pages.map(([s, v], i) => ({ s, v, page: i + 1 })).filter(p => p.s === S && p.v >= a && p.v <= z)
     .map(p => ({ page: p.page, ref: `${S}:${p.v}:1-${Math.min(4, sura.ayat[p.v - 1].split(' ').filter(w => !MARK.test(w)).length)}` }));

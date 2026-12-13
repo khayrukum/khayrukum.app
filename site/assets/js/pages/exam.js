@@ -83,7 +83,7 @@ function summaryHtml() {
   let chap = 0;
   for (const b of ex.summary || []) {
     if (b.kind === 'outline') {
-      h += `${QS}${esc(b.title)}</h3><ul>${b.items.map(it => { const p = parseRef(it.range); return `<li>${SP}ref">${p.aya === p.ayaTo ? n(p.aya) : n(p.aya) + '–' + n(p.ayaTo)}</span>${SP}tx">${inlineHtml(it.text, corpus)}</span></li>`; }).join('')}</ul></div>`;
+      h += `${QS}${esc(b.title)}</h3><ul>${b.items.map(it => { const p = parseRef(it.range); return `<li>${SP}ref">${p.aya === p.ayaTo ? n(p.aya) : n(p.aya) + '–' + n(p.ayaTo)}</span>${SP}tx">${inlineHtml(it.text, corpus)}${it.src?.length ? ` <small class="muted">(${esc(S.source)}: ${it.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('، ')})</small>` : ''}</span></li>`; }).join('')}</ul></div>`;
     } else if (b.kind === 'chapters') {
       h += `${QS}${esc(b.title || '')}</h3><ul>${b.items.map(it => { const c = corpus.chapters[it.chapter - 1]; chap++; return `<li>${SP}ref">${c.from === c.to ? n(c.from) : n(c.from) + '–' + n(c.to)}</span>${SP}tx">${inlineHtml(it.text, corpus)}</span>${b.playable ? playBtn('chapter:' + it.chapter, E.listen) : ''}</li>`; }).join('')}</ul></div>`;
     } else if (b.kind === 'pageStarts') {

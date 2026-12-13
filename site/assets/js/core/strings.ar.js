@@ -29,7 +29,7 @@ export const S = {
   notCached: 'هذا الصوت غير محفوظ بعد',
   update: { available: 'يتوفر تحديث', now: 'حدّث الآن', afterListening: 'يتوفر تحديث — أعد التحميل بعد انتهاء الاستماع' },
   ready: 'جاهز للعمل دون إنترنت',
-  reviewNote: 'قيد المراجعة', oursNote: 'من إعداد الموقع – لم يُراجَع بعد',
+  reviewNote: 'قيد المراجعة', oursNote: 'من إعداد الموقع – لم يُراجَع بعد', source: 'المصدر',
   srcLine: 'ملخّص من إعداد الموقع عن:', books: { kirmani: 'البرهان للكرماني', iskafi: 'درة التنزيل للإسكافي' }, bookAt: (b, p) => `${b}، ص ${p}`,
   copied: 'نُسخت',
   copiedM: 'نُسخ',
