@@ -116,7 +116,14 @@ async function withWorker(dir, src, fn) {
   try { await fn(); } finally { fs.writeFileSync(W, keep); }
 }
 /** The first «أكمل» card of the page: its index in the span's list. */
-const firstCard = async p => { const card = p.locator('#qs article[id^="q-"]').first(); return { card, i: +(await card.getAttribute('id')).slice(2) }; };
+// (The deck is shuffled: `ok(i)` picks the first card it fits — QZ-13 c needs a next verse of three words or more;
+// on CI the first card was a short one on 4 runs of 5, 2026-12-12/13.)
+const firstCard = async (p, ok = () => true) => {
+  const cards = p.locator('#qs article[id^="q-"]'); await cards.first().waitFor();
+  const N = await cards.count();
+  for (let k = 0; k < N; k++) { const card = cards.nth(k), i = +(await card.getAttribute('id')).slice(2); if (ok(i)) return { card, i }; }
+  assert.fail('no card fits');
+};
 const exId = id => id.replace(/\//g, '_');
 
 // ---- 1. «أكمل بعد الآية»
@@ -163,7 +170,8 @@ test('QZ-13 c: a word recited wrong is marked, the grade is not ok, a tap on the
   await withWorker(REC, workerSrc(1, POOL), async () => {
     const { p } = await page();
     await openQuiz(p, BASER);
-    const { card: c, i } = await firstCard(p), v = list[i], id = `q/${vk(v)}/next`;
+    const long = i => qWords({ answer: [{ ref: vk(nextOf(list[i])) }] }).length >= 3;
+    const { card: c, i } = await firstCard(p, long), v = list[i], id = `q/${vk(v)}/next`;
     const words = qWords({ answer: [{ ref: vk(nextOf(v)) }] }); assert.ok(words.length >= 3);
     await recite(p, c);
     let marks = await marksOf(c);

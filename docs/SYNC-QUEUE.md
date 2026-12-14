@@ -13,7 +13,7 @@ items to *Done* with the commit hash.
 1. **Seeing the whole matn and the mushaf** (owner note 2026-11-30, «لسه مش عارف ازاي»): «نص المدى» (MAT-05) is the
    first simple form. A fuller reader (the mushaf by page, the whole poem) is to be designed with the owner; the
    adapter contract leaves room for it (`docs/MATERIALS.md`).
-1b. **«اختبار أي مدى», what is left** (QZ-01…14 are on the site: the whole Quran by rub', page, sura or juz', the Baqarah exams' questions, grades, drills, voice check and reciter's answer inside it, their cards off the home page): today's rub's from «خطة الحفظ»; the review of due questions asking by verse; «كمّل من حيث وقفت» at the top. Written content, rub' by rub' (CLAUDE.md rules 4 and 6): al-Baqarah 142–286 has its outlines (ours, not reviewed) and the look-alikes of the two books since 2026-12-09 (EX-41), waiting for the owner's review in `/admin/`; next, Al 'Imran onwards the same way (the books' text is kept outside Git, in the session's scratch folder or fetched again), and topic ends / repeated words / mid-verse / chains for al-Baqarah after 141. The Claude pages do not have this page.
+1b. **«اختبار أي مدى», what is left** (QZ-01…14 are on the site: the whole Quran by rub', page, sura or juz', the Baqarah exams' questions, grades, drills, voice check and reciter's answer inside it, their cards off the home page): today's pages of the plan, the review asking by verse and «كمّل من حيث وقفت» are on the site too (QZ-15…17, a1aa9bb, 2026-12-12). Written content, rub' by rub' (CLAUDE.md rules 4 and 6): al-Baqarah 142–286 has its outlines (ours, not reviewed) and the look-alikes of the two books since 2026-12-09 (EX-41), waiting for the owner's review in `/admin/`; next, Al 'Imran onwards the same way (the books' text is kept outside Git, in the session's scratch folder or fetched again), and topic ends / repeated words / mid-verse / chains for al-Baqarah after 141. The Claude pages do not have this page.
 
 2. **Reviewed text of «دعاء ختم القرآن»** for the reading view (RNG-17 shows the title only).
 
@@ -24,6 +24,8 @@ items to *Done* with the commit hash.
    page inside claude.ai stores. Nothing to port: the site stores on the device (IndexedDB) as a first-party page.
 
 ## Done
+
+- **Batch of 2026-12-14**: nothing changed on the Claude pages since 2026-12-06 and nothing pending can be ported without the owner. The `ci` workflow on v1 failed on every push since 2026-12-12 evening, mostly in QZ-13 c (`quiz-voice.test.mjs`): it took the first card of a shuffled deck, whose next verse was sometimes shorter than three words. The test now picks a card that fits.
 
 | Date | Item | Commit |
 |---|---|---|
