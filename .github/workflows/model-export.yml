@@ -1,0 +1,42 @@
+# Exports the recitation-checking model to ONNX for Transformers.js (tools/asr/export.py), checks it through
+# Transformers.js on test clips (tools/asr/node-check.mjs), and stores it in R2 under models/<name>/.
+# Started by a push to the branch «model-export»; models: .github/model-export-models (comma separated).
+name: model-export
+on:
+  push:
+    branches: [model-export]
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: pip install -q numpy scipy torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple && pip install -q torch==2.5.1 transformers==4.43.4 "optimum[exporters]==1.21.3" onnx==1.16.2 onnxruntime==1.19.2 --extra-index-url https://download.pytorch.org/whl/cpu && python3 -c "import torch; assert torch.__version__.startswith('2.5.1'), torch.__version__"
+      - run: npm install --no-audit --no-fund && npm install --no-save --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.8.1
+      - run: for p in m01 m61; do aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "audio/$p.mp3" --only-show-errors; done
+      - run: python3 tools/asr/bench.py --audio audio --parts m01,m61 --models "" --per-part 15 --out /dev/null --dump clips
+      # transformers 4.43 / optimum 1.21 (as Transformers.js 3.x converts): no cache_position input on the decoders
+      - name: Export, check, store
+        run: |
+          for m in $(tr ',' ' ' < .github/model-export-models); do
+            python3 tools/asr/export.py --model "$m" --out models
+            n=$(basename "$m")
+            node tools/asr/node-check.mjs "models/$n" clips > "js-$n.json"
+            node tools/asr/score.mjs "js-$n.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            aws s3 sync "models/$n" "s3://khayrukum-audio/models/$n" --only-show-errors
+          done
+          du -sh models/*/onnx/*
