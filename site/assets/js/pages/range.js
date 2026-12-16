@@ -53,7 +53,7 @@ function play(p = 0) {
   // AUD-05: inside the tap
   audio.playSequence(items, { start: at.i, from: at.t - clips[at.i].start });
 }
-function toggle() { const s = audio.state(); if (mine(s)) { if (turnOn) goOn(); else audio.toggle(); } else { remember(); play(resume); } if (prefs.echo === 'v' && !mic && !micNo && !s.playing) hearOn(); }
+function toggle() { guard = null; const s = audio.state(); if (mine(s)) { if (turnOn) goOn(); else audio.toggle(); } else { remember(); play(resume); } if (prefs.echo === 'v' && !mic && !micNo && !s.playing) hearOn(); }
 function seekTo(p) {
   const s = audio.state(); p = Math.max(0, Math.min(p, Math.max(0, total - 0.1)));
   if (!mine(s)) { resume = p; sync(s); return; }
@@ -322,11 +322,33 @@ function armEcho() {
 function setEcho(v) {
   prefs.echo = v; savePrefs();
   for (const c of ui.$$('[data-echo]')) c.setAttribute('aria-pressed', String(c.dataset.echo === v));
-  if (v === 'v') { micNo = false; hearOn(); } else hearOff();
+  if (v === 'v') { micNo = micLost; hearOn(); } else if (turnOn && mic) { goOn(); hearOff(true); keepOn(true); } else hearOff();
   if (v === '0') goOn(); armEcho();
 }
-function hearOn() { if (mic || micAsk) return; micAsk = ear().then(m => { mic = m; micNo = false; if (prefs.echo !== 'v') hearOff(); }, () => { micNo = true; ui.toast(L.echoNoMic); }).finally(() => { micAsk = null; }); }
-function hearOff() { mic?.close(); mic = null; }
+// RNG-41 (owner 2026-12-16, in the car: «فضل يفتح و يقفل بسرعة» and the sound stuck when «الترديد» was turned off):
+// the microphone is opened once per «بصوتك»; if the phone takes it away (a car's line, a headset, a call) it is not
+// opened again — the turn falls back to the stretch's time and a half, said once — and the recitation that the audio
+// session's change paused goes on by itself.
+let micLost = false;
+function hearOn() {
+  if (mic || micAsk || micLost) return;
+  micAsk = ear(lost).then(m => { mic = m; micNo = false; if (prefs.echo !== 'v') hearOff(); }, () => { micNo = true; ui.toast(L.echoNoMic); }).finally(() => { micAsk = null; });
+}
+function lost() { mic = null; micLost = micNo = true; ui.toast(L.echoMicLost); if (turnOn) goOn(); keepOn(true); }
+/** quiet: the page is being left — nothing to keep playing. */
+function hearOff(quiet) { if (!mic) return; mic.close(); mic = null; if (!quiet) keepOn(); }
+/** The recitation is playing (or was just let go on): if the audio session's change pauses it within the next moment
+ *  (iPhone: at once or a second later), it goes on. A pause by the reader (play/pause) cancels this. */
+let guard = null;
+function keepOn(go) {
+  const s = audio.state(); if (!mine(s) || !(go || s.playing)) return;
+  guard = { until: performance.now() + 1500, item: s.item };
+  for (const ms of [400, 1200]) setTimeout(guardCheck, ms);
+}
+function guardCheck() {
+  if (!guard || performance.now() > guard.until) { guard = null; return; }
+  const n = audio.state(); if (mine(n) && n.item === guard.item && !n.playing && !audio.held() && !turnOn) audio.resume();
+}
 function endTurn() { if (!turnOn) return; clearTimeout(turnOn.t); clearInterval(turnOn.iv); turnOn = null; ui.$('#turn').hidden = true; }
 function goOn() { const was = !!turnOn; endTurn(); if (was || audio.held()) audio.release(); }
 audio.on('hold', h => {
@@ -348,8 +370,8 @@ audio.on('hold', h => {
   }
 });
 // the reader moved on by himself (play, a seek, «التالي»): the turn ends
-audio.on('change', () => { if (turnOn && !audio.held()) endTurn(); });
-addEventListener('pagehide', () => { endTurn(); hearOff(); });
+audio.on('change', () => { if (turnOn && !audio.held()) endTurn(); if (guard) setTimeout(guardCheck, 50); });
+addEventListener('pagehide', () => { endTurn(); hearOff(true); });
 
 function bind() {
   main.addEventListener('click', e => {

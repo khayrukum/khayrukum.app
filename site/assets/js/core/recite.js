@@ -82,8 +82,9 @@ const session = type => { try { const a = navigator.audioSession; if (!a) return
  * RNG-40 «الترديد» by voice: the microphone's loudness only (no model, nothing recorded or sent), so the recitation
  * goes on as soon as the reader has repeated and fallen silent. → { level() 0…1 (RMS), close() }. Rejects when refused.
  * Opened on a tap (iPhone), kept open for the whole session; the audio session plays and records meanwhile.
+ * onLost(): the microphone ended by itself (RNG-41).
  */
-export async function ear() {
+export async function ear(onLost) {
   const ac = new (AudioCtx())(); ac.resume?.().catch(() => {});
   const t0 = Date.now(), was = session('play-and-record');
   let stream; try { stream = await mic(granted ? 8e3 : 3e4); granted = true; } catch (e) { granted = false; if (was) session(was); ac.close().catch(() => {}); try { e.ms = Date.now() - t0; } catch { /* frozen */ } throw e; }
@@ -91,8 +92,10 @@ export async function ear() {
   const src = ac.createMediaStreamSource(stream), an = ac.createAnalyser(), mute = ac.createGain(); an.fftSize = 1024; mute.gain.value = 0;
   src.connect(an); an.connect(mute); mute.connect(ac.destination); const buf = new Float32Array(an.fftSize);
   let shut = false;
-  const close = () => { if (shut) return; shut = true; open.delete(close); try { src.disconnect(); an.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); if (was) session(was); };
+  const close = () => { if (shut) return; shut = true; open.delete(close); try { src.disconnect(); an.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); if (was) session(was === 'play-and-record' ? was : 'playback'); }; // RNG-41: the recitation plays on
   open.add(close);
+  // RNG-41: the phone took the microphone away (a car or a headset took the line, a call): closed, and said once
+  for (const t of stream.getAudioTracks()) t.addEventListener('ended', () => { if (shut) return; close(); onLost?.(); });
   return { level: () => { if (shut) return 0; an.getFloatTimeDomainData(buf); let q = 0; for (let i = 0; i < buf.length; i++) q += buf[i] * buf[i]; return Math.sqrt(q / buf.length); }, close };
 }
 /** What the browser said when it refused or failed, for the reader to pass on: « (Name: message, 120 ms)». */
@@ -114,7 +117,7 @@ export async function record(expected, onPart, onText) {
   let stream; try { stream = await mic(granted ? 8e3 : 3e4); granted = true; } catch (e) { granted = false; if (was) session(was); ac.close().catch(() => {}); try { e.ms = Date.now() - t0; } catch { /* frozen */ } throw e; }
   ac.resume?.().catch(() => {});
   let stopped = false, src, proc;
-  const end = () => { stopped = true; open.delete(end); try { src?.disconnect(); proc?.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); if (was) session(was); };
+  const end = () => { stopped = true; open.delete(end); try { src?.disconnect(); proc?.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); if (was) session(was === 'play-and-record' ? was : 'playback'); }; // RNG-41: the recitation plays on
   open.add(end);
   try {
   // the samples themselves, from the audio graph (no MediaRecorder: on iPhone its file could not always be read back)

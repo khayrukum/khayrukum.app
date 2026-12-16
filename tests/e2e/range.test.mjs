@@ -953,3 +953,47 @@ test('RNG-40 «الترديد»: the recitation stops where the reciter stopped,
   await turnShown(); await p.click('#turnGo'); await playing(p);
   assert.deepEqual(p.errors, []);
 });
+
+test('RNG-41: by voice, a microphone the phone takes away (a car, a headset) is not opened again; the turn takes the stretch\'s time and the recitation goes on', async () => {
+  const { p } = await page({ permissions: ['microphone'] });
+  await p.addInitScript(() => {
+    window.__asks = 0;
+    // iPhone: leaving play-and-record pauses the recitation a moment later
+    const sess = { t: 'auto', get type() { return this.t; }, set type(v) { const was = this.t; this.t = v; if (was === 'play-and-record' && v !== was) setTimeout(() => document.querySelector('audio')?.pause(), 600); } };
+    Object.defineProperty(navigator, 'audioSession', { value: sess, configurable: true });
+    navigator.mediaDevices.getUserMedia = async () => { window.__asks++; const ac = new AudioContext(), o = ac.createOscillator(), g = ac.createGain(), d = ac.createMediaStreamDestination(); g.gain.value = 0; o.connect(g); g.connect(d); o.start(); window.__track = d.stream.getAudioTracks()[0]; return d.stream; };
+  });
+  await p.goto(BASE + 'range/'); await settle(p);
+  await p.click('[data-unit="S"]');
+  await p.click('[data-echo="v"]');
+  await p.click('#pp'); await playing(p);
+  await p.waitForFunction(() => window.__track);
+  // the car takes the line during the reader's turn: the track ends by itself; the recitation goes on, and stays on
+  // although the audio session's change pauses it
+  await p.waitForSelector('#turn:not([hidden])', { timeout: 12000 });
+  await p.evaluate(() => window.__track.dispatchEvent(new Event('ended')));
+  await p.waitForSelector('.toast:has-text("أُغلق الميكروفون")', { timeout: 3000 });
+  // (the session's change pauses it 0.6 s after; still on 1.6 s later, or held for the next — timed — turn)
+  const t0 = await au(p, x => x.currentTime); await p.waitForTimeout(2200);
+  assert.ok(await au(p, x => x.currentTime) > t0 + 1 || !(await p.locator('#turn').isHidden()), 'on after the mic was lost in a turn');
+  // the next turn is timed (not by voice), and ends by itself
+  await p.waitForSelector('#turn:not([hidden])', { timeout: 12000 });
+  assert.equal(await p.textContent('#turnT'), 'دورك: ردِّد ما سمعته');
+  await p.waitForSelector('#turn[hidden]', { state: 'attached', timeout: 8000 }); await playing(p);
+  // pausing and playing again, or choosing «بصوتك» again, does not open the microphone again
+  await p.click('#pp'); await p.waitForTimeout(300); await p.click('#pp'); await playing(p);
+  await p.click('[data-echo="1"]'); await p.click('[data-echo="v"]'); await p.waitForTimeout(500);
+  assert.equal(await p.evaluate(() => window.__asks), 1, 'asked once');
+  // a fresh page, the microphone open, during a turn by voice: «بمدة ثابتة» goes on at once and stays on
+  await p.reload(); await settle(p); await p.click('[data-echo="v"]'); await p.click('#pp'); await playing(p);
+  await p.waitForSelector('#turn:not([hidden])', { timeout: 12000 });
+  await p.click('[data-echo="1"]'); await playing(p); const t1 = await au(p, x => x.currentTime); await p.waitForTimeout(1500);
+  assert.ok(await au(p, x => x.currentTime) > t1 + 0.8 || !(await p.locator('#turn').isHidden()), 'on after leaving «بصوتك» in a turn');
+  // a fresh page, the microphone open: «بلا توقف» while playing closes it, and the recitation goes on
+  await p.reload(); await settle(p); await p.click('[data-echo="v"]'); await p.click('#pp'); await playing(p);
+  await p.waitForFunction(() => window.__track && window.__track.readyState === 'live');
+  await p.click('[data-echo="0"]'); const a = await au(p, x => x.currentTime); await p.waitForTimeout(2500);
+  assert.equal(await au(p, x => x.paused), false, 'on after «بلا توقف»');
+  assert.ok(await au(p, x => x.currentTime) > a + 1, 'still playing');
+  assert.deepEqual(p.errors, []);
+});
