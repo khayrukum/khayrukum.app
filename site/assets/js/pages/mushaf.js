@@ -65,7 +65,8 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   let count = {};
   const heard = (i, c) => i <= nowW && nowW < i + c;
   // FRE-03: the mark of a word in «التسميع الحر» (an item of two words takes the worse of the two)
-  const fmark = (k, i, c) => { if (!free.S) return ''; const g0 = free.vg.get(k); let m = ''; for (let j = 0; j < c; j++) { const x = free.S.marks.get(g0 + i - 1 + j); if (x && (!m || 'onwm'.indexOf(x) > 'onwm'.indexOf(m))) m = x; } return m; };
+  // FRE-08: the words of the page before the place where the reader began are shown (b), not judged
+  const fmark = (k, i, c) => { if (!free.S) return ''; const g0 = free.vg.get(k) + i - 1; let m = ''; for (let j = 0; j < c; j++) { const x = free.S.marks.get(g0 + j); if (x && (!m || 'onwm'.indexOf(x) > 'onwm'.indexOf(m))) m = x; } return m || (free.from?.some(([a, b]) => g0 >= a && g0 < b) ? 'b' : ''); };
   const fcls = (k, i, c) => { const m = fmark(k, i, c); return m ? ' f' + m : ''; };
   function line(l, p, li) {
     if (l === 0) return `<div class="mu-l mu-b">\uFB51\uFB52\uFB53</div>`;
@@ -166,7 +167,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     const data = () => (idx ? Promise.resolve() : getJson('data/quran/find.json').then(j => { idx ||= makeIndex(j); }));
     getJson('data/quran/find.json').catch(() => {});
     $fr.hidden = false; body.classList.add('mu-hasfr');
-    const paint = () => { for (const x of ui.$$('.w', sp)) { const m = fmark(x.dataset.v, +x.dataset.i, +x.dataset.n || 1); x.className = x.className.replace(/ f[onwm]\b/, '') + (m ? ' f' + m : ''); } };
+    const paint = () => { for (const x of ui.$$('.w', sp)) { const m = fmark(x.dataset.v, +x.dataset.i, +x.dataset.n || 1); x.className = x.className.replace(/ f[onwmb]\b/, '') + (m ? ' f' + m : ''); } };
     const shown = p => { const [r, l] = spreadOf(st.p); return wide() ? p === r || p === l : p === st.p; };
     const show = async g => { const [s, a] = idx.vs[idx.vOf(g)], p = pgOf([s, a]); if (shown(p)) paint(); else await go(p); return [s, a, p]; };
     async function start() {
@@ -191,6 +192,9 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
       if (free !== me) return; if (!me.S) { (me.early ||= []).push(text); return; }
       const r = me.S.feed(text);
       if (!r) { if (me.S.pos < 0) say(me.S.heard > 25 ? F.lost : F.seeking); return; }
+      // FRE-08 (owner 2026-12-20: «اول ما تتعرف على اول اية تظهر كل اللي قبلها»): where the reader began (and where he
+      // moved to), the words of that page before it are shown
+      if (!me.from || r.moved) { const v = idx.vs[idx.vOf(r.at)], pg = meta.pages[pgOf(v) - 1], a0 = me.vg.get(pg[0] + ':' + pg[1]); if (a0 < r.at) (me.from ||= []).push([a0, r.at]); else me.from ||= []; }
       body.classList.add('mu-at'); const [s, a, p] = await show(Math.max(r.from, r.to - 1));
       if (free === me && me.on) say(F.at(sname(s), n(a), n(p)));
     }
