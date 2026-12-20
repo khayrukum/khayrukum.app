@@ -100,7 +100,7 @@ def cmd_part(o):
          '-ac', '1', '-ar', '24000', '-c:a', 'libmp3lame', '-b:a', '48k', '-fflags', '+bitexact', mp3])
     os.remove(wav)
     dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp3], stdout=subprocess.PIPE, check=True).stdout)
-    end = round(min(dur, prev_end + 0.3), 2)
+    end = math.floor(min(dur - 0.01, prev_end + 0.3) * 100) / 100     # never past the file's end, also after rounding
     name = ref['name']
     part = {'id': o.id, 'file': o.id + '.mp3', 'name': name, 'from': ref['from'], 'to': ref['to'], 'duration': round(dur, 2), 'end': end, 'verses': verses, 'cues': cues}
     json.dump(part, open(os.path.join(o.out_dir, o.id + '.json'), 'w', encoding='utf8'), ensure_ascii=False)

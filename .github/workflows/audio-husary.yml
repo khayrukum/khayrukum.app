@@ -92,7 +92,7 @@ jobs:
           RECITER="${REST%%|*}"; EDITION="${REST#*|}"
           if ls got/*.json >/dev/null 2>&1; then
             python3 tools/audio/align/perayah.py merge --out "data/source/recitation/$COL-timings.json" --reciter "$(echo $RECITER)" --edition "$(echo $EDITION)" got/*.json | tee -a "$GITHUB_STEP_SUMMARY"
-          else
+          elif [ ! -f "data/source/recitation/$COL-timings.json" ]; then
             git fetch -q origin "$COL-timings"; git show "origin/$COL-timings:data/source/recitation/$COL-timings.json" > "data/source/recitation/$COL-timings.json"
           fi
           # the site's manifest, with every file's bytes and sha256 measured on the files in R2
