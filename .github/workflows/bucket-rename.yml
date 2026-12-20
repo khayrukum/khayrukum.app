@@ -1,4 +1,4 @@
-# One-off (owner 2026-12-06: «غير اسماء الملفات في كلاود فلير دي غلطة مني»): three original files in the private R2
+# Listing only now (2026-12-20). First a one-off (owner 2026-12-06: «غير اسماء الملفات في كلاود فلير دي غلطة مني»): three original files in the private R2
 # bucket khayrukum-audio carry a wrong verse range in their name. Each is copied to its right name, the copy is
 # checked (same size), and only then the wrongly named object is removed. Started by a push to «bucket-rename».
 name: bucket-rename
@@ -20,20 +20,5 @@ jobs:
       AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
     steps:
       - run: |
-          set -euo pipefail
-          D='originals/المنشاوي - المصحف المرتل'
-          size() { aws s3api head-object --bucket "$BUCKET" --key "$1" --query ContentLength --output text 2>/dev/null || echo none; }
-          mv1() {
-            a="$D/$1"; b="$D/$2"; sa=$(size "$a"); sb=$(size "$b")
-            if [ "$sa" = none ] && [ "$sb" != none ]; then echo "already renamed: $2 ($sb bytes)"; return; fi
-            if [ "$sa" = none ]; then echo "::error::not found: $1"; exit 1; fi
-            # a server-side copy of a key with Arabic letters was refused: the file is fetched and sent again
-            aws s3 cp "s3://$BUCKET/$a" f.mp3 --only-show-errors; aws s3 cp f.mp3 "s3://$BUCKET/$b" --only-show-errors; rm -f f.mp3
-            sb=$(size "$b"); if [ "$sa" != "$sb" ]; then echo "::error::copy of $1 has $sb bytes, the original $sa"; exit 1; fi
-            aws s3 rm "s3://$BUCKET/$a" --only-show-errors
-            echo "renamed: $1 → $2 ($sb bytes)"
-          }
-          mv1 '20_سورة_الأعراف_178_206_والأنفال_1_4.mp3' '20_سورة_الأعراف_178_206_والأنفال_1_44.mp3'
-          mv1 '19_سورة_الأعراف_104_77.mp3' '19_سورة_الأعراف_104_177.mp3'
-          mv1 '16_سورة_الأنعام59_27.mp3' '16_سورة_الأنعام_59_127.mp3'
-          echo "now under $D:"; aws s3 ls "s3://$BUCKET/$D/" | awk '{ $1=$2=""; print }' | sort
+          # read only (2026-12-20): the names of the originals, to read the ranges of the parts uploaded on 2026-12-20
+          aws s3 ls "s3://$BUCKET/originals/" --recursive | awk '{ $1=$2=""; print }' | sort
