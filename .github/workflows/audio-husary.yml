@@ -41,10 +41,13 @@ jobs:
           ids = ['h' + p['id'][1:] for p in T['parts']]
           # .github/audio-husary-parts (optional): only these parts, e.g. a first trial «h05 h61»
           if os.path.exists('.github/audio-husary-parts'): ids = [x for x in ids if x in open('.github/audio-husary-parts').read().split()]
+          # .github/audio-husary-measure: no part is made again; «collect» only measures the files already in R2
+          if os.path.exists('.github/audio-husary-measure'): ids = []
           print('groups=' + json.dumps([' '.join(ids[i:i + 6]) for i in range(0, len(ids), 6)]))
           PY
   part:
     needs: plan
+    if: needs.plan.outputs.groups != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -81,13 +84,22 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: got, pattern: 'perayah-*', merge-multiple: true }
+        continue-on-error: true
+      - run: command -v ffprobe >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - run: |
           set -euo pipefail
           read -r FOLDER COL REST < .github/audio-husary
           RECITER="${REST%%|*}"; EDITION="${REST#*|}"
-          python3 tools/audio/align/perayah.py merge --out "data/source/recitation/$COL-timings.json" --reciter "$(echo $RECITER)" --edition "$(echo $EDITION)" got/*.json | tee -a "$GITHUB_STEP_SUMMARY"
+          if ls got/*.json >/dev/null 2>&1; then
+            python3 tools/audio/align/perayah.py merge --out "data/source/recitation/$COL-timings.json" --reciter "$(echo $RECITER)" --edition "$(echo $EDITION)" got/*.json | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            git fetch -q origin "$COL-timings"; git show "origin/$COL-timings:data/source/recitation/$COL-timings.json" > "data/source/recitation/$COL-timings.json"
+          fi
+          # the site's manifest, with every file's bytes and sha256 measured on the files in R2
+          mkdir -p "local-audio/$COL"; aws s3 sync "s3://$BUCKET/$COL" "local-audio/$COL" --only-show-errors
+          node tools/audio/import-recitation.mjs --id "$COL" --audio-dir local-audio --title 'المصحف المرتل' | tee -a "$GITHUB_STEP_SUMMARY"
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -q -B "$COL-timings"
-          git add "data/source/recitation/$COL-timings.json"
-          git commit -q -m "Recitation $COL: timings from audio-husary run ${{ github.run_id }}"
+          git add "data/source/recitation/$COL-timings.json" "site/data/audio/$COL.json"
+          git commit -q -m "Recitation $COL: timings and manifest from audio-husary run ${{ github.run_id }}"
           git push -q -f origin "$COL-timings"
