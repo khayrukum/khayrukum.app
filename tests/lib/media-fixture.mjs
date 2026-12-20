@@ -40,7 +40,8 @@ export const BAYT = 2; // seconds per bayt in the poem fixture
 const seq = (s, a, b) => Array.from({ length: b - a + 1 }, (_, i) => `${s}:${a + i}`);
 
 /** Create the site copy. Returns { dir, parts, cleanup }. */
-export function makeSite() {
+/** opts.husary: a second Quran reciter, the same fixture parts under audio/husary/ (AUD-51); without it the copy has one. */
+export function makeSite(opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayr-media-'));
   const SITE = path.join(ROOT, 'site');
   fs.cpSync(SITE, dir, { recursive: true, filter: s => !/^\/audio(\/|$)/.test(s.slice(SITE.length)) && !s.endsWith('config.local.json') });
@@ -51,11 +52,17 @@ export function makeSite() {
   const man = rd('data/audio/minshawi.json');
   man.items = parts.map((p, i) => ({ ...p.item, n: i + 1, bytes: p.tone.length })); man.segments = Object.fromEntries(parts.map(p => [p.id, p.segments])); delete man.source;
   wr('data/audio/minshawi.json', man);
+  { const idx = rd('data/audio/index.json');
+    if (!opts.husary) idx.collections = idx.collections.filter(c => c.id !== 'husary');
+    else { wr('data/audio/husary.json', { ...man, id: 'husary', reciter: 'husary', items: man.items.map(it => ({ ...it, src: it.src.replace('/minshawi/', '/husary/') })) });
+      fs.mkdirSync(path.join(dir, 'audio/husary'), { recursive: true }); }
+    wr('data/audio/index.json', idx); }
   // STG-34: measured word times for one verse of the first part (1:2, four words), with a step back as after a breath
   fs.mkdirSync(path.join(dir, 'data/audio/words'), { recursive: true });
   wr('data/audio/words.json', { parts: ['f1'] }); wr('data/audio/words/f1.json', { id: 'f1', words: { '1:2': WORDS_1_2.flatMap(([d, w]) => [LEAD + VERSE + d, w]) } });
   fs.mkdirSync(path.join(dir, 'audio/minshawi'), { recursive: true });
   for (const p of parts) fs.writeFileSync(path.join(dir, 'audio/minshawi', p.id + '.wav'), p.tone);
+  if (opts.husary) for (const p of parts) fs.writeFileSync(path.join(dir, 'audio/husary', p.id + '.wav'), p.tone);
   const tone = wav(20, 262); fs.writeFileSync(path.join(dir, 'audio/tone.wav'), tone);
   // the poem: one short tone per chapter clip, BAYT seconds for every bayt after a second of «title» (MAT-03)
   const tu = rd('data/audio/tuhfa.json'); const poem = rd('data/tuhfa/abyat.json');

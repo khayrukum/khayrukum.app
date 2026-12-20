@@ -55,13 +55,16 @@ self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const k of await caches.keys()) if (k.startsWith('khayr-app-') && k !== APP_CACHE) await caches.delete(k); // OFF-11
     if (AUDIO_MANIFESTS.length) { // OFF-11: remove audio entries that are not in the current manifest
-      const app = await caches.open(APP_CACHE); const keep = new Set();
+      const app = await caches.open(APP_CACHE), dc = await caches.open(DATA_CACHE); const keep = new Set(); let unknown = false;
       for (const m of AUDIO_MANIFESTS) {
-        const r = await app.match(abs(m)); if (!r) continue;
+        // AUD-51: a manifest outside the precache (a second reciter) is read from the network, else from the data cache;
+        // when it cannot be read at all, nothing is removed (a download of half a gigabyte is never lost to a guess)
+        const r = (await app.match(abs(m))) || (await fetch(abs(m), { cache: 'no-cache' }).then(x => (x.ok ? x : null)).catch(() => null)) || (await dc.match(abs(m)));
+        if (!r) { unknown = true; continue; }
         const man = await r.json();
         for (const it of man.items || []) keep.add(abs(it.src) + (it.sha256 ? '?v=' + it.sha256.slice(0, 8) : ''));
       }
-      if (keep.size) { const ac = await caches.open(AUDIO_CACHE); for (const req of await ac.keys()) if (!keep.has(req.url)) { BLOBS.delete(req.url); await ac.delete(req); } }
+      if (keep.size && !unknown) { const ac = await caches.open(AUDIO_CACHE); for (const req of await ac.keys()) if (!keep.has(req.url)) { BLOBS.delete(req.url); await ac.delete(req); } }
     }
     await self.clients.claim();
     announce({ type: 'activated', hash: BUILD_HASH });

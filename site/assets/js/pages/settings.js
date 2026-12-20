@@ -115,6 +115,7 @@ function bind() {
   ui.$('#audio')?.addEventListener('click', async e => {
     const b = e.target.closest('[data-reciter]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
     ui.$$('[data-reciter]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));    // the screen first (NFR-FEEL)
+    ctrl?.abort();                                                                            // a download of the other reciter stops
     qcol = qcols.find(c => c.meta.id === b.dataset.reciter) || qcol; setCol(await collection('tuhfa'));
     await store.set(RECITER_KEY, qcol.meta.id); audioBox();
   });

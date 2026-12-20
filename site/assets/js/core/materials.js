@@ -25,6 +25,9 @@ export async function loadMaterials() {
       if (col && col.items?.length) { try { m = await TYPES[c.type].create(c, col, reciter); } catch (e) { console.error(e); } }
       out.push({ id: c.id, title: c.title, type: c.type, reciter, m });
     }
+    // AUD-51: with two recitations of the Quran, each chip says whose it is
+    const qs = out.filter(x => x.type === 'quran' && x.m);
+    if (qs.length > 1) for (const x of qs) if (x.reciter?.short) x.m.title = `${x.m.title} – ${x.reciter.short}`;
   }
   // MAT-06: what has no recitation in this build can still be read
   for (const t of Object.values(TYPES)) await t.readable?.(out);

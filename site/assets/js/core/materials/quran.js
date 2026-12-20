@@ -74,7 +74,7 @@ export async function create(info, col, reciter) {
     return L.optAw(n(a), plain(w.slice(0, 4).join(' ')), w.length > 4);
   }
   const self = {
-    id: info.id, title: reciter?.short ? `${L.matQuran} – ${reciter.short}` : L.matQuran, album: info.title, artist: reciter?.name || '', credit: S.credit[reciter?.credit?.replace(/^credit\./, '')] || '', notes: ['quran'],
+    id: info.id, title: L.matQuran, album: info.title, artist: reciter?.name || '', credit: S.credit[reciter?.credit?.replace(/^credit\./, '')] || '', notes: ['quran'],
     words: { prev: L.prev, next: L.next, prevT: L.prevT, nextT: L.nextT },
     init(saved) {
       const su = lists.A[0];

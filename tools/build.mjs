@@ -218,7 +218,7 @@ const total = entries.reduce((a, e) => a + e.bytes, 0);
 if (total > 2 * MB) { fail(`precache is ${(total / MB).toFixed(2)} MB > 2.0 MB (OFF-05)`); process.exit(1); }
 ok(`precache: ${entries.length} files, ${(total / 1024).toFixed(0)} KB (budget 2048 KB)`);
 
-const audioManifests = audioOn ? walk(path.join(OUT, 'data/audio')).filter(f => f !== 'index.json' && f !== 'permission.json').map(f => 'data/audio/' + f) : [];
+const audioManifests = audioOn ? walk(path.join(OUT, 'data/audio')).filter(f => !f.includes('/') && !['index.json', 'permission.json', 'words.json'].includes(f)).map(f => 'data/audio/' + f) : [];
 const sw = fs.readFileSync(path.join(SITE, 'sw.template.js'), 'utf8')
   .replace('__BUILD_HASH__', BUILD_HASH)
   .replace('__PRECACHE__', JSON.stringify(entries))
