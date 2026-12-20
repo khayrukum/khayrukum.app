@@ -1,0 +1,8 @@
+{
+  "_note": "Verse ranges of original files whose names overlap or leave verses out (owner upload 2026-12-20). «سبأ 1_54 وفاطر 1_37» and «فاطر 37_45» both name Fatir 37: m46 is taken to begin at 35:38 (to be checked in the timing report). «… والملك والقلم» names Al-Qalam whole, but the next file begins at 68:34. «… ونوح والجن كاملة» ends at Al-Jinn, but the next file begins at Al-Muzzammil 19: 73:1–18 are taken to close m58. «… والانسان والمرسلات» ends at Al-Mursalat, but m60 (timed, checked) begins at An-Nazi'at: An-Naba' is taken to close m59.",
+  "m45": { "to": "35:37" },
+  "m46": { "from": "35:38" },
+  "m57": { "to": "68:33" },
+  "m58": { "to": "73:18" },
+  "m59": { "to": "78:40" }
+}
