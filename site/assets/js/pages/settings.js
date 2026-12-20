@@ -8,7 +8,7 @@ import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
 import * as swc from '../core/sw-client.js';
-import { collection, cachedCount, totalBytes, downloadAll, deleteAll, AUDIO_CACHE } from '../core/audio-cache.js';
+import { collection, collectionsOfType, quranCollection, RECITER_KEY, cachedCount, totalBytes, downloadAll, deleteAll, AUDIO_CACHE } from '../core/audio-cache.js';
 import * as rec from '../core/recite.js';
 import { makeBackup, parseBackup, applyImport } from '../core/backup.js';
 
@@ -20,7 +20,7 @@ function skeleton(audioOn) {
   main.innerHTML = `
   <section class="panel" id="theme"><h2>${esc(T.theme)}</h2><div class="chips" role="group" aria-label="${esc(T.theme)}">
     ${[['auto', T.themeAuto], ['light', T.themeLight], ['dark', T.themeDark]].map(([k, l]) => `<button type="button" class="chip" data-theme="${k}" aria-pressed="${store.getTheme() === k}">${esc(l)}</button>`).join('')}</div></section>
-  ${audioOn ? `<section class="panel" id="audio"><h2>${esc(T.audio)}</h2><div id="audioBox" class="stack"></div><div id="audioConfirm"></div></section>` : ''}
+  ${audioOn ? `<section class="panel" id="audio"><h2>${esc(T.audio)}</h2>${qcols.length > 1 ? `<h3 id="recL">${esc(T.reciter)}</h3><div class="chips" role="group" aria-labelledby="recL">${qcols.map(c => `<button type="button" class="chip" data-reciter="${esc(c.meta.id)}" aria-pressed="${c.meta.id === qcol?.meta.id}">${esc(c.reciter?.name || c.meta.title)}</button>`).join('')}</div><p class="muted small">${esc(T.reciterHint)}</p>` : ''}<div id="audioBox" class="stack"></div><div id="audioConfirm"></div></section>` : ''}
   <section class="panel" id="storage"><h2>${esc(T.storage)}</h2><p id="usage" class="small"></p><p id="persist" class="small"></p></section>
   <section class="panel" id="backup"><h2>${esc(T.backup)}</h2><p class="muted small">${esc(T.backupHint)}</p>
     <h3>${esc(T.saveH)}</h3>
@@ -33,6 +33,8 @@ function skeleton(audioOn) {
   <section class="panel"><button type="button" class="btn danger" id="wipe">${esc(T.wipe)}</button><div id="wipeBox"></div></section>`;
 }
 
+let qcols = [], qcol = null;
+function setCol(tuhfa) { const cs = [tuhfa, qcol].filter(Boolean); col = cs.length ? { items: cs.flatMap(c => c.items) } : null; }
 async function audioBox(progress) {
   const box = ui.$('#audioBox'); if (!box || !col) return;
   const N = col.items.length, k = await cachedCount(col.items), size = mb(totalBytes(col.items));
@@ -107,8 +109,15 @@ function bind() {
   await ui.initPage({ notes: [] });
   const cfg = await config();
   // OFF-21 (owner request 2026-12-02): «للاستخدام دون إنترنت» takes every recitation at once (the Tuhfa and the Quran)
-  if (cfg.audio?.enabled) { const cs = (await Promise.all(['tuhfa', 'minshawi'].map(id => collection(id)))).filter(Boolean); col = cs.length ? { items: cs.flatMap(c => c.items) } : null; }
+  // AUD-51: the Tuhfa and the chosen reciter's Quran (not every reciter: each is half a gigabyte)
+  if (cfg.audio?.enabled) { qcols = await collectionsOfType('quran').catch(() => []); qcol = await quranCollection().catch(() => null); setCol(await collection('tuhfa')); }
   skeleton(!!col); bind();
+  ui.$('#audio')?.addEventListener('click', async e => {
+    const b = e.target.closest('[data-reciter]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    ui.$$('[data-reciter]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));    // the screen first (NFR-FEEL)
+    qcol = qcols.find(c => c.meta.id === b.dataset.reciter) || qcol; setCol(await collection('tuhfa'));
+    await store.set(RECITER_KEY, qcol.meta.id); audioBox();
+  });
   await Promise.all([audioBox(), storageInfo(), versionLine()]);
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   addEventListener('pagehide', () => ctrl?.abort()); // OFF-20: leaving the page stops the download

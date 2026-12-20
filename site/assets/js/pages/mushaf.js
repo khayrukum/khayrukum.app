@@ -10,7 +10,7 @@ import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
 import * as audio from '../core/audio.js';
 import { session } from '../core/audio-session.js';
-import { collectionsOfType } from '../core/audio-cache.js';
+import { quranCollection } from '../core/audio-cache.js';
 import * as R from '../core/range-logic.js';
 import { strength, today, rollDay, grade as planGrade, plan as planToday } from '../core/hifz-logic.js';
 import { loadQuran } from '../core/content.js';
@@ -271,7 +271,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   // MSH-13: the recitation on the page. One tap plays the range handed over by the listening page (?from&to&at&loop,
   // from the verse it was at), else the shown face or faces, from the marked verse if one is marked. The verse being
   // heard is tinted and its page is turned to.
-  const col = (await collectionsOfType('quran').catch(() => []))[0]; if (!col) return;
+  const col = await quranCollection().catch(() => null); if (!col) return;
   const ridx = R.buildIndex(col), $play = ui.$('#muPlay'), Q = QUERY;
   const vk = k => { const m = /^(\d+):(\d+)$/.exec(k || ''); return m && meta.suras[+m[1] - 1]?.ayas >= +m[2] && +m[2] >= 1 ? [+m[1], +m[2]] : null; };
   let given = vk(Q.get('from')) && vk(Q.get('to')) ? { from: vk(Q.get('from')), to: vk(Q.get('to')), at: vk(Q.get('at')), loop: Q.get('loop') === '1' } : null;

@@ -1,6 +1,7 @@
 // Audio manifest and the audio cache `khayr-audio-v1` (OFF-06, OFF-09, OFF-20…22, AUD-30 §5.x).
 import { url, getJson, config } from './base.js';
 import * as platform from './platform.js';
+import * as store from './store.js';
 
 export const AUDIO_CACHE = 'khayr-audio-v1';
 const hasCaches = () => typeof caches !== 'undefined';
@@ -27,6 +28,14 @@ export async function collectionsOfType(type) {
   if (!(await enabled())) return [];
   const idx = await audioIndex();
   return Promise.all(idx.collections.filter(c => c.type === type).map(c => collection(c.id))).then(l => l.filter(Boolean));
+}
+/** AUD-51: the reader's reciter for «المصحف» and the answers by voice (`ui:reciter`, chosen in Settings); the first
+ *  Quran collection of the data when none is chosen or the chosen one is not in this build. */
+export const RECITER_KEY = 'ui:reciter';
+export async function quranCollection() {
+  const all = await collectionsOfType('quran'); if (!all.length) return null;
+  const want = await store.get(RECITER_KEY).catch(() => null);
+  return all.find(c => c.meta.id === want) || all[0];
 }
 /** Cache-busted URL of an item (OFF-11 keys entries by `?v=<sha8>`). */
 /** Media type of an audio file by its extension (MP3 for the poem, AAC in MP4 for the Quran parts). */

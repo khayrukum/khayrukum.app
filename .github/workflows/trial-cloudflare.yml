@@ -23,7 +23,7 @@ jobs:
       - run: node tools/validate-data.mjs
       - run: node tools/content-lint.mjs
       - run: node --test tests/unit/*.test.mjs
-      # The bucket holds minshawi/mNN.mp3 (written by audio-import) and, for the Tuhfa, either the folder tuhfa/ (bayt/NN.mp3,
+      # The bucket holds minshawi/mNN.mp3 (written by audio-import), husary/hNN.mp3 (audio-husary) and, for the Tuhfa, either the folder tuhfa/ (bayt/NN.mp3,
       # chapter/NN.mp3, full.mp3) or one zip file named «…tuhfa….zip» with that folder inside. What is not there is left out.
       - name: Fetch the recitations from R2
         env:
@@ -34,21 +34,22 @@ jobs:
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
         run: |
-          mkdir -p local-audio/minshawi local-audio/tuhfa
+          mkdir -p local-audio/minshawi local-audio/husary local-audio/tuhfa
           if [ -n "$AWS_ACCESS_KEY_ID" ]; then
             aws s3 sync s3://khayrukum-audio/minshawi local-audio/minshawi --only-show-errors
+            aws s3 sync s3://khayrukum-audio/husary local-audio/husary --only-show-errors   # AUD-51: the trial address only
             aws s3 sync s3://khayrukum-audio/tuhfa local-audio/tuhfa --only-show-errors
             if [ ! -f local-audio/tuhfa/full.mp3 ]; then
               # the zip, wherever it was put and whatever the upload renamed it to («tuhfa-audio (1).zip», inside a folder…)
               aws s3 ls s3://khayrukum-audio --recursive | awk '{ $1=$2=$3=""; sub(/^ +/, ""); print }' > keys.txt
-              echo "objects in the bucket outside minshawi/ and originals/:"; grep -v -e '^minshawi/' -e '^originals/' -e '^timings/' keys.txt | head -40 || true
+              echo "objects in the bucket outside minshawi/ and originals/:"; grep -v -e '^minshawi/' -e '^husary/' -e '^originals/' -e '^timings/' keys.txt | head -40 || true
               ZIP=$(grep -i 'tuhfa.*\.zip$' keys.txt | head -1 || true)
               if [ -n "$ZIP" ] && aws s3 cp "s3://khayrukum-audio/$ZIP" tuhfa-audio.zip --only-show-errors; then
                 unzip -q -o tuhfa-audio.zip -d local-audio && rm tuhfa-audio.zip
               fi
             fi
           fi
-          ls local-audio/minshawi | wc -l; find local-audio/tuhfa -type f | wc -l
+          ls local-audio/minshawi | wc -l; ls local-audio/husary | wc -l; find local-audio/tuhfa -type f | wc -l
           # REC: the speech model (tools/asr/export.py in the model-export workflow)
           if [ -n "$AWS_ACCESS_KEY_ID" ]; then aws s3 sync s3://khayrukum-audio/models local-models --only-show-errors || true; fi
           du -sh local-models/* 2>/dev/null || true
