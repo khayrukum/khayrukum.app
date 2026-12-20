@@ -170,7 +170,10 @@ test('QZ-13 c: a word recited wrong is marked, the grade is not ok, a tap on the
   await withWorker(REC, workerSrc(1, POOL), async () => {
     const { p } = await page();
     await openQuiz(p, BASER);
-    const long = i => qWords({ answer: [{ ref: vk(nextOf(list[i])) }] }).length >= 3;
+    // three words or more, and the word put in place of the second must not read like it (2:11 and 2:13 «قيل» ≈ «قل»
+    // of 114:1, letters of length not counted: graded right — CI 2026-12-20)
+    const sk = w => w.replace(/[اويى]/g, '');
+    const long = i => { const w = qWords({ answer: [{ ref: vk(nextOf(list[i])) }] }); if (w.length < 3) return false; const t = plain(w[1]); return sk(t) !== sk(POOL.find(x => x !== t)); };
     const { card: c, i } = await firstCard(p, long), v = list[i], id = `q/${vk(v)}/next`;
     const words = qWords({ answer: [{ ref: vk(nextOf(v)) }] }); assert.ok(words.length >= 3);
     await recite(p, c);
