@@ -185,6 +185,20 @@ fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  Cross-Origin-Opener-Policy: 
   }
 }
 
+// ---------- JSON written without spaces (OFF-05, 2026-12-20) ----------
+// The data files are kept readable in Git; the site gets them minified (the whole recitation's manifest and the
+// finder's index outgrew the precache budget, 2.17 MB, when parts 36–59 came in). Same values, fewer bytes.
+{
+  let saved = 0;
+  for (const rel of walk(OUT)) {
+    if (!rel.endsWith('.json')) continue;
+    const f = path.join(OUT, rel), s0 = fs.readFileSync(f, 'utf8'); let s1;
+    try { s1 = JSON.stringify(JSON.parse(s0)); } catch (e) { fail(`${rel}: not valid JSON (${e.message})`); process.exit(1); }
+    if (s1.length < s0.length) { fs.writeFileSync(f, s1); saved += Buffer.byteLength(s0) - Buffer.byteLength(s1); }
+  }
+  ok(`JSON minified: ${(saved / MB).toFixed(2)} MB saved`);
+}
+
 // ---------- precache list ----------
 // PLN-20: the suras outside the precached set (data/quran/source.json `precache`) are kept once read (OFF-05a)
 const QPRE = new Set(JSON.parse(fs.readFileSync(path.join(OUT, 'data/quran/source.json'), 'utf8')).precache || []);

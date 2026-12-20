@@ -983,7 +983,7 @@ The owner states that الشيخ أحمد مهدي will also provide **Quran rec
 - **OFF-03** MUST: The precache completes during `install`, and the page is then notified (HUB-09).
   - *AC:* after the first visit completes, every canonical URL works offline, and grading works offline.
 - **OFF-04** MUST: Navigation requests are served cache-first from the app cache, ignoring the query string (`/exam/?id=…` is served `/exam/index.html`), with `/404.html` as the fallback. `/data/**` is served cache-first.
-- **OFF-05** MUST: Excluding audio, the precache is at most 2.0 MB. The build fails if this is exceeded.
+- **OFF-05** MUST: Excluding audio, the precache is at most 2.0 MB. The build fails if this is exceeded. (2026-12-20: with the whole recitation's manifest the trial build reached 2.17 MB; the build now writes every JSON file without spaces — the data stay readable in Git — and the trial precache is about 2.0 MB minus 40 KB. The next step, if it grows again, is to keep each part's verse and phrase times in their own file, read once like the word times.)
 - **OFF-06** MUST: Audio is cached in two ways:
   - on the first online play, by a full non-range background fetch that is deduplicated;
   - by «حمّل الصوت كله».
