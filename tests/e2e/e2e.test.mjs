@@ -207,6 +207,8 @@ test('matn: the whole poem in fixed pages, the explanation of a bayt, the page k
   assert.equal(await p.locator('.mt-pg:not(.alt) .mt-b').first().getAttribute('data-b'), '10');
   await p.selectOption('#mtCh', '10'); assert.match(await p.textContent('#mtInfo'), /ص ٦/);
   assert.equal(await p.isDisabled('#mtNext'), true);
+  // the page is saved after the screen changes (NFR-FEEL): wait for the write before reloading (CI 2026-12-20 reloaded first)
+  await p.waitForFunction(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('ui:matn'); g.onsuccess = () => { q.result.close(); res(g.result?.p === 6); }; }; }), null, { timeout: 5000 });
   await p.reload(); await p.waitForSelector('.mt-pg:not(.alt) .mt-b'); assert.match(await p.textContent('#mtInfo'), /ص ٦/, 'the page is kept');
   await p.click('#mtFull'); await p.waitForFunction(() => document.body.classList.contains('mt-imm'));
   assert.deepEqual(await p.evaluate(() => { const r = document.querySelector('#mtSp').getBoundingClientRect(); return [r.left, r.top, Math.round(r.width) === innerWidth, Math.round(r.height) === innerHeight, getComputedStyle(document.querySelector('#head')).visibility, document.elementFromPoint(5, 5).closest('#mtSp') !== null]; }), [0, 0, true, true, 'visible', true], 'the pages cover the whole screen (MTN-07)');
