@@ -93,7 +93,9 @@ jobs:
           read -r FOLDER COL REST < .github/audio-husary
           RECITER="${REST%%|*}"; EDITION="${REST#*|}"
           if ls got/*.json >/dev/null 2>&1; then
-            python3 tools/audio/align/perayah.py merge --out "data/source/recitation/$COL-timings.json" --reciter "$(echo $RECITER)" --edition "$(echo $EDITION)" got/*.json | tee -a "$GITHUB_STEP_SUMMARY"
+            # the parts made before stay (a run of some parts only); this run's parts replace theirs
+            git fetch -q origin "$COL-timings" 2>/dev/null && git show "origin/$COL-timings:data/source/recitation/$COL-timings.json" > base.json || rm -f base.json
+            python3 tools/audio/align/perayah.py merge --base base.json --out "data/source/recitation/$COL-timings.json" --reciter "$(echo $RECITER)" --edition "$(echo $EDITION)" got/*.json | tee -a "$GITHUB_STEP_SUMMARY"
           elif [ ! -f "data/source/recitation/$COL-timings.json" ]; then
             git fetch -q origin "$COL-timings"; git show "origin/$COL-timings:data/source/recitation/$COL-timings.json" > "data/source/recitation/$COL-timings.json"
           fi
