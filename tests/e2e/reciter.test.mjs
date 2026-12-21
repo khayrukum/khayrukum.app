@@ -53,3 +53,29 @@ test('AUD-51: the range player shows one chip per reciter, each with its name', 
   assert.match(await p.evaluate(() => document.querySelector('audio').src), /\/audio\/husary\//);
   assert.deepEqual(p.errors, []);
 });
+
+test('AUD-51 (owner 2026-12-21): one choice of reciter — a recent range and «تابِع في المصحف» follow it', async () => {
+  const p = await page();
+  await p.context().route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
+  // a range heard with al-Minshawi
+  await p.goto(BASE + 'range/'); await p.waitForSelector('[data-mat]');
+  await p.click('[data-mat="minshawi"]'); await p.click('[data-unit="S"]'); await p.click('#pp');
+  await p.waitForFunction(() => { const a = document.querySelector('audio'); return a && !a.paused; }, null, { timeout: 15000 });
+  await p.click('#pp'); await p.waitForTimeout(300);
+  // al-Husary chosen in Settings: the range page opens on him, and the recent range plays his recitation
+  await p.goto(BASE + 'settings/'); await p.waitForSelector('[data-reciter]'); await p.click('[data-reciter="husary"]');
+  let v; for (let i = 0; i < 50 && v !== 'husary'; i++) { v = await kv(p, 'ui:reciter'); if (v !== 'husary') await p.waitForTimeout(100); }
+  await p.goto(BASE + 'range/'); await p.waitForSelector('[data-mat]');
+  assert.equal(await p.getAttribute('[data-mat="husary"]', 'aria-pressed'), 'true', 'the range page opens on the reciter chosen');
+  await p.waitForSelector('[data-recent]', { state: 'attached' });
+  await p.evaluate(() => document.querySelector('[data-recent]').click());
+  await p.waitForFunction(() => { const a = document.querySelector('audio'); return a && !a.paused; }, null, { timeout: 15000 });
+  assert.match(await p.evaluate(() => document.querySelector('audio').src), /\/audio\/husary\//, 'a recent range plays the reciter chosen now');
+  // «تابِع في المصحف» carries the range's reciter
+  await p.waitForFunction(() => /[?&]r=husary/.test(document.querySelector('#toMushaf')?.href || ''), null, { timeout: 5000 });
+  // and a Quran chip chosen here is the choice of Settings too
+  await p.click('[data-mat="minshawi"]');
+  v = null; for (let i = 0; i < 50 && v !== 'minshawi'; i++) { v = await kv(p, 'ui:reciter'); if (v !== 'minshawi') await p.waitForTimeout(100); }
+  assert.equal(v, 'minshawi');
+  assert.deepEqual(p.errors, []);
+});

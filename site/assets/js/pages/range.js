@@ -11,7 +11,7 @@ import * as audio from '../core/audio.js';
 import { session } from '../core/audio-session.js';
 // AUD-47: how early a clip is ended on a device that was not measured (seconds); the owner's phone gave the value
 const TAIL = 0;
-import { cachedCount, totalBytes, downloadAll } from '../core/audio-cache.js';
+import { cachedCount, totalBytes, downloadAll, RECITER_KEY } from '../core/audio-cache.js';
 import { loadMaterials } from '../core/materials.js';
 import * as R from '../core/range-logic.js';
 import { seekbar } from '../core/seekbar.js';
@@ -145,9 +145,15 @@ function recentUi(show = true) {
   box.hidden = !chips.length || (!show && box.hidden);
   ui.$('#recentChips').innerHTML = chips.map(x => `<button type="button" class="chip" data-recent="${x.i}" aria-pressed="${sameSel(x.r, cur)}">${esc(x.t)}</button>`).join('');
 }
+// AUD-51 (owner 2026-12-21: «اخترت الحصري و شغلت مدى مما سبق و شغل المنشاوي»): one choice of reciter — the
+// Quran chip here and «قارئ المصحف» in Settings are the same (ui:reciter); a recent Quran range plays the reciter chosen now
+let reciter = null;
+const isQuran = id => mats.find(x => x.id === id)?.type === 'quran';
+const quranNow = () => (isQuran(M?.id) ? M.id : mats.find(x => x.id === reciter && x.m)?.id) || null;
 function useRecent(i) {
   const r = prefs.recent[i]; if (!r || !recLabel(r)) return;
-  if (r.m !== M.id) useMaterial(r.m);
+  const id = isQuran(r.m) ? quranNow() || r.m : r.m;
+  if (id !== M.id) useMaterial(id);
   M.useRecord(r);
   fill(); apply(0); savePrefs(); clearTimeout(remT); remember(); if (!(mine(audio.state()) && audio.state().playing)) play(0);
   toPlayer();
@@ -290,7 +296,7 @@ let mushafOn = false; config().then(c => { mushafOn = !!c.mushaf?.enabled; });
 function mushafLink() {
   const a = ui.$('#toMushaf'); if (!a) return; const vs = flat.filter(x => x.e.sura).map(x => x.e); a.hidden = !(mushafOn && vs.length);
   if (a.hidden) return; const k = e => e.sura + ':' + e.aya, c = current(audio.state())?.e;
-  a.href = href('mushaf/') + `?from=${k(vs[0])}&to=${k(vs.at(-1))}&at=${c?.sura ? k(c) : k(vs[0])}${prefs.loop ? '&loop=1' : ''}`;
+  a.href = href('mushaf/') + `?from=${k(vs[0])}&to=${k(vs.at(-1))}&at=${c?.sura ? k(c) : k(vs[0])}${prefs.loop ? '&loop=1' : ''}${isQuran(M.id) && mats.filter(x => x.type === 'quran' && x.m).length > 1 ? '&r=' + encodeURIComponent(M.id) : ''}`;
 }
 function keep() { const v = { k: rangeKey(), p: Math.round(resume * 10) / 10 }; if (prefs.pos?.k === v.k && prefs.pos.p === v.p) return; lastSave = Date.now(); prefs.pos = v; savePrefs(); }
 
@@ -380,7 +386,7 @@ function bind() {
     if (d.echo) return setEcho(d.echo);
     if (b.id === 'turnGo') return goOn();
     if (d.recent) return useRecent(+d.recent);
-    if (d.mat) { if (d.mat === M.id) return; useMaterial(d.mat); fill(); apply(); savePrefs(); return; }
+    if (d.mat) { if (d.mat === M.id) return; useMaterial(d.mat); fill(); apply(); savePrefs(); if (isQuran(d.mat)) { reciter = d.mat; store.set(RECITER_KEY, d.mat).catch(() => {}); } return; }
     // MAT-05
     if (d.go) { const k = +d.go; jump = null; seekTo(posOf(k)); if (!mine(audio.state())) { remember(); play(resume); } return; }
     if (b.id === 'shPrev') return shift(-1);
@@ -439,6 +445,9 @@ function migrate(saved) {
     head();
     const toRead = () => ui.$('details[data-read][open]')?.scrollIntoView();
     if (!mats.some(x => x.m)) { render(); toRead(); return; }
+    // AUD-51: the reciter chosen (here or in Settings) replaces the Quran of the last visit; its choice of verses goes with it
+    reciter = await store.get(RECITER_KEY).catch(() => null);
+    if (isQuran(prefs.m) && reciter && reciter !== prefs.m && mats.some(x => x.id === reciter && x.m)) { prefs.sel[reciter] ??= prefs.sel[prefs.m]; prefs.m = reciter; }
     // a first visit starts with the Quran
     useMaterial(mats.some(x => x.id === WANT && x.m) ? WANT : prefs.m || mats.find(x => x.type === 'quran' && x.m)?.id, { silent: true });
     rebuild();

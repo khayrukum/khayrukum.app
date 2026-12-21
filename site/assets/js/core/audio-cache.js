@@ -32,9 +32,9 @@ export async function collectionsOfType(type) {
 /** AUD-51: the reader's reciter for «المصحف» and the answers by voice (`ui:reciter`, chosen in Settings); the first
  *  Quran collection of the data when none is chosen or the chosen one is not in this build. */
 export const RECITER_KEY = 'ui:reciter';
-export async function quranCollection() {
+export async function quranCollection(want) {
   const all = await collectionsOfType('quran'); if (!all.length) return null;
-  const want = await store.get(RECITER_KEY).catch(() => null);
+  if (!all.some(c => c.meta.id === want)) want = await store.get(RECITER_KEY).catch(() => null);  // `want`: the range's reciter (MSH-13)
   return all.find(c => c.meta.id === want) || all[0];
 }
 /** Cache-busted URL of an item (OFF-11 keys entries by `?v=<sha8>`). */
