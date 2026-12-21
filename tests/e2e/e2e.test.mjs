@@ -198,6 +198,7 @@ test('MSH-17 (owner 2026-12-21): «ملء الشاشة» of the poem — the bar
   await p.waitForTimeout(3600);
   assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-idle'))), 'the bars stay while the sharh is open');
   assert.equal(await p.$eval('#mtSh', x => getComputedStyle(x).opacity), '1');
+  assert.ok(await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.mt-sp')).paddingBlockEnd) > innerHeight * 0.4), 'the page has room under it for the sheet');
   await p.click('#mtFull'); assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-imm'))));
   await p.waitForTimeout(3600); assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-idle'))), 'never idle out of full screen');
   assert.deepEqual(p.errors, []);

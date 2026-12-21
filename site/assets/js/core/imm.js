@@ -40,6 +40,8 @@ export function immBars(on, nav, top) {
   offIdle = () => { document.removeEventListener('pointerdown', down, true); document.removeEventListener('click', click, true); document.removeEventListener('keydown', key, true); document.removeEventListener('focusin', key, true); document.removeEventListener('pointercancel', cancel, true); };
   set(); barsRO = new ResizeObserver(set); barsRO.observe(nav); if (top) barsRO.observe(top);
   let kept = keep();
-  barsMO = new MutationObserver(() => { set(); if (keep() !== kept) { kept = keep(); wake(); } });   // a sheet opened or closed: the bars, then the timer again barsMO.observe(b, { attributes: true, attributeFilter: ['class'] });
+  // a sheet opened or closed: the room for it, the bars, then the timer again
+  barsMO = new MutationObserver(() => { set(); if (keep() !== kept) { kept = keep(); wake(); } });
+  barsMO.observe(b, { attributes: true, attributeFilter: ['class'] });
   wake();
 }
