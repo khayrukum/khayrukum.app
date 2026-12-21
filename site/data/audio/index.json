@@ -12,6 +12,8 @@
     { "id": "minshawi", "type": "quran", "title": "المصحف المرتل", "reciter": "minshawi", "manifest": "minshawi.json",
       "permission": { "granted": false, "date": null, "scope": [] } },
     { "id": "husary", "type": "quran", "title": "المصحف المرتل", "reciter": "husary", "manifest": "husary.json", "precache": false,
+      "permission": { "granted": false, "date": null, "scope": [] } },
+    { "id": "muallim", "type": "quran", "title": "المصحف المعلّم", "short": "الحصري المعلّم", "reciter": "husary", "manifest": "muallim.json", "precache": false,
       "permission": { "granted": false, "date": null, "scope": [] } }
   ]
 }
