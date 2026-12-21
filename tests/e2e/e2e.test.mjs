@@ -189,6 +189,20 @@ test('admin: the review page of the owner behind its password; verdicts are kept
   await ctx.close();
 });
 
+test('MSH-17 (owner 2026-12-21): «ملء الشاشة» of the poem — the bars fade, a tap brings them back, and they stay while a bayt\'s sharh is open', async () => {
+  const { p } = await page();
+  await p.goto(BASE + 'matn/'); await p.waitForSelector('.mt-b'); await p.click('#mtFull');
+  await p.waitForFunction(() => document.body.classList.contains('mt-idle'), null, { timeout: 6000 });
+  await p.mouse.click(5, 300); assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-idle'))), 'a tap brings the bars back');
+  await p.locator('.mt-pg:not(.alt) .mt-b[data-b="2"]').click(); await p.waitForSelector('#mtSh:not(:empty)');
+  await p.waitForTimeout(3600);
+  assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-idle'))), 'the bars stay while the sharh is open');
+  assert.equal(await p.$eval('#mtSh', x => getComputedStyle(x).opacity), '1');
+  await p.click('#mtFull'); assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-imm'))));
+  await p.waitForTimeout(3600); assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-idle'))), 'never idle out of full screen');
+  assert.deepEqual(p.errors, []);
+});
+
 test('matn: the whole poem in fixed pages, the explanation of a bayt, the page kept (MTN-01…08)', async () => {
   const { ctx, p } = await page();
   await p.goto(BASE); await settle(p); await p.click('a.card[href$="matn/"]'); await p.waitForSelector('.mt-b');

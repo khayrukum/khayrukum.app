@@ -6,6 +6,7 @@ import { esc, n } from '../core/fmt.js';
 import { loadTuhfa, loadTuhfaSharh, loadMeta } from '../core/content.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
+import { immBars } from '../core/imm.js';
 import * as platform from '../core/platform.js';
 import { paginate, pageOfBayt, typeSize } from '../core/matn-logic.js';
 
@@ -40,7 +41,8 @@ const P = SR.poem || SR;
   const page = (p, alt) => `<section class="mt-pg${alt ? ' alt' : ''}" data-p="${p}" aria-label="${esc(M.page(n(p)))}"><div class="ph"><span>${esc(chOf(p).short || chOf(p).name)}</span><span>${esc(M.title)}</span></div><div class="rows">${pages[p - 1].map(row).join('')}</div><div class="muted small center">${esc(p % 2 ? M.right : M.left)}${M.sep}${n(p)}</div></section>`;
 
   function sharh() {
-    const box = ui.$('#mtSh'); if (!sel) { box.innerHTML = ''; return; }
+    const box = ui.$('#mtSh'); document.body.classList.toggle('mt-sh', !!sel);   // MSH-17: the bars stay while the sharh is open
+    if (!sel) { box.innerHTML = ''; return; }
     const x = sh?.abyat?.[sel], b = T.abyat[sel];
     const ex = (x?.ex || []).map(({ ref, w, note }) => { const [s, a] = ref.split(':').map(Number); return `<li><span class="qf">${esc(w)}</span><span class="muted small">${esc(P.exWhere(sh.meta.suras[s - 1].name, n(a)))}${M.sep}${esc(note)}</span></li>`; }).join('');
     box.innerHTML = `<section class="panel" id="mtBox"><p class="frag center">${esc(b[0])}${M.star}${esc(b[1])}</p><p class="muted small">${esc(M.bayt(n(sel)))}${pending(sel) ? M.sep + esc(S.reviewNote) : ''}${x ? M.sep + esc(S.oursNote) : ''}</p>${x ? `<p>${esc(x.m)}</p>${x.src?.length ? `<p class="muted small">${esc(S.source)}: ${x.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(M.sep)}</p>` : ''}${ex ? `<p class="st-exh">${esc(P.examples)}</p><ul class="st-ex">${ex}</ul>` : ''}` : ''}</section>`;
@@ -88,7 +90,7 @@ const P = SR.poem || SR;
   addEventListener('keydown', e => { if (e.target.closest('select,input')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
   // MTN-07: «ملء الشاشة» is the whole screen, as «وضع العرض»: only the pages and the page buttons, and the browser's
   // own full screen where it has one
-  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); ui.immBars(on, ui.$('.mt-nav')); ui.$('#mtFull').textContent = on ? M.exit : M.full; render(); save(); };
+  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); immBars(on, ui.$('.mt-nav')); ui.$('#mtFull').textContent = on ? M.exit : M.full; render(); save(); };
   ui.$('#mtFull').onclick = () => { const on = !st.imm; imm(on); if (on) platform.enterFullscreen(document.documentElement); else platform.exitFullscreen(); };
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!platform.fullscreenElement() && st.imm && wasFull) imm(false); wasFull = !!platform.fullscreenElement(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 120); });

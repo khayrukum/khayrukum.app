@@ -7,6 +7,7 @@ import { getJson, config, url } from '../core/base.js';
 import { loadMeta, loadWordParts, loadWords, loadTafsir } from '../core/content.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
+import { immBars } from '../core/imm.js';
 import * as platform from '../core/platform.js';
 import * as audio from '../core/audio.js';
 import { session } from '../core/audio-session.js';
@@ -146,7 +147,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   addEventListener('keydown', e => { if (e.key === 'Escape' && sel) { pick(null); return; } if (e.target.closest('select,input')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
   // MSH-09: «ملء الشاشة» is the whole screen, as «وضع العرض»
   let wasFull = false;
-  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); ui.immBars(on, ui.$('.mt-nav'), ui.$('#muFr')); ui.$('#muFull').textContent = on ? MU.exit : MU.full; save(); return render(); };
+  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); immBars(on, ui.$('.mt-nav'), ui.$('#muFr')); ui.$('#muFull').textContent = on ? MU.exit : MU.full; save(); return render(); };
   ui.$('#muFull').onclick = () => { const on = !st.imm; imm(on); if (on) platform.enterFullscreen(document.documentElement); else platform.exitFullscreen(); };
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!platform.fullscreenElement() && st.imm && wasFull) imm(false); wasFull = !!platform.fullscreenElement(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { fit(); ui.$('#muInfo').textContent = info(); }, 120); });
