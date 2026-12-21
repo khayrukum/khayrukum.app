@@ -127,7 +127,8 @@ function summary() {
 }
 // ---------- quick selection (RNG-18, RNG-19) ----------
 const selRecord = () => ({ m: M.id, ...M.record() });
-const sameSel = (x, y) => x.m === y.m && x.u === y.u && x.a === y.a && x.b === y.b && x.s === y.s;
+const sameSel = (x, y) => (x.m === y.m || (isQuran(x.m) && isQuran(y.m))) &&   // AUD-51: one Quran range, whoever recites it
+   x.u === y.u && x.a === y.a && x.b === y.b && x.s === y.s;
 const recLabel = r => mats.find(x => x.id === r.m)?.m?.recLabel(r) || null;
 /** A range that is played goes to the front of «آخر ما استمعت إليه» (8 kept, all materials together). */
 function remember() {
@@ -386,7 +387,7 @@ function bind() {
     if (d.echo) return setEcho(d.echo);
     if (b.id === 'turnGo') return goOn();
     if (d.recent) return useRecent(+d.recent);
-    if (d.mat) { if (d.mat === M.id) return; useMaterial(d.mat); fill(); apply(); savePrefs(); if (isQuran(d.mat)) { reciter = d.mat; store.set(RECITER_KEY, d.mat).catch(() => {}); } return; }
+    if (d.mat) { if (d.mat === M.id) return; if (isQuran(M.id) && isQuran(d.mat) && prefs.sel[M.id]) prefs.sel[d.mat] = structuredClone(prefs.sel[M.id]); useMaterial(d.mat); fill(); apply(); savePrefs(); if (isQuran(d.mat)) { reciter = d.mat; store.set(RECITER_KEY, d.mat).catch(() => {}); } return; }
     // MAT-05
     if (d.go) { const k = +d.go; jump = null; seekTo(posOf(k)); if (!mine(audio.state())) { remember(); play(resume); } return; }
     if (b.id === 'shPrev') return shift(-1);
@@ -447,7 +448,7 @@ function migrate(saved) {
     if (!mats.some(x => x.m)) { render(); toRead(); return; }
     // AUD-51: the reciter chosen (here or in Settings) replaces the Quran of the last visit; its choice of verses goes with it
     reciter = await store.get(RECITER_KEY).catch(() => null);
-    if (isQuran(prefs.m) && reciter && reciter !== prefs.m && mats.some(x => x.id === reciter && x.m)) { prefs.sel[reciter] ??= prefs.sel[prefs.m]; prefs.m = reciter; }
+    if (isQuran(prefs.m) && reciter && reciter !== prefs.m && mats.some(x => x.id === reciter && x.m)) { if (prefs.sel[prefs.m]) prefs.sel[reciter] = structuredClone(prefs.sel[prefs.m]); prefs.m = reciter; }
     // a first visit starts with the Quran
     useMaterial(mats.some(x => x.id === WANT && x.m) ? WANT : prefs.m || mats.find(x => x.type === 'quran' && x.m)?.id, { silent: true });
     rebuild();
