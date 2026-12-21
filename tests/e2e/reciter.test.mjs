@@ -79,3 +79,21 @@ test('AUD-51 (owner 2026-12-21): one choice of reciter — a recent range and «
   assert.equal(v, 'minshawi');
   assert.deepEqual(p.errors, []);
 });
+
+test('AUD-52: a second edition of one reciter is named by its edition, in Settings and in the range player', async () => {
+  const s2 = makeSite({ husary: true, muallim: true }); const v2 = createServer(s2.dir); await new Promise(r => v2.listen(0, r));
+  const B2 = `http://localhost:${v2.address().port}/`;
+  try {
+    const p = await page();
+    await p.goto(B2 + 'settings/'); await p.waitForSelector('[data-reciter]');
+    assert.deepEqual(await p.$$eval('[data-reciter]', b => b.map(x => [x.dataset.reciter, x.textContent])),
+      [['minshawi', 'الشيخ محمد صديق المنشاوي'], ['husary', 'الشيخ محمود خليل الحصري – المصحف المرتل'], ['muallim', 'الشيخ محمود خليل الحصري – المصحف المعلّم']]);
+    await p.goto(B2 + 'range/'); await p.waitForSelector('[data-mat]');
+    assert.deepEqual((await p.$$eval('[data-mat]', b => b.map(x => [x.dataset.mat, x.textContent]))).filter(c => c[0] !== 'tuhfa'),
+      [['minshawi', 'القرآن الكريم – المنشاوي'], ['husary', 'القرآن الكريم – الحصري'], ['muallim', 'القرآن الكريم – الحصري المعلّم']]);
+    await p.click('[data-mat="muallim"]'); await p.click('[data-unit="S"]'); await p.click('#pp');
+    await p.waitForFunction(() => { const a = document.querySelector('audio'); return a && !a.paused; }, null, { timeout: 15000 });
+    assert.match(await p.evaluate(() => document.querySelector('audio').src), /\/audio\/muallim\//);
+    assert.deepEqual(p.errors, []);
+  } finally { v2.close(); s2.cleanup(); }
+});
