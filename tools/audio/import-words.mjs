@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writer of site/data/audio/words/<part>.json and site/data/audio/words.json (STG-34) from the measured word times in
-// data/source/recitation/words/<part>.json (made by tools/audio/align/wordalign.py in the word-timings workflow).
+// data/source/recitation/words/<part>.json (made by tools/audio/align/wordalign.py in the word-timings workflow), for every Quran recitation (AUD-51).
 //
 //   node tools/audio/import-words.mjs [--check]
 //
@@ -16,7 +16,9 @@ import { ROOT, SITE, readJson, writeJson, ok, fail } from '../lib/util.mjs';
 const check = process.argv.includes('--check');
 const SRC = path.join(ROOT, 'data/source/recitation/words'), OUT = path.join(SITE, 'data/audio/words'), INDEX = path.join(SITE, 'data/audio/words.json');
 const MARK = /^[ۖ-ۭ‌‍]+$/u;
-const man = readJson(path.join(SITE, 'data/audio/minshawi.json'));
+// AUD-51: every Quran recitation of data/audio/index.json (part ids differ: m01 al-Minshawi, h01 al-Husary)
+const mans = readJson(path.join(SITE, 'data/audio/index.json')).collections.filter(c => c.type === 'quran').map(c => readJson(path.join(SITE, 'data/audio', c.manifest)));
+const man = { items: mans.flatMap(m => m.items), segments: Object.assign({}, ...mans.map(m => m.segments)) };
 // the poem (STG-34 for «تحفة الأطفال»): keys b<n>, times in the chapter clip of the bayt, words of both hemistichs
 const tman = readJson(path.join(SITE, 'data/audio/tuhfa.json')), abyat = readJson(path.join(SITE, 'data/tuhfa/abyat.json')).abyat;
 const suras = new Map(); const sura = n => { if (!suras.has(n)) suras.set(n, readJson(path.join(SITE, 'data/quran', String(n).padStart(3, '0') + '.json'))); return suras.get(n); };
@@ -59,7 +61,7 @@ for (const f of files) {
 }
 // STG-34a (owner 2026-12-06: «في السايت مش عايز تقدير آلي»): a recitation part is not shipped without measured word
 // times — the marked word is never an estimate. Run the word-timings workflow for a new part before it goes out.
-for (const it of readJson(path.join(SITE, 'data/audio/minshawi.json')).items) { const id = it.id.replace(/^part:/, ''); if (!parts.includes(id)) { fail(`${id}: no measured word times (data/source/recitation/words/${id}.json): the word-timings workflow has not run for it`); bad++; } }
+for (const it of man.items) { const id = it.id.replace(/^part:/, ''); if (!parts.includes(id)) { fail(`${id}: no measured word times (data/source/recitation/words/${id}.json): the word-timings workflow has not run for it`); bad++; } }
 const index = { schema: 'recitation-words-index', version: '1', parts };
 if (check) { if (!same(INDEX, index)) { fail('site/data/audio/words.json is not what the importer writes'); bad++; } } else writeJson(INDEX, index);
 if (bad) process.exit(1);
