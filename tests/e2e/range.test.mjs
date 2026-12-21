@@ -828,6 +828,7 @@ test('MSH-15 (owner 2026-12-10, «نظهر التفسير تحت»): a tap on a 
   // 6c: «ملء الشاشة»: a word in the last line is scrolled clear of the sheet, and the sheet clear of the page buttons
   await p.click('#muTafX'); await p.click('#muFull');
   await p.waitForFunction(() => document.body.classList.contains('mt-imm'));
+  await p.waitForFunction(() => document.body.classList.contains('mt-idle'), null, { timeout: 6000 }); // MSH-17: the bars gone, the last line is clear
   const lastLine = p.locator('.mt-pg:not(.alt) .mu-l').last();
   await lastLine.locator('.w').first().click();
   await sheet.waitFor({ state: 'visible' });

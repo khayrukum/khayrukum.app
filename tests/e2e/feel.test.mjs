@@ -107,11 +107,16 @@ test('TST-101 b: «المصحف» — turns, sura/juz/page, tafsir sheet, full s
   pg = await val(p, '#muPg');
   await act('full screen on', () => p.click('#muFull'), { grows: true });
   await act('next in full screen', () => p.click('#muNext'), { check: moved });
-  // NFR-FEEL-08: the page lies between the bars as drawn, also with the buttons on two lines
-  await p.evaluate(() => { const b = document.querySelector('#muPlay'); b.hidden = false; b.textContent = '▶ تلاوة'; }); await p.waitForTimeout(300);
-  const g = await p.evaluate(() => { const pg = [...document.querySelectorAll('.mt-pg')].find(x => x.offsetParent).getBoundingClientRect(), nav = document.querySelector('.mt-nav').getBoundingClientRect(); return [pg.top, pg.bottom, nav.top]; });
-  assert.ok(g[0] >= -1 && g[1] <= g[2] + 1, `full screen: the page ${g[0]}–${g[1]} runs under the bar at ${g[2]}`);
-  await p.evaluate(() => { document.querySelector('#muPlay').hidden = true; });
+  // MSH-17 (owner 2026-12-21): the page takes the whole screen; the bars lie over it and fade when left alone, and a
+  // tap beside the text brings them back without doing anything else
+  const g = await p.evaluate(() => { const pg = [...document.querySelectorAll('.mt-pg')].find(x => x.offsetParent).getBoundingClientRect(); return [pg.top, pg.bottom, pg.height, innerHeight]; });
+  assert.ok(g[0] >= -1 && g[1] <= g[3] + 1 && g[2] > g[3] * 0.85, `full screen: the page ${g[0]}–${g[1]} fills the screen (${g[3]})`);
+  await p.waitForFunction(() => document.body.classList.contains('mt-idle'), null, { timeout: 6000 });
+  assert.equal(await p.$eval('.mt-nav', x => getComputedStyle(x).pointerEvents), 'none', 'the bars are gone');
+  const pg0 = await val(p, '#muPg');
+  await p.mouse.click(5, 300); await p.waitForTimeout(200);
+  assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-idle'))), 'a tap brings the bars back');
+  assert.equal(await val(p, '#muPg'), pg0, 'and does nothing else');
   await act('full screen off', () => p.click('#muFull'), { grows: true });
   await act('key ←', () => p.keyboard.press('ArrowLeft'), { check: moved });
   assert.ok(!new URL(p.url()).searchParams.has('p'), 'the page from the link is dropped from the address');
