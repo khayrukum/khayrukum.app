@@ -51,7 +51,7 @@ const nowT = (p, re) => p.waitForFunction(s => new RegExp(s).test(document.query
 test('RNG-01/03/04: the hub links to the page; only covered units are offered; «من … إلى» stays ordered; the choice survives a reload', async () => {
   const { p } = await page();
   await p.goto(BASE); await settle(p);
-  const card = p.locator('a.card[href$="range/"]');
+  const card = p.locator('a.card[href$="range/?m=quran"]');
   assert.match(await card.innerText(), /الاستماع والتكرار/); assert.doesNotMatch(await card.innerText(), /قريبًا/);
   assert.equal(await p.locator('a.card[href$="listen/"]').count(), 0, 'one listening card (MAT-01)');
   await card.click(); await settle(p);
@@ -448,10 +448,14 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   await p.goto(BASE + 'range/'); await settle(p);
   const mats = () => p.$$eval('[data-mat]', b => b.map(x => [x.textContent, x.getAttribute('aria-pressed'), x.disabled]));
   assert.deepEqual(await mats(), [['تحفة الأطفال', 'false', false], ['القرآن الكريم', 'true', false]], 'the materials come from the data; a first visit starts with the Quran');
+  // RNG-44: the hub chose the material, so no choice of it is offered here (one recitation of the Quran: nothing at all)
+  assert.equal(await p.isHidden('#matG'), true); assert.equal(await p.textContent('#title'), 'الاستماع والتكرار');
+  const toMat = async id => { await p.goto(BASE + `range/?m=${id}`); await settle(p); };
   assert.deepEqual(await p.$$eval('[data-unit]', b => b.map(x => x.textContent)), ['بالصفحة', 'بالربع', 'بالسورة', 'بالآية']);
   await p.selectOption('#rFrom', '1'); // page 2
   // the poem: its own units, labels and words
-  await p.click('[data-mat="tuhfa"]');
+  await toMat('tuhfa');
+  assert.equal(await p.isHidden('#matG'), true); assert.equal(await p.textContent('#title'), 'الاستماع إلى التحفة');
   assert.deepEqual(await p.$$eval('[data-unit]', b => b.map(x => [x.textContent, x.getAttribute('aria-pressed')])), [['بالباب', 'true'], ['بالبيت', 'false']]);
   assert.equal(await p.locator('#groupBox').isHidden(), true);
   assert.equal(await p.locator('#rFrom option').count(), 10);
@@ -503,14 +507,15 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   await p.click('[data-st="close"]'); await p.waitForSelector('#stage', { state: 'detached' });
   assert.equal(await p.evaluate(() => document.activeElement.id), 'stageBtn');
   assert.equal(await p.locator('audio, video').count(), 1);
-  // MAT-04: back to the Quran, its own choice is still there; recent ranges hold both materials
+  // MAT-04: back to the Quran, its own choice is still there; RNG-43: its recent ranges are the Quran's only
   await p.waitForTimeout(300);
-  await p.click('[data-mat="minshawi"]');
+  await toMat('minshawi');
   assert.match(await p.textContent('#rFrom option:checked'), /^ص ٢ /);
-  assert.equal(await au(p, a => a.paused), true, 'changing the material stops the other one');
+  assert.equal(await p.isHidden('#recent'), true, 'RNG-43: no Quran range was heard, so none is offered with the Quran');
+  await toMat('tuhfa');
   assert.deepEqual(await p.$$eval('#recentChips button', b => b.map(x => x.textContent)), ['تحفة الأطفال – بيت ٢ ← بيت ٥', 'تحفة الأطفال – المقدمة ← أحكام النون الساكنة والتنوين']);
   await p.click('#recentChips button >> nth=0'); await playing(p);
-  assert.deepEqual(await mats().then(m => m.map(x => x[1])), ['true', 'false'], 'a recent range brings its material back');
+  assert.deepEqual(await mats().then(m => m.map(x => x[1])), ['true', 'false'], 'the Tuhfa, and its recent range plays');
   assert.match(await p.textContent('#sum'), /^عدد الأبيات: ٤ – /);
   await p.click('#pp');
   // the choice and the material survive a reload
@@ -519,7 +524,7 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   assert.equal(await p.getAttribute('[data-unit="B"]', 'aria-pressed'), 'true');
   assert.equal(await p.locator('#textBox').evaluate(d => d.open), true);
   // the old address of the poem's page
-  await p.goto(BASE + 'range/'); await settle(p); await p.click('[data-mat="minshawi"]'); await p.waitForTimeout(300);
+  await toMat('minshawi'); await p.waitForTimeout(300);
   await p.goto(BASE + 'listen/'); await p.waitForURL(u => u.pathname.endsWith('/range/')); await settle(p);
   assert.deepEqual(await mats().then(m => m.map(x => x[1])), ['true', 'false'], '«/listen/» opens the page with the poem chosen');
   assert.deepEqual(await p.evaluate(() => window.__csp), []); assert.deepEqual(p.errors, []);
@@ -772,19 +777,18 @@ test('MSH-15 (owner 2026-12-10, «نظهر التفسير تحت»): a tap on a 
   assert.ok(norm(await sheet.textContent()).includes(norm(taf[la - 1])), `the tafsir of ${last}`);
   await clear();
   g = await geo(); assert.ok(g.wBot <= g.sTop, `last verse: word bottom ${g.wBot} above sheet top ${g.sTop}`);
-  // 5: closed by a second tap or «×»: the sheet goes, the room under the page stays until the page is drawn again
+  // 5: closed by a second tap or «×»: the sheet goes and the room under the page with it (owner 2026-12-12, NFR-FEEL-08)
   const open = () => p.evaluate(() => document.body.classList.contains('mu-open'));
   await p.locator('.mt-pg:not(.alt) .w').last().click();
   assert.equal(await sheet.isHidden(), true);
-  assert.ok(await open(), 'the room under the page stays after the second tap');
+  assert.ok(!(await open()), 'the room under the page goes after the second tap');
   await p.locator('.mt-pg:not(.alt) .w[data-v="2:3"]').first().click();
   await sheet.waitFor({ state: 'visible' });
   await p.click('#muTafX');
   assert.equal(await sheet.isHidden(), true);
-  assert.ok(await open(), 'the room under the page stays after «×»');
+  assert.ok(!(await open()), 'the room under the page goes after «×»');
   assert.equal(await p.locator('.w.on').count(), 0);
   await p.click('#muNext'); await p.waitForSelector('.mt-pg:not(.alt)[data-p="3"]');
-  assert.ok(!(await open()), 'the room goes when the page is drawn again');
   // 5b: turning the page with the sheet open closes the sheet
   await p.locator('.mt-pg:not(.alt) .w').first().click();
   await sheet.waitFor({ state: 'visible' });
@@ -829,6 +833,7 @@ test('MSH-15 (owner 2026-12-10, «نظهر التفسير تحت»): a tap on a 
   // 6c: «ملء الشاشة»: a word in the last line is scrolled clear of the sheet, and the sheet clear of the page buttons
   await p.click('#muTafX'); await p.click('#muFull');
   await p.waitForFunction(() => document.body.classList.contains('mt-imm'));
+  await p.waitForFunction(() => document.body.classList.contains('mt-idle'), null, { timeout: 6000 }); // MSH-17: the bars gone, the last line is clear
   const lastLine = p.locator('.mt-pg:not(.alt) .mu-l').last();
   await lastLine.locator('.w').first().click();
   await sheet.waitFor({ state: 'visible' });
@@ -911,5 +916,90 @@ test('REC-07 / AUD-06: on a server that ignores Range requests (the first visit 
   const t = await p.evaluate(() => document.querySelector('audio').currentTime);
   assert.ok(t < s + VERSE, `plays 2:4, at ${t}`);
   assert.equal(await p.evaluate(() => document.querySelector('audio').muted), false);
+  assert.deepEqual(p.errors, []);
+});
+
+test('RNG-40 «الترديد»: the recitation stops where the reciter stopped, gives the reader the stretch\'s time, then goes on; «أكمل» goes on at once; by voice, the microphone hears the turn', async () => {
+  const { p } = await page({ permissions: ['microphone'] });
+  // a microphone that hears a quiet room (the test machine has none)
+  await p.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { const ac = new AudioContext(), o = ac.createOscillator(), g = ac.createGain(), d = ac.createMediaStreamDestination(); g.gain.value = 0; o.connect(g); g.connect(d); o.start(); window.__voice = v => { g.gain.value = v; }; return d.stream; }; });
+  await p.goto(BASE + 'range/'); await settle(p);
+  await p.click('[data-unit="S"]');
+  await p.click('[data-echo="1"]');
+  assert.equal(await p.getAttribute('[data-echo="1"]', 'aria-pressed'), 'true');
+  await p.click('#pp'); await playing(p);
+  // the fixture's reciter pauses half-way through each verse (a phrase cue) and between verses
+  const turnShown = () => p.waitForSelector('#turn:not([hidden])', { timeout: 12000 });
+  await turnShown();
+  const t1 = await au(p, a => a.currentTime);
+  assert.equal(await au(p, a => a.paused), true, 'held for the reader');
+  assert.equal(await p.textContent('#turnT'), 'دورك: ردِّد ما سمعته');
+  // about the stretch just heard (at least 1.5 s), then on by itself
+  await p.waitForSelector('#turn[hidden]', { state: 'attached', timeout: 6000 }); await playing(p);
+  assert.ok(await au(p, a => a.currentTime) >= t1, 'on from where it stopped');
+  // «أكمل»: on at once
+  await turnShown(); const t2 = Date.now(); await p.click('#turnGo'); await playing(p);
+  assert.ok(Date.now() - t2 < 1500, 'on at once');
+  assert.equal(await p.locator('#turn').isHidden(), true);
+  // kept as the reader's choice
+  assert.equal((await prefs(p)).echo, '1');
+  // «بلا توقف»: no turn
+  await p.click('[data-echo="0"]'); await playing(p);
+  await p.waitForTimeout(4000);
+  assert.equal(await p.locator('#turn').isHidden(), true); assert.equal(await au(p, a => a.paused), false);
+  // by voice: the microphone opens on the tap; the turn says it goes on when the reader is silent; «أكمل» still works
+  await p.click('[data-echo="v"]');
+  await turnShown();
+  assert.equal(await p.textContent('#turnT'), 'دورك: ردِّد، ويكمل حين تسكت');
+  await p.waitForTimeout(3000); assert.equal(await au(p, a => a.paused), true, 'silence alone does not end the turn');
+  // the reader repeats (a second of sound), then is silent: on by itself
+  await p.evaluate(() => window.__voice(0.3)); await p.waitForTimeout(1000); await p.evaluate(() => window.__voice(0));
+  await playing(p); assert.equal(await p.locator('#turn').isHidden(), true);
+  // and «أكمل» still works
+  await turnShown(); await p.click('#turnGo'); await playing(p);
+  assert.deepEqual(p.errors, []);
+});
+
+test('RNG-41: by voice, a microphone the phone takes away (a car, a headset) is not opened again; the turn takes the stretch\'s time and the recitation goes on', async () => {
+  const { p } = await page({ permissions: ['microphone'] });
+  await p.addInitScript(() => {
+    window.__asks = 0;
+    // iPhone: leaving play-and-record pauses the recitation a moment later
+    const sess = { t: 'auto', get type() { return this.t; }, set type(v) { const was = this.t; this.t = v; if (was === 'play-and-record' && v !== was) setTimeout(() => document.querySelector('audio')?.pause(), 600); } };
+    Object.defineProperty(navigator, 'audioSession', { value: sess, configurable: true });
+    navigator.mediaDevices.getUserMedia = async () => { window.__asks++; const ac = new AudioContext(), o = ac.createOscillator(), g = ac.createGain(), d = ac.createMediaStreamDestination(); g.gain.value = 0; o.connect(g); g.connect(d); o.start(); window.__track = d.stream.getAudioTracks()[0]; return d.stream; };
+  });
+  await p.goto(BASE + 'range/'); await settle(p);
+  await p.click('[data-unit="S"]');
+  await p.click('[data-echo="v"]');
+  await p.click('#pp'); await playing(p);
+  await p.waitForFunction(() => window.__track);
+  // the car takes the line during the reader's turn: the track ends by itself; the recitation goes on, and stays on
+  // although the audio session's change pauses it
+  await p.waitForSelector('#turn:not([hidden])', { timeout: 12000 });
+  await p.evaluate(() => window.__track.dispatchEvent(new Event('ended')));
+  await p.waitForSelector('.toast:has-text("أُغلق الميكروفون")', { timeout: 3000 });
+  // (the session's change pauses it 0.6 s after; still on 1.6 s later, or held for the next — timed — turn)
+  const t0 = await au(p, x => x.currentTime); await p.waitForTimeout(2200);
+  assert.ok(await au(p, x => x.currentTime) > t0 + 1 || !(await p.locator('#turn').isHidden()), 'on after the mic was lost in a turn');
+  // the next turn is timed (not by voice), and ends by itself
+  await p.waitForSelector('#turn:not([hidden])', { timeout: 12000 });
+  assert.equal(await p.textContent('#turnT'), 'دورك: ردِّد ما سمعته');
+  await p.waitForSelector('#turn[hidden]', { state: 'attached', timeout: 8000 }); await playing(p);
+  // pausing and playing again, or choosing «بصوتك» again, does not open the microphone again
+  await p.click('#pp'); await p.waitForTimeout(300); await p.click('#pp'); await playing(p);
+  await p.click('[data-echo="1"]'); await p.click('[data-echo="v"]'); await p.waitForTimeout(500);
+  assert.equal(await p.evaluate(() => window.__asks), 1, 'asked once');
+  // a fresh page, the microphone open, during a turn by voice: «بمدة ثابتة» goes on at once and stays on
+  await p.reload(); await settle(p); await p.click('[data-echo="v"]'); await p.click('#pp'); await playing(p);
+  await p.waitForSelector('#turn:not([hidden])', { timeout: 12000 });
+  await p.click('[data-echo="1"]'); await playing(p); const t1 = await au(p, x => x.currentTime); await p.waitForTimeout(1500);
+  assert.ok(await au(p, x => x.currentTime) > t1 + 0.8 || !(await p.locator('#turn').isHidden()), 'on after leaving «بصوتك» in a turn');
+  // a fresh page, the microphone open: «بلا توقف» while playing closes it, and the recitation goes on
+  await p.reload(); await settle(p); await p.click('[data-echo="v"]'); await p.click('#pp'); await playing(p);
+  await p.waitForFunction(() => window.__track && window.__track.readyState === 'live');
+  await p.click('[data-echo="0"]'); const a = await au(p, x => x.currentTime); await p.waitForTimeout(2500);
+  assert.equal(await au(p, x => x.paused), false, 'on after «بلا توقف»');
+  assert.ok(await au(p, x => x.currentTime) > a + 1, 'still playing');
   assert.deepEqual(p.errors, []);
 });

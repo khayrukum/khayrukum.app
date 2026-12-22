@@ -112,8 +112,9 @@ test('FRE-02/03/04/05: the place is found, the page turned to it, the words appe
   const it255 = items(all, '2:255').filter(x => x.i + x.n - 1 <= w255.length);
   assert.ok(it255.length >= 40, 'the word items of 2:255: ' + it255.length);
   soft(F, 'FRE-03 2:255 words', () => assert.ok(it255.every(x => / fo\b/.test(x.cls) && !x.clear), 'every word of 2:255 right (class fo) and shown; observed ' + it255.filter(x => / fo\b/.test(x.cls)).length + ' of ' + it255.length + ' with fo, ' + it255.filter(x => x.clear).length + ' still transparent'));
-  // verses not yet recited on the same page
-  for (const v of ['2:253', '2:254']) { const it = items(all, v); assert.ok(it.length > 0); assert.ok(it.every(x => x.clear && !/ f[onwm]\b/.test(x.cls)), v + ' still hidden and unmarked'); }
+  // FRE-08: the verses of the page before where he began are shown, unjudged; those after still hidden
+  for (const v of ['2:253', '2:254']) { const it = items(all, v); assert.ok(it.length > 0); assert.ok(it.every(x => !x.clear && / fb\b/.test(x.cls) && !/ f[onwm]\b/.test(x.cls)), v + ' shown before the start, unmarked'); }
+  { const it = items(all, '2:256'); assert.ok(it.length > 0); assert.ok(it.every(x => x.clear && !/ f[onwmb]\b/.test(x.cls)), '2:256 (not yet recited) still hidden'); }
   // a tap while reciting picks nothing and opens no tafsir
   await p.locator('.mt-pg:not(.alt) .w[data-v="2:254"]').first().click();
   assert.equal(await sheetOpen(p), false, 'no tafsir sheet while reciting');

@@ -43,7 +43,8 @@ const settle = p => p.waitForLoadState('networkidle').then(() => p.waitForTimeou
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const num = s => +[...s].map(c => (AR.includes(c) ? AR.indexOf(c) : c)).join('');
 const nums = s => (s.match(/[٠-٩0-9]+/g) || []).map(num);
-const scoreOf = async p => nums(await p.textContent('#score'));   // [ok, mid, bad, total]
+// GEN-11: a total of one or two is said by the word alone
+const scoreOf = async p => nums((await p.textContent('#score')).replace('سؤال واحد', '١').replace('سؤالين', '٢'));   // [ok, mid, bad, total]
 const open = async (p, q) => { await p.goto(BASE + 'exam/?' + q); await settle(p); };
 
 test('data sanity: baqarah-1 rub totals are positive and add up (computed in Node)', () => {

@@ -1,0 +1,39 @@
+// REC-19: Tilawa v3 (@tilawa/core, MIT; docs/RECITATION.md) on the clips written by bench.py --dump — its own engine
+// following a declared passage word by word, as the page would use it — judged by the same table as the other models
+// (tools/asr/score.mjs reads the marks it gives instead of comparing a text).
+//   node tools/asr/tilawa-check.mjs <clips dir> --tier lite|full [--pron] > tilawa.json
+// --pron: also «Pronunciation Mode» (harakat, shadda, madd, tafkheem, ghunna, qalqalah: the v5 word verifier);
+//         its notes go to `pron` for tools/asr/pron-score.mjs.
+// Only Quran clips of one verse are followed (key «s:a»); the Tuhfa is not in Tilawa's reference and is left out.
+// Telemetry is off (NFR-PRV-01); the model comes from tilawa.dev into TILAWA_CACHE_DIR, checked against its sha256.
+import fs from 'node:fs';
+import path from 'node:path';
+import { createTilawa } from '@tilawa/core/node';
+
+const args = process.argv.slice(2), clips = args.find(a => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--tier');
+const TIER = args.includes('--tier') ? args[args.indexOf('--tier') + 1] : 'lite', PRON = args.includes('--pron');
+const tilawa = await createTilawa({ tier: TIER, telemetry: false, threads: 2, ...(PRON ? {} : { wordVerifier: false }), cacheDir: process.env.TILAWA_CACHE_DIR || '.tilawa' });
+const cases = JSON.parse(fs.readFileSync(path.join(clips, 'cases.json'), 'utf8'));
+const read = f => { const b = fs.readFileSync(f); const n = (b.length - 44) / 2; const x = new Float32Array(n); for (let i = 0; i < n; i++) x[i] = b.readInt16LE(44 + 2 * i) / 32768; return x; };
+const MEM = { wrong_word: 'wrong', omitted_word: 'missing', skipped_passage: 'missing' };
+const out = [];
+for (const c of cases) {
+  const m = /^(\d+):(\d+)$/.exec(c.key || ''); if (!m) continue;
+  const s = +m[1], a = +m[2], x = read(path.join(clips, c.wav)), t = Date.now(), ev = [];
+  const session = tilawa.startMemorization({ surah: s, fromAyah: a, toAyah: a }, { confirm: { after: 'next-word' }, ...(PRON ? { pronunciation: true } : {}) });
+  session.subscribe(e => { if (e.type === 'checker' || (e.type === 'position' && e.state === 'locked')) ev.push(e); });
+  for (let i = 0; i < x.length; i += 4800) session.pushAudio(x.subarray(i, i + 4800), 16000);
+  await session.end();
+  const marks = c.expected.map(() => 'right'), pron = []; let added = 0;
+  for (const e of session.mistakes()) {
+    const here = e.location && e.location.surah === s && e.location.ayah === a, i = here ? e.location.word - 1 : -1;
+    if (MEM[e.errorClass]) { if (i >= 0 && i < marks.length) marks[i] = MEM[e.errorClass]; }
+    else if (e.errorClass === 'added_word') added++;
+    else if (i >= 0) pron.push({ i, cls: e.errorClass });
+  }
+  const locked = ev.find(e => e.type === 'position');
+  out.push({ ...c, model: `tilawa/${TIER}${PRON ? '+pron' : ''}`, took: (Date.now() - t) / 1000, heard: '', marks, added, pron, lockedMs: locked?.timeMs ?? null });
+  session.dispose();
+}
+await tilawa.dispose();
+process.stdout.write(JSON.stringify(out));

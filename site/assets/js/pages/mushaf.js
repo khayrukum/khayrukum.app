@@ -2,15 +2,16 @@
 import { S } from '../core/strings.ar.js';
 import { MU } from '../core/strings.mushaf.ar.js';
 import { H } from '../core/strings.hifz.ar.js';
-import { esc, n } from '../core/fmt.js';
+import { esc, n, num } from '../core/fmt.js';
 import { getJson, config, url } from '../core/base.js';
 import { loadMeta, loadWordParts, loadWords, loadTafsir } from '../core/content.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
+import { immBars, swipeHint } from '../core/imm.js';
 import * as platform from '../core/platform.js';
 import * as audio from '../core/audio.js';
 import { session } from '../core/audio-session.js';
-import { collectionsOfType } from '../core/audio-cache.js';
+import { quranCollection } from '../core/audio-cache.js';
 import * as R from '../core/range-logic.js';
 import { strength, today, rollDay, grade as planGrade, plan as planToday } from '../core/hifz-logic.js';
 import { loadQuran } from '../core/content.js';
@@ -19,6 +20,7 @@ import { SREC } from '../core/strings.rec.ar.js';
 import { makeIndex, session as freeSession, verses as freeVerses } from '../core/free-logic.js';
 import { gradeOfPage } from '../core/recite-page.js';
 import { planGrade as planEvent, makeSnap, newSession } from '../core/grading.js';
+import { goRow } from '../core/go.js';
 import { NP, chunkOf, juzOfPage, pageOfJuz, spreadOf, hizbOf, suraOfPage } from '../core/mushaf-logic.js';
 
 // read before the address is made canonical (IA-01)
@@ -27,7 +29,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
 
 (async () => {
   await ui.initPage({ notes: ['quran'], keep: ['p'] });
-  const main = ui.$('#main'); ui.$('#app').classList.add('mt-wide');
+  const main = ui.$('#main');
   const cfg = await config();
   if (!cfg.mushaf?.enabled) { main.innerHTML = `<p class="panel">${esc(MU.off)}</p>`; return; }
   const [meta, idx, plan, saved] = await Promise.all([loadMeta(), getJson('data/mushaf/index.json'), store.get('plan:hifz'), store.get(KEY)]);
@@ -39,11 +41,12 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   const RUB = {}; for (const [p, li, r] of idx.rub) RUB[p + ':' + li] = r;
   let sel = null, now = null, nowW = -1, nowT = false, lines = {}, turn = 0, free = null;
 
-  main.innerHTML = `<div class="row mu-nav"><select id="muSu" aria-label="${esc(MU.sura)}">${meta.suras.map(s => `<option value="${s.n}">${esc(MU.suOpt(n(s.n), s.name))}</option>`).join('')}</select><select id="muJz" aria-label="${esc(MU.juzSel)}">${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">${esc(MU.juz(n(i + 1)))}</option>`).join('')}</select><input id="muPg" type="number" inputmode="numeric" min="1" max="${NP}" aria-label="${esc(MU.pageSel)}"></div>
+  main.innerHTML = `<div class="row mu-nav"><select id="muSu" aria-label="${esc(MU.sura)}">${meta.suras.map(s => `<option value="${s.n}">${esc(MU.suOpt(n(s.n), s.name))}</option>`).join('')}</select><select id="muJz" aria-label="${esc(MU.juzSel)}">${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">${esc(MU.juz(n(i + 1)))}</option>`).join('')}</select><input id="muPg" type="text" inputmode="numeric" maxlength="3" aria-label="${esc(MU.pageSel)}"></div>
     <p class="muted small center" id="muLoad" role="status" hidden>${esc(MU.loading)}</p>
     <div class="mt-sp mu" id="muSp"></div>
     <div id="muTaf" class="mu-taf" role="region" aria-label="${esc(MU.tafTitle)}" hidden></div>
     <div class="row mu-fr" id="muFr" hidden><button type="button" class="btn" id="muFree">${esc(MU.free)}</button><div class="meter" id="muFrM" hidden><span id="muFrL"></span></div><span class="muted small" id="muFrS" role="status"></span></div>
+    <nav id="muGo"></nav>
     <div class="row mt-nav"><button type="button" class="btn" id="muPrev" aria-label="${esc(MU.prev)}">${MU.back}</button><span class="muted small" id="muInfo" aria-live="polite"></span><button type="button" class="btn" id="muPlay" hidden></button><button type="button" class="btn" id="muFull">${esc(MU.full)}</button><button type="button" class="btn primary" id="muNext" aria-label="${esc(MU.next)}">${MU.fwd}</button></div>`;
   const sp = ui.$('#muSp'), $su = ui.$('#muSu'), $jz = ui.$('#muJz'), $pg = ui.$('#muPg');
 
@@ -65,7 +68,8 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   let count = {};
   const heard = (i, c) => i <= nowW && nowW < i + c;
   // FRE-03: the mark of a word in «التسميع الحر» (an item of two words takes the worse of the two)
-  const fmark = (k, i, c) => { if (!free.S) return ''; const g0 = free.vg.get(k); let m = ''; for (let j = 0; j < c; j++) { const x = free.S.marks.get(g0 + i - 1 + j); if (x && (!m || 'onwm'.indexOf(x) > 'onwm'.indexOf(m))) m = x; } return m; };
+  // FRE-08: the words of the page before the place where the reader began are shown (b), not judged
+  const fmark = (k, i, c) => { if (!free.S) return ''; const g0 = free.vg.get(k) + i - 1; let m = ''; for (let j = 0; j < c; j++) { const x = free.S.marks.get(g0 + j); if (x && (!m || 'onwm'.indexOf(x) > 'onwm'.indexOf(m))) m = x; } return m || (free.from?.some(([a, b]) => g0 >= a && g0 < b) ? 'b' : ''); };
   const fcls = (k, i, c) => { const m = fmark(k, i, c); return m ? ' f' + m : ''; };
   function line(l, p, li) {
     if (l === 0) return `<div class="mu-l mu-b">\uFB51\uFB52\uFB53</div>`;
@@ -104,20 +108,21 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     for (const x of [r - 2, r - 1, l + 1, l + 2]) if (x >= 1 && x <= NP) ready(x).catch(() => {});
     sp.innerHTML = page(r, p !== r) + (l ? page(l, p !== l) : '');
     fit();
-    $su.value = lines[p] ? suraOfPage(lines[p]) : meta.pages[p - 1][0]; $jz.value = juzOfPage(meta, p); $pg.value = p;
+    $su.value = lines[p] ? suraOfPage(lines[p]) : meta.pages[p - 1][0]; $jz.value = juzOfPage(meta, p); $pg.value = n(p);
     // MSH-15: a sheet whose verse is not on the pages shown is closed; with no sheet the room under the page goes
     const on = ui.$$('.w.on', sp).find(x => x.offsetParent); // on a face that is shown (a narrow screen shows one of the two)
     if (sel && !$taf.hidden && !on) pick(null); if ($taf.hidden) document.body.classList.remove('mu-open');
     ui.$('#muInfo').textContent = sel && on ? MU.verse(sname(sel.split(':')[0]), n(sel.split(':')[1]), n(on.closest('.mt-pg').dataset.p)) : info();
-    const w = wide(); ui.$('#muPrev').disabled = (w ? r : p) <= 1; ui.$('#muNext').disabled = (w ? l || r : p) >= NP;
+    const w = wide(); ui.$('#muGo').outerHTML = goRow(w ? r : p, w ? l || r : p, 'mushaf').replace('<nav ', '<nav id="muGo" ');   // HUB-13: hear these pages, be tested on them
+    ui.$('#muPrev').disabled = (w ? r : p) <= 1; ui.$('#muNext').disabled = (w ? l || r : p) >= NP;
   }
   const save = () => store.set(KEY, { p: st.p, imm: st.imm });
-  const go = p => { st.p = Math.max(1, Math.min(NP, p)); save(); return render(); };
+  const go = p => { ui.$('.swh')?.remove(); st.p = Math.max(1, Math.min(NP, p)); save(); return render(); };
   const step = d => go(wide() ? spreadOf(st.p)[0] + 2 * d : st.p + d);
   ui.$('#muNext').onclick = () => step(1); ui.$('#muPrev').onclick = () => step(-1);
   $su.onchange = () => go(idx.sura[$su.value - 1]);
   $jz.onchange = () => go(pageOfJuz(idx, +$jz.value));
-  $pg.onchange = () => { const v = Math.round(+$pg.value); if (v >= 1 && v <= NP) go(v); else $pg.value = st.p; };
+  $pg.onchange = () => { const v = num($pg.value); if (v >= 1 && v <= NP) go(v); else $pg.value = n(st.p); };
   // MSH-08: a tap on a word marks its verse on both pages and names it
   sp.addEventListener('click', e => {
     if (e.target.closest('[data-retry]')) { render(); return; }
@@ -130,8 +135,8 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     sel = v; for (const x of ui.$$('.w', sp)) x.classList.toggle('on', x.dataset.v === sel);
     const [s, a] = (sel || '').split(':');
     ui.$('#muInfo').textContent = sel ? MU.verse(sname(s), n(a), n(w.closest('.mt-pg').dataset.p)) : info();
-    // the room under the page stays until the page is drawn again: taking it away would move the page under the finger
-    $taf.hidden = !sel; if (sel) document.body.classList.add('mu-open'); else return;
+    // the room under the page goes with the sheet (owner 2026-12-12: no empty room left under the page)
+    $taf.hidden = !sel; document.body.classList.toggle('mu-open', !!sel); if (!sel) return;
     $taf.style.insetBlockEnd = st.imm ? ui.$('.mt-nav').offsetHeight + 'px' : ''; // in «ملء الشاشة»: above the page buttons, whatever their height
     const draw = (text, cls = '', again) => { if (sel !== v) return; $taf.innerHTML = `<div class="row"><b>${esc(MU.tafOf(sname(s), n(a)))}</b><button type="button" class="btn" id="muTafX" aria-label="${esc(MU.tafClose)}">${MU.x}</button></div><p class="${cls}" aria-live="polite">${esc(text)}</p>${again ? `<button type="button" class="btn" id="muTafR">${esc(MU.retry)}</button>` : ''}<p class="muted small">${esc(MU.tafBy)}</p>`; };
     draw(MU.tafLoading, 'muted');
@@ -145,12 +150,14 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   addEventListener('keydown', e => { if (e.key === 'Escape' && sel) { pick(null); return; } if (e.target.closest('select,input')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
   // MSH-09: «ملء الشاشة» is the whole screen, as «وضع العرض»
   let wasFull = false;
-  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); ui.$('#muFull').textContent = on ? MU.exit : MU.full; save(); return render(); };
+  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); immBars(on, ui.$('.mt-nav'), ui.$('#muFr'), () => { imm(false); platform.exitFullscreen(); }); ui.$('#muFull').textContent = on ? MU.exit : MU.full; save(); return render(); };
   ui.$('#muFull').onclick = () => { const on = !st.imm; imm(on); if (on) platform.enterFullscreen(document.documentElement); else platform.exitFullscreen(); };
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!platform.fullscreenElement() && st.imm && wasFull) imm(false); wasFull = !!platform.fullscreenElement(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { fit(); ui.$('#muInfo').textContent = info(); }, 120); });
+  // saved first: a tab closed in between still has its link; dropped before full screen adds its entry (MSH-18)
+  if (hp >= 1 && hp <= NP) await Promise.resolve(save()).then(() => ui.dropParam('p'), () => {});
   await (st.imm ? imm(true) : render());
-  if (hp >= 1 && hp <= NP) Promise.resolve(save()).then(() => ui.dropParam('p'), () => {}); // saved first: a tab closed in between still has its link
+  swipeHint(ui.$('.mt-nav'), MU.swipe);
 
   // «التسميع الحر» (FRE-01…06; owner 2026-12-10: «تفتح المصحف فاضي و تسمع اللي بيسمع و تروح للموضع الصح و تكمل و
   // تظهر الايات اللي اتصححت بالنتيجة»). The page's words are hidden; what is recited is found in the Quran from the
@@ -166,7 +173,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     const data = () => (idx ? Promise.resolve() : getJson('data/quran/find.json').then(j => { idx ||= makeIndex(j); }));
     getJson('data/quran/find.json').catch(() => {});
     $fr.hidden = false; body.classList.add('mu-hasfr');
-    const paint = () => { for (const x of ui.$$('.w', sp)) { const m = fmark(x.dataset.v, +x.dataset.i, +x.dataset.n || 1); x.className = x.className.replace(/ f[onwm]\b/, '') + (m ? ' f' + m : ''); } };
+    const paint = () => { for (const x of ui.$$('.w', sp)) { const m = fmark(x.dataset.v, +x.dataset.i, +x.dataset.n || 1); x.className = x.className.replace(/ f[onwmb]\b/, '') + (m ? ' f' + m : ''); } };
     const shown = p => { const [r, l] = spreadOf(st.p); return wide() ? p === r || p === l : p === st.p; };
     const show = async g => { const [s, a] = idx.vs[idx.vOf(g)], p = pgOf([s, a]); if (shown(p)) paint(); else await go(p); return [s, a, p]; };
     async function start() {
@@ -191,6 +198,9 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
       if (free !== me) return; if (!me.S) { (me.early ||= []).push(text); return; }
       const r = me.S.feed(text);
       if (!r) { if (me.S.pos < 0) say(me.S.heard > 25 ? F.lost : F.seeking); return; }
+      // FRE-08 (owner 2026-12-20: «اول ما تتعرف على اول اية تظهر كل اللي قبلها»): where the reader began (and where he
+      // moved to), the words of that page before it are shown
+      if (!me.from || r.moved) { const v = idx.vs[idx.vOf(r.at)], pg = meta.pages[pgOf(v) - 1], a0 = me.vg.get(pg[0] + ':' + pg[1]); if (a0 < r.at) (me.from ||= []).push([a0, r.at]); else me.from ||= []; }
       body.classList.add('mu-at'); const [s, a, p] = await show(Math.max(r.from, r.to - 1));
       if (free === me && me.on) say(F.at(sname(s), n(a), n(p)));
     }
@@ -257,17 +267,17 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     }
     $taf.addEventListener('click', e => {
       const b = e.target.closest('[data-fv]'); if (b && free) { const [s, a] = b.dataset.fv.split(':').map(Number); go(pgOf([s, a])); return; }
-      if (e.target.closest('#muFrX')) { $taf.hidden = true; $taf.setAttribute('aria-label', MU.tafTitle); stop(''); }
+      if (e.target.closest('#muFrX')) { $taf.hidden = true; body.classList.remove('mu-open'); $taf.setAttribute('aria-label', MU.tafTitle); stop(''); }
     });
-    $btn.onclick = () => { if (!free) start(); else if (free.on) { if (free.R) finish(); else stop(''); } else { $taf.hidden = true; $taf.setAttribute('aria-label', MU.tafTitle); free = null; start(); } };
+    $btn.onclick = () => { if (!free) start(); else if (free.on) { if (free.R) finish(); else stop(''); } else { $taf.hidden = true; body.classList.remove('mu-open'); $taf.setAttribute('aria-label', MU.tafTitle); free = null; start(); } };
     // leaving the page ends it (the microphone is closed, the mushaf is as it was if the page comes back)
-    addEventListener('pagehide', () => { if (free) { $taf.hidden = true; stop(''); } });
+    addEventListener('pagehide', () => { if (free) { $taf.hidden = true; body.classList.remove('mu-open'); stop(''); } });
   })();
 
   // MSH-13: the recitation on the page. One tap plays the range handed over by the listening page (?from&to&at&loop,
   // from the verse it was at), else the shown face or faces, from the marked verse if one is marked. The verse being
   // heard is tinted and its page is turned to.
-  const col = (await collectionsOfType('quran').catch(() => []))[0]; if (!col) return;
+  const col = await quranCollection(new URLSearchParams(location.search).get('r')).catch(() => null); if (!col) return;
   const ridx = R.buildIndex(col), $play = ui.$('#muPlay'), Q = QUERY;
   const vk = k => { const m = /^(\d+):(\d+)$/.exec(k || ''); return m && meta.suras[+m[1] - 1]?.ayas >= +m[2] && +m[2] >= 1 ? [+m[1], +m[2]] : null; };
   let given = vk(Q.get('from')) && vk(Q.get('to')) ? { from: vk(Q.get('from')), to: vk(Q.get('to')), at: vk(Q.get('at')), loop: Q.get('loop') === '1' } : null;

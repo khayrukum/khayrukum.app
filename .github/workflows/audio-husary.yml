@@ -1,0 +1,109 @@
+# A second reciter from one file per verse (AUD-51, owner 2026-12-20: «الحصري … ابدأ ب١»): tools/audio/align/perayah.py
+# fetches the verse files of .github/audio-husary («<everyayah folder> <collection id> <reciter> | <edition>») from
+# everyayah.com, joins them into parts cut like al-Minshawi's (exact verse times), writes the parts to the private R2
+# bucket (<collection id>/hNN.mp3) and pushes the timings as the branch «<collection id>-timings» for review.
+# Started by a push to the branch «audio-husary». Nothing is published by this workflow.
+# Needs the secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and CLOUDFLARE_ACCOUNT_ID.
+name: audio-husary
+on:
+  push:
+    branches: [audio-husary]
+permissions:
+  contents: write
+concurrency: { group: audio-husary, cancel-in-progress: false }
+env:
+  BUCKET: khayrukum-audio
+  AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+  AWS_DEFAULT_REGION: auto
+  AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+  AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+  AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      groups: ${{ steps.p.outputs.groups }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The verse files are there (and whether verse 1 carries the basmala)
+        run: |
+          set -euo pipefail
+          read -r FOLDER _ < .github/audio-husary
+          for f in 001001 002001 112001; do curl -fsSL -A 'khayrukum-recitation-import' -o "$f.mp3" "https://everyayah.com/data/$FOLDER/$f.mp3"
+            echo "$f: $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f.mp3" 2>/dev/null || stat -c%s "$f.mp3") s" | tee -a "$GITHUB_STEP_SUMMARY"; done
+      - id: p
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          import os
+          T = json.load(open('data/source/recitation/minshawi-timings.json', encoding='utf8'))
+          # the parts' letter: .github/audio-husary-prefix (one letter, default «h»; «u» for the teaching edition, AUD-52)
+          pre = open('.github/audio-husary-prefix').read().strip() if os.path.exists('.github/audio-husary-prefix') else 'h'
+          ids = [pre + p['id'][1:] for p in T['parts']]
+          # .github/audio-husary-parts (optional): only these parts, e.g. a first trial «h05 h61»
+          if os.path.exists('.github/audio-husary-parts'): ids = [x for x in ids if x in open('.github/audio-husary-parts').read().split()]
+          # .github/audio-husary-measure: no part is made again; «collect» only measures the files already in R2
+          if os.path.exists('.github/audio-husary-measure'): ids = []
+          print('groups=' + json.dumps([' '.join(ids[i:i + 6]) for i in range(0, len(ids), 6)]))
+          PY
+  part:
+    needs: plan
+    if: needs.plan.outputs.groups != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        ids: ${{ fromJson(needs.plan.outputs.groups) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: pip install -q numpy
+      - run: |
+          set -euo pipefail
+          read -r FOLDER COL _ < .github/audio-husary
+          mkdir -p out
+          bad=0
+          for id in ${{ matrix.ids }}; do
+            # one part that fails does not stop the others: its JSON is not written, the run is red, the rest is kept
+            if python3 tools/audio/align/perayah.py part --timings data/source/recitation/minshawi-timings.json --id "$id" \
+                 --base "https://everyayah.com/data/$FOLDER" --cache cache --out-dir out | tee -a "$GITHUB_STEP_SUMMARY"; then
+              aws s3 cp "out/$id.mp3" "s3://$BUCKET/$COL/$id.mp3" --only-show-errors
+            else echo "::error::$id failed"; rm -f "out/$id.json"; bad=1; fi
+            rm -f "out/$id.mp3"
+          done
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'perayah-${{ strategy.job-index }}', path: out/*.json, if-no-files-found: ignore }
+  collect:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: got, pattern: 'perayah-*', merge-multiple: true }
+        continue-on-error: true
+      - run: command -v ffprobe >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: |
+          set -euo pipefail
+          read -r FOLDER COL REST < .github/audio-husary
+          RECITER="${REST%%|*}"; EDITION="${REST#*|}"
+          if ls got/*.json >/dev/null 2>&1; then
+            # the parts made before stay (a run of some parts only); this run's parts replace theirs
+            git fetch -q origin "$COL-timings" 2>/dev/null && git show "origin/$COL-timings:data/source/recitation/$COL-timings.json" > base.json || rm -f base.json
+            python3 tools/audio/align/perayah.py merge --base base.json --out "data/source/recitation/$COL-timings.json" --reciter "$(echo $RECITER)" --edition "$(echo $EDITION)" got/*.json | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ ! -f "data/source/recitation/$COL-timings.json" ]; then
+            git fetch -q origin "$COL-timings"; git show "origin/$COL-timings:data/source/recitation/$COL-timings.json" > "data/source/recitation/$COL-timings.json"
+          fi
+          # the site's manifest, with every file's bytes and sha256 measured on the files in R2
+          mkdir -p "local-audio/$COL"; aws s3 sync "s3://$BUCKET/$COL" "local-audio/$COL" --only-show-errors
+          node tools/audio/import-recitation.mjs --id "$COL" --audio-dir local-audio --title "$(echo ${EDITION%%(*})" | tee -a "$GITHUB_STEP_SUMMARY"
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -q -B "$COL-timings"
+          git add "data/source/recitation/$COL-timings.json" "site/data/audio/$COL.json"
+          git commit -q -m "Recitation $COL: timings and manifest from audio-husary run ${{ github.run_id }}"
+          git push -q -f origin "$COL-timings"

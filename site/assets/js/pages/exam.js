@@ -83,7 +83,7 @@ function summaryHtml() {
   let chap = 0;
   for (const b of ex.summary || []) {
     if (b.kind === 'outline') {
-      h += `${QS}${esc(b.title)}</h3><ul>${b.items.map(it => { const p = parseRef(it.range); return `<li>${SP}ref">${p.aya === p.ayaTo ? n(p.aya) : n(p.aya) + '–' + n(p.ayaTo)}</span>${SP}tx">${inlineHtml(it.text, corpus)}</span></li>`; }).join('')}</ul></div>`;
+      h += `${QS}${esc(b.title)}</h3><ul>${b.items.map(it => { const p = parseRef(it.range); return `<li>${SP}ref">${p.aya === p.ayaTo ? n(p.aya) : n(p.aya) + '–' + n(p.ayaTo)}</span>${SP}tx">${inlineHtml(it.text, corpus)}${it.src?.length ? ` <small class="muted">(${esc(S.source)}: ${it.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('، ')})</small>` : ''}</span></li>`; }).join('')}</ul></div>`;
     } else if (b.kind === 'chapters') {
       h += `${QS}${esc(b.title || '')}</h3><ul>${b.items.map(it => { const c = corpus.chapters[it.chapter - 1]; chap++; return `<li>${SP}ref">${c.from === c.to ? n(c.from) : n(c.from) + '–' + n(c.to)}</span>${SP}tx">${inlineHtml(it.text, corpus)}</span>${b.playable ? playBtn('chapter:' + it.chapter, E.listen) : ''}</li>`; }).join('')}</ul></div>`;
     } else if (b.kind === 'pageStarts') {
@@ -312,7 +312,7 @@ function renderRound() {
   else if (r.id === 'page-map') h = pmapRound();
   else h = roundQs(r.id).map(questionHtml).join('');
   const i = ex.rounds.indexOf(r), pv = ex.rounds[i - 1], nx = ex.rounds[i + 1];
-  h += `${DV}roundnav">${pv ? `${BT}btn" data-round="${pv.id}" data-top="1">${esc(E.prev(pv.title))}${BE}` : '<span></span>'}${nx ? `${BT}btn show" data-round="${nx.id}" data-top="1">${esc(E.next(nx.title))}${BE}` : ''}</div>`;
+  h += `${DV}roundnav">${pv ? `${BT}btn" data-round="${pv.id}" data-top="1">${esc(E.prev(pv.title))}${BE}` : '<span></span>'}${nx && r.id !== 'summary' ? `${BT}btn show" data-round="${nx.id}" data-top="1">${esc(E.next(nx.title))}${BE}` : ''}</div>`;
   ui.$('#qs').innerHTML = h;
   ui.$('#qs').setAttribute('aria-labelledby', 'tab-' + r.id);
 }
@@ -468,6 +468,7 @@ function notFound(msg) {
   if (all) st.grades = Object.fromEntries(gradable.filter(q => all.grades[q]).map(q => [q, all.grades[q]]));
   // one page load = one session (DATA-41)
   session = newSession(); st.session = session; st.startedAt ||= Date.now();
+  if (ex.kind === 'quran') { asr = await rc.available(); await aa.init(); } // before anything is drawn (NFR-PERF-01)
   header();
   main.innerHTML = `${DV}score" id="score"></div>
     <nav class="rounds" role="tablist" id="rounds" aria-label="${esc(E.roundsLabel)}"></nav>
@@ -480,7 +481,6 @@ function notFound(msg) {
   // IA-06: #q=<qid>
   const hq = /^#q=(.+)$/.exec(location.hash); const target = hq && ex.byId.get(decodeURIComponent(hq[1]));
   if (target) st.round = target.type;
-  if (ex.kind === 'quran') { asr = await rc.available(); await aa.init(); }
   render(); bind(); centerTab();
   audio.on('change', () => { syncPlayButtons(); aa.sync(); });
   await save();

@@ -66,7 +66,10 @@ for (let b = 1; b <= Object.keys(abyat).length; b++) {
     ex.push({ ref: `${s}:${a}:${f === t ? f : `${f}-${t}`}`, w, note: fill(note, `bayt ${b} ${at}`, b) });
   }
   const m = fill(e.m, `bayt ${b}`, b);
-  out.abyat[b] = ex.length ? { m, ex } : { m };
+  // CNT-02: where an explanation was checked against a book, its source: [[title (page), https://shamela.ws/…]]
+  const srcs = e.src || [];
+  if (!srcs.every(x => Array.isArray(x) && x.length === 2 && typeof x[0] === 'string' && /^https:\/\/shamela\.ws\/book\/\d+\/\d+$/.test(x[1]))) { fail(`bayt ${b}: src is not [[title, https://shamela.ws/book/…]]`); bad++; }
+  out.abyat[b] = { m, ...(ex.length ? { ex } : {}), ...(srcs.length ? { src: srcs } : {}) };
 }
 if (check) { const cur = fs.existsSync(OUT) ? readJson(OUT) : null; if (JSON.stringify(cur) !== JSON.stringify(out)) { fail('site/data/tuhfa/sharh.json is not what the importer writes (run tools/import-tuhfa-sharh.mjs)'); bad++; } }
 else if (!bad) writeJson(OUT, out);

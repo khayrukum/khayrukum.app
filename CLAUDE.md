@@ -8,7 +8,9 @@ Standing requirements from the owner — they apply to every change:
 
 1. **Interactive, fast, smooth, seamless** (NFR-FEEL, §7.0). Update the UI first and save after; no layout
    jumps; the next question comes into view; no dead ends; nothing the reader did is ever lost. Check every
-   feature against §7.0 at phone width before it ships.
+   feature against §7.0 at phone width before it ships. The reader must understand the site's map (NFR-FEEL-09: hub
+   ordered by task, one name per thing, related pages linked); a separate review agent checks usability before a
+   release (NFR-FEEL-10). The map is in README.md.
 2. **Everything works offline.**
 3. **All user-facing text is Modern Standard Arabic (فصحى)**, never dialect.
 4. **Quran text only from Tanzil** (`data/source/`), referenced by `[[q:sura:aya:words]]`, never typed by hand.

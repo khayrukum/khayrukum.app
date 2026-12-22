@@ -72,7 +72,7 @@ test('HUB-02 AC: grading 3 of baqarah-1 (2 ok) shows on the home page (3 answere
   await p.click('.rt[data-round="next"]');
   const ok = p.locator('button.g.ok'), bad = p.locator('button.g.bad');
   await ok.nth(0).click(); await ok.nth(1).click(); await bad.nth(2).click();
-  assert.match(await p.textContent('#score'), /✓ ٢ – متردد ٠ – ✗ ١ – من ٦٥ سؤال/);
+  assert.match(await p.textContent('#score'), /✓ ٢ – متردد ٠ – ✗ ١ – من ٦٥ سؤالًا/);
   assert.match(await p.textContent('#slips'), /خطأ/);
   await p.click('[data-open]'); assert.equal(await p.locator('.ans').count(), 1);
   await p.evaluate(() => window.scrollTo(0, 2000)); await p.waitForTimeout(100);
@@ -176,7 +176,7 @@ test('admin: the review page of the owner behind its password; verdicts are kept
   await first.locator('[data-v="shift"]').click(); await first.locator('[data-note]').fill('أول الكلمة مقطوع'); await first.locator('[data-note]').blur();
   await p.locator('[data-id="sharh 3"] [data-v="ok"]').click();
   assert.match(await p.textContent('#prog'), /راجعتَ ٢ من/);
-  await p.click('#copy'); await p.waitForFunction(() => /نُسخت ٢/.test(document.body.textContent));
+  await p.click('#copy'); await p.waitForFunction(() => /نُسخت ملاحظتان/.test(document.body.textContent));
   assert.equal(await p.evaluate(() => navigator.clipboard.readText()), `${id}: shift +0.4 «أول الكلمة مقطوع»\nsharh 3: ok`);
   await p.reload(); await p.waitForSelector('[data-k="v"]'); assert.equal(await p.locator('#gate').count(), 0, 'this device stays in');
   assert.equal(await p.locator('[data-k="v"]').first().locator('[data-v="shift"]').getAttribute('aria-pressed'), 'true');
@@ -187,6 +187,21 @@ test('admin: the review page of the owner behind its password; verdicts are kept
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(p.errors || [], []);
   await ctx.close();
+});
+
+test('MSH-17 (owner 2026-12-21): «ملء الشاشة» of the poem — the bars fade, a tap brings them back, and they stay while a bayt\'s sharh is open', async () => {
+  const { p } = await page();
+  await p.goto(BASE + 'matn/'); await p.waitForSelector('.mt-b'); await p.click('#mtFull');
+  await p.waitForFunction(() => document.body.classList.contains('mt-idle'), null, { timeout: 6000 });
+  await p.mouse.click(5, 300); assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-idle'))), 'a tap brings the bars back');
+  await p.locator('.mt-pg:not(.alt) .mt-b[data-b="2"]').click(); await p.waitForSelector('#mtSh:not(:empty)');
+  await p.waitForTimeout(3600);
+  assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-idle'))), 'the bars stay while the sharh is open');
+  assert.equal(await p.$eval('#mtSh', x => getComputedStyle(x).opacity), '1');
+  assert.ok(await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.mt-sp')).paddingBlockEnd) > innerHeight * 0.4), 'the page has room under it for the sheet');
+  await p.click('#mtFull'); assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-imm'))));
+  await p.waitForTimeout(3600); assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-idle'))), 'never idle out of full screen');
+  assert.deepEqual(p.errors, []);
 });
 
 test('matn: the whole poem in fixed pages, the explanation of a bayt, the page kept (MTN-01…08)', async () => {
@@ -207,6 +222,8 @@ test('matn: the whole poem in fixed pages, the explanation of a bayt, the page k
   assert.equal(await p.locator('.mt-pg:not(.alt) .mt-b').first().getAttribute('data-b'), '10');
   await p.selectOption('#mtCh', '10'); assert.match(await p.textContent('#mtInfo'), /ص ٦/);
   assert.equal(await p.isDisabled('#mtNext'), true);
+  // the page is saved after the screen changes (NFR-FEEL): wait for the write before reloading (CI 2026-12-20 reloaded first)
+  await p.waitForFunction(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('ui:matn'); g.onsuccess = () => { q.result.close(); res(g.result?.p === 6); }; }; }), null, { timeout: 5000 });
   await p.reload(); await p.waitForSelector('.mt-pg:not(.alt) .mt-b'); assert.match(await p.textContent('#mtInfo'), /ص ٦/, 'the page is kept');
   await p.click('#mtFull'); await p.waitForFunction(() => document.body.classList.contains('mt-imm'));
   assert.deepEqual(await p.evaluate(() => { const r = document.querySelector('#mtSp').getBoundingClientRect(); return [r.left, r.top, Math.round(r.width) === innerWidth, Math.round(r.height) === innerHeight, getComputedStyle(document.querySelector('#head')).visibility, document.elementFromPoint(5, 5).closest('#mtSp') !== null]; }), [0, 0, true, true, 'visible', true], 'the pages cover the whole screen (MTN-07)');
@@ -248,7 +265,7 @@ test('backup: export text → import into a clean profile; second import adds no
   await b.p.goto(BASE + 'settings/'); await settle(b.p);
   await b.p.click('#pasteBox > summary'); await b.p.fill('#paste', '{"format":"other"}'); await b.p.click('#importText'); assert.match(await b.p.textContent('#importBox'), /ليس نسخة صالحة/);
   await b.p.fill('#paste', json); await b.p.click('#importText'); await b.p.click('#importYes'); await b.p.waitForSelector('#importBox .good');
-  assert.match(await b.p.textContent('#importBox'), /أُضيف ١ إجابة، وحُدِّث ١ من الاختبارات/);
+  assert.match(await b.p.textContent('#importBox'), /أُضيف إجابة واحدة، وحُدِّث ١ من الاختبارات/);
   await b.p.fill('#paste', json); await b.p.click('#importText'); await b.p.click('#importYes'); await b.p.waitForSelector('#importBox .good');
   assert.match(await b.p.textContent('#importBox'), /أُضيف ٠ إجابة، وحُدِّث ٠ من الاختبارات/);
   await a.ctx.close(); await b.ctx.close();
@@ -273,7 +290,7 @@ test('audio disabled build: no mp3, no play controls, listen shows «قريبً�
   assert.deepEqual(await p.$$eval('#main a.btn', a => a.map(x => new URL(x.href).pathname + new URL(x.href).search)), ['/random/?due=1', '/random/', '/']);
   await p.goto(BASE); await settle(p);
   assert.match(await p.textContent('#main'), /الصوت قريبًا/);
-  assert.match(await p.locator('a.card[href$="range/"]').innerText(), /الاستماع والتكرار[\s\S]*الصوت قريبًا/);
+  assert.match(await p.locator('a.card[href$="range/?m=quran"]').innerText(), /الاستماع والتكرار[\s\S]*الصوت قريبًا/);
   assert.deepEqual(bad, []);
   await ctx.close();
 });

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Writer of site/data/audio/words/<part>.json and site/data/audio/words.json (STG-34) from the measured word times in
-// data/source/recitation/words/<part>.json (made by tools/audio/align/wordalign.py in the word-timings workflow).
+// data/source/recitation/words/<part>.json (made by tools/audio/align/wordalign.py in the word-timings workflow), for every Quran recitation (AUD-51).
 //
 //   node tools/audio/import-words.mjs [--check]
 //
-// The site file keeps only what the page needs: { schema, version, id, words: { "<verse key>": [time, word, …] } }.
+// The site file keeps only what the page needs: { schema, version, id, words: { "<verse key>": [time, word, …] } },
+// and the reciter's silences when they were measured (RNG-40, data/source/recitation/pauses/<part>.json from the
+// audio-pauses workflow): pauses: [[start, end], …], in order, inside the part.
 // Checked here: every key is a verse of that part; every word of the verse is there; word numbers exist in the site's
 // text; times do not go back and lie inside the part.
 import fs from 'node:fs';
@@ -14,7 +16,9 @@ import { ROOT, SITE, readJson, writeJson, ok, fail } from '../lib/util.mjs';
 const check = process.argv.includes('--check');
 const SRC = path.join(ROOT, 'data/source/recitation/words'), OUT = path.join(SITE, 'data/audio/words'), INDEX = path.join(SITE, 'data/audio/words.json');
 const MARK = /^[ۖ-ۭ‌‍]+$/u;
-const man = readJson(path.join(SITE, 'data/audio/minshawi.json'));
+// AUD-51: every Quran recitation of data/audio/index.json (part ids differ: m01 al-Minshawi, h01 al-Husary)
+const mans = readJson(path.join(SITE, 'data/audio/index.json')).collections.filter(c => c.type === 'quran').map(c => readJson(path.join(SITE, 'data/audio', c.manifest)));
+const man = { items: mans.flatMap(m => m.items), segments: Object.assign({}, ...mans.map(m => m.segments)) };
 // the poem (STG-34 for «تحفة الأطفال»): keys b<n>, times in the chapter clip of the bayt, words of both hemistichs
 const tman = readJson(path.join(SITE, 'data/audio/tuhfa.json')), abyat = readJson(path.join(SITE, 'data/tuhfa/abyat.json')).abyat;
 const suras = new Map(); const sura = n => { if (!suras.has(n)) suras.set(n, readJson(path.join(SITE, 'data/quran', String(n).padStart(3, '0') + '.json'))); return suras.get(n); };
@@ -44,6 +48,12 @@ for (const f of files) {
     if (fine) words[key] = ev;
   }
   const out = { schema: 'recitation-words', version: String(src.version || '2'), id, words };
+  const pz = path.join(ROOT, 'data/source/recitation/pauses', f);
+  if (fs.existsSync(pz)) {
+    const p = readJson(pz).pauses; let last = -1; const dur = poem ? Infinity : item.dur;
+    const okp = Array.isArray(p) && p.every(x => Array.isArray(x) && x.length === 2 && x[0] >= last && x[1] > x[0] && x[1] <= dur + 0.5 && ((last = x[1]), true));
+    if (okp) out.pauses = p; else { fail(`${f}: pauses not [[start, end], …] in order inside the part`); bad++; }
+  }
   const dest = path.join(OUT, f);
   if (check) { if (!same(dest, out)) { fail(`${path.relative(ROOT, dest)} is not what the importer writes (run tools/audio/import-words.mjs)`); bad++; } }
   else { fs.mkdirSync(OUT, { recursive: true }); writeJson(dest, out); }
@@ -51,7 +61,7 @@ for (const f of files) {
 }
 // STG-34a (owner 2026-12-06: «في السايت مش عايز تقدير آلي»): a recitation part is not shipped without measured word
 // times — the marked word is never an estimate. Run the word-timings workflow for a new part before it goes out.
-for (const it of readJson(path.join(SITE, 'data/audio/minshawi.json')).items) { const id = it.id.replace(/^part:/, ''); if (!parts.includes(id)) { fail(`${id}: no measured word times (data/source/recitation/words/${id}.json): the word-timings workflow has not run for it`); bad++; } }
+for (const it of man.items) { const id = it.id.replace(/^part:/, ''); if (!parts.includes(id)) { fail(`${id}: no measured word times (data/source/recitation/words/${id}.json): the word-timings workflow has not run for it`); bad++; } }
 const index = { schema: 'recitation-words-index', version: '1', parts };
 if (check) { if (!same(INDEX, index)) { fail('site/data/audio/words.json is not what the importer writes'); bad++; } } else writeJson(INDEX, index);
 if (bad) process.exit(1);

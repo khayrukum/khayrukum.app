@@ -3,6 +3,13 @@ const NF = new Intl.NumberFormat('ar-EG', { useGrouping: false });
 const NF1 = new Intl.NumberFormat('ar-EG', { useGrouping: false, maximumFractionDigits: 2 });
 
 export const n = x => NF.format(x);
+// GEN-10: a typed number is read in Arabic-Indic, Persian or Latin digits, and shown in Arabic-Indic ones
+export const digits = s => String(s ?? '').replace(/[0-9]/g, d => String.fromCharCode(0x660 + +d));
+export const num = s => { const t = String(s ?? '').replace(/[\u0660-\u0669\u06F0-\u06F9]/g, d => d.charCodeAt(0) & 15).trim(); return /^\d+$/.test(t) ? +t : NaN; };
+// GEN-11: Arabic number agreement. `f` = [the phrase for one, for two, the plural (3–10), the accusative singular
+// (11–99), the singular (0, hundreds)]; `k` is a number or a string from n().
+export const noun = (k, f, x = num(k), r = x % 100) => f[x === 1 ? 0 : x === 2 ? 1 : r > 10 ? 3 : r > 2 ? 2 : 4];
+export const count = (k, f, x = num(k)) => (x && x < 3 ? '' : `${typeof k === 'number' ? n(k) : k} `) + noun(k, f);
 export const dec = x => NF1.format(x);
 export const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 export const npct = (a, b) => n(pct(a, b));

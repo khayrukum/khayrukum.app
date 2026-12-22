@@ -4,10 +4,10 @@ import { S } from './strings.ar.js';
 import { SANS } from './strings.rec.ar.js';
 import { esc } from './fmt.js';
 import * as audio from './audio.js';
-import { collectionsOfType } from './audio-cache.js';
+import { quranCollection } from './audio-cache.js';
 
 let col = null; // the first Quran recitation, or null when the build has none
-export async function init() { col = (await collectionsOfType('quran').catch(() => []))[0] || null; return !!col; }
+export async function init() { col = (await quranCollection().catch(() => null)) || null; return !!col; }
 
 const verses = q => (q.answer || []).flatMap(a => [a.ref, ...(a.refs || []), ...(a.chain || []).flatMap(c => [c.ref, ...(c.refs || [])])])
   .filter(r => typeof r === 'string' && /^\d+:\d+/.test(r)).map(r => r.split(':').slice(0, 2).map(Number));

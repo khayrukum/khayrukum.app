@@ -89,7 +89,7 @@ function stripComments(src) {
 }
 // Shipped CSS (v2.9, the stylesheet reached its budget): comments go, runs of white space become one space, and the
 // space around `{ } ; ,` and after `:` goes. Selectors, values and their order stay as written.
-const packCss = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/ ?([{};,]) ?/g, '$1').replace(/: /g, ':').replace(/;}/g, '}').trim() + '\n';
+const packCss = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/ ?([{};,]) ?/g, '$1').replace(/: /g, ':').replace(/;}/g, '}').replace(/ > /g, '>').replace(/([ :(,])0\.(\d)/g, '$1.$2').trim() + '\n';
 const SKIP = rel => rel === 'sw.template.js' || rel === 'config.local.json' || rel.startsWith('audio/') || (!audioOn && rel.startsWith('data/audio/'))
   || rel === 'assets/css/fonts.css' || rel.endsWith('.DS_Store');
 for (const rel of walk(SITE)) {
@@ -152,6 +152,11 @@ if (audioOn) {
   if (!kept.length) { fail(`audio enabled but no collection could be included (files under ${path.relative(ROOT, audioDir)}, grants in permission.json)`); process.exit(1); }
   if (kept.length < aidx.collections.length) fs.writeFileSync(path.join(OUT, 'data/audio/index.json'), JSON.stringify({ ...aidx, collections: kept }, null, 2) + '\n');
 } else ok('audio disabled: no audio files, no audio manifest in the build (AUD-40)');
+// OFF-30: the size of «احفظ المصحف كله» in Settings (core/offline-pack.js): the suras' text, and with «المصحف» its lines and fonts
+{ const sz = f => { try { return fs.statSync(path.join(OUT, f)).size; } catch { return 0; } }, pad = (k, w) => String(k).padStart(w, '0'); let bytes = 0;
+  for (let s = 1; s <= 114; s++) bytes += sz(`data/quran/${pad(s, 3)}.json`);
+  if (mushafOn) { for (let k = 1; k <= 13; k++) bytes += sz(`data/mushaf/l${pad(k, 2)}.json`); for (const f of Object.keys(QPC.files)) bytes += sz(`assets/mushaf/${f}`); }
+  outCfg.pack = { bytes }; }
 fs.writeFileSync(path.join(OUT, 'config.json'), JSON.stringify(outCfg, null, 2) + '\n');
 // REC-16: cross-origin isolation on every page (Cloudflare Pages reads _headers; sw.js adds the same to the pages it serves)
 fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n');
@@ -185,11 +190,27 @@ fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  Cross-Origin-Opener-Policy: 
   }
 }
 
+// ---------- JSON written without spaces (OFF-05, 2026-12-20) ----------
+// The data files are kept readable in Git; the site gets them minified (the whole recitation's manifest and the
+// finder's index outgrew the precache budget, 2.17 MB, when parts 36–59 came in). Same values, fewer bytes.
+{
+  let saved = 0;
+  for (const rel of walk(OUT)) {
+    if (!rel.endsWith('.json')) continue;
+    const f = path.join(OUT, rel), s0 = fs.readFileSync(f, 'utf8'); let s1;
+    try { s1 = JSON.stringify(JSON.parse(s0)); } catch (e) { fail(`${rel}: not valid JSON (${e.message})`); process.exit(1); }
+    if (s1.length < s0.length) { fs.writeFileSync(f, s1); saved += Buffer.byteLength(s0) - Buffer.byteLength(s1); }
+  }
+  ok(`JSON minified: ${(saved / MB).toFixed(2)} MB saved`);
+}
+
 // ---------- precache list ----------
 // PLN-20: the suras outside the precached set (data/quran/source.json `precache`) are kept once read (OFF-05a)
 const QPRE = new Set(JSON.parse(fs.readFileSync(path.join(OUT, 'data/quran/source.json'), 'utf8')).precache || []);
 const quranLater = rel => { const m = rel.match(/^data\/quran\/(\d{3})\.json$/); return !!m && QPRE.size > 0 && !QPRE.has(+m[1]); };
-const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !quranLater(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && !rel.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d/.test(rel) && rel !== 'data/quran/find.json' && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
+// AUD-51: a recitation marked `precache: false` in data/audio/index.json (a second reciter) is kept once read instead
+const ALATER = new Set((readJson(path.join(SITE, 'data/audio/index.json')).collections || []).filter(c => c.precache === false).map(c => 'data/audio/' + c.manifest));
+const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !quranLater(rel) && !ALATER.has(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && !rel.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d/.test(rel) && rel !== 'data/quran/find.json' && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
 // SOURCE_DATE_EPOCH (set by the deploy workflows to the commit time) makes a re-deploy of the same commit byte-identical (OFF-10).
 const date = (process.env.SOURCE_DATE_EPOCH ? new Date(+process.env.SOURCE_DATE_EPOCH * 1000) : new Date()).toISOString();
 const files0 = walk(OUT).filter(PRE);
@@ -202,7 +223,7 @@ const total = entries.reduce((a, e) => a + e.bytes, 0);
 if (total > 2 * MB) { fail(`precache is ${(total / MB).toFixed(2)} MB > 2.0 MB (OFF-05)`); process.exit(1); }
 ok(`precache: ${entries.length} files, ${(total / 1024).toFixed(0)} KB (budget 2048 KB)`);
 
-const audioManifests = audioOn ? walk(path.join(OUT, 'data/audio')).filter(f => f !== 'index.json' && f !== 'permission.json').map(f => 'data/audio/' + f) : [];
+const audioManifests = audioOn ? walk(path.join(OUT, 'data/audio')).filter(f => !f.includes('/') && !['index.json', 'permission.json', 'words.json'].includes(f)).map(f => 'data/audio/' + f) : [];
 const sw = fs.readFileSync(path.join(SITE, 'sw.template.js'), 'utf8')
   .replace('__BUILD_HASH__', BUILD_HASH)
   .replace('__PRECACHE__', JSON.stringify(entries))

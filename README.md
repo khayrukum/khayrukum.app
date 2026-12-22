@@ -12,10 +12,36 @@
 
 ما ينبغي لصاحب الموقع توفيره مذكور في `CONTENT-TODO.md`.
 
+### خريطة الموقع (من v3.0)
+الصفحة الرئيسية مرتّبة بحسب ما يفعله القارئ، وكل قسم اسمه يقول ما فيه:
+- **تابِع**: آخر صفحة في المصحف، وآخر مدى استمعت إليه، ووِرد اليوم من الخطة.
+- **اليوم**: خطة الحفظ، ومراجعة الأخطاء، والاختبار العشوائي.
+- **القرآن الكريم**: المصحف، والاستماع والتكرار، واختبار أي مدى. وكل واحد منها يوصل إلى الآخرَين على الموضع نفسه.
+- **تحفة الأطفال**: المتن والشرح، والاختبار، والاستماع.
+- **سجلّك**: سجلي. والإعدادات وعن التطبيق في أسفل كل صفحة.
+
+كل ميزة جديدة توضع في القسم الذي هي له، باسم واحد في كل مكان، وتُربط بما يتصل بها. وقبل كل إصدار يمرّ وكيل مراجعة
+مستقل على سهولة الاستخدام (NFR-FEEL-09 و10 في `docs/REQUIREMENTS.md`).
+
 ## English
 
 Static PWA (no framework, no server) for Quran memorization (Al-Baqarah) and Tuhfat al-Atfal review.
 Requirements: `docs/REQUIREMENTS.md`; coverage: `TRACEABILITY.md`; standing rules: `CLAUDE.md`.
+
+### Site map and usability (v3.0, NFR-FEEL-09/10)
+```
+/            hub: «تابِع» (last mushaf page · last range · today's plan) → «اليوم» (plan · مراجعة الأخطاء · random)
+             → «القرآن الكريم» (mushaf · range player · quiz on any span) → «تحفة الأطفال» (matn+sharh · exam · listening)
+             → «سجلّك» (history); footer: settings · about · privacy
+range        the hub's card chooses the material: range/?m=quran «الاستماع والتكرار» (reciters under «القارئ»),
+             range/?m=tuhfa «الاستماع إلى التحفة» (no material chips); «آخر ما استمعت إليه» lists that material only (RNG-43/44)
+links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= · mushaf/?p= · quiz/?by=page&from=&to=
+             (plan cards, quiz span, mushaf page, history items); the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa
+offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page
+```
+Rules for any new feature: put it in the hub section of what it is for, one name everywhere, link it to the pages
+of the same stretch, at most two taps for common tasks, no dead ends. Before a release, a separate review agent
+walks the site at 390 px and 1440 px and measures (NFR-FEEL-10); its first report (2026-12-22) shaped v3.0.
 
 ### Layout
 ```

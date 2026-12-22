@@ -320,3 +320,22 @@ LIS-01…13 were merged into the one listening page; the table in REQUIREMENTS 3
 | REC-03 | `core/recite-check.js` | unit TST-76 | done |
 | REC-04/05 | `pages/exam.js` (`recitable`, `recHtml`, `recTap`, `setGrade`), `strings.ar.js` (`exam.rec`), `app.css` (`.rec`) | e2e TST-76 | done (trial) |
 | REC-06 | — | — | waiting for a poetry model |
+
+## v3.0 Usability (review of 2026-12-22, `docs/reviews/2026-12-22-usability.md`)
+| ID | Where | Test | Status |
+|---|---|---|---|
+| NFR-FEEL-09 | `pages/hub.js`, `core/go.js`, README «Site map» | `e2e/map` HUB-11…14 | done |
+| NFR-FEEL-10 | process: a separate review agent before a release | the review report | done (first review) |
+| HUB-11 | `pages/hub.js`, `core/strings.hub.ar.js` | `e2e/map` HUB-11 | done |
+| HUB-12 | `pages/hub.js` (`cont`) | `e2e/map` HUB-12 | done |
+| HUB-13 | `core/go.js`, `pages/plan.js`, `pages/quiz.js`, `pages/mushaf.js`, `pages/matn.js` | `e2e/map` HUB-13 | done |
+| HUB-14 | `pages/range.js` | `e2e/map` HUB-14 | done |
+| HIS-12, HIS-13 | `pages/history.js` | `e2e/map` HIS-12 | done |
+| RNG-43, RNG-44 | `pages/range.js` (`recentUi`, `fill`), `core/materials.js` (`who`) | `e2e/map` RNG-43, `e2e/range` MAT-01…05, `e2e/reciter` | done |
+| OFF-30, OFF-31 | `core/offline-pack.js`, `pages/settings.js`, `tools/build.mjs` (`pack.bytes`), `core/strings.ar.js` | `e2e/map` OFF-30 | done |
+| QZ-18 | `pages/quiz.js` | `e2e/map` QZ-18 | done |
+| GEN-10, GEN-11 | `core/fmt.js` (`num`, `digits`, `count`, `noun`), `core/ui.js`, strings | `unit/fmt`, `e2e/review` | done |
+| MAT-07, DATA-63 | `core/strings.range.ar.js`, `core/materials/quran.js`; `tools/import-tanzil.mjs` | `unit/fmt`, `e2e/reciter`, `e2e/review` | done |
+| MSH-18, MSH-19, MTN-09 | `core/imm.js`, `pages/mushaf.js`, `pages/matn.js`, `app.css` | `e2e/review` | done |
+| EX-42, RNG-42, NFR-PERF-07, NFR-A11Y-10 | `pages/exam.js`, `app.css`, matn/mushaf HTML | `e2e/review` (TST-106) | done |
+| REC-18 | asked of the helper (PR #16) | — | waiting for measurements |

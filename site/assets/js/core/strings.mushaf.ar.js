@@ -1,7 +1,7 @@
 // UI strings of «المصحف» (MSH). Modern Standard Arabic only (GEN-01). Functions receive formatted numbers.
 export const MU = {
   pageTitle: 'المصحف',
-  sura: 'السورة', juzSel: 'الجزء', pageSel: 'الصفحة', suOpt: (k, name) => `${k} – ${name}`, juz: j => `الجزء ${j}`,
+  swipe: 'اسحب لتقليب الصفحة', sura: 'السورة', juzSel: 'الجزء', pageSel: 'الصفحة', suOpt: (k, name) => `${k} – ${name}`, juz: j => `الجزء ${j}`,
   prev: 'الصفحة السابقة', next: 'الصفحة التالية', page: p => `صفحة ${p}`, suraOf: name => `سورة ${name}`,
   one: (p, side) => `ص ${p} – ${side}`, two: (a, b) => `ص ${a}–${b}`, right: 'الوجه الأيمن', left: 'الوجه الأيسر',
   verse: (name, a, p) => `${name} ${a} – ص ${p}`,

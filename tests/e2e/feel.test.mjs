@@ -95,17 +95,28 @@ test('TST-101 b: «المصحف» — turns, sura/juz/page, tafsir sheet, full s
   const moved = async () => { await p.waitForFunction(o => document.querySelector('#muPg').value !== o, pg, { timeout: 3000 }).catch(() => {}); const x = await val(p, '#muPg'); const ok = x !== pg; pg = x; return ok; };
   for (let i = 0; i < 3; i++) await act('next ' + i, () => p.click('#muNext'), { check: moved });
   for (let i = 0; i < 2; i++) await act('prev ' + i, () => p.click('#muPrev'), { check: moved });
-  await act('sura 3', () => p.selectOption('#muSu', '3'), { check: async () => (await val(p, '#muPg')) === '50' });
-  await act('juz 3', () => p.selectOption('#muJz', '3'), { check: async () => (await val(p, '#muPg')) === '42' });
+  await act('sura 3', () => p.selectOption('#muSu', '3'), { check: async () => (await val(p, '#muPg')) === '٥٠' });
+  await act('juz 3', () => p.selectOption('#muJz', '3'), { check: async () => (await val(p, '#muPg')) === '٤٢' });
   await act('page 45', async () => { await p.fill('#muPg', '45'); await p.press('#muPg', 'Enter'); }, { check: async () => (await txt(p, '#muInfo')).includes('٤٥') });
   await act('verse → tafsir', () => p.locator('.mt-pg .w').filter({ visible: true }).nth(20).click(), { check: () => p.waitForSelector('#muTaf:not([hidden])', { timeout: 3000 }).then(() => true) });
   await p.waitForFunction(() => document.querySelector('#muTaf').textContent.trim().length > 40, null, { timeout: 5000 });
   await act('tafsir ✕', () => p.click('#muTafX'), { check: () => p.$eval('#muTaf', x => x.hidden) });
+  assert.ok(await p.$eval('#app', x => parseFloat(getComputedStyle(x).paddingBlockEnd) < 100), 'the room made for the sheet goes with it');
   await act('verse, Escape', async () => { await p.locator('.mt-pg .w').filter({ visible: true }).nth(5).click(); await p.waitForTimeout(300); await p.keyboard.press('Escape'); }, { check: () => p.$eval('#muTaf', x => x.hidden) });
   await act('verse, then next closes it', async () => { await p.locator('.mt-pg .w').filter({ visible: true }).nth(5).click(); await p.waitForTimeout(300); await p.click('#muNext'); }, { check: () => p.$eval('#muTaf', x => x.hidden) });
   pg = await val(p, '#muPg');
   await act('full screen on', () => p.click('#muFull'), { grows: true });
   await act('next in full screen', () => p.click('#muNext'), { check: moved });
+  // MSH-17 (owner 2026-12-21): the page takes the whole screen; the bars lie over it and fade when left alone, and a
+  // tap beside the text brings them back without doing anything else
+  const g = await p.evaluate(() => { const pg = [...document.querySelectorAll('.mt-pg')].find(x => x.offsetParent).getBoundingClientRect(); return [pg.top, pg.bottom, pg.height, innerHeight]; });
+  assert.ok(g[0] >= -1 && g[1] <= g[3] + 1 && g[2] > g[3] * 0.85, `full screen: the page ${g[0]}–${g[1]} fills the screen (${g[3]})`);
+  await p.waitForFunction(() => document.body.classList.contains('mt-idle'), null, { timeout: 6000 });
+  assert.equal(await p.$eval('.mt-nav', x => getComputedStyle(x).pointerEvents), 'none', 'the bars are gone');
+  const pg0 = await val(p, '#muPg');
+  await p.mouse.click(5, 300); await p.waitForTimeout(200);
+  assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-idle'))), 'a tap brings the bars back');
+  assert.equal(await val(p, '#muPg'), pg0, 'and does nothing else');
   await act('full screen off', () => p.click('#muFull'), { grows: true });
   await act('key ←', () => p.keyboard.press('ArrowLeft'), { check: moved });
   assert.ok(!new URL(p.url()).searchParams.has('p'), 'the page from the link is dropped from the address');
@@ -114,10 +125,11 @@ test('TST-101 b: «المصحف» — turns, sura/juz/page, tafsir sheet, full s
 
 test('TST-101 c: «المدى» — choosing, playing, سابق/تالي, seek, loop, speed, fine-tune, «وضع العرض»; settings kept', async () => {
   const { p, act } = await walker(BASEM, { sw: false });
-  await act('open', () => p.goto(BASEM + 'range/').then(() => p.waitForSelector('[data-mat]')), { load: true });
-  await act('material', () => p.locator('[data-mat]:not([disabled])').first().click(), { check: async () => (await p.$eval('#rFrom', x => x.options.length)) > 0 });
+  // RNG-44: the material comes from the hub's card
+  await act('open', () => p.goto(BASEM + 'range/?m=tuhfa').then(() => p.waitForSelector('#rFrom option', { state: 'attached' })).then(() => p.waitForLoadState('networkidle')).then(() => p.waitForTimeout(500)), { load: true, check: async () => (await p.$eval('#rFrom', x => x.options.length)) > 0 });
   const units = await p.$$eval('#units [data-unit]:not([disabled])', x => x.map(y => y.dataset.unit));
-  for (const u of [...units.slice(1), units[0]]) await act('unit ' + u, () => p.click(`#units [data-unit="${u}"]`));
+  // a unit with a group («بالآية»: the sura) opens its select under the chips pressed (RNG-44 put them higher on the screen)
+  for (const u of [...units.slice(1), units[0]]) await act('unit ' + u, () => p.click(`#units [data-unit="${u}"]`), { still: `#units [data-unit="${u}"]` });
   await act('from', () => p.selectOption('#rFrom', { index: 1 }));
   const nTo = await p.$eval('#rTo', x => x.options.length);
   await act('to', () => p.selectOption('#rTo', { index: Math.min(4, nTo - 1) }));

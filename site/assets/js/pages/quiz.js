@@ -18,9 +18,9 @@ import { refHtml, refText, promptHtml, inlineHtml, inlineText, itemText } from '
 import { parseRef } from '../core/refs.js';
 import { nextOf as nextIn, promptRefs as promptIn } from '../core/next-prompt.js';
 import { plan as planToday, rollDay, today } from '../core/hifz-logic.js';
-import { H } from '../core/strings.hifz.ar.js';
 import { shuffle, numberChoices } from '../core/choices.js';
 import { pageOf } from '../core/pages.js';
+import { goRow } from '../core/go.js';
 import { SPAN, windows, shownOrder, openWords, opening } from '../types/order-verses.js';
 import { KINDS, count, unit, span, verses, unitOf, surasOf, ord } from '../core/span-logic.js';
 import { lettersHtml } from '../types/first-letters.js';
@@ -64,7 +64,7 @@ async function loadToday() {
   const sec = { new: [s0.cur, ...pl.learnedToday].filter(Boolean), near: [...pl.morning, ...pl.near], far: pl.far };
   for (const k of ['new', 'near', 'far']) for (const [a, b] of runs(sec[k])) todays.push({ k, a, b });
 }
-const todayHtml = () => (todays.length ? `<b>${esc(QZ.today)}</b><div class="chips">${todays.map((t, i) => `<button type="button" class="chip" data-today="${i}" aria-pressed="${st.kind === 'page' && st.a === t.a && st.b === t.b}">${esc(QZ.todayPages(H.track[t.k], n(t.a), t.b !== t.a ? n(t.b) : ''))}</button>`).join('')}</div>` : '');
+const todayHtml = () => (todays.length ? `<b>${esc(QZ.today)}</b><div class="chips">${todays.map((t, i) => `<button type="button" class="chip" data-today="${i}" aria-pressed="${st.kind === 'page' && st.a === t.a && st.b === t.b}">${esc(QZ.todayPages(QZ.track[t.k], n(t.a), t.b !== t.a ? n(t.b) : ''))}</button>`).join('')}</div>` : '');
 
 // QZ-16: «كمّل من حيث وقفت» — the spans left lately with something done in them, each with its round and its place
 // in every deck, to go back to where it was left
@@ -103,7 +103,7 @@ function pickerHtml() {
     <div class="chips" role="group" aria-label="${esc(QZ.kindLabel)}">${KINDS.map(k => `<button type="button" class="chip" data-kind="${k}" aria-pressed="${st.kind === k}">${esc(QZ.kinds[k])}</button>`).join('')}</div>
     <div class="field"><label for="qzA">${esc(QZ.from)}</label><select id="qzA">${opts(st.a)}</select></div>
     <div class="field"><label for="qzB">${esc(QZ.to)}</label><select id="qzB">${opts(st.b)}</select></div>
-    <p class="small" id="qzSpan" aria-live="polite"></p><p class="muted small" id="qzTally"></p></section>
+    <p class="small" id="qzSpan" aria-live="polite"></p><p class="muted small" id="qzTally"></p><div id="qzGo"></div></section>
     <div id="qzRecent" hidden></div>
     <nav class="rounds" role="tablist" id="rounds" aria-label="${esc(QZ.roundsLabel)}"></nav>
     <div id="qs" role="tabpanel" class="stack"></div>`;
@@ -236,6 +236,7 @@ function tally() {
   ui.$('#qzSpan').textContent = QZ.span(n(list.length), QZ.verse(name(c.from[0]), n(c.from[1])), QZ.verse(name(c.to[0]), n(c.to[1])));
   const done = g.ok + g.mid + g.bad;
   ui.$('#qzTally').textContent = done ? QZ.tally(n(done), n(t), n(g.ok), n(g.mid), n(g.bad)) : QZ.none;
+  ui.$('#qzGo').innerHTML = goRow(pageOf(meta, ...c.from).page, pageOf(meta, ...c.to).page, 'test');   // HUB-13: hear it, read it
   tabs();
 }
 
@@ -310,7 +311,8 @@ async function load() {
   if (miss.length) {
     ui.$('#qs').innerHTML = `<p class="muted" role="status">${esc(QZ.loading)}</p>`;
     try { (await Promise.all(miss.map(s => loadQuran(s)))).forEach((q, i) => { texts[miss[i]] = q.ayat; }); }
-    catch { ui.$('#qs').innerHTML = `<div class="banner" role="alert">${esc(QZ.offline)} <button type="button" class="btn" data-act="retry">${esc(QZ.retry)}</button></div>`; return false; }
+    // QZ-18: what was said of the span before is cleared, so the message is the next thing under the picker
+    catch { for (const id of ['#qzSpan', '#qzTally', '#qzGo', '#rounds']) ui.$(id).innerHTML = ''; ui.$('#qs').innerHTML = `<div class="banner" role="alert">${esc(QZ.offline)} <button type="button" class="btn" data-act="retry">${esc(QZ.retry)}</button></div>`; return false; }
   }
   await loadWritten(c); tally(); renderRound(); save(); return true; // (the decks just dealt are kept: a reload shows the same cards)
 }
@@ -327,6 +329,7 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
   if (KINDS.includes(Q.get('by')) && unit(meta, Q.get('by'), +Q.get('from'))) { const k = Q.get('by'), a = +Q.get('from'), b = unit(meta, k, +Q.get('to')) ? +Q.get('to') : a; if (spanKey({ kind: k, a, b }) !== spanKey(st)) setSpan(k, a, b); }
   if (!unit(meta, st.kind, st.a) || !unit(meta, st.kind, st.b)) { st.kind = 'rub'; st.a = st.b = 1; }
   asr = await rc.available(); await aa.init(); audio.on('change', aa.sync);
+  addEventListener('online', () => { if (ui.$('#qs [data-act="retry"]')) load(); });   // QZ-18: back online, the span loads by itself
   await loadToday();
   await draw();
   // back to the tab, or a new day: what the plan, the review or «التسميع الحر» changed meanwhile is shown

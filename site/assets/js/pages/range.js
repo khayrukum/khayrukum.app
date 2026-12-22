@@ -1,4 +1,4 @@
-// «الاستماع والتكرار» «/range/» (MAT-01…05, RNG-01…22): pick a material, then a range in its own units, and hear it
+// «الاستماع والتكرار» «/range/» (MAT-01…05, RNG-01…22): the material comes from the hub (RNG-44), then a range in its own units, and hear it
 // continuously, with «وضع العرض» (STG-*). The page is generic: what a material is (verses, abyat, their text and
 // labels) lives in its adapter (core/materials.js); adding a material changes data, not this page.
 import { S } from '../core/strings.ar.js';
@@ -11,11 +11,14 @@ import * as audio from '../core/audio.js';
 import { session } from '../core/audio-session.js';
 // AUD-47: how early a clip is ended on a device that was not measured (seconds); the owner's phone gave the value
 const TAIL = 0;
-import { cachedCount, totalBytes, downloadAll } from '../core/audio-cache.js';
+import { cachedCount, totalBytes, downloadAll, RECITER_KEY } from '../core/audio-cache.js';
 import { loadMaterials } from '../core/materials.js';
 import * as R from '../core/range-logic.js';
 import { seekbar } from '../core/seekbar.js';
 import * as stage from '../core/stage.js';
+import * as E from '../core/echo-logic.js';
+import { ear } from '../core/recite.js';
+import { loadPauses } from '../core/content.js';
 
 const L = SR;
 // read before the address is made canonical (IA-01)
@@ -31,7 +34,7 @@ const rangeKey = () => `${M.id}|${M.key()}`;
 function rebuild() {
   clips = M.build(prefs.tune);
   items = clips.map((c, i) => ({ key: 'range:' + i, it: c.part.it, start: c.start, end: c.end, title: M.label(c.first), artist: M.artist, album: M.album }));
-  flat = R.flatEntries(clips); total = R.totalDur(clips);
+  flat = R.flatEntries(clips); total = R.totalDur(clips); stopsAt.clear();
   M.prepare(flat, () => { sync(audio.state()); textUi(); });
 }
 
@@ -45,18 +48,18 @@ function current(s) {
 }
 function play(p = 0) {
   if (!clips.length) return;
-  const at = R.locate(clips, p);
+  const at = R.locate(clips, p); entered = { i: at.i, t: at.t }; // RNG-40: the reader heard from here
   audio.setRate(prefs.rate); audio.setLoop(!!prefs.loop);
   // AUD-05: inside the tap
   audio.playSequence(items, { start: at.i, from: at.t - clips[at.i].start });
 }
-function toggle() { const s = audio.state(); if (mine(s)) audio.toggle(); else { remember(); play(resume); } }
+function toggle() { guard = null; const s = audio.state(); if (mine(s)) { if (turnOn) goOn(); else audio.toggle(); } else { remember(); play(resume); } if (prefs.echo === 'v' && !mic && !micNo && !s.playing) hearOn(); }
 function seekTo(p) {
   const s = audio.state(); p = Math.max(0, Math.min(p, Math.max(0, total - 0.1)));
   if (!mine(s)) { resume = p; sync(s); return; }
-  const at = R.locate(clips, p);
-  if (at.i === s.idx) audio.seek(at.t - clips[at.i].start);
-  else { play(p); if (!s.playing) audio.pause(); }
+  const at = R.locate(clips, p), was = s.playing || !!audio.held(); entered = { i: at.i, t: at.t }; // a move during «الترديد»'s turn goes on playing
+  if (at.i === s.idx) { audio.seek(at.t - clips[at.i].start); if (was && !s.playing) audio.resume(); }
+  else { play(p); if (!was) audio.pause(); }
 }
 /** Position in the range just before the first sound of flat entry k. */
 const posOf = k => { const x = flat[k]; return k === 0 ? 0 : R.rangePos(clips, x.i, Math.max(clips[x.i].start, x.e.s - 0.1)); };
@@ -103,10 +106,16 @@ function useMaterial(id, { silent } = {}) {
 
 // ---------- rendering ----------
 function head() {
-  ui.$('#head').innerHTML = `<h1 id="title">${esc(S.titles.range)}</h1><span class="muted small">${esc(L.usage)}</span><span class="muted small" id="credit"></span>`;
+  ui.$('#head').innerHTML = `<h1 id="title">${esc(WANT === 'tuhfa' && mats.some(x => x.m) ? L.titleTuhfa : S.titles.range)}</h1><span class="muted small">${esc(L.usage)}</span><span class="muted small" id="credit"></span>`;
 }
 function fill() {
-  ui.$$('[data-mat]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.mat === M.id)));
+  // RNG-44 (owner 2026-12-22, on «الاستماع إلى التحفة»: «مش عايز اشوف المادة دي خلاص ريداندانت»): the hub's card chose the
+  // material; the page offers only its recitations — the Quran's reciters under «القارئ», nothing for the Tuhfa
+  const here = kind(M.id), same = mats.filter(x => x.m && kind(x.id) === here), q = here === 'quran';
+  ui.$$('[data-mat]').forEach(x => { const m = mats.find(y => y.id === x.dataset.mat); x.setAttribute('aria-pressed', String(x.dataset.mat === M.id)); x.hidden = kind(m.id) !== here; if (q && m.who) x.textContent = m.who; });
+  for (const id of ['#matL', '#matG']) ui.$(id).hidden = same.length < 2;
+  ui.$('#matL').textContent = q ? L.reciter : L.material;
+  const t = q ? S.titles.range : L.titleTuhfa; ui.$("#title").textContent = t; document.title = t;
   ui.$('#units').innerHTML = M.units().map(u => `<button type="button" class="chip" data-unit="${u.id}" aria-pressed="${u.id === M.unit}"${u.disabled ? ' disabled' : ''}>${esc(u.label)}</button>`).join('');
   const g = M.group(); ui.$('#groupBox').hidden = !g;
   if (g) { ui.$('#groupL').textContent = g.label; ui.$('#rGroup').innerHTML = g.options.map(o => `<option value="${esc(o.v)}"${o.v === g.value ? ' selected' : ''}>${esc(o.t)}</option>`).join(''); }
@@ -124,7 +133,8 @@ function summary() {
 }
 // ---------- quick selection (RNG-18, RNG-19) ----------
 const selRecord = () => ({ m: M.id, ...M.record() });
-const sameSel = (x, y) => x.m === y.m && x.u === y.u && x.a === y.a && x.b === y.b && x.s === y.s;
+const sameSel = (x, y) => (x.m === y.m || (isQuran(x.m) && isQuran(y.m))) &&   // AUD-51: one Quran range, whoever recites it
+   x.u === y.u && x.a === y.a && x.b === y.b && x.s === y.s;
 const recLabel = r => mats.find(x => x.id === r.m)?.m?.recLabel(r) || null;
 /** A range that is played goes to the front of «آخر ما استمعت إليه» (8 kept, all materials together). */
 function remember() {
@@ -138,13 +148,22 @@ function rememberSoon() { clearTimeout(remT); remT = setTimeout(() => { const s 
 // NFR-FEEL-03): it shows from the next visit
 function recentUi(show = true) {
   const box = ui.$('#recent'); if (!box) return; const cur = selRecord();
-  const chips = prefs.recent.map((r, i) => ({ r, i, t: recLabel(r) })).filter(x => x.t);
+  // RNG-43 (owner 2026-12-22: «لما اختار التحفة ليه بيعرض عليا القرءان لسه؟»): only the ranges of the material chosen (the Quran: any reciter)
+  const here = kind(M.id);
+  const chips = prefs.recent.map((r, i) => ({ r, i, t: recLabel(r) })).filter(x => x.t && kind(x.r.m) === here);
   box.hidden = !chips.length || (!show && box.hidden);
   ui.$('#recentChips').innerHTML = chips.map(x => `<button type="button" class="chip" data-recent="${x.i}" aria-pressed="${sameSel(x.r, cur)}">${esc(x.t)}</button>`).join('');
 }
+// AUD-51 (owner 2026-12-21: «اخترت الحصري و شغلت مدى مما سبق و شغل المنشاوي»): one choice of reciter — the
+// Quran chip here and «قارئ المصحف» in Settings are the same (ui:reciter); a recent Quran range plays the reciter chosen now
+let reciter = null;
+const isQuran = id => mats.find(x => x.id === id)?.type === 'quran';
+const kind = id => (isQuran(id) ? 'quran' : id);   // the Quran in any recitation is one material (RNG-43, RNG-44)
+const quranNow = () => (isQuran(M?.id) ? M.id : mats.find(x => x.id === reciter && x.m)?.id) || null;
 function useRecent(i) {
   const r = prefs.recent[i]; if (!r || !recLabel(r)) return;
-  if (r.m !== M.id) useMaterial(r.m);
+  const id = isQuran(r.m) ? quranNow() || r.m : r.m;
+  if (id !== M.id) useMaterial(id);
   M.useRecord(r);
   fill(); apply(0); savePrefs(); clearTimeout(remT); remember(); if (!(mine(audio.state()) && audio.state().playing)) play(0);
   toPlayer();
@@ -199,7 +218,7 @@ function render() {
   <section class="panel" id="recent" hidden aria-label="${esc(L.recent)}"><span class="muted small">${esc(L.recent)}</span><div class="chips scroll" id="recentChips"></div></section>
   <section class="panel" aria-label="${esc(S.titles.range)}">
     <span class="muted small" id="matL">${esc(L.material)}</span>
-    <div class="chips" role="group" aria-labelledby="matL">${mats.map(x => `<button type="button" class="chip" data-mat="${esc(x.id)}" aria-pressed="false"${x.m ? '' : ' disabled'}>${esc(x.m ? x.m.title : x.title)}</button>`).join('')}</div>
+    <div class="chips" id="matG" role="group" aria-labelledby="matL">${mats.map(x => `<button type="button" class="chip" data-mat="${esc(x.id)}" aria-pressed="false"${x.m ? '' : ' disabled'}>${esc(x.m ? x.m.title : x.title)}</button>`).join('')}</div>
     ${soon.length ? `<span class="muted small" id="matSoon">${esc(L.matSoon(soon.map(x => x.title).join(L.listSep)))}</span>` : ''}
     <span class="muted small" id="unitL">${esc(L.unit)}</span>
     <div class="chips" id="units" role="group" aria-labelledby="unitL"></div>
@@ -217,8 +236,10 @@ function render() {
         <button type="button" class="skip" id="fwd5" aria-label="${esc(S.listen.fwd5)}">${esc(S.listen.fwd5t)}</button></div>
       <div class="times"><span id="tCur">${clock(0)}</span><span id="tDur">${clock(0)}</span></div></div>
     <div class="side"><button class="btn" type="button" id="loop" aria-pressed="${!!prefs.loop}">${esc(S.listen.loop)}</button><button class="btn" type="button" id="speedBtn" aria-expanded="false" aria-controls="speeds" aria-label="${esc(S.listen.speedBtn + ' ' + fmtRate(prefs.rate))}">${esc(fmtRate(prefs.rate))}</button></div>
-  </div><div class="speeds" id="speeds" hidden><span>${esc(S.listen.speed)}</span>${SPEEDS.map(r => `<button type="button" class="chip" data-rate="${r}" aria-pressed="${r === prefs.rate}">${esc(fmtRate(r))}</button>`).join('')}</div></div>
+  </div><div class="speeds" id="speeds" hidden><span>${esc(S.listen.speed)}</span>${SPEEDS.map(r => `<button type="button" class="chip" data-rate="${r}" aria-pressed="${r === prefs.rate}">${esc(fmtRate(r))}</button>`).join('')}</div>
+  <div class="row echo-turn" id="turn" hidden role="status"><span class="grow" id="turnT"></span><div class="meter"><span id="turnL"></span></div><button type="button" class="btn" id="turnGo">${esc(L.turnGo)}</button></div></div>
   <div class="row"><button type="button" class="btn primary grow" id="stageBtn">${esc(L.stage)}</button><button type="button" class="btn" id="prevV"></button><button type="button" class="btn" id="nextV"></button></div>
+  <section class="panel" aria-labelledby="echoL"><span class="muted small" id="echoL">${esc(L.echo)} – ${esc(L.echoHint)}</span><div class="chips" role="group" aria-labelledby="echoL">${L.echoOpts.map(([v, t]) => `<button type="button" class="chip" data-echo="${v}" aria-pressed="${String(prefs.echo ?? '0') === v}">${esc(t)}</button>`).join('')}</div></section>
   <a class="btn" id="toMushaf" href="${href('mushaf/')}" hidden>${esc(L.toMushaf)}</a>
   <details class="panel" id="textBox"><summary>${esc(L.text)}</summary><div id="text" class="txs"></div></details>
   <details class="panel" id="tune"><summary>${esc(L.tune)}</summary><p class="muted small">${esc(L.tuneHint)}</p>
@@ -227,7 +248,7 @@ function render() {
   <div id="dl" class="small"></div>
   <p class="muted small" id="cover"></p>${readHtml()}`;
   ui.$('#textBox').open = !!prefs.text;
-  fill(); summary(); tuneUi(); dlState(); textUi();
+  fill(); summary(); tuneUi(); dlState(); textUi(); armEcho();
   bar = seekbar(ui.$('#seek'), {
     now: () => ({ active: clips.length > 0, time: pos(audio.state()), dur: total }),
     seek: seekTo, skip: d => seekTo(pos(audio.state()) + d), text: (t, d) => S.listen.timeOf(clock(t), clock(d)),
@@ -285,7 +306,7 @@ let mushafOn = false; config().then(c => { mushafOn = !!c.mushaf?.enabled; });
 function mushafLink() {
   const a = ui.$('#toMushaf'); if (!a) return; const vs = flat.filter(x => x.e.sura).map(x => x.e); a.hidden = !(mushafOn && vs.length);
   if (a.hidden) return; const k = e => e.sura + ':' + e.aya, c = current(audio.state())?.e;
-  a.href = href('mushaf/') + `?from=${k(vs[0])}&to=${k(vs.at(-1))}&at=${c?.sura ? k(c) : k(vs[0])}${prefs.loop ? '&loop=1' : ''}`;
+  a.href = href('mushaf/') + `?from=${k(vs[0])}&to=${k(vs.at(-1))}&at=${c?.sura ? k(c) : k(vs[0])}${prefs.loop ? '&loop=1' : ''}${isQuran(M.id) && mats.filter(x => x.type === 'quran' && x.m).length > 1 ? '&r=' + encodeURIComponent(M.id) : ''}`;
 }
 function keep() { const v = { k: rangeKey(), p: Math.round(resume * 10) / 10 }; if (prefs.pos?.k === v.k && prefs.pos.p === v.p) return; lastSave = Date.now(); prefs.pos = v; savePrefs(); }
 
@@ -300,12 +321,82 @@ function stay(b) {
   anchor = () => { if (Date.now() - at > 1000 || !b.isConnected) { anchor = null; return; } const dy = b.getBoundingClientRect().top - y0; if (Math.abs(dy) > 0.5) scrollBy({ top: dy, behavior: 'instant' }); };
   return anchor;
 }
+// ---------- RNG-40 «الترديد»: stop where the reciter stopped; the reader repeats; then on ----------
+let mic = null, micAsk = null, micNo = false, turnOn = null, entered = null;
+const stopsAt = new Map(), pz = new Map();
+const factor = () => (prefs.echo === 'v' ? 1.5 : +prefs.echo || 0);
+function stopsOf(i) {
+  const c = clips[i]; if (!c) return [];
+  const id = c.part?.cues ? c.part.id : null; if (id && !pz.has(id)) { pz.set(id, null); loadPauses(id).then(p => { pz.set(id, p); stopsAt.clear(); }); }
+  if (!stopsAt.has(i)) stopsAt.set(i, E.stopsOf(c, (id && pz.get(id)) || null));
+  return stopsAt.get(i);
+}
+function armEcho() {
+  stopsAt.clear();
+  audio.setHold(prefs.echo && prefs.echo !== '0' ? { next: (i, t) => (mine(audio.state()) ? E.nextStop(stopsOf(i), t)?.at ?? null : null), end: true } : null);
+}
+function setEcho(v) {
+  prefs.echo = v; savePrefs();
+  for (const c of ui.$$('[data-echo]')) c.setAttribute('aria-pressed', String(c.dataset.echo === v));
+  if (v === 'v') { micNo = micLost; hearOn(); } else if (turnOn && mic) { goOn(); hearOff(true); keepOn(true); } else hearOff();
+  if (v === '0') goOn(); armEcho();
+}
+// RNG-41 (owner 2026-12-16, in the car: «فضل يفتح و يقفل بسرعة» and the sound stuck when «الترديد» was turned off):
+// the microphone is opened once per «بصوتك»; if the phone takes it away (a car's line, a headset, a call) it is not
+// opened again — the turn falls back to the stretch's time and a half, said once — and the recitation that the audio
+// session's change paused goes on by itself.
+let micLost = false;
+function hearOn() {
+  if (mic || micAsk || micLost) return;
+  micAsk = ear(lost).then(m => { mic = m; micNo = false; if (prefs.echo !== 'v') hearOff(); }, () => { micNo = true; ui.toast(L.echoNoMic); }).finally(() => { micAsk = null; });
+}
+function lost() { mic = null; micLost = micNo = true; ui.toast(L.echoMicLost); if (turnOn) goOn(); keepOn(true); }
+/** quiet: the page is being left — nothing to keep playing. */
+function hearOff(quiet) { if (!mic) return; mic.close(); mic = null; if (!quiet) keepOn(); }
+/** The recitation is playing (or was just let go on): if the audio session's change pauses it within the next moment
+ *  (iPhone: at once or a second later), it goes on. A pause by the reader (play/pause) cancels this. */
+let guard = null;
+function keepOn(go) {
+  const s = audio.state(); if (!mine(s) || !(go || s.playing)) return;
+  guard = { until: performance.now() + 1500, item: s.item };
+  for (const ms of [400, 1200]) setTimeout(guardCheck, ms);
+}
+function guardCheck() {
+  if (!guard || performance.now() > guard.until) { guard = null; return; }
+  const n = audio.state(); if (mine(n) && n.item === guard.item && !n.playing && !audio.held() && !turnOn) audio.resume();
+}
+function endTurn() { if (!turnOn) return; clearTimeout(turnOn.t); clearInterval(turnOn.iv); turnOn = null; ui.$('#turn').hidden = true; }
+function goOn() { const was = !!turnOn; endTurn(); if (was || audio.held()) audio.release(); }
+audio.on('hold', h => {
+  if (!mine(audio.state())) return;
+  const c = clips[h.idx]; if (!c) return;
+  const st = stopsOf(h.idx), at = h.end ? c.end : h.at;
+  let from = Math.max(c.start, entered?.i === h.idx && entered.t < at ? entered.t : 0); for (const x of st) if (x.at < at - 0.05 && x.at > from) from = x.at;
+  entered = null; endTurn(); turnOn = {}; const voice = prefs.echo === 'v' && mic, bar = ui.$('#turnL');
+  ui.$('#turnT').textContent = voice ? L.turnVoice : L.turn; ui.$('#turn').hidden = false;
+  if (voice) {
+    const tr = E.turn(); let last = performance.now();
+    turnOn.iv = setInterval(() => { const now = performance.now(), lv = mic ? mic.level() : 0; const r = tr.feed(lv, Math.min(100, now - last)); last = now; bar.style.inlineSize = Math.min(100, Math.round(lv * 400)) + '%'; if (r === 'done') goOn(); }, 50);
+    // never a dead end: a microphone that went silent (the phone took it) still lets the recitation go on
+    turnOn.t = setTimeout(goOn, Math.max(8, 3 * E.waitFor(from, at, prefs.rate, 1)) * 1000);
+  } else {
+    const ms = E.waitFor(from, at, prefs.rate, factor()) * 1000, t0 = performance.now();
+    turnOn.iv = setInterval(() => { bar.style.inlineSize = Math.min(100, Math.round(((performance.now() - t0) / ms) * 100)) + '%'; }, 100);
+    turnOn.t = setTimeout(goOn, ms);
+  }
+});
+// the reader moved on by himself (play, a seek, «التالي»): the turn ends
+audio.on('change', () => { if (turnOn && !audio.held()) endTurn(); if (guard) setTimeout(guardCheck, 50); });
+addEventListener('pagehide', () => { endTurn(); hearOff(true); });
+
 function bind() {
   main.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (b.id === 'pp') return toggle();
+    if (d.echo) return setEcho(d.echo);
+    if (b.id === 'turnGo') return goOn();
     if (d.recent) return useRecent(+d.recent);
-    if (d.mat) { if (d.mat === M.id) return; useMaterial(d.mat); fill(); apply(); savePrefs(); return; }
+    if (d.mat) { if (d.mat === M.id) return; const y = stay(b); if (isQuran(M.id) && isQuran(d.mat) && prefs.sel[M.id]) prefs.sel[d.mat] = structuredClone(prefs.sel[M.id]); useMaterial(d.mat); fill(); apply(); savePrefs(); if (isQuran(d.mat)) { reciter = d.mat; store.set(RECITER_KEY, d.mat).catch(() => {}); } y(); return; }
     // MAT-05
     if (d.go) { const k = +d.go; jump = null; seekTo(posOf(k)); if (!mine(audio.state())) { remember(); play(resume); } return; }
     if (b.id === 'shPrev') return shift(-1);
@@ -364,11 +455,18 @@ function migrate(saved) {
     head();
     const toRead = () => ui.$('details[data-read][open]')?.scrollIntoView();
     if (!mats.some(x => x.m)) { render(); toRead(); return; }
-    // a first visit starts with the Quran
-    useMaterial(mats.some(x => x.id === WANT && x.m) ? WANT : prefs.m || mats.find(x => x.type === 'quran' && x.m)?.id, { silent: true });
+    // AUD-51: the reciter chosen (here or in Settings) replaces the Quran of the last visit; its choice of verses goes with it
+    reciter = await store.get(RECITER_KEY).catch(() => null);
+    if (isQuran(prefs.m) && reciter && reciter !== prefs.m && mats.some(x => x.id === reciter && x.m)) { if (prefs.sel[prefs.m]) prefs.sel[reciter] = structuredClone(prefs.sel[prefs.m]); prefs.m = reciter; }
+    // a first visit starts with the Quran; HUB-14: «?m=quran» is the Quran of the reciter chosen, «&u=P&a=…&b=…» a range in it
+    const want = WANT === 'quran' ? (isQuran(prefs.m) ? prefs.m : mats.find(x => x.id === reciter && x.m)?.id || mats.find(x => x.type === 'quran' && x.m)?.id) : WANT;
+    useMaterial(mats.some(x => x.id === want && x.m) ? want : prefs.m || mats.find(x => x.type === 'quran' && x.m)?.id, { silent: true });
+    const given = { u: QUERY.get('u'), a: +QUERY.get('a'), b: +(QUERY.get('b') || QUERY.get('a')), ...(QUERY.get('s') ? { s: +QUERY.get('s') } : {}) };
+    if (WANT && M.id === want) savePrefs();   // RNG-44: a reload stays on the material the hub's card chose
+    const asked = !!given.u && !!M.recLabel(given); if (asked) { M.useRecord(given); savePrefs(); } else if (given.u) ui.toast(L.notRecorded);   // not silently another range
     rebuild();
     if (prefs.pos && prefs.pos.k === rangeKey()) resume = Math.min(prefs.pos.p || 0, Math.max(0, total - 0.1));
-    render(); bind(); toRead();
+    render(); bind(); toRead(); if (asked) toPlayer();
     audio.setRate(prefs.rate); audio.setLoop(!!prefs.loop);
     audio.on('change', sync); audio.on('time', sync);
     audio.on('ended', () => { resume = 0; keep(); sync(audio.state()); });

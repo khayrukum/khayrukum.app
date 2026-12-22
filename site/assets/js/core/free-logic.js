@@ -45,7 +45,7 @@ export function locate(idx, H) {
   return { g: first.d + first.i, i: first.i, hits: best.sum, next };
 }
 
-export const WIN = 160, GAP = 50, BACK = 24;
+export const WIN = 160, GAP = 50, BACK = 24, AWAY = 6, REP = 200;
 
 // What a reader says that is no word of the text where he is: the isti'adha anywhere, the basmala between two suras.
 // Their words are taken from the text itself (makeIndex): the basmala is 1:1; the isti'adha is the third word of 23:97
@@ -69,7 +69,7 @@ const without = (H, P, at) => { const out = []; for (let i = 0; i < H.length; i+
  * heard as its words).
  */
 export function session(idx) {
-  const marks = new Map(), wait = []; let pos = -1, heard = 0;
+  const marks = new Map(), wait = []; let pos = -1, heard = 0, away = null;
   const skel = t => String(t || '').split(/\s+/).map(skeleton).filter(Boolean);
   const good = c => c.words.slice(0, c.done).filter(x => x.state === 'ok' || x.state === 'near').length;
   // (a piece cannot go further than about twice its words: a shorter window is the same result, sooner)
@@ -123,15 +123,32 @@ export function session(idx) {
         const c2 = cmp(pos, H.slice(k)); if (good(c2) >= good(c)) { c = c2; used = H.slice(k); } break;
       }
       const from0 = pos;
-      if (fits(c, used)) { put(pos, c, wait.length > 0); pos += c.done; wait.length = 0; return { at: from0, from: from0, to: pos, moved: false }; }
+      if (fits(c, used)) { put(pos, c, wait.length > 0); pos += c.done; wait.length = 0; away = null; return { at: from0, from: from0, to: pos, moved: false }; }
       const nb = nearBy(H), g1 = nb?.g, H1 = nb && H.slice(nb.j), c1 = nb && cmp(g1, H1);
       // a place further on needs more than two words that happen to stand there: three right words and most of the piece
       if (c1 && fits(c1, H1) && !(g1 - pos > Math.max(4, H.length) && (good(c1) < 3 || good(c1) < 0.6 * H.length))) {
         if (g1 > pos && g1 - pos <= GAP && !wait.length) for (let k = pos; k < g1; k++) if (!marks.has(k)) marks.set(k, 'm');
-        put(g1, c1); pos = g1 + c1.done; wait.length = 0; return { at: g1, from: Math.min(from0, g1), to: pos, moved: g1 < from0 };
+        put(g1, c1); pos = g1 + c1.done; wait.length = 0; away = null; return { at: g1, from: Math.min(from0, g1), to: pos, moved: g1 < from0 };
       }
-      const all = wait.concat(H), loc = find(all);
+      let all = wait.concat(H), loc = find(all);
       if (!loc) { wait.push(...H); if (wait.length > 120) wait.splice(0, wait.length - 120); return null; }
+      // FRE-07 (owner 2026-12-13: «المفروض ماينقلش الصفحة في وسط القراءة و يقول غلط»): a piece that belongs to another
+      // place — most often a look-alike verse the reader slipped into — is wrong here: the words he should have said
+      // (to the end of the verse, as many as he said) are marked w and the page stays. Only AWAY pieces in a row that
+      // go on at that other place move there (the reader chose to recite from elsewhere): their w marks are taken back.
+      // Up to REP words (about a page) back or on is a repeat or a skip, not a slip.
+      if (Math.abs(loc.g - pos) > REP) {
+        const on = away && loc.g > away.last && loc.g <= away.next + GAP; // (going on there: the same piece again is not)
+        if (!on || away.n + 1 < AWAY) {
+          if (!on) away = { at: loc.g, n: 0, H: [], undo: [], pos0: pos };
+          away.n++; away.last = loc.g; away.next = loc.g + all.length - loc.i; away.H.push(...all); wait.length = 0;
+          const v = idx.vs[idx.vOf(Math.min(pos, idx.w.length - 1))], k = Math.max(0, Math.min(all.length, v[2] + v[3] - pos, idx.w.length - pos));
+          for (let j = pos; j < pos + k; j++) { away.undo.push([j, marks.get(j)]); marks.set(j, 'w'); }
+          pos += k; return { at: from0, from: from0, to: pos, moved: false };
+        }
+        for (const [j, m] of away.undo.reverse()) { if (m) marks.set(j, m); else marks.delete(j); }
+        pos = away.pos0; all = away.H.concat(all); away = null; loc = find(all) || loc;
+      } else away = null;
       const kept = wait.length > 0, { g, c: cs } = start(all, loc); wait.length = 0;
       if (g > pos && g - pos <= GAP && !kept) for (let k = pos; k < g; k++) if (!marks.has(k)) marks.set(k, 'm');
       pos = g + cs.done;
