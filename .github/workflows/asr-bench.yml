@@ -172,7 +172,7 @@ jobs:
         run: command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - if: steps.on.outputs.list != ''
         run: |
-          pip install -q numpy scipy onnxruntime==1.20.1 huggingface_hub sentencepiece
+          pip install -q numpy scipy 'onnxruntime>=1.24' huggingface_hub sentencepiece   # ConvInteger (int8 conv) needs 1.24
           npm install --no-audit --no-fund
           npm install --no-save --no-audit --no-fund --onnxruntime-node-install-cuda=skip @tilawa/core@2.5.1 onnxruntime-node@1.20.1 @huggingface/transformers@3.8.1
       - if: steps.on.outputs.list != ''
@@ -206,7 +206,7 @@ jobs:
             case "$e" in
               tilawa:*) t=${e#tilawa:}; tier=${t%+pron}; P=$( [ "$t" != "$tier" ] && echo --pron || true )
                 echo "### $e — the Quran (the Tuhfa is not in its reference)" >> "$GITHUB_STEP_SUMMARY"
-                if node tools/asr/tilawa-check.mjs clips-q --tier "$tier" $P > "e-$n-q.json"; then node tools/asr/score.mjs "e-$n-q.json" | tee -a "$GITHUB_STEP_SUMMARY"
+                if node tools/asr/tilawa-check.mjs clips-q --tier "$tier" $P > "e-$n-q.json"; then node tools/asr/score.mjs "e-$n-q.json" | tee -a "$GITHUB_STEP_SUMMARY"; node tools/asr/tilawa-detail.mjs "e-$n-q.json" | tee -a "$GITHUB_STEP_SUMMARY"
                   if [ -n "$P" ]; then node tools/asr/pron-score.mjs "e-$n-q.json" | tee -a "$GITHUB_STEP_SUMMARY"; fi
                 else echo "(failed: see the log)" >> "$GITHUB_STEP_SUMMARY"; fi ;;
               ctc:*) r=${e#ctc:}

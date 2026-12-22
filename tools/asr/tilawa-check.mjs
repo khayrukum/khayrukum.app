@@ -25,15 +25,16 @@ for (const c of cases) {
   session.subscribe(e => { if (e.type === 'checker' || (e.type === 'position' && e.state === 'locked')) ev.push(e); });
   for (let i = 0; i < x.length; i += 4800) await session.pushAudio(x.subarray(i, i + 4800), 16000);
   await session.end();
-  const marks = c.expected.map(() => 'right'), pron = []; let added = 0;
+  const marks = c.expected.map(() => 'right'), pron = [], raw = []; let added = 0;
   for (const e of session.mistakes()) {
+    raw.push([e.errorClass, e.location ? `${e.location.surah}:${e.location.ayah}:${e.location.word}` : '?']);
     const here = e.location && e.location.surah === s && e.location.ayah === a, i = here ? e.location.word - 1 : -1;
     if (MEM[e.errorClass]) { if (i >= 0 && i < marks.length) { if (e.errorClass === 'skipped_passage') marks.fill('missing', i); else marks[i] = MEM[e.errorClass]; } }
     else if (e.errorClass === 'added_word') added++;
     else if (i >= 0) pron.push({ i, cls: e.errorClass });
   }
   const locked = ev.find(e => e.type === 'position');
-  out.push({ ...c, model: `tilawa/${TIER}${PRON ? '+pron' : ''}`, took: (Date.now() - t) / 1000, heard: '', marks, added, pron, lockedMs: locked?.timeMs ?? null, ...(locked ? {} : { unheard: true }) });   // never followed: not «clean» (score.mjs)
+  out.push({ ...c, model: `tilawa/${TIER}${PRON ? '+pron' : ''}`, took: (Date.now() - t) / 1000, heard: '', marks, added, pron, raw, lockedMs: locked?.timeMs ?? null, ...(locked ? {} : { unheard: true }) });   // never followed: not «clean» (score.mjs)
   session.dispose();
 }
 await tilawa.dispose();

@@ -24,6 +24,14 @@ A Quran-memorization and Tuhfat al-Atfal PWA. Two places carry it:
    - The service worker has four caches: versioned app, `khayr-audio-v1`, `khayr-asr-v1`, `khayr-data-v1` (read-once files that must survive deploys).
 4. Record cross-site items in `docs/SYNC-QUEUE.md` (Pending → Done with the commit hash).
 
+## The agent team (owner 2026-12-22: «شغل ايجنت فابل على بلانينج الاب و ايجنت تاني ي ديفيلوب و ايجنت يتيست … و خلي الايجنت في الريبو»)
+Defined in `.claude/agents/`: **app-planner** (model fable) writes `docs/plans/<date>-<topic>.md` with requirement IDs,
+acceptance tests and the owner's open questions; **app-developer** builds one step at a time (no commit, no push);
+**app-tester** (sonnet) tests each step as QA and as a user, adds missing tests, reports defects; **reviewer**
+(sonnet) reviews the diff before any push or merge. Order for a feature: plan → owner answers the plan's questions →
+for each step: develop → test → fix → review → `npm test` → one push. The lead (the main session) assigns files so
+two agents never edit the same file at once, and reports to the owner.
+
 ## Shipping
 - The GitHub account was suspended three times for spam: **batch, one commit set, one push per piece of work**. After each push: `git fetch -q origin '+refs/heads/v1:refs/remotes/origin/v1'`.
 - Trial deploy = `git push origin v1 v1:trial` (once). Watch the run with `gh run watch <id> --repo khayrukum/khayrukum.app`; its smoke steps test the live site (incl. the real speech model). If a step fails, read the job log, fix, push once more.
