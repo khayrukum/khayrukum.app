@@ -1,4 +1,3 @@
-tilawa:lite
-tilawa:lite+pron
+tilawa:lite@0.4
 ctc:muhdur/tilawi-fastconformer-quran
-inspect:HisnLabs/tajweed-v2
+tajweed:HisnLabs/tajweed-v2
