@@ -10,8 +10,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createTilawa } from '@tilawa/core/node';
 
-const args = process.argv.slice(2), clips = args.find(a => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--tier');
+const args = process.argv.slice(2), clips = args.find((a, i) => !a.startsWith('--') && !['--tier', '--min'].includes(args[i - 1]));
 const TIER = args.includes('--tier') ? args[args.indexOf('--tier') + 1] : 'lite', PRON = args.includes('--pron');
+// --min <c>: the policy's minConfidence (default 0.6): how sure it must be before it confirms a mistake
+const MIN = args.includes('--min') ? +args[args.indexOf('--min') + 1] : null;
 const tilawa = await createTilawa({ tier: TIER, telemetry: false, threads: 2, ...(PRON ? {} : { wordVerifier: false }), cacheDir: process.env.TILAWA_CACHE_DIR || '.tilawa' });
 if (PRON && !tilawa.model?.wordVerifier) throw new Error('the word verifier of «Pronunciation Mode» did not load');
 const cases = JSON.parse(fs.readFileSync(path.join(clips, 'cases.json'), 'utf8'));
@@ -21,7 +23,7 @@ const out = [];
 for (const c of cases) {
   const m = /^(\d+):(\d+)$/.exec(c.key || ''); if (!m) continue;
   const s = +m[1], a = +m[2], x = read(path.join(clips, c.wav)), t = Date.now(), ev = [];
-  const session = tilawa.startMemorization({ surah: s, fromAyah: a, toAyah: a }, { confirm: { after: 'next-word' }, ...(PRON ? { pronunciation: true } : {}) });
+  const session = tilawa.startMemorization({ surah: s, fromAyah: a, toAyah: a }, { confirm: { after: 'next-word' }, ...(MIN != null ? { minConfidence: MIN } : {}), ...(PRON ? { pronunciation: true } : {}) });
   session.subscribe(e => { if (e.type === 'checker' || (e.type === 'position' && e.state === 'locked')) ev.push(e); });
   for (let i = 0; i < x.length; i += 4800) await session.pushAudio(x.subarray(i, i + 4800), 16000);
   await session.end();
@@ -34,7 +36,7 @@ for (const c of cases) {
     else if (i >= 0) pron.push({ i, cls: e.errorClass });
   }
   const locked = ev.find(e => e.type === 'position');
-  out.push({ ...c, model: `tilawa/${TIER}${PRON ? '+pron' : ''}`, took: (Date.now() - t) / 1000, heard: '', marks, added, pron, raw, lockedMs: locked?.timeMs ?? null, ...(locked ? {} : { unheard: true }) });   // never followed: not «clean» (score.mjs)
+  out.push({ ...c, model: `tilawa/${TIER}${PRON ? '+pron' : ''}${MIN != null ? '@' + MIN : ''}`, took: (Date.now() - t) / 1000, heard: '', marks, added, pron, raw, lockedMs: locked?.timeMs ?? null, ...(locked ? {} : { unheard: true }) });   // never followed: not «clean» (score.mjs)
   session.dispose();
 }
 await tilawa.dispose();
