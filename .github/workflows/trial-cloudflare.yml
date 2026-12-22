@@ -23,7 +23,8 @@ jobs:
       - run: node tools/validate-data.mjs
       - run: node tools/content-lint.mjs
       - run: node --test tests/unit/*.test.mjs
-      # The bucket holds minshawi/mNN.mp3 (written by audio-import) and, for the Tuhfa, either the folder tuhfa/ (bayt/NN.mp3,
+      # The bucket holds minshawi/mNN.mp3 (written by audio-import), husary/hNN.mp3 and muallim/uNN.mp3 (audio-husary) — one folder per Quran
+      # collection of site/data/audio/index.json, each fetched here (AUD-51/52: the trial address only) — and, for the Tuhfa, either the folder tuhfa/ (bayt/NN.mp3,
       # chapter/NN.mp3, full.mp3) or one zip file named «…tuhfa….zip» with that folder inside. What is not there is left out.
       - name: Fetch the recitations from R2
         env:
@@ -34,21 +35,23 @@ jobs:
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
         run: |
-          mkdir -p local-audio/minshawi local-audio/tuhfa
+          QCOLS=$(node -e "console.log(require('./site/data/audio/index.json').collections.filter(c => c.type === 'quran').map(c => c.id).join(' '))")
+          echo "Quran collections: $QCOLS"
+          for c in $QCOLS; do mkdir -p "local-audio/$c"; done; mkdir -p local-audio/tuhfa
           if [ -n "$AWS_ACCESS_KEY_ID" ]; then
-            aws s3 sync s3://khayrukum-audio/minshawi local-audio/minshawi --only-show-errors
+            for c in $QCOLS; do aws s3 sync "s3://khayrukum-audio/$c" "local-audio/$c" --only-show-errors; done
             aws s3 sync s3://khayrukum-audio/tuhfa local-audio/tuhfa --only-show-errors
             if [ ! -f local-audio/tuhfa/full.mp3 ]; then
               # the zip, wherever it was put and whatever the upload renamed it to («tuhfa-audio (1).zip», inside a folder…)
               aws s3 ls s3://khayrukum-audio --recursive | awk '{ $1=$2=$3=""; sub(/^ +/, ""); print }' > keys.txt
-              echo "objects in the bucket outside minshawi/ and originals/:"; grep -v -e '^minshawi/' -e '^originals/' -e '^timings/' keys.txt | head -40 || true
+              echo "objects in the bucket outside minshawi/ and originals/:"; grep -v -e '^minshawi/' -e '^husary/' -e '^muallim/' -e '^originals/' -e '^timings/' keys.txt | head -40 || true
               ZIP=$(grep -i 'tuhfa.*\.zip$' keys.txt | head -1 || true)
               if [ -n "$ZIP" ] && aws s3 cp "s3://khayrukum-audio/$ZIP" tuhfa-audio.zip --only-show-errors; then
                 unzip -q -o tuhfa-audio.zip -d local-audio && rm tuhfa-audio.zip
               fi
             fi
           fi
-          ls local-audio/minshawi | wc -l; find local-audio/tuhfa -type f | wc -l
+          for c in $QCOLS; do echo "$c: $(ls local-audio/$c | wc -l) files"; done; find local-audio/tuhfa -type f | wc -l
           # REC: the speech model (tools/asr/export.py in the model-export workflow)
           if [ -n "$AWS_ACCESS_KEY_ID" ]; then aws s3 sync s3://khayrukum-audio/models local-models --only-show-errors || true; fi
           du -sh local-models/* 2>/dev/null || true
@@ -81,7 +84,7 @@ jobs:
         if: hashFiles('local-models/whisper-base-ar-quran/config.json') != ''
         run: |
           npx playwright install chromium > /dev/null
-          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           ffmpeg -v error -y -f lavfi -i anullsrc=r=48000:cl=mono -t 1 sil.wav
           ffmpeg -v error -y -ss 89.6 -to 107.6 -i local-audio/minshawi/m01.mp3 -ar 48000 -ac 1 v.wav
           ffmpeg -v error -y -i sil.wav -i v.wav -i sil.wav -filter_complex concat=n=3:v=0:a=1 -c:a pcm_s16le mic.wav

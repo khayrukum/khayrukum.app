@@ -3,12 +3,17 @@
   "version": "1.1.0",
   "reciters": [
     { "id": "ahmad-mahdi", "name": "الشيخ أحمد مهدي", "credit": "credit.audio" },
-    { "id": "minshawi", "name": "الشيخ محمد صديق المنشاوي", "credit": "credit.minshawi" }
+    { "id": "minshawi", "name": "الشيخ محمد صديق المنشاوي", "short": "المنشاوي", "credit": "credit.minshawi" },
+    { "id": "husary", "name": "الشيخ محمود خليل الحصري", "short": "الحصري", "credit": "credit.husary" }
   ],
   "collections": [
     { "id": "tuhfa", "type": "poem", "title": "تحفة الأطفال", "reciter": "ahmad-mahdi", "manifest": "tuhfa.json",
       "permission": { "granted": false, "date": null, "scope": [] } },
     { "id": "minshawi", "type": "quran", "title": "المصحف المرتل", "reciter": "minshawi", "manifest": "minshawi.json",
+      "permission": { "granted": false, "date": null, "scope": [] } },
+    { "id": "husary", "type": "quran", "title": "المصحف المرتل", "reciter": "husary", "manifest": "husary.json", "precache": false,
+      "permission": { "granted": false, "date": null, "scope": [] } },
+    { "id": "muallim", "type": "quran", "title": "المصحف المعلّم", "short": "الحصري المعلّم", "reciter": "husary", "manifest": "muallim.json", "precache": false,
       "permission": { "granted": false, "date": null, "scope": [] } }
   ]
 }

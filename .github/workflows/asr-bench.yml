@@ -36,7 +36,7 @@ jobs:
         with: { python-version: '3.11' }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - run: pip install -q numpy scipy torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple && pip install -q transformers==4.46.3 onnxruntime huggingface_hub sentencepiece pyyaml torchaudio==2.5.1 --extra-index-url https://download.pytorch.org/whl/cpu
       - run: python3 tools/asr/bench.py --selftest
       - name: Fetch the audio from R2 (the parts, the Tuhfa or the clips of REC-14; never published)
@@ -92,7 +92,7 @@ jobs:
         uses: actions/setup-node@v4
         with: { node-version: 22 }
       - if: steps.on.outputs.list != ''
-        run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+        run: command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - if: steps.on.outputs.list != ''
         run: pip install -q numpy scipy && npm install --no-audit --no-fund && npm install --no-save --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.8.1
       # forced alignment (tools/asr/fa.py): the word times of clips from outside (REC-14), the judge of

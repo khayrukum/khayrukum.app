@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       parts: ${{ steps.p.outputs.parts }}
+      col: ${{ steps.p.outputs.col }}
     steps:
       - uses: actions/checkout@v4
       - id: p
@@ -23,8 +24,11 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
           want = [x.strip() for x in open('.github/word-timings-parts').read().replace('\n', ',').split(',') if x.strip()] if os.path.exists('.github/word-timings-parts') else []
-          ids = [it['id'].split(':', 1)[1] for it in json.load(open('site/data/audio/minshawi.json'))['items']]
-          ids += ['tuhfa']  # the poem: tools/audio/align/poemalign.py
+          # AUD-51: the recitation in .github/recitation-collection (one id; default «minshawi»)
+          col = open('.github/recitation-collection').read().strip() if os.path.exists('.github/recitation-collection') else 'minshawi'
+          print('col=' + col)
+          ids = [it['id'].split(':', 1)[1] for it in json.load(open('site/data/audio/%s.json' % col))['items']]
+          if col == 'minshawi': ids += ['tuhfa']  # the poem: tools/audio/align/poemalign.py
           print('parts=' + json.dumps([i for i in ids if not want or i in want]))
           PY
   part:
@@ -42,7 +46,7 @@ jobs:
         with: { python-version: '3.11' }
       - uses: actions/cache@v4
         with: { path: ~/.cache/torch, key: mms-fa-v1 }
-      - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       # forced_align was removed from torchaudio 2.9
       - run: pip install -q numpy torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - run: python3 tools/audio/align/wordalign.py --selftest
@@ -59,14 +63,14 @@ jobs:
             ZIP=$(aws s3 ls s3://khayrukum-audio --recursive | awk '{ $1=$2=$3=""; sub(/^ +/, ""); print }' | grep -i 'tuhfa.*\.zip$' | head -1)
             aws s3 cp "s3://khayrukum-audio/$ZIP" tuhfa.zip --only-show-errors && unzip -q -o tuhfa.zip -d local-audio
           else
-            aws s3 cp "s3://khayrukum-audio/minshawi/${{ matrix.id }}.mp3" part.mp3 --only-show-errors
+            aws s3 cp "s3://khayrukum-audio/${{ needs.plan.outputs.col }}/${{ matrix.id }}.mp3" part.mp3 --only-show-errors
           fi
       - name: Align
         run: |
           if [ "${{ matrix.id }}" = tuhfa ]; then
             python3 tools/audio/align/poemalign.py --dir local-audio/tuhfa --manifest site/data/audio/tuhfa.json --text site/data/tuhfa/abyat.json --out tuhfa.json | tee report.json
           else
-            python3 tools/audio/align/wordalign.py --id "${{ matrix.id }}" --mp3 part.mp3 --manifest site/data/audio/minshawi.json --quran site/data/quran --out "${{ matrix.id }}.json" | tee report.json
+            python3 tools/audio/align/wordalign.py --id "${{ matrix.id }}" --mp3 part.mp3 --manifest site/data/audio/${{ needs.plan.outputs.col }}.json --quran site/data/quran --out "${{ matrix.id }}.json" | tee report.json
           fi
           echo '```json' >> "$GITHUB_STEP_SUMMARY"; cat report.json >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

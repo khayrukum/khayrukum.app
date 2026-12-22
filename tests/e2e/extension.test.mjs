@@ -61,7 +61,7 @@ test('TST-30: a published baqarah-3 fixture opens as an exam, and appears in the
   const verse76 = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/quran/002.json'), 'utf8')).ayat[75];
   assert.ok((await p.locator('.ans .frag.qf').first().innerText()).includes(verse76.split(' ').slice(0, 3).join(' ')), 'answer shows 2:76 from the corpus');
   await p.locator('button.g.bad').first().click(); await p.waitForTimeout(200);
-  assert.match(await p.textContent('#score'), /✗ ١ – من ٣ سؤال/);
+  assert.match(await p.textContent('#score'), /✗ ١ – من ٣ أسئلة/);
 
 
   // random exam: source chip, covered range 1–105, rub' 5 and 6 quick ranges, pool from the new exam

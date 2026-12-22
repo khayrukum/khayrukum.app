@@ -20,7 +20,7 @@ jobs:
       AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
     steps:
       - uses: actions/checkout@v4
-      - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - run: |
           mkdir -p a && aws s3 sync s3://khayrukum-audio/minshawi a --only-show-errors
           for f in a/m*.mp3; do id=$(basename "$f" .mp3)

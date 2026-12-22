@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       parts: ${{ steps.p.outputs.parts }}
+      col: ${{ steps.p.outputs.col }}
     steps:
       - uses: actions/checkout@v4
       - id: p
@@ -23,7 +24,10 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
           want = [x.strip() for x in open('.github/audio-pauses-parts').read().replace('\n', ',').split(',') if x.strip()] if os.path.exists('.github/audio-pauses-parts') else []
-          ids = [it['id'].split(':', 1)[1] for it in json.load(open('site/data/audio/minshawi.json'))['items']]
+          # AUD-51: the recitation in .github/recitation-collection (one id; default «minshawi»)
+          col = open('.github/recitation-collection').read().strip() if os.path.exists('.github/recitation-collection') else 'minshawi'
+          print('col=' + col)
+          ids = [it['id'].split(':', 1)[1] for it in json.load(open('site/data/audio/%s.json' % col))['items']]
           print('parts=' + json.dumps([i for i in ids if not want or i in want]))
           PY
   part:
@@ -39,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
-      - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - run: pip install -q numpy
       - run: python3 tools/audio/pauses.py --selftest
       - name: Fetch the part from R2
@@ -50,10 +54,10 @@ jobs:
           AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-        run: aws s3 cp "s3://khayrukum-audio/minshawi/${{ matrix.id }}.mp3" part.mp3 --only-show-errors
+        run: aws s3 cp "s3://khayrukum-audio/${{ needs.plan.outputs.col }}/${{ matrix.id }}.mp3" part.mp3 --only-show-errors
       - name: Find the silences
         run: |
-          python3 tools/audio/pauses.py --id "${{ matrix.id }}" --mp3 part.mp3 --manifest site/data/audio/minshawi.json --out "${{ matrix.id }}.json" | tee report.json
+          python3 tools/audio/pauses.py --id "${{ matrix.id }}" --mp3 part.mp3 --manifest site/data/audio/${{ needs.plan.outputs.col }}.json --out "${{ matrix.id }}.json" | tee report.json
           echo '```json' >> "$GITHUB_STEP_SUMMARY"; cat report.json >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: 'pauses-${{ matrix.id }}', path: '${{ matrix.id }}.json' }

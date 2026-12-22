@@ -312,7 +312,7 @@ function renderRound() {
   else if (r.id === 'page-map') h = pmapRound();
   else h = roundQs(r.id).map(questionHtml).join('');
   const i = ex.rounds.indexOf(r), pv = ex.rounds[i - 1], nx = ex.rounds[i + 1];
-  h += `${DV}roundnav">${pv ? `${BT}btn" data-round="${pv.id}" data-top="1">${esc(E.prev(pv.title))}${BE}` : '<span></span>'}${nx ? `${BT}btn show" data-round="${nx.id}" data-top="1">${esc(E.next(nx.title))}${BE}` : ''}</div>`;
+  h += `${DV}roundnav">${pv ? `${BT}btn" data-round="${pv.id}" data-top="1">${esc(E.prev(pv.title))}${BE}` : '<span></span>'}${nx && r.id !== 'summary' ? `${BT}btn show" data-round="${nx.id}" data-top="1">${esc(E.next(nx.title))}${BE}` : ''}</div>`;
   ui.$('#qs').innerHTML = h;
   ui.$('#qs').setAttribute('aria-labelledby', 'tab-' + r.id);
 }
@@ -468,6 +468,7 @@ function notFound(msg) {
   if (all) st.grades = Object.fromEntries(gradable.filter(q => all.grades[q]).map(q => [q, all.grades[q]]));
   // one page load = one session (DATA-41)
   session = newSession(); st.session = session; st.startedAt ||= Date.now();
+  if (ex.kind === 'quran') { asr = await rc.available(); await aa.init(); } // before anything is drawn (NFR-PERF-01)
   header();
   main.innerHTML = `${DV}score" id="score"></div>
     <nav class="rounds" role="tablist" id="rounds" aria-label="${esc(E.roundsLabel)}"></nav>
@@ -480,7 +481,6 @@ function notFound(msg) {
   // IA-06: #q=<qid>
   const hq = /^#q=(.+)$/.exec(location.hash); const target = hq && ex.byId.get(decodeURIComponent(hq[1]));
   if (target) st.round = target.type;
-  if (ex.kind === 'quran') { asr = await rc.available(); await aa.init(); }
   render(); bind(); centerTab();
   audio.on('change', () => { syncPlayButtons(); aa.sync(); });
   await save();

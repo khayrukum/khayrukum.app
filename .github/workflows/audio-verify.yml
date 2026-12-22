@@ -42,7 +42,7 @@ jobs:
         with: { python-version: '3.11' }
       - uses: actions/cache@v4
         with: { path: ~/.cache/torch, key: mms-fa-v1 }
-      - run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - run: pip install -q numpy torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - run: |
           git show "origin/${{ needs.plan.outputs.ref }}:data/source/recitation/minshawi-timings.json" > t.json

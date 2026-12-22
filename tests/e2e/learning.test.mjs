@@ -66,9 +66,9 @@ test('«وِرد اليوم»: a missed question comes back the next day, a righ
   await p.goto(BASE); await settle(p);
   assert.match(await p.locator('[data-prg="due"]').innerText(), /٢ مستحقّة اليوم/, 'the two missed questions, not the one answered right');
   await p.goto(BASE + 'random/?due=1'); await settle(p);
-  assert.equal(await p.locator('#title').innerText(), 'وِرد اليوم'); assert.match(await p.locator('.qn').innerText(), /١ من ٢/);
+  assert.equal(await p.locator('#title').innerText(), 'مراجعة الأخطاء'); assert.match(await p.locator('.qn').innerText(), /١ من ٢/);
   await p.click('button.g.ok'); await p.click('#next'); await p.waitForTimeout(100); await p.click('button.g.bad'); await p.waitForTimeout(100); await p.click('#result'); await p.waitForTimeout(400);
-  assert.match(await p.textContent('#play'), /أتممتَ وِرد اليوم/);
+  assert.match(await p.textContent('#play'), /أتممتَ مراجعة أخطاء اليوم/);
   await p.goto(BASE + 'random/?due=1'); await settle(p);
   assert.match(await p.textContent('#main'), /لا مراجعات مستحقّة اليوم/, 'done for today');
   await p.clock.setFixedTime(t0 + 2 * DAY + 3600000);

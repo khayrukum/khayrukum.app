@@ -1,7 +1,7 @@
 // Page chrome shared by every page: home link, footer, notes (GEN-08), storage warning (GEN-05),
 // offline banner (OFF-24), toasts, inline confirmations (GEN-07), canonical URL (IA-01), SW, analytics.
 import { S, ORIGIN, CONTACT } from './strings.ar.js';
-import { esc } from './fmt.js';
+import { esc, digits } from './fmt.js';
 import { href, here, config, build } from './base.js';
 import * as store from './store.js';
 import * as platform from './platform.js';
@@ -83,6 +83,9 @@ export function canonicalize(keep = []) {
  */
 export async function initPage(opts = {}) {
   canonicalize(opts.keep || []);
+  // GEN-10: digits typed into a numeric text box are shown as Arabic-Indic ones, the caret where it was (capture:
+  // before the page's own listeners read the value)
+  document.addEventListener('input', ({ target: t }) => { if (t.inputMode === 'numeric' && t.type === 'text') { const a = t.selectionStart; t.value = digits(t.value); t.setSelectionRange(a, a); } }, true);
   // NFR-FEEL, no dead ends (owner 2026-12-08, iPhone: an empty page after leaving a playing range): a page that has
   // not drawn itself after 12 s says so and offers to load again; the number tells where it stopped (1 the device's
   // storage, 2 its data)
@@ -121,12 +124,3 @@ export function onRefresh(fn) {
   store.onMessage(m => { if (m && (m.type === 'kv' || m.type === 'events' || m.type === 'wipe')) run(); });
 }
 
-// «ملء الشاشة» (NFR-FEEL-08): the page takes the room between the bars as they are drawn — the page buttons may take two
-// lines, and «التسميع الحر» a row at the top — measured, and again when they change
-let barsRO = null;
-export function immBars(on, nav, top) {
-  const s = document.body.style; barsRO?.disconnect(); barsRO = null;
-  if (!on) { s.removeProperty('--nb'); s.removeProperty('--nt'); return; }
-  const set = () => { s.setProperty('--nb', nav.offsetHeight + 'px'); if (top && !top.hidden && top.offsetHeight) s.setProperty('--nt', top.offsetHeight + 'px'); else s.removeProperty('--nt'); };
-  set(); barsRO = new ResizeObserver(set); barsRO.observe(nav); if (top) barsRO.observe(top);
-}

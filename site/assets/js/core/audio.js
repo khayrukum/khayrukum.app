@@ -30,7 +30,8 @@ function media() {
   el.preload = 'auto'; el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', '');
   el.className = 'sr-only';
   document.body.appendChild(el);
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* AUD-02 */ }
+  // AUD-02; RNG-41: not while «الترديد» listens (the microphone opened before the first play would be taken away)
+  try { const a = navigator.audioSession; if (a && a.type !== 'play-and-record') a.type = 'playback'; } catch { /* AUD-02 */ }
   el.addEventListener('playing', () => { if (lastEnded) { gaps.push(performance.now() - lastEnded); lastEnded = 0; } st.playing = true; startPoll(); emit('change', state()); posState(); refit(); });
   // a seek asked for before the file could seek can be lost (it then plays from 0): ask again once it plays
   el.addEventListener('timeupdate', refit);
