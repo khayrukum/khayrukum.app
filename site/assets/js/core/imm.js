@@ -3,10 +3,26 @@
 // شاشة العرض»): the page takes the whole screen and the bars lie over it; they fade after a moment untouched and come
 // back on a tap (that tap does nothing else), a key or a focus; a tap on the page around the text hides them at once.
 // While «التسميع الحر» or the tafsir is open the bars stay, and the page keeps the room between them (measured).
+import * as store from './store.js';
 let barsRO = null, barsMO = null, idleT = null, offIdle = null, barsOn = false;
+// MSH-19: once, on a phone held upright, how to turn the page; a tap on the hint puts it away
+export async function swipeHint(nav, text) {
+  if (!matchMedia('(max-width:47.49em) and (max-aspect-ratio:11/10)').matches || await store.get('ui:swipeHint')) return;
+  store.set('ui:swipeHint', 1);
+  const h = document.createElement('button'); h.type = 'button'; h.className = 'btn primary swh'; h.textContent = `${text} \u00d7`;
+  h.onclick = () => h.remove(); nav.append(h);
+}
 const ACT = 'button, a, .w, input, select, textarea, label, summary, [role=button], [data-b], [data-bayt]';
 const IDLE_MS = 3000;
-export function immBars(on, nav, top) {
+// MSH-18: «ملء الشاشة» has its own history entry, so the phone's «رجوع» closes it instead of leaving the page
+let closeImm = null;
+addEventListener('popstate', () => { if (!history.state?.imm && document.body.classList.contains('mt-imm')) closeImm?.(); });
+function immEntry(on) {
+  if (on) { if (!history.state?.imm) history.pushState({ ...history.state, imm: 1 }, ''); }
+  else if (history.state?.imm) history.back();
+}
+export function immBars(on, nav, top, close) {
+  closeImm = close; immEntry(on);
   const b = document.body, s = b.style; barsRO?.disconnect(); barsMO?.disconnect(); barsRO = barsMO = null; offIdle?.(); offIdle = null;
   barsOn = on; clearTimeout(idleT); if (b.classList.contains('mt-idle')) b.classList.remove('mt-idle');
   if (!on) { for (const v of ['--nb', '--nt', '--bb']) s.removeProperty(v); return; }

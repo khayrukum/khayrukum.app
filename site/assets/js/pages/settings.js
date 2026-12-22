@@ -11,16 +11,18 @@ import * as swc from '../core/sw-client.js';
 import { collection, collectionsOfType, quranCollection, RECITER_KEY, cachedCount, totalBytes, downloadAll, deleteAll, AUDIO_CACHE } from '../core/audio-cache.js';
 import * as rec from '../core/recite.js';
 import { makeBackup, parseBackup, applyImport } from '../core/backup.js';
+import { packFiles, packCount, packDownload } from '../core/offline-pack.js';
 
 const T = P.settings;
 const main = ui.$('#main');
-let col = null, ctrl = null;
+let col = null, ctrl = null, pack = null, pctrl = null;
 
 function skeleton(audioOn) {
   main.innerHTML = `
   <section class="panel" id="theme"><h2>${esc(T.theme)}</h2><div class="chips" role="group" aria-label="${esc(T.theme)}">
     ${[['auto', T.themeAuto], ['light', T.themeLight], ['dark', T.themeDark]].map(([k, l]) => `<button type="button" class="chip" data-theme="${k}" aria-pressed="${store.getTheme() === k}">${esc(l)}</button>`).join('')}</div></section>
   ${audioOn ? `<section class="panel" id="audio"><h2>${esc(T.audio)}</h2>${qcols.length > 1 ? `<h3 id="recL">${esc(T.reciter)}</h3><div class="chips" role="group" aria-labelledby="recL">${qcols.map(c => `<button type="button" class="chip" data-reciter="${esc(c.meta.id)}" aria-pressed="${c.meta.id === qcol?.meta.id}">${esc(c.reciter?.name ? (qcols.filter(x => x.reciter?.id === c.reciter.id).length > 1 ? `${c.reciter.name} – ${c.meta.title}` : c.reciter.name) : c.meta.title)}</button>`).join('')}</div><p class="muted small">${esc(T.reciterHint)}</p>` : ''}<div id="audioBox" class="stack"></div><div id="audioConfirm"></div></section>` : ''}
+  <section class="panel" id="offline"><h2>${esc(T.pack)}</h2><p class="muted small">${esc(T.packHint)}</p><div id="packBox" class="stack"></div></section>
   <section class="panel" id="storage"><h2>${esc(T.storage)}</h2><p id="usage" class="small"></p><p id="persist" class="small"></p></section>
   <section class="panel" id="backup"><h2>${esc(T.backup)}</h2><p class="muted small">${esc(T.backupHint)}</p>
     <h3>${esc(T.saveH)}</h3>
@@ -46,6 +48,19 @@ async function audioBox(progress) {
   if (k === N) box.innerHTML = `<p>${esc(T.dlDone)}</p><div class="row"><button type="button" class="btn danger" id="dlDelete">${esc(T.dlDelete)}</button></div>`;
   else if (k > 0) box.innerHTML = `<div class="row"><button type="button" class="btn primary" id="dlAll">${esc(T.dlResume(n(k), n(N)))}</button><button type="button" class="btn danger" id="dlDelete">${esc(T.dlDelete)}</button></div>`;
   else box.innerHTML = `<div class="row"><button type="button" class="btn primary" id="dlAll">${esc(T.dlAll(size))}</button></div>`;
+}
+
+// OFF-30: «احفظ المصحف كله» — every sura's text and every mushaf page, for use without a connection
+let pseq = 0;
+async function packBox(k, err) {
+  const box = ui.$('#packBox'), my = ++pseq; if (!box || !pack) return; const N = pack.files.length;
+  if (k != null && pctrl) {
+    box.innerHTML = `<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${k}"><i></i></div><p class="small">${esc(T.packProgress(n(k), n(N)))}</p><div class="row"><button type="button" class="btn" id="packStop">${esc(T.dlStop)}</button></div>`;
+    box.querySelector('.prog > i').style.setProperty('--w', ((k / N) * 100).toFixed(1) + '%'); return;
+  }
+  const have = await packCount(pack.files); if (my !== pseq) return;   // a later call drew the box meanwhile
+  box.innerHTML = (err ? `<p class="banner warn" role="alert">${esc(T.packFail)}</p>` : '') + (have === N ? `<p>${esc(T.packDone)}</p>`
+    : `<div class="row"><button type="button" class="btn primary" id="packAll">${esc(T.packAll(mb(pack.bytes)))}</button></div>${have ? `<p class="muted small">${esc(T.packHave(n(have), n(N)))}</p>` : ''}`);
 }
 
 async function storageInfo() {
@@ -88,6 +103,12 @@ function bind() {
       await audioBox(); return;
     }
     if (b.id === 'dlStop') { ctrl?.abort(); return; }
+    if (b.id === 'packAll') {
+      const run = pctrl = new AbortController(); let k0 = 0, err = false; packBox(0);   // (every file is counted, the ones already kept too)
+      try { await packDownload(pack.files, { signal: pctrl.signal, onProgress: () => { if (pctrl === run) packBox(++k0); } }); } catch (x) { err = !pctrl.signal.aborted; if (x?.name === 'QuotaExceededError') ui.toast(T.noSpace, { error: true }); }
+      pctrl = null; await packBox(null, err); storageInfo(); return;
+    }
+    if (b.id === 'packStop') { pctrl?.abort(); return; }
     if (b.id === 'dlDelete') { ui.confirmInline(ui.$('#audioConfirm'), T.dlDeleteConfirm, T.dlDeleteYes, async () => { await deleteAll(); await audioBox(); }); return; }
     if (b.id === 'export') { const data = await makeBackup(); await platform.saveFile(`khayrukum-backup-${isoDate()}.json`, JSON.stringify(data)); return; }
     if (b.id === 'copyJson') { const data = await makeBackup(); if (await platform.copyText(JSON.stringify(data))) ui.flash(b, S.copied); return; }
@@ -119,7 +140,8 @@ function bind() {
     qcol = qcols.find(c => c.meta.id === b.dataset.reciter) || qcol; setCol(await collection('tuhfa'));
     await store.set(RECITER_KEY, qcol.meta.id); audioBox();
   });
-  await Promise.all([audioBox(), storageInfo(), versionLine()]);
+  pack = await packFiles().catch(() => null);
+  await Promise.all([audioBox(), packBox(), storageInfo(), versionLine()]);
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
-  addEventListener('pagehide', () => ctrl?.abort()); // OFF-20: leaving the page stops the download
+  addEventListener('pagehide', () => { ctrl?.abort(); pctrl?.abort(); }); // OFF-20: leaving the page stops the download
 })();

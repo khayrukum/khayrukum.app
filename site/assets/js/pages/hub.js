@@ -11,7 +11,7 @@ import { loadIndex, loadExam, answerNumbers } from '../core/content.js';
 import { isGradable } from '../core/registry.js';
 import { attemptTally, live } from '../core/stats.js';
 import { collection, cachedCount } from '../core/audio-cache.js';
-import { summary, today } from '../core/hifz-logic.js';
+import { summary, today, plan as planToday, rollDay } from '../core/hifz-logic.js';
 import { H } from '../core/strings.hifz.ar.js';
 import { dueNow, askable } from '../core/srs.js';
 
@@ -40,25 +40,24 @@ async function render() {
     <p class="small muted" id="ready" hidden>${esc(S.ready)}</p>
   </header>
   <div id="hints" class="stack"></div>
-  <section class="sec"><h2>${esc(SH.secAll)}</h2><ul class="list">
+  <section class="sec" id="cont" hidden><h2>${esc(SH.secCont)}</h2><div class="chips" id="contRow"></div></section>
+  <section class="sec"><h2>${esc(SH.secToday)}</h2><ul class="list">
+    ${card('plan/', '✓', ' g', SH.plan, SH.planSub, 'plan')}
     ${card('random/?due=1', '☀', ' g', SH.due, SH.dueSub, 'due')}
     ${card('random/', '↻', ' g', SH.random, SH.randomSub, 'random')}
-    ${card('history/', '٪', '', SH.history, SH.historySub, 'history')}
   </ul></section>
-  <section class="sec"><h2>${esc(SH.secPlan)}</h2><ul class="list">
-    ${card('plan/', '✓', ' g', SH.plan, SH.planSub, 'plan')}
+  <section class="sec"><h2>${esc(SH.secQuran)}</h2><ul class="list">
     ${cfg.mushaf?.enabled ? card('mushaf/', SH.mushafIcon, ' g', SH.mushaf, SH.mushafSub, 'mushaf') : ''}
-  </ul></section>
-  <section class="sec"><h2>${esc(SH.secBaqarah)}</h2><ul class="list">
+    ${card('range/?m=quran', '▶', ' g', SH.range, SH.rangeSub + (hasRange ? '' : SH.rangeSoonTail), 'range')}
     ${/* QZ-14: «اختبار أي مدى» is the one way into the Quran exams; the Baqarah exams are inside it */''}
     ${card('quiz/', SH.quizIcon, ' g', SH.quiz, SH.quizSub, 'quiz')}
   </ul></section>
-  <section class="sec"><h2>${esc(SH.secTajweed)}</h2><ul class="list">${pub(tuhfa).map(tajweedCard).join('')}${card('matn/', SH.matnIcon, ' g', SH.matn, SH.matnSub, 'matn')}</ul>${soon(tuhfa).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
-  <section class="sec"><h2>${esc(SH.secListen)}</h2><ul class="list">
-    ${card('range/', '▶', ' g', SH.range, SH.rangeSub + (hasRange ? '' : SH.rangeSoonTail), 'range')}
+  <section class="sec"><h2>${esc(SH.secTuhfa)}</h2><ul class="list">${card('matn/', SH.matnIcon, ' g', SH.matn, SH.matnSub, 'matn')}${pub(tuhfa).map(tajweedCard).join('')}${hasRange ? card('range/?m=tuhfa', '▶', ' g', SH.tuhfaListen, SH.tuhfaListenSub, 'tlisten') : ''}</ul>${soon(tuhfa).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
+  <section class="sec"><h2>${esc(SH.secMine)}</h2><ul class="list">
+    ${card('history/', '٪', '', SH.history, SH.historySub, 'history')}
   </ul></section>`;
   swc.onReady(() => { const r = ui.$('#ready'); if (r) r.hidden = false; });
-  await Promise.all([progress(idx), hints(), audioStatus(audioOn)]);
+  await Promise.all([progress(idx), hints(), audioStatus(audioOn), cont(cfg).catch(() => {})]);
 }
 
 function put(key, html) { const el = main.querySelector(`[data-prg="${key}"]`); if (el) { el.innerHTML = html; el.hidden = !html; } return el; }
@@ -106,11 +105,23 @@ async function progress(idx) {
   } else put('plan', '');
 }
 
+// HUB-12: «تابِع» — the places left last, one tap each: the mushaf page, the last range heard, today's pages of the plan
+async function cont(cfg) {
+  const [mu, rp, hz] = await Promise.all([store.get('ui:mushaf'), store.get('range:prefs'), store.get('plan:hifz')].map(x => x.catch(() => null)));
+  const out = [];
+  // counted as the spans of QZ-15 (quiz.js `loadToday`); a plan that cannot be read leaves the rest of the hub alone
+  try { if (hz?.pages && Object.keys(hz.pages).length) { const s0 = structuredClone(hz), T = today(); rollDay(s0, T); const pl = planToday(s0, T), k = new Set([s0.cur, ...pl.learnedToday, ...pl.morning, ...pl.near, ...pl.far].filter(Boolean)).size; if (k) out.push([href('plan/'), SH.contPlan(H.pages(n(k), k))]); } } catch { /* the plan's own page says what is wrong */ }
+  if (cfg.mushaf?.enabled && mu?.p >= 1) out.push([href(`mushaf/?p=${mu.p}`), SH.contMushaf(n(mu.p))]);
+  if (cfg.audio?.enabled && rp?.recent?.length) out.push([href('range/?resume=1'), SH.contRange]);
+  const box = ui.$('#cont'); if (!out.length || !box) return;
+  ui.$('#contRow').innerHTML = out.map(([u, t]) => `<a class="chip" href="${u}">${esc(t)}</a>`).join(''); box.hidden = false;
+}
+
 async function audioStatus(on) {
   if (!on) return;
   const c = await collection('tuhfa'); if (!c) return;
   const k = await cachedCount(c.items);
-  if (k === c.items.length) put('range', `<span>${esc(SH.audioSaved)}</span>`); // HUB-06
+  if (k === c.items.length) put('tlisten', `<span>${esc(SH.audioSaved)}</span>`); // HUB-06
 }
 
 async function hints() {

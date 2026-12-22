@@ -2,7 +2,7 @@
 // that the other pages stay inside their JS budget (NFR-PERF-03). Modern Standard Arabic only (GEN-01).
 export const SR = {
     usage: 'اختر المادة ثم المدى، وشغّله: يُسمَع متتابعًا ويُعاد حتى توقفه.',
-    material: 'المادة', matQuran: 'القرآن الكريم', matSoon: list => `لم يُضَف صوتها إلى الموقع بعد: ${list}.`,
+    credits: { muallim: 'تلاوة الشيخ محمود خليل الحصري – المصحف المعلّم' }, material: 'المادة', matQuran: 'القرآن الكريم', matSoon: list => `لم يُضَف صوتها إلى الموقع بعد: ${list}.`,
     text: 'نص المدى', textWait: 'يُحمَّل النص…', readT: t => `نص ${t}`,
     poem: {
       units: { C: 'بالباب', B: 'بالبيت' }, examples: 'أمثلة من القرآن:', exWhere: (sura, a) => `${sura} ${a}`, kicker: 'منظومة الشيخ سليمان الجمزوري – ٦١ بيتًا – ١٠ أبواب',
@@ -13,6 +13,7 @@ export const SR = {
     },
     unit: 'الوحدة', units: { P: 'بالصفحة', Q: 'بالربع', S: 'بالسورة', A: 'بالآية' },
     sura: 'السورة', from: 'من', to: 'إلى',
+    notRecorded: 'هذا الموضع غير مسجَّل في هذه التلاوة بعد، فهذا آخر ما اخترته.',   // HUB-14
     optP: (n, sura, aya) => `ص ${n} – ${sura} ${aya}`, optQ: (n, sura, aya) => `الربع ${n} – ${sura} ${aya}`, optA: n => `آية ${n}`, optAw: (n, w, more) => `آية ${n} – ${w}${more ? '…' : ''}`, optS: sura => `سورة ${sura}`,
     extra: { 'dua-khatm': 'دعاء ختم القرآن' }, rub: n => `الربع ${n}`,
     wrap: '↻ يدور من آخر القائمة إلى أولها',
@@ -39,5 +40,5 @@ export const SR = {
     accuracy: 'حُدِّدت بدايات الآيات آليًّا بمطابقة التلاوة بنص المصحف، فقد يتقدّم تمييز العبارة أو يتأخّر قليلًا.',
     none: 'الاستماع غير متاح في هذه النسخة بعد.',
     noneWhy: 'ملفات الصوت لم تُضَف إلى الموقع بعد. إلى أن تُضاف، يمكنك المراجعة بما يلي:',
-    noneLinks: { due: 'وِرد اليوم', random: 'الاختبار العشوائي', home: 'الصفحة الرئيسية' }
+    noneLinks: { due: 'مراجعة الأخطاء', random: 'الاختبار العشوائي', home: 'الصفحة الرئيسية' }
   };

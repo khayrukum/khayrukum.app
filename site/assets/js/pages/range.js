@@ -449,11 +449,14 @@ function migrate(saved) {
     // AUD-51: the reciter chosen (here or in Settings) replaces the Quran of the last visit; its choice of verses goes with it
     reciter = await store.get(RECITER_KEY).catch(() => null);
     if (isQuran(prefs.m) && reciter && reciter !== prefs.m && mats.some(x => x.id === reciter && x.m)) { if (prefs.sel[prefs.m]) prefs.sel[reciter] = structuredClone(prefs.sel[prefs.m]); prefs.m = reciter; }
-    // a first visit starts with the Quran
-    useMaterial(mats.some(x => x.id === WANT && x.m) ? WANT : prefs.m || mats.find(x => x.type === 'quran' && x.m)?.id, { silent: true });
+    // a first visit starts with the Quran; HUB-14: «?m=quran» is the Quran of the reciter chosen, «&u=P&a=…&b=…» a range in it
+    const want = WANT === 'quran' ? (isQuran(prefs.m) ? prefs.m : mats.find(x => x.id === reciter && x.m)?.id || mats.find(x => x.type === 'quran' && x.m)?.id) : WANT;
+    useMaterial(mats.some(x => x.id === want && x.m) ? want : prefs.m || mats.find(x => x.type === 'quran' && x.m)?.id, { silent: true });
+    const given = { u: QUERY.get('u'), a: +QUERY.get('a'), b: +(QUERY.get('b') || QUERY.get('a')), ...(QUERY.get('s') ? { s: +QUERY.get('s') } : {}) };
+    const asked = !!given.u && !!M.recLabel(given); if (asked) { M.useRecord(given); savePrefs(); } else if (given.u) ui.toast(L.notRecorded);   // not silently another range
     rebuild();
     if (prefs.pos && prefs.pos.k === rangeKey()) resume = Math.min(prefs.pos.p || 0, Math.max(0, total - 0.1));
-    render(); bind(); toRead();
+    render(); bind(); toRead(); if (asked) toPlayer();
     audio.setRate(prefs.rate); audio.setLoop(!!prefs.loop);
     audio.on('change', sync); audio.on('time', sync);
     audio.on('ended', () => { resume = 0; keep(); sync(audio.state()); });

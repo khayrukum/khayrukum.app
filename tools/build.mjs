@@ -89,7 +89,7 @@ function stripComments(src) {
 }
 // Shipped CSS (v2.9, the stylesheet reached its budget): comments go, runs of white space become one space, and the
 // space around `{ } ; ,` and after `:` goes. Selectors, values and their order stay as written.
-const packCss = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/ ?([{};,]) ?/g, '$1').replace(/: /g, ':').replace(/;}/g, '}').trim() + '\n';
+const packCss = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/ ?([{};,]) ?/g, '$1').replace(/: /g, ':').replace(/;}/g, '}').replace(/ > /g, '>').replace(/([ :(,])0\.(\d)/g, '$1.$2').trim() + '\n';
 const SKIP = rel => rel === 'sw.template.js' || rel === 'config.local.json' || rel.startsWith('audio/') || (!audioOn && rel.startsWith('data/audio/'))
   || rel === 'assets/css/fonts.css' || rel.endsWith('.DS_Store');
 for (const rel of walk(SITE)) {
@@ -152,6 +152,11 @@ if (audioOn) {
   if (!kept.length) { fail(`audio enabled but no collection could be included (files under ${path.relative(ROOT, audioDir)}, grants in permission.json)`); process.exit(1); }
   if (kept.length < aidx.collections.length) fs.writeFileSync(path.join(OUT, 'data/audio/index.json'), JSON.stringify({ ...aidx, collections: kept }, null, 2) + '\n');
 } else ok('audio disabled: no audio files, no audio manifest in the build (AUD-40)');
+// OFF-30: the size of «احفظ المصحف كله» in Settings (core/offline-pack.js): the suras' text, and with «المصحف» its lines and fonts
+{ const sz = f => { try { return fs.statSync(path.join(OUT, f)).size; } catch { return 0; } }, pad = (k, w) => String(k).padStart(w, '0'); let bytes = 0;
+  for (let s = 1; s <= 114; s++) bytes += sz(`data/quran/${pad(s, 3)}.json`);
+  if (mushafOn) { for (let k = 1; k <= 13; k++) bytes += sz(`data/mushaf/l${pad(k, 2)}.json`); for (const f of Object.keys(QPC.files)) bytes += sz(`assets/mushaf/${f}`); }
+  outCfg.pack = { bytes }; }
 fs.writeFileSync(path.join(OUT, 'config.json'), JSON.stringify(outCfg, null, 2) + '\n');
 // REC-16: cross-origin isolation on every page (Cloudflare Pages reads _headers; sw.js adds the same to the pages it serves)
 fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n');

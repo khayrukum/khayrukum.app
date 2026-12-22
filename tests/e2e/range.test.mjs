@@ -51,7 +51,7 @@ const nowT = (p, re) => p.waitForFunction(s => new RegExp(s).test(document.query
 test('RNG-01/03/04: the hub links to the page; only covered units are offered; «من … إلى» stays ordered; the choice survives a reload', async () => {
   const { p } = await page();
   await p.goto(BASE); await settle(p);
-  const card = p.locator('a.card[href$="range/"]');
+  const card = p.locator('a.card[href$="range/?m=quran"]');
   assert.match(await card.innerText(), /الاستماع والتكرار/); assert.doesNotMatch(await card.innerText(), /قريبًا/);
   assert.equal(await p.locator('a.card[href$="listen/"]').count(), 0, 'one listening card (MAT-01)');
   await card.click(); await settle(p);

@@ -95,8 +95,8 @@ test('TST-101 b: «المصحف» — turns, sura/juz/page, tafsir sheet, full s
   const moved = async () => { await p.waitForFunction(o => document.querySelector('#muPg').value !== o, pg, { timeout: 3000 }).catch(() => {}); const x = await val(p, '#muPg'); const ok = x !== pg; pg = x; return ok; };
   for (let i = 0; i < 3; i++) await act('next ' + i, () => p.click('#muNext'), { check: moved });
   for (let i = 0; i < 2; i++) await act('prev ' + i, () => p.click('#muPrev'), { check: moved });
-  await act('sura 3', () => p.selectOption('#muSu', '3'), { check: async () => (await val(p, '#muPg')) === '50' });
-  await act('juz 3', () => p.selectOption('#muJz', '3'), { check: async () => (await val(p, '#muPg')) === '42' });
+  await act('sura 3', () => p.selectOption('#muSu', '3'), { check: async () => (await val(p, '#muPg')) === '٥٠' });
+  await act('juz 3', () => p.selectOption('#muJz', '3'), { check: async () => (await val(p, '#muPg')) === '٤٢' });
   await act('page 45', async () => { await p.fill('#muPg', '45'); await p.press('#muPg', 'Enter'); }, { check: async () => (await txt(p, '#muInfo')).includes('٤٥') });
   await act('verse → tafsir', () => p.locator('.mt-pg .w').filter({ visible: true }).nth(20).click(), { check: () => p.waitForSelector('#muTaf:not([hidden])', { timeout: 3000 }).then(() => true) });
   await p.waitForFunction(() => document.querySelector('#muTaf').textContent.trim().length > 40, null, { timeout: 5000 });

@@ -91,7 +91,8 @@ test('AUD-52: a second edition of one reciter is named by its edition, in Settin
     await p.goto(B2 + 'range/'); await p.waitForSelector('[data-mat]');
     assert.deepEqual((await p.$$eval('[data-mat]', b => b.map(x => [x.dataset.mat, x.textContent]))).filter(c => c[0] !== 'tuhfa'),
       [['minshawi', 'القرآن الكريم – المنشاوي'], ['husary', 'القرآن الكريم – الحصري'], ['muallim', 'القرآن الكريم – الحصري المعلّم']]);
-    await p.click('[data-mat="muallim"]'); await p.click('[data-unit="S"]'); await p.click('#pp');
+    await p.click('[data-mat="muallim"]'); await p.waitForFunction(() => document.querySelector('#credit').textContent === 'تلاوة الشيخ محمود خليل الحصري – المصحف المعلّم'); // MAT-07
+    await p.click('[data-unit="S"]'); await p.click('#pp');
     await p.waitForFunction(() => { const a = document.querySelector('audio'); return a && !a.paused; }, null, { timeout: 15000 });
     assert.match(await p.evaluate(() => document.querySelector('audio').src), /\/audio\/muallim\//);
     assert.deepEqual(p.errors, []);

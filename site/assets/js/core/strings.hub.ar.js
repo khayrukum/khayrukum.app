@@ -1,10 +1,15 @@
 // Strings of the hub page only (NFR-PERF-03: the other pages do not carry them).
+import { count } from './fmt.js';
+
 export const SH = {
     hadith: '«خيركم من تعلّم القرآن وعلّمه»', hadithSrc: 'رواه البخاري',
     tagline: 'رفيقك في حفظ القرآن الكريم وإتقانه، حتى الإجازة والقراءات العشر',
     iconAlt: 'شعار التطبيق',
-    secAll: 'اختبار شامل', secPlan: 'الخطة', secBaqarah: 'اختبارات الحفظ', secTajweed: 'التجويد', secListen: 'للاستماع والتكرار',
-    due: 'وِرد اليوم', dueSub: 'ما أخطأت فيه يعود إليك في موعده حتى يثبت',
+    // HUB-11 (v3.0, usability review 2026-12-22): sections named by what is in them, the Quran's three tools together
+    secCont: 'تابِع', secToday: 'اليوم', secQuran: 'القرآن الكريم', secTuhfa: 'تحفة الأطفال', secMine: 'سجلّك',
+    contPlan: p => `وِرد اليوم: ${p}`, contMushaf: p => `المصحف: الصفحة ${p}`, contRange: '▶ آخر ما استمعت إليه',
+    tuhfaListen: 'الاستماع إلى التحفة', tuhfaListenSub: 'أبيات تختارها تُسمَع متتابعةً مع التكرار',
+    due: 'مراجعة الأخطاء', dueSub: 'ما أخطأت فيه يعود إليك في موعده حتى يثبت',
     dueCount: k => `${k} مستحقّة اليوم`, dueClear: 'لا مراجعات مستحقّة اليوم ✓', dueLater: t => `لا شيء مستحقّ الآن – القادمة ${t}`,
     random: 'الاختبار العشوائي', randomSub: 'أسئلة مختلطة من جميع الاختبارات، تتغيّر في كل مرة',
     history: 'سجلي', historySub: 'نقاط قوّتك، وما تحتاج إلى مراجعته، وجميع إجاباتك',
@@ -19,7 +24,7 @@ export const SH = {
     quiz: 'اختبار أي مدى', quizSub: 'أي ربع أو صفحة أو سورة أو جزء من القرآن كله', quizIcon: '؟',
     rndRunning: (i, n, d) => `اختبار جارٍ: السؤال ${i} من ${n} – ${d} مُقيَّم`,
     rndDone: (ok, n) => `آخر اختبار: ${ok} صحيح من ${n}`,
-    histLine: (n, p, w) => `${n} إجابة – ${p}٪ صحيح – آخر مراجعة ${w}`,
+    histLine: (n, p, w) => `${count(n, ['إجابة واحدة', 'إجابتان', 'إجابات', 'إجابة', 'إجابة'])} – ${p}٪ صحيح – آخر مراجعة ${w}`,
     planLine: (p, x) => `محفوظك ${p} – قوته ${x}٪`,
     install: 'أضِف التطبيق إلى شاشتك الرئيسية', installBtn: 'ثبّت التطبيق', installLater: 'لاحقًا',
     iosSteps: {

@@ -1,12 +1,13 @@
 // History «سجلي» «/history/» (HIS-01…11). One store for every tool.
 import { S } from '../core/strings.ar.js';
 import { P } from '../core/strings.pages.ar.js';
-import { esc, n, npct, time, fullDate, dayMonth } from '../core/fmt.js';
+import { esc, n, npct, time, fullDate, dayMonth, noun } from '../core/fmt.js';
 import { href } from '../core/base.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
-import { loadIndex, loadExam, loadCorpus, loadRoundTypes } from '../core/content.js';
+import { loadIndex, loadExam, loadCorpus, loadRoundTypes, loadMeta } from '../core/content.js';
+import { go } from '../core/go.js';
 import { getType } from '../core/registry.js';
 import { inlineHtml, refHtml } from '../core/render.js';
 import { parseRef } from '../core/refs.js';
@@ -14,7 +15,7 @@ import { live, tiles, strengths, needsReview, byType, byDay } from '../core/stat
 
 const H = P.history;
 const main = ui.$('#main');
-let exams = new Map(), entries = [], corpus, rt, filter = 'all', confirmClear = false;
+let exams = new Map(), entries = [], corpus, rt, meta, filter = 'all', confirmClear = false;
 
 // QZ-06: «اختبار أي مدى» grades a verse of any sura (src 'quran')
 const srcName = src => entries.find(e => e.id === src)?.short || (src === 'quran' ? H.anySpan : src);
@@ -24,10 +25,14 @@ const unitOf = e => e.snap?.unit || (entries.find(x => x.id === e.src)?.unit) ||
 // Verse / bayt numbers of a list of refs (HIS-08): never a word index or a hemistich number.
 const refsText = refs => [...new Set((refs || []).map(r => { try { const p = parseRef(r); return p.kind === 't' ? p.bayt : p.aya; } catch { return null; } }).filter(x => x != null))].map(n).join('، ');
 
+// HIS-12: a question of «اختبار أي مدى» (q/<sura>:<aya>/<type>) is made from the verse, never «قديم»; it leads to its page there
+const pageOf = (su, a) => { const P = meta?.pages; if (!P) return 0; let lo = 0, hi = P.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (P[m][0] < su || (P[m][0] === su && P[m][1] <= a)) lo = m; else hi = m - 1; } return lo + 1; };
+const verseOf = (qid, src) => { const m = src === 'quran' && /^q\/(\d+):(\d+)\//.exec(qid); return m ? [+m[1], +m[2]] : null; };
+
 function reviewItem(r) {
-  const e = r.last; const q = findQ(r.qid, e.src) || (r.qid.includes('/random-number/') ? null : null);
+  const e = r.last, v = verseOf(r.qid, e.src), vp = v && pageOf(...v); const q = findQ(r.qid, e.src) || (r.qid.includes('/random-number/') ? null : null);
   const known = !!findQ(r.qid, e.src) || /\/((random|which)-number|first-letters|progressive-hide|order-verses|page-map)\/\d+$/.test(r.qid) && exams.has(e.src);
-  const old = !known;
+  const old = !known && !v;
   let body = '';
   if (q && !old) {
     const t = getType(q.type);
@@ -36,7 +41,7 @@ function reviewItem(r) {
     const s = e.snap || {};
     body = `${s.ask ? `<div class="ask">${esc(s.ask)}</div>` : ''}${s.prompt ? `<div>${esc(s.prompt)}</div>` : ''}${s.answer ? `<div class="ans"><div class="al"><span class="ref">${esc(refsText(s.answerRefs))}</span><span class="tx">${/random-number/.test(r.qid) && s.answerRefs?.[0] ? refHtml(s.answerRefs[0], corpus) : esc(s.answer)}</span></div></div>` : ''}`;
   }
-  const link = q && !old ? ` – <a href="${href(`exam/?id=${encodeURIComponent(e.src)}#q=${encodeURIComponent(r.qid)}`)}">${esc(H.open)}</a>` : '';
+  const link = q && !old ? ` – <a href="${href(`exam/?id=${encodeURIComponent(e.src)}#q=${encodeURIComponent(r.qid)}`)}">${esc(H.open)}</a>` : vp ? ` – <a href="${go.test(vp)}">${esc(H.practice(n(vp)))}</a>` : '';
   return `<div class="rv"><div class="qtags"><span class="qtag">${esc(srcName(e.src))}</span><span class="qtag alt">${esc(typeName(e.type, e.src))}</span>${old ? `<span class="qtag">${esc(H.old)}</span>` : ''}${getType(e.type)?.choice ? `<span class="qtag">${esc(H.auto)}</span>` : ''}</div>
     <span class="muted small">${esc(H.lastTime(S.grades[e.g], fullDate(e.t)))} – ${esc(H.tally(n(r.counts.ok), n(r.counts.mid), n(r.counts.bad)))}${link}</span>${body}</div>`;
 }
@@ -48,11 +53,11 @@ async function render() {
   if (filter !== 'all' && !sources.includes(filter)) filter = 'all';
   ui.setNotes([...new Set(sources.map(s => entries.find(e => e.id === s)?.kind === 'tuhfa' ? 'tuhfa' : 'quran'))]); // GEN-08
   const ev = filter === 'all' ? all : all.filter(e => e.src === filter);
-  if (!all.length) { main.innerHTML = `<section class="panel"><h2>${esc(H.emptyTitle)}</h2><p class="muted">${esc(H.emptyText)}</p></section>`; return; } // HIS-11
+  if (!all.length) { main.innerHTML = `<section class="panel"><h2>${esc(H.emptyTitle)}</h2><p class="muted">${esc(H.emptyText)}</p><div class="row"><a class="btn primary" href="${href('quiz/')}">${esc(H.goQuiz)}</a><a class="btn" href="${href('exam/?id=tuhfa')}">${esc(H.goTuhfa)}</a></div></section>`; return; } // HIS-11, HIS-13: and the way there
   let h = '';
   if (sources.length >= 2) h += `<div class="chips" role="group" aria-label="${esc(H.filter)}">${['all', ...sources].map(s => `<button type="button" class="chip" data-f="${esc(s)}" aria-pressed="${filter === s}">${esc(s === 'all' ? H.all : srcName(s))}</button>`).join('')}</div>`;
   const t = tiles(ev);
-  h += `<div class="tiles"><div class="tile"><b>${n(t.n)}</b><span>${esc(H.answers('').trim())}</span></div><div class="tile"><b>${npct(t.ok, t.n)}٪</b><span>${esc(S.grades.ok)}</span></div><div class="tile"><b>${n(t.mastered)}</b><span>${esc(H.mastered('').trim())}</span></div><div class="tile"><b>${n(t.days)}</b><span>${esc(H.days(n(t.days)).replace(n(t.days), '').trim())}</span></div></div>`;
+  h += `<div class="tiles"><div class="tile"><b>${n(t.n)}</b><span>${esc(noun(t.n, H.tileN))}</span></div><div class="tile"><b>${npct(t.ok, t.n)}٪</b><span>${esc(S.grades.ok)}</span></div><div class="tile"><b>${n(t.mastered)}</b><span>${esc(noun(t.mastered, H.tileM))}</span></div><div class="tile"><b>${n(t.days)}</b><span>${esc(noun(t.days, H.tileD))}</span></div></div>`;
   const st = strengths(ev);
   h += `<section class="panel"><h2>${esc(H.strengths)}</h2>${st.length ? `<ul class="slips">${st.map(x => `<li><span class="qtag">${esc(srcName(x.src))}</span><span>${esc(typeName(x.type, x.src))} – ${n(Math.round(x.rate * 100))}٪ – ${n(x.n)}</span></li>`).join('')}</ul>` : `<p class="muted small">${esc(H.strengthsEmpty)}</p>`}</section>`;
   const rv = needsReview(ev);
@@ -84,7 +89,7 @@ function summaryText(ev) {
   try {
     const idx = await loadIndex();
     entries = idx.exams;
-    [corpus, rt] = await Promise.all([loadCorpus(), loadRoundTypes()]);
+    [corpus, rt, meta] = await Promise.all([loadCorpus(), loadRoundTypes(), loadMeta().catch(() => null)]);
     for (const e of entries.filter(x => x.status === 'published')) { try { exams.set(e.id, await loadExam(e)); } catch { /* missing data: snapshots are used */ } }
     await render();
   } catch (e) { console.error(e); main.innerHTML = `<p class="banner warn">${esc(S.loadError)}</p>`; return; }

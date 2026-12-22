@@ -12,6 +12,7 @@ import { loadMeta, loadQuran } from '../core/content.js';
 import { tokens, isMarkToken } from '../core/refs.js';
 import * as L from '../core/hifz-logic.js';
 import { gradeOfPage } from '../core/recite-page.js';
+import { goRow } from '../core/go.js';
 
 const KEY = 'plan:hifz', OLD = 'plan:baqarah';
 const main = ui.$('#main');
@@ -71,7 +72,7 @@ function card(p, { sec, src = 'self', sub = '', hint = '' }) {
   if (o) h += `<p class="frag qf">${esc(o)}</p>`;
   h += `<p class="muted small">${esc(H.pg(n(p), label(p) + (sub ? ' – ' + sub : '')))}</p>`;
   if (hint) h += `<p class="muted small">${esc(hint)}</p>`;
-  h += gradeRow(p, src, sec);
+  h += goRow(p) + gradeRow(p, src, sec);   // HUB-13: listen to it, read it, be tested on it
   if (g === 'bad') h += `<p class="small">${esc(H.fixNow)}</p>`;
   if (ws) h += rc.html('pg' + p, ws, s.day.rec?.[p]).replace(`>${SREC.go}<`, `>${esc(H.voiceGo)}<`);
   return h + mistBlock(p) + '</article>';
@@ -99,7 +100,7 @@ function vToday(pl) {
   h += `<section class="stack">${head2(H.track.new, s.cur ? H.newMin : '')}`;
   if (s.cur) {
     const p = s.cur, c = s.curSteps || {}, o = opening(p);
-    h += `<article class="q hz" id="pc-new">${o ? `<p class="frag qf">${esc(o)}</p>` : ''}<p class="muted small">${esc(H.pg(n(p), label(p)))}</p><div class="stack">`;
+    h += `<article class="q hz" id="pc-new">${o ? `<p class="frag qf">${esc(o)}</p>` : ''}<p class="muted small">${esc(H.pg(n(p), label(p)))}</p>${goRow(p)}<div class="stack">`;
     H.steps.forEach(([t, sub], i) => { const k = 's' + (i + 1); h += `<label class="task${c[k] ? ' checked' : ''}"><input type="checkbox" data-step="${k}"${c[k] ? ' checked' : ''}><span class="t"><span class="main">${esc(t)}</span><span class="muted small">${esc(sub)}</span></span></label>`; });
     h += `</div><p class="muted small">${esc(H.tomorrow)}</p><button type="button" class="linkbtn" data-act="later">${esc(H.later)}</button></article>`;
   } else if (pl.learnedToday.length) h += empty(H.learnedToday(n(pl.learnedToday[0])));
@@ -113,7 +114,7 @@ function vToday(pl) {
   if (!pl.far.length) h += empty(H.emptyFar);
   for (const r of pl.runs) {
     const a = r[0], lo = a > 1 && s.pages[a - 1] ? lastOpening(a - 1) : '';
-    h += `<p class="hz-run">${esc(H.run(n(a), r.length > 1 ? n(r[r.length - 1]) : ''))}${lo ? `${esc(H.runFrom(n(a - 1)))} <span class="qf">${esc(lo)}</span>` : ''}</p>`;
+    h += `<p class="hz-run">${esc(H.run(n(a), r.length > 1 ? n(r[r.length - 1]) : ''))}${lo ? `${esc(H.runFrom(n(a - 1)))} <span class="qf">${esc(lo)}</span>` : ''}</p>${r.length > 1 ? goRow(a, r[r.length - 1]) : ''}`;
     for (const p of r) h += card(p, { sec: 'far', sub: pg(p).prov ? H.firstReview : H.strNow[L.strength(pg(p), T)] });
   }
   if (pl.backlog > 0) h += `<p class="muted small">${esc(H.backlog(H.pages(n(pl.backlog), pl.backlog)))} <button type="button" class="linkbtn" data-act="more">${esc(H.more)}</button></p>`;
@@ -147,7 +148,7 @@ function addForm() {
   const a = add; const v = a.kind === 'sura' ? sel('addV', meta.suras.map(x => [x.n, `${n(x.n)} – ${x.name}`]), a.v, H.kind.sura) : a.kind === 'juz' ? sel('addV', Array.from({ length: 30 }, (_, i) => [i + 1, H.juzN(n(i + 1))]), a.v, H.kind.juz) : `<input type="text" id="addV" inputmode="numeric" aria-label="${esc(H.kind.pages)}" placeholder="${esc(H.pagesPh)}" value="${typeof a.v === 'string' ? esc(a.v) : ''}">`;
   return `<div class="addrow">${sel('addKind', Object.entries(H.kind), a.kind, H.addTitle)}${v}</div><div class="field"><label>${esc(H.strQ)}</label>${strChips('astr', a.str)}</div><div><button type="button" class="btn small primary" data-act="add">${esc(H.add)}</button></div>`;
 }
-const toEn = x => String(x).replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660);
+const toEn = x => String(x).replace(/[\u0660-\u0669\u06F0-\u06F9]/g, d => (d.charCodeAt(0) - 0x660) % 0x90);   // GEN-10: Arabic-Indic and Persian digits
 function addGroup() {
   const a = add;
   if (a.kind === 'sura') return { label: suraName(+a.v), pages: L.suraPages(tbl, +a.v), str: a.str };
@@ -159,10 +160,10 @@ function addGroup() {
 function vSettings() {
   const st = s.set; const nx = L.nextNew(s, tbl) || s.next;
   let h = `<section class="panel"><div class="field"><label>${esc(H.pace)}</label>${chipSet('preset', Object.entries(H.presets).map(([k, t]) => [k, t]), st.preset)}</div>
-  <div class="hz-two"><div class="field"><label for="setMin">${esc(H.minDay)}</label><input type="number" min="5" max="240" id="setMin" value="${st.min}"></div><div class="field"><label for="setNw">${esc(H.nwWeek)}</label><input type="number" min="0" max="14" id="setNw" value="${st.nw}"></div></div>
+  <div class="hz-two"><div class="field"><label for="setMin">${esc(H.minDay)}</label><input type="text" inputmode="numeric" id="setMin" value="${n(st.min)}"></div><div class="field"><label for="setNw">${esc(H.nwWeek)}</label><input type="text" inputmode="numeric" id="setNw" value="${n(st.nw)}"></div></div>
   <div class="hz-two"><div class="field"><label for="setDay">${esc(H.sdayQ)}</label>${sel('setDay', H.days.map((d, i) => [i, d]), st.sday)}</div><div class="field"><label for="setAnchor">${esc(H.anchorQ)}</label>${sel('setAnchor', H.anchors.map(a => [a, a]), st.anchor)}</div></div>
   <div class="field"><label>${esc(H.session)}</label>${chipSet('partner', [['1', H.withP], ['0', H.alone]], st.partner ? '1' : '0')}</div>
-  <div class="field"><label for="setNext">${esc(H.nextQ)}</label><input type="number" min="1" max="604" id="setNext" value="${nx}"><span class="muted small">${esc(label(nx))}</span></div></section>`;
+  <div class="field"><label for="setNext">${esc(H.nextQ)}</label><input type="text" inputmode="numeric" id="setNext" value="${n(nx)}"><span class="muted small">${esc(label(nx))}</span></div></section>`;
   h += `<section class="panel">${head2(H.addMore)}${addForm()}</section>`;
   h += `<section class="panel"><p class="muted small">${esc(H.weights)}</p><div id="resetBox">${confirm ? `<div class="confirm"><span>${esc(H.resetQ)}</span><div class="row"><button type="button" class="btn danger" data-act="reset2">${esc(H.resetYes)}</button><button type="button" class="btn" data-act="nocf">${esc(S.undo)}</button></div></div>` : `<button type="button" class="linkbtn" data-act="reset">${esc(H.reset)}</button>`}</div></section>`;
   return h;
@@ -177,7 +178,7 @@ function vSetup() {
   h += `<p class="muted small">${esc(H.strHelp)}</p><details${st.groups.length ? '' : ' open'}><summary class="linkbtn">${esc(H.addTitle)}</summary>${addForm()}</details></section>`;
   h += `<section class="panel">${head2(H.q2)}${chipSet('spre', Object.entries(H.presets).map(([k, t]) => [k, t, H.presetSub(n(L.PRESETS[k].min), L.PRESETS[k].nw ? n(L.PRESETS[k].nw) : '')]), st.preset)}<div class="field"><label for="stAnchor">${esc(H.anchorQ)}</label>${sel('stAnchor', H.anchors.map(a => [a, a]), st.anchor)}</div></section>`;
   const mx = Math.max(0, ...st.groups.flatMap(g => g.pages)); const nx = st.next || Math.min(tbl.length, mx + 1);
-  h += `<section class="panel">${head2(H.q3)}<div class="field"><label for="stNext">${esc(H.nextQ)}</label><input type="number" min="1" max="604" id="stNext" value="${nx}"><span class="muted small" id="stNextL">${esc(label(nx))}</span></div>
+  h += `<section class="panel">${head2(H.q3)}<div class="field"><label for="stNext">${esc(H.nextQ)}</label><input type="text" inputmode="numeric" id="stNext" value="${n(nx)}"><span class="muted small" id="stNextL">${esc(label(nx))}</span></div>
   <div class="hz-two"><div class="field"><label for="stDay">${esc(H.sdayQ)}</label>${sel('stDay', H.days.map((d, i) => [i, d]), st.sday)}</div><div class="field"><label>${esc(H.partnerQ)}</label>${chipSet('spart', [['1', H.yes], ['0', H.alone]], st.partner ? '1' : '0')}</div></div></section>`;
   return h + `<div><button type="button" class="btn primary" data-act="begin">${esc(H.begin)}</button></div>`;
 }

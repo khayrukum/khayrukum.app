@@ -131,15 +131,12 @@ Never in scope without an explicit owner decision: ads, tracking, third-party lo
    - «خيركم من تعلّمه»;
    - «خيركم من تعلّم القرآن وعلّمه» followed by «رواه البخاري»;
    - «حفظ وتثبيت المصحف ربعًا ربعًا، ومراجعة التجويد».
-2. «اختبار شامل»:
-   - «الاختبار العشوائي», with «أسئلة مختلطة من جميع الاختبارات، تتغيّر في كل مرة»;
-   - «سجلي», with «نقاط قوّتك، وما تحتاج إلى مراجعته، وجميع إجاباتك».
-3. «الخطة»: «خطة الحفظ», with «الجديد والقريب والبعيد: وِرد كل يوم بحسب قوة كل صفحة» (PLN-18).
-4. «اختبارات البقرة»:
-   - one card per published Baqarah exam, built from `index.json`, with its `card` sub-line (e.g. «الربعان الأول والثاني · ص ٢–٧»);
-   - the line «الاختبار القادم: <card>» for each exam with status `soon`, hidden when there is none.
-5. «التجويد»: «اختبار تحفة الأطفال», with «المتن كاملًا · ٦١ بيتًا · مع تلاوة كل بيت». The tail «مع تلاوة كل بيت» is replaced by «· الصوت قريبًا» while audio is disabled (AUD-40).
-6. «للاستماع والتكرار»: one card (v2.6, MAT-01) «الاستماع والتكرار», with «مدى تختاره يُسمَع متتابعًا مع التكرار، والنص أمامك» (v2.6.1: no material is named, the build decides which have audio); the tail «· الصوت قريبًا» is added while no material has audio in the build.
+2. «تابِع» (v3.0, HUB-12): the places left last, as links — «وِرد اليوم: <n صفحات>» (today's pages of the plan), «المصحف: الصفحة <p>», «▶ آخر ما استمعت إليه» (`range/?resume=1`); hidden when there is none.
+3. «اليوم»: «خطة الحفظ» (PLN-18); «مراجعة الأخطاء» (was «وِرد اليوم» until v3.0: the word «وِرد» is kept for the plan's pages), with «ما أخطأت فيه يعود إليك في موعده حتى يثبت»; «الاختبار العشوائي».
+4. «القرآن الكريم»: «المصحف»; «الاستماع والتكرار» (opens on the Quran of the reciter chosen, `range/?m=quran`); «اختبار أي مدى» (QZ-14: the Baqarah exams are inside it).
+5. «تحفة الأطفال»: «متن تحفة الأطفال»; «اختبار تحفة الأطفال», with its `card` sub-line and the tail «مع تلاوة كل بيت» (or «الصوت قريبًا» while audio is disabled, AUD-40); «الاستماع إلى التحفة» (`range/?m=tuhfa`), shown when the build has audio; the line «الاختبار القادم: <card>» for each Tuhfa exam with status `soon`.
+6. «سجلّك»: «سجلي», with «نقاط قوّتك، وما تحتاج إلى مراجعته، وجميع إجاباتك».
+(Before v3.0 the sections were «اختبار شامل», «الخطة», «اختبارات الحفظ», «التجويد», «للاستماع والتكرار»; the usability review of 2026-12-22 found that their names did not say what was in them and that the listening card was last, 1478 px down — HUB-11.)
 7. Footer (IA-04).
 
 ---
@@ -183,6 +180,10 @@ Never in scope without an explicit owner decision: ads, tracking, third-party lo
 - **HUB-08** MUST: In iOS standalone mode with empty storage, the hub shows once: «إن كان لك تقدّم محفوظ في Safari فانقله من الإعدادات ← النسخ الاحتياطي». iOS keeps home-screen storage separate from Safari storage.
 - **HUB-09** MUST: The hub shows «جاهز للعمل دون إنترنت» after precaching completes (OFF-03).
 - ~~HUB-10~~ Merged into 2.2 item 4.
+- **HUB-11** MUST (v3.0, owner 2026-12-22: «في سهولة الاستخدام ان المستخدم يفهم الخريطة بسهوله»): the hub is ordered by what the reader does — continue, today, the Quran, the Tuhfa, the record (2.2). Each section's name says what is in it.
+- **HUB-12** MUST (v3.0): «تابِع» (2.2 item 2) lists only what exists on the device: the plan's pages due today (counted as in QZ-15), the mushaf page last open (`ui:mushaf`), the last range heard (`range:prefs.recent`). One tap each.
+- **HUB-13** MUST (v3.0): the pages that show a stretch of the Quran lead to each other for that stretch (`core/go.js`): every page card of «خطة الحفظ» (today's, the new page, each stretch of «البعيد») has «▶ اسمع» (`range/?m=quran&u=P&a=<p>&b=<q>`), «في المصحف» (`mushaf/?p=<p>`) and «اختبرني» (`quiz/?by=page&from=<p>&to=<q>`); «اختبار أي مدى» has the first two for its span (its first and last page); «المصحف» has the other two for the pages shown (both faces on a wide screen). «▶ اسمع» is left out of a build without audio (AUD-40), as the hub leaves out its listening cards; a range of `range/` that the chosen recitation does not have says «هذا الموضع غير مسجَّل في هذه التلاوة بعد…» instead of playing another without a word (HUB-14).
+- **HUB-14** MUST (v3.0): `range/?m=quran` opens on the Quran of the reciter chosen (AUD-51); `&u=<P|Q|S|A>&a=<n>&b=<n>[&s=<sura>]` opens on that range in it (the units and numbers of the record of RNG-18), it is kept as the page's choice, and the player comes into view (RNG-20). A range that is not in the material is ignored.
 
 ### 3.2 Plan «خطة الحفظ» `/plan/` (PLN) — v2.8, owner request 2026-12-05
 PL-01…15 («خطة تثبيت البقرة») are retired in v2.8 and replaced by this section. The design, the evidence and the
@@ -390,6 +391,7 @@ cited and reviewed (rule 6).
   grades. The Tuhfa exam stays an exam page.
 - **QZ-15** MUST (v2.9; owner 2026-12-12: «زود»): «من خطة اليوم» — when «خطة الحفظ» has pages, the picker offers today's pages of each of its lists («الجديد»: the page being learnt and those learnt today; «القريب»: the near pages due and yesterday's pages to recite in the morning; «البعيد»: the far pages taken today), each run of pages in a row as one choice («القريب: ص ١٢–١٤»). A tap makes it the span (by page) and brings the rounds into view; the choice that is the span shown is marked. The plan is only read here, on a copy: nothing of it is changed by this page.
 - **QZ-16** MUST (v2.9; owner 2026-12-12: «زود», his wording «كمّل من حيث وقفت» written «تابِع من حيث توقفت»): under the picker, above the rounds, folded («تابِع من حيث توقفت (٣)»; open or folded as the reader left it): the last four spans left with something done in them (a deck moved on, an answer shown, a drill begun or answered), the latest first, each with its span, its round and how far it got («٨ من ٤٠»). A tap brings the span back with its round and its place in the decks something was done in, as they were — also when the span is chosen again any other way (the picker, a chip of today's plan, a link). The span shown is not in the list; one without progress is not kept. It is below the picker so that it never moves the «من» being used. (The span shown itself was already restored on return, QZ-10.)
+- **QZ-18** MUST (v3.0, usability review 2026-12-22): when the text of the span cannot be read (offline, never saved), what the page said of the span before — the count of verses, the tally, its links, the round tabs — is cleared, so the message «…» with «أعد المحاولة» is the first thing under the picker; when the connection comes back, the span loads by itself.
 - **QZ-17** MUST (v2.9; owner 2026-12-12: «زود»): «وِرد اليوم» (the review of due questions) asks the questions of this page by their verse: «أكمل بعد الآية» of any verse (the same end of the verse as here, `core/next-prompt.js`) and «ما رقمها؟» (its numbers within its sura), made again from the Tanzil text; the text of their suras is read first and kept offline. A grade given there to «أكمل بعد الآية» is the verse's grade here too (`quiz:g`). Its «رتّب الآيات» and «خريطة الصفحة» are not asked in the review yet, and are not counted on the home page's card either (`srs.js` `askable`, with the verses never asked of QZ-04), so the count there is what the review can ask; the review takes at most twenty a day (RND), and when the text of a sura is not on the device yet (offline) it says how many it could not show. A grade written by the review or by «التسميع الحر» is not undone by a later grade on this page (each writes only its own verse, one write after the other), and the page shows them when the reader comes back to it.
 
 ### 3.4 Random exam `/random/` (RND)
@@ -462,6 +464,8 @@ cited and reviewed (rule 6).
 - **HIS-09** SHOULD: Each review item links to its question (IA-06).
 - **HIS-10** MUST: Events for retired or unknown qids are shown from their snapshot, labelled «سؤال قديم».
 - **HIS-11** MUST: Empty state: «لا يوجد سجل بعد», followed by the baseline explanation.
+- **HIS-12** MUST (v3.0, usability review 2026-12-22): a question of «اختبار أي مدى» or of the review (`q/<sura>:<aya>/<type>`, src `quran`) is made from the verse, so it is never tagged «سؤال قديم»; its line ends with «اختبرني في الصفحة <p>», a link to «اختبار أي مدى» on the mushaf page of that verse.
+- **HIS-13** MUST (v3.0, NFR-FEEL-04): the empty state has two buttons, «اختبار أي مدى» and «اختبار تحفة الأطفال».
 
 ### 3.6 Listening `/listen/` (LIS) — retired in v2.6
 The Tuhfa listening page was merged into `/range/` «الاستماع والتكرار» (owner decision 2026-11-30, MAT-01); `/listen/` redirects there with the poem chosen. What became of its requirements:
@@ -640,6 +644,7 @@ All content is static UTF-8 JSON under `/data/`. Quran and Tuhfa texts are kept 
 | Inline token `[[q:2:171:-6]]`, `[[t:25:2:2-5]]`, `[[q:2:54:4-6\|2:54:9-10]]` | Text quoted inside `ask`, `tip`, `note` or summary strings. Rendered from the corpus in its own typography. Multiple refs joined with `\|` render separated by « … ». |
 
 - **REC-16** MUST (owner 2026-12-12: «ينفع نخلي التصحيح أسرع في القرآن؟» — the wait at the end of each piece): every page is cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`; `_headers` for the host, and `sw.js` adds them to every page it serves, so the pages are isolated offline and on a host without headers once the worker is in place), so the speech model runs on up to 4 cores (one left for the page) instead of one. **Held (2026-12-12):** on the trial site the check on several cores never finished (a page served by the worker, isolated), and the fallback did not see it; until that is understood the model runs on one core unless the page is opened with `?asr=threads`, which the trial smoke sets in a separate, non-failing step that prints the time and the worker's console. Looked into (2026-12-12): with a small stand-in model the same runtime starts and runs on 3 threads here, with and without the service worker (no hang, and no gain on 2 cores); on the trial runner the Whisper model loads on 3 threads and its first inference never returns. It needs the real model, which only the workflows have, so the next step is a diagnosis inside a regular deploy, not pushes of its own (rule 7). A browser where the model does not start on several cores starts it again, once, on one. Everything the pages load comes from the site itself; a cross-origin script (the analytics beacon of DEP-07, when its token is set) must send `Cross-Origin-Resource-Policy` or is blocked, silently (ARCH-06). The trial smoke prints whether the page is isolated and the time of the second check (3 s of silence: 6 s with one core on the runner, 2026-12-12). Word-by-word marks need another kind of model (a small CTC model aligned to the known text), measured by the helper first (REC-15 follow-up).
+- **REC-18** SHOULD (owner 2026-12-22, after the «واذكروا» app announced an experimental check of harakat and tajweed: «اه ابعتله»): the check should one day mark mistakes of harakat and tajweed (madd counts, ghunna, ikhfāʾ, iqlāb, idghām, qalqala), not only of words — the Tuhfa needs it most. Measured first by the helper in asr-bench (asked on PR #16, 2026-12-22), with the JS job deciding (skill quran-speech-pipeline): (1) HisnLabs/tajweed-v2 (Apache-2.0, 20.6 M parameters, 23 MB ONNX int8, Hafs and Warsh, per-word tajweed remarks) — the first candidate: does it run in the page with onnxruntime-web, its time on a mid-range phone, clean-without-false-alarm on correct and phone clips and the Tuhfa, mistakes caught; (2) adnanfet/khatma-model (CC BY 4.0, ≈89 MB, onnxruntime-web; words only, no tajweed) against today's whisper-base; (3) Quran Muaalem (Wav2Vec2BERT, licence not stated; likely too large for a phone) only if a small or ONNX version exists. Nothing changes on the page before the numbers and the owner's decision; a closed app's model is not used.
 - **DATA-01** MUST: Word indexing.
   - **Quran:** the words are the stored **Uthmani** verse split on spaces. Tokens made only of Quranic annotation marks (U+06D6–U+06ED, including pause marks and ۞) are not words. A mark between two selected words is rendered. A mark right after the last selected word is not rendered.
   - **Tuhfa:** the words are the stored hemistich split on spaces.
@@ -1020,11 +1025,28 @@ The owner states that الشيخ أحمد مهدي will also provide **Quran rec
 - **OFF-21** MUST: «احذف الصوت المحفوظ» deletes `khayr-audio-v1`.
 - **OFF-22** MUST: Audio status is computed from the cache.
 - ~~OFF-23~~ Merged into HUB-06.
-- **OFF-24** MUST: When `navigator.onLine` is false, a banner reads «أنت الآن دون اتصال — كل شيء يعمل من الجهاز». «هذا الصوت غير محفوظ بعد» appears only when an uncached file is requested while offline or after its fetch failed.
+- **OFF-30** MUST (v3.0, usability review 2026-12-22): Settings «المصحف دون إنترنت» has «احفظ المصحف كله (≈ <MB> م.ب)»: the text of the 114 suras, and when the build has «المصحف» its 13 line files and 606 page fonts (`core/offline-pack.js`), read four at a time into `khayr-data-v1` (the cache the worker serves them from, kept across updates). The size is the build's (`config.json` `pack.bytes`, tools/build.mjs). It shows progress «يُحفَظ <k> من <n>…» with «أوقف»; leaving the page stops it; what was kept stays (the suras already in the precache count too) and under the button «على جهازك منها <k> من <n>، ويُحفَظ الباقي فقط.» — only the rest is read; a failure says «انقطع الحفظ…» and keeps what was saved; when everything is there it says «المصحف محفوظ على جهازك ويعمل دون إنترنت ✓».
+- **OFF-31** MUST (v3.0): the offline banner promises only what was saved (OFF-24).
+- **OFF-24** MUST: When `navigator.onLine` is false, a banner reads «أنت الآن دون اتصال — يعمل ما حُفظ على جهازك (لحفظ المصحف كله: الإعدادات)» (v3.0, OFF-31: until then «كل شيء يعمل من الجهاز», which was not so for a mushaf page or a sura never opened). «هذا الصوت غير محفوظ بعد» appears only when an uncached file is requested while offline or after its fetch failed.
 
 ---
 
 ## 7. Non-functional requirements
+
+### 6.9 Usability review, second list (v3.0, 2026-12-22)
+
+- **GEN-10** MUST: A number in a text box is shown in Arabic-Indic digits (`type="text"`, `inputmode="numeric"`), the digits typed are turned into them, and Arabic-Indic, Persian and Latin digits are all read (`fmt.num`); the version number in «الإعدادات» and «عن التطبيق» is written the same way.
+- **GEN-11** MUST: A count agrees with its noun in Arabic (`fmt.count`): one and two by the word alone or its dual, 3–10 with the plural, 11–99 with the accusative singular, hundreds with the singular.
+- **MAT-07** MUST: The credit line of the teaching edition names it: «تلاوة الشيخ محمود خليل الحصري – المصحف المعلّم».
+- **DATA-63** MUST: Sura names are spelled correctly («إبراهيم»); the correction is made by `tools/import-tanzil.mjs`, never by hand in the generated file, and never touches Quran text.
+- **MSH-18** MUST: Entering «ملء الشاشة» of «المصحف» or «متن تحفة الأطفال» adds a history entry; the phone's «رجوع» closes full screen and stays on the page; leaving by the button removes the entry.
+- **MSH-19** MUST: On a phone held upright the page buttons of «المصحف» and «متن تحفة الأطفال» stay at the foot of the screen, inside the safe area, and «اسحب لتقليب الصفحة» is shown once (`ui:swipeHint`) until tapped or a page is turned.
+- **MTN-09** MUST: The explanation a tap opens is scrolled into view (at once under reduced motion).
+- **EX-42** MUST: The opening of an exam has one start button.
+- **RNG-42** MUST: The player's title wraps to two lines instead of being cut.
+- **NFR-PERF-07** MUST: Layout shift on opening «متن تحفة الأطفال», an exam and «اختبار أي مدى» at 1440 px is at most 0.05.
+- **NFR-A11Y-10** MUST: The home link is a target at least 44 px high.
+- TST-106: GEN-10/11, DATA-63 and MAT-07 — `tests/unit/fmt.test.mjs`; the rest — `tests/e2e/review.test.mjs` (and `reciter.test.mjs` for MAT-07).
 
 ### 7.0 Product feel (NFR-FEEL) — standing requirement (owner, 2026-11-11)
 
@@ -1050,6 +1072,14 @@ jumpier or less direct is a regression even if every functional test passes.
 - **NFR-FEEL-06** MUST (2026-12-12, TST-101): a place given by a link (`?p=` in «المصحف», `?b=` in «متن التحفة») is used once and dropped from the address, and saved, so that a reload — or Safari bringing a tab back — returns to where the reader is.
 - **NFR-FEEL-07** MUST (owner 2026-12-12: «ليه عالكمبيوتر الشاشة بتبان صغيرة كأنها تليفون؟»): on a wide screen (≥ 64em) everything is drawn larger (112.5 %, 125 % from 90em), the hub's cards stand in two columns (62rem), and «المصحف» / «متن التحفة» drop the page title (the sura and juz choosers say it) so that the two pages take the height of the screen with the buttons still in view (1440×820: 378×590 each; 1920×1080: 544×850). A phone is unchanged.
 - **NFR-FEEL-08** MUST (owner 2026-12-12, a phone screenshot: the page ran under the bar in «ملء الشاشة», and closing the tafsir left a large empty room): in «ملء الشاشة» the page takes exactly the room between the bars as drawn (measured: the page buttons may take two lines, «التسميع الحر» adds a row at the top); the room made under the page for the tafsir sheet goes when the sheet closes (TST-101 b).
+- **NFR-FEEL-09 A map the reader understands** MUST (owner 2026-12-22: «في سهولة الاستخدام ان المستخدم يفهم الخريطة بسهوله»): a first-time reader can tell from the hub what the site holds and where each thing is, without trying cards at random.
+  - The hub is ordered by what the reader does, and each section is named by what is in it (2.2, HUB-11). A new feature goes into the section of what it is for, never into a new section at the end.
+  - One name per thing, the same on the hub card, the page title, the back links, Settings and the strings of other pages. One word keeps one meaning (e.g. «وِرد» is the plan's pages of the day; the review of mistakes is «مراجعة الأخطاء»).
+  - Every page says where the reader is (its title; the sura, page, juz', range or bayt shown) and has a way home.
+  - Pages that show the same stretch lead to each other for that stretch (HUB-13): the Quran's «المصحف» ↔ «الاستماع والتكرار» ↔ «اختبار أي مدى», the plan's pages to all three; the Tuhfa's «المتن والشرح» ↔ «الاستماع» ↔ «الاختبار».
+  - The common tasks take at most two taps from the hub: continue in the mushaf, today's pages of the plan, the last range heard («تابِع», HUB-12), listen to a range, be tested on a range, the Tuhfa exam.
+  - Nothing is reachable only by a typed address (except `/admin/`).
+- **NFR-FEEL-10 Usability review** MUST (owner 2026-12-22): before a release, and after a batch of features, a separate review agent (one that did not build them) walks the site at phone width (390 px, RTL, light and dark) and at 1440 px, as a first-time and as a returning reader, online and offline, and reports by priority with evidence. It measures, not guesses: time to first content, layout shift (CLS ≤ 0.05 per page), tap targets (≥ 44 px), text cut or overflowing at 390 px, contrast, elements under fixed bars, dead ends, wording that is not فصحى or differs between pages, digits (GEN-03), the taps of the common tasks of NFR-FEEL-09, and three questions a new reader asks (e.g. «أين أراجع وِرد اليوم؟», «أين أسمع الشيخ يردّد؟», «أين أختبر نفسي في التحفة؟»: taps and wrong turns). It draws the map as it is. What it could not test (real audio and microphone, iPhone Safari) is listed for the owner. The first review (2026-12-22, v1 at 7d891a6) led to HUB-11…14, HIS-12/13, OFF-30/31, QZ-18 and the fixes of v3.0.
 
 ### 7.1 Performance (NFR-PERF)
 - **NFR-PERF-01** SHOULD: Lighthouse mobile on `/` and `/exam/?id=baqarah-1`: Performance ≥ 90, LCP ≤ 2.5 s, CLS ≤ 0.05. This is advisory in CI (TST-26).
