@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""REC-18: tajweed mistakes really made by learners — obadx/qdat_bench (Apache-2.0): 159 people reciting the end of
+5:109, each labelled by hand for three madds, ghunna, ikhfāʾ, qalqala.
+  tajweed-qdat.py <train.parquet> --dump <dir>                      the clips for tajweed-check.mjs
+  tajweed-qdat.py <train.parquet> --engine <dir> --rows rows.json   remarks by label
+Caution: the model's author chose the timing of long madds on this set, so its numbers here are on the flattering side.
+"""
+import argparse, collections, io, json, os, sys
+import numpy as np
+
+RULES = [  # label column, the word it is on (0-based), the engine's rules, label → 'right' | 'wrong' | None (in between: shown, not counted)
+    ('ghunna of the doubled nun (إنّ)', 'noon_moshaddadah_len', 4, {'ghunnah'}, {1: 'right', 0: 'wrong'}),
+    ('ikhfāʾ (أنت)', 'noon_mokhfah_len', 5, {'ikhfa'}, {2: 'right', 0: 'wrong'}),
+    ('qalqala (الغيوب)', 'qalqalah', 7, {'qalqalah'}, {1: 'right', 0: 'wrong'}),
+    ('natural madd (لا)', 'laa_alif_len', 1, {'NormalMaddRule'}, {2: 'right', 0: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong'}),
+    ('natural madd (علّام)', 'allam_alif_len', 6, {'NormalMaddRule'}, {2: 'right', 0: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong'}),
+    ('separated madd (لنآ إنك)', 'separate_madd', 3, {'MonfaselMaddRule'}, {2: 'right', 4: 'right', 5: 'right', 0: 'wrong', 1: 'wrong'}),
+]
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('parquet'); ap.add_argument('--dump'); ap.add_argument('--engine'); ap.add_argument('--rows', nargs='+'); a = ap.parse_args()
+    import pyarrow.parquet as pq
+    t = pq.read_table(a.parquet)
+    if a.dump:
+        import subprocess, wave
+        os.makedirs(a.dump, exist_ok=True); cases = []
+        for i, r in enumerate(t.select(['audio']).to_pylist()):
+            pcm = subprocess.run(['ffmpeg', '-v', 'error', '-i', '-', '-f', 's16le', '-ac', '1', '-ar', '16000', '-'], input=r['audio']['bytes'], capture_output=True, check=True).stdout
+            with wave.open(f'{a.dump}/{i}.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(pcm)
+            cases.append({'key': str(i), 'case': 'ok', 'k': None, 'wav': f'{i}.wav', 'secs': round(len(pcm) / 32000, 2)})
+        json.dump(cases, open(a.dump + '/cases.json', 'w')); print(len(cases), 'clips,', round(sum(c['secs'] for c in cases)), 's'); return
+    sys.path.insert(0, a.engine)
+    import imam
+    from quran_transcript import Aya
+    lab = t.drop_columns(['audio']).to_pylist()
+    words = Aya(5, 109).get().uthmani.split(' '); words = words[next(i for i, w in enumerate(words) if w.startswith('قَالُوا')):]
+    assert len(words) == 8, words
+    rows = {r['key']: r for f in a.rows for r in json.load(open(f, encoding='utf-8'))}
+    got = collections.defaultdict(collections.Counter); clear = 0; cw = 0
+    for i, l in enumerate(lab):
+        r = rows.get(str(i))
+        if not r: continue
+        notes = collections.defaultdict(set)
+        for w in imam.listen(imam.recited(words, r['heard']), r['heard'], heard_probs=r['probs'], heard_times=r['times'], min_prob=0.3, min_prob_jali=0.7, langs=('en',)):
+            for x in w['notes']: notes[w['index']].add(x['rule'])
+        for name, col, k, rules, _ in RULES:
+            got[name][(l[col], 'word' if 'word' in notes[k] else bool(notes[k] & rules))] += 1
+    print('| rule | said right: clips | wrongly remarked | done wrong: clips | caught | every label: remarked / clips |'); print('|---|---|---|---|---|---|')
+    for name, col, k, rules, kind in RULES:
+        c = got[name]; n = lambda v, x=None: sum(y for (a_, b_), y in c.items() if a_ == v and (x is None or b_ is x))
+        vals = sorted({v for v, _ in c}, key=lambda v: (v is None, v)); s = {q: [v for v in vals if kind.get(v) == q] for q in ('right', 'wrong')}
+        f = lambda q: (sum(n(v) for v in s[q]), sum(n(v, True) for v in s[q])); (rn, rx), (wn, wx) = f('right'), f('wrong')
+        print(f'| {name} | {rn} | {rx} ({100 * rx / max(1, rn):.0f} %) | {wn} | {wx} ({100 * wx / wn:.0f} %) | ' .replace(' (0 %) | |', ' | |') if wn else f'| {name} | {rn} | {rx} ({100 * rx / max(1, rn):.0f} %) | 0 | — | ', end='')
+        print(', '.join(f'{v}: {n(v, True)}/{n(v)}' for v in vals), '|')
+    secs, took = (sum(r[k] for r in rows.values()) for k in ('secs', 'took')); print(f'\n{len(rows)} clips, {secs:.0f} s of sound; speed {took / secs:.2f} × real time (one thread each, four at a time)')
+
+
+if __name__ == '__main__':
+    main()

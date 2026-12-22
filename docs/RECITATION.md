@@ -84,6 +84,57 @@ training data) — `ayata-quran-ctc-v2` (Transformers.js as it is) and `mohammed
 its export works) as fallbacks. Each is measured in the JS
 job on the four cases, its delay per word (ms from the end of a word to its mark) and its speed on one and two threads.
 
+## Tajweed and a lighter word model (REC-18, first numbers, 2026-12-22)
+
+Measured on a laptop, in the page's own onnxruntime-web (1.22-dev, WebAssembly, one thread). The Tuhfa and the larger
+Quran set need the audio in R2: the job `tajweed` of asr-bench (`.github/asr-bench-tajweed`), not run yet.
+
+- **HisnLabs/tajweed-v2** (Apache-2.0). Its 8-bit file does not load in the page's runtime (no `ConvInteger` before
+  1.24); with its two convolutions in float (`tajweed-model.py`, 23 → 26 MB) it does. About 0.1 × real time on the
+  laptop; not tried on a phone. Its judge (`imam.py`) is Python: a page would need it, and the phonetizer behind it, in JS.
+- **The Tuhfa's text**: the phonetizer reads the mushaf's spelling only. `tajweed_text.py` turns ordinary spelling into
+  it: all 122 hemistichs are read; on 280 Quran verses in ordinary spelling, 0.4 % of the symbols differ from the
+  mushaf's own.
+- **adnanfet/khatma-model** (CC BY 4.0, 89 MB to download, 133 MB in memory once unpacked): it loads in the page's
+  runtime as it is, though its card asks for 1.24.2. About 0.15 × real time.
+
+**Tajweed mistakes really made** — [obadx/qdat_bench](https://huggingface.co/datasets/obadx/qdat_bench) (Apache-2.0), 159
+learners, the end of 5:109, labelled by hand (`tajweed-qdat.py`). The model's author measured the model on this set and
+set its long-madd timing with it, so these are on the flattering side:
+
+| rule | mistakes caught | said right, wrongly remarked |
+|---|---|---|
+| ghunna (إنّ) | 31 of 41 (76 %) | 1 of 118 |
+| qalqala (الغيوب) | 44 of 58 (76 %) | 0 of 101 |
+| ikhfāʾ (أنت) | 22 of 94 (23 %) | 0 of 64 |
+| natural madd (لا، علّام) | no such mistake in the set | 22 of 313 (7 %) |
+| separated madd (لنآ إنك) | no such mistake in the set | 7 of 136 (5 %) |
+
+In at least 38 of the 94 clips with a clear nun the model itself wrote a hidden one: no threshold recovers these.
+
+**Ordinary people on their phones** — [sobolev210/quran-recitation-errors-test](https://huggingface.co/datasets/sobolev210/quran-recitation-errors-test)
+(MIT as published there; its card does not say how the voices were collected, so it is used for measuring only): the
+161 clips in Hafs that a reviewer marked and whose words match the verse, from 31 recordings; 43 words marked:
+
+| judge | correct clips with no mark | unmarked words marked | marked words caught |
+|---|---|---|---|
+| whisper-base, as the page | 87 of 123 (71 %) | 10.6 % | 5 of 43 |
+| khatma | 89 of 123 (72 %) | 12.5 % | 3 of 43 |
+| tajweed-v2, letters and vowels only | 55 of 122 (45 %) | 25.0 % | 18 of 43 |
+| whisper-base and tajweed-v2 agree | 100 of 122 (82 %) | 7.3 % | 3 of 43 |
+
+The labels are one reviewer's, mostly; a clip all three judges mark may be badly cut. So far: tajweed-v2 is a candidate for
+remarks on ghunna and qalqala beside the word check, not for the word check itself; khatma is as good as whisper-base
+here at a fraction of the work.
+
+Looked at and not used: IqraEval/QuranMB.v2 (CC BY-NC 4.0: sound only, no text or labels published);
+nurlingo/quran-recitation-events (CC BY 4.0, two readers who consented: long recordings, labels on a transcript, not
+on the sound; useful for the live check); RetaSy/quranic_audio_dataset (no licence stated, and in tajweed-v2's training).
+
+**Quran Muaalem's licence is stated**: the Quran Muaalem License 1.0 (Apache-2.0 with conditions: a free path for those
+who cannot pay, no advertisements, a notice that it is an AI). It covers models distilled from it; tajweed-v2 was
+distilled and published (6 Nov 2026) while the teacher's card said MIT (changed 11 Dec 2026).
+
 ## Measuring recordings from outside (REC-14, REC-15)
 
 The group's recordings are private: they go to the bucket, never to Git or an artifact (`.gitignore` keeps every
