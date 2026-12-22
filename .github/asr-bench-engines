@@ -1,7 +1,4 @@
 tilawa:lite
-tilawa:full
 tilawa:lite+pron
 ctc:muhdur/tilawi-fastconformer-quran
-inspect:adnanfet/khatma-model
 inspect:HisnLabs/tajweed-v2
-js:whisper-base-ar-quran
