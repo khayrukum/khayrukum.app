@@ -21,6 +21,12 @@ def pick_onnx(d):
 
 
 def vocab(d):
+    for r, _, n in os.walk(d):   # a list of the CTC tokens, when the repository names it so (tilawi: quran_ctc_tokens.json)
+        for f in n:
+            if f.endswith('tokens.json'):
+                v = json.load(open(os.path.join(r, f), encoding='utf-8'))
+                if isinstance(v, dict): v = v.get('tokens') or v.get('vocab') or [v[k] for k in sorted(v, key=lambda k: int(k))] if all(str(k).isdigit() for k in v) else v.get('tokens')
+                if isinstance(v, list): return [t if isinstance(t, str) else str(t) for t in v], os.path.join(r, f)
     for r, _, n in os.walk(d):
         for f in n:
             p = os.path.join(r, f)
@@ -33,7 +39,9 @@ def vocab(d):
                 return [toks.get(i, '') for i in range(max(toks) + 1)], p
             if f == 'vocab.json':
                 v = json.load(open(p, encoding='utf-8'))
-                if isinstance(v, dict): inv = {i: t for t, i in v.items()}; return [inv.get(i, '') for i in range(max(inv) + 1)], p
+                if isinstance(v, dict):   # token → id, or id → token
+                    inv = {int(i): t for t, i in v.items()} if all(isinstance(i, int) for i in v.values()) else {int(k): t for k, t in v.items() if str(k).isdigit()}
+                    return [inv.get(i, '') for i in range(max(inv) + 1)], p
                 return v, p
     for r, _, n in os.walk(d):
         for f in n:
