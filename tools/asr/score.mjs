@@ -11,7 +11,8 @@ const BY = process.argv.includes('--by') ? process.argv[process.argv.indexOf('--
 const by = new Map();
 const bad = s => s === 'wrong' || s === 'missing';
 for (const r of rows) {
-  const res = compare(r.expected, r.heard);
+  // REC-19: an engine that marks the words itself (tools/asr/tilawa-check.mjs) gives `marks` instead of a text
+  const res = r.marks ? { words: r.marks.map(state => ({ state })) } : compare(r.expected, r.heard);
   const k = `${r.model}|${r.case}${BY ? '|' + (r[BY] ?? '—') : ''}`; if (!by.has(k)) by.set(k, { n: 0, words: 0, alarms: 0, clean: 0, caught: 0, took: 0, secs: 0, ex: [] });
   const g = by.get(k); g.n++; g.took += r.took; g.secs += r.secs;
   const inGap = i => r.gap && i >= r.gap[0] && i < r.gap[1];
@@ -20,7 +21,7 @@ for (const r of rows) {
   if (r.k != null && bad(res.words[r.k].state)) g.caught++;
   // a verse left out (PLN-21): caught when most of its words are marked
   if (r.gap) { const gw = res.words.slice(r.gap[0], r.gap[1]); if (gw.filter(x => bad(x.state)).length >= 0.8 * gw.length) g.caught++; }
-  if (al && g.ex.length < 4) g.ex.push(`${r.key}: heard «${r.heard}» → ${res.words.map(x => x.state[0]).join('')}`);
+  if (al && g.ex.length < 4) g.ex.push(`${r.key}: heard «${r.heard || '(marks)'}» → ${res.words.map(x => x.state[0]).join('')}`);
 }
 const lines = [`| model | case | ${BY ? BY + ' | ' : ''}clips | clips with no false alarm | false alarms per word | the changed word caught | speed (× real time) |`, `|---|---|${BY ? '---|' : ''}---|---|---|---|---|`];
 for (const [k, g] of by) {

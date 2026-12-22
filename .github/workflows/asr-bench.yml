@@ -150,3 +150,72 @@ jobs:
       - if: steps.on.outputs.list != ''
         uses: actions/upload-artifact@v4
         with: { name: asr-bench-js, path: '*-*.json', retention-days: "${{ hashFiles('.github/asr-bench-clips') != '' && 1 || 0 }}" }
+  # REC-19 (owner 2026-12-22: «انا عايز اوصل لسرعة و كلمة وكلمة و التحفة»): engines that are not a Transformers.js
+  # model, on the Quran parts AND the Tuhfa in one run, beside the page's own model for comparison. One line each in
+  # .github/asr-bench-engines: «tilawa:lite», «tilawa:full», «tilawa:lite+pron» (tools/asr/tilawa-check.mjs: Quran
+  # only), «ctc:<hf repo>» (tools/asr/ctc-check.py), «inspect:<hf repo>» (its files and graphs, to write its reader),
+  # «js:<model in R2 models/>» (tools/asr/node-check.mjs --known, the page's way). Reciters' audio only.
+  engines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - id: on
+        run: echo "list=$( (grep -v '^\s*#' .github/asr-bench-engines 2>/dev/null || true) | tr -d '\r' | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+      - if: steps.on.outputs.list != ''
+        uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - if: steps.on.outputs.list != ''
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.on.outputs.list != ''
+        run: command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - if: steps.on.outputs.list != ''
+        run: |
+          pip install -q numpy scipy onnxruntime==1.20.1 huggingface_hub sentencepiece
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund --onnxruntime-node-install-cuda=skip @tilawa/core@2.5.1 onnxruntime-node@1.20.1 @huggingface/transformers@3.8.1
+      - if: steps.on.outputs.list != ''
+        run: python3 tools/asr/bench.py --selftest
+      - if: steps.on.outputs.list != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          mkdir -p audio; for p in m01 m05 m61; do aws s3 cp "s3://khayrukum-audio/minshawi/$p.mp3" "audio/$p.mp3" --only-show-errors; done
+          aws s3 sync s3://khayrukum-audio/tuhfa audio/tuhfa --only-show-errors
+          if [ ! -d audio/tuhfa/chapter ]; then
+            aws s3 ls s3://khayrukum-audio/ --recursive | awk '{ $1=$2=$3=""; sub(/^ +/, ""); print }' > keys.txt
+            ZIP=$(grep -i 'tuhfa.*\.zip$' keys.txt | head -1); aws s3 cp "s3://khayrukum-audio/$ZIP" t.zip --only-show-errors && unzip -q -o t.zip -d audio
+          fi
+          for e in ${{ steps.on.outputs.list }}; do case "$e" in js:*) m=${e#js:}; aws s3 sync "s3://khayrukum-audio/models/$m" "models/$m" --only-show-errors;; esac; done
+      - if: steps.on.outputs.list != ''
+        run: |
+          python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 --per-part 25 --models "" --out /dev/null --dump clips-q
+          python3 tools/asr/bench.py --audio audio --parts m01,m05,m61 --per-part 25 --tuhfa audio/tuhfa --models "" --out /dev/null --dump clips-t
+      - if: steps.on.outputs.list != ''
+        env: { TILAWA_TELEMETRY: '0', TILAWA_CACHE_DIR: '.tilawa' }
+        run: |
+          for e in ${{ steps.on.outputs.list }}; do
+            n=$(echo "$e" | tr '/:+' '---')
+            case "$e" in
+              tilawa:*) t=${e#tilawa:}; tier=${t%+pron}; P=$( [ "$t" != "$tier" ] && echo --pron || true )
+                echo "### $e — the Quran (the Tuhfa is not in its reference)" >> "$GITHUB_STEP_SUMMARY"
+                node tools/asr/tilawa-check.mjs clips-q --tier "$tier" $P > "e-$n-q.json" && node tools/asr/score.mjs "e-$n-q.json" | tee -a "$GITHUB_STEP_SUMMARY"
+                if [ -n "$P" ]; then node tools/asr/pron-score.mjs "e-$n-q.json" | tee -a "$GITHUB_STEP_SUMMARY"; fi ;;
+              ctc:*) r=${e#ctc:}
+                for s in q t; do echo "### $e — $( [ $s = q ] && echo the Quran || echo the Tuhfa )" >> "$GITHUB_STEP_SUMMARY"
+                  python3 tools/asr/ctc-check.py "$r" "clips-$s" > "e-$n-$s.json" && node tools/asr/score.mjs "e-$n-$s.json" | tee -a "$GITHUB_STEP_SUMMARY" || echo "(failed: see the log)" >> "$GITHUB_STEP_SUMMARY"; done ;;
+              inspect:*) python3 tools/asr/ctc-check.py "${e#inspect:}" --inspect || true ;;
+              js:*) m=${e#js:}
+                for s in q t; do echo "### $e (the page's model) — $( [ $s = q ] && echo the Quran || echo the Tuhfa )" >> "$GITHUB_STEP_SUMMARY"
+                  node tools/asr/node-check.mjs "models/$m" "clips-$s" --known > "e-$n-$s.json" && node tools/asr/score.mjs "e-$n-$s.json" | tee -a "$GITHUB_STEP_SUMMARY" && node tools/asr/combine.mjs "e-$n-$s.json" | tee -a "$GITHUB_STEP_SUMMARY"; done ;;
+            esac
+          done
+      - if: steps.on.outputs.list != ''
+        uses: actions/upload-artifact@v4
+        with: { name: asr-bench-engines, path: 'e-*.json', retention-days: 7 }
