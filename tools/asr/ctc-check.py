@@ -59,7 +59,11 @@ def main():
         s = ort.InferenceSession(g, providers=['CPUExecutionProvider'])
         print(f'  {os.path.relpath(g, d)} ({os.path.getsize(g) / 1e6:.0f} MB): in ' + ', '.join(f'{i.name}{i.shape}:{i.type}' for i in s.get_inputs())
               + ' / out ' + ', '.join(f'{o.name}{o.shape}:{o.type}' for o in s.get_outputs()), file=sys.stderr)
-    if '--inspect' in sys.argv: return
+    if '--inspect' in sys.argv:
+        for f in ('inference.py', 'config.json'):   # how the authors run it, to write its reader next
+            p = os.path.join(d, f)
+            if os.path.exists(p): print(f'--- {f} ---\n' + ''.join(open(p, encoding='utf-8').readlines()[:160]), file=sys.stderr)
+        return
     voc, vp = vocab(d)
     if not graphs or not voc: sys.exit(f'{repo}: no ONNX graph or vocabulary found')
     g = graphs[0]; s = ort.InferenceSession(g, providers=['CPUExecutionProvider'], sess_options=opts(ort))

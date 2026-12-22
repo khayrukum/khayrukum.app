@@ -32,3 +32,6 @@ Standing requirements from the owner — they apply to every change:
 9. A pull request opened by Claude is reviewed by a separate review agent before Claude merges it; the owner is
    not asked to merge. Releases, making audio public and anything that costs money stay the owner's decisions
    (owner decision, 2026-11-30).
+10. Features are built by the agent team in `.claude/agents/` (owner, 2026-12-22): a planner (Fable) plans in
+   `docs/plans/`, a developer builds step by step, a tester tests each step, a reviewer reviews before a push. How:
+   `.claude/skills/khayrukum-dev-workflow/SKILL.md`.
