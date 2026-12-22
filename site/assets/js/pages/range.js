@@ -1,4 +1,4 @@
-// «الاستماع والتكرار» «/range/» (MAT-01…05, RNG-01…22): pick a material, then a range in its own units, and hear it
+// «الاستماع والتكرار» «/range/» (MAT-01…05, RNG-01…22): the material comes from the hub (RNG-44), then a range in its own units, and hear it
 // continuously, with «وضع العرض» (STG-*). The page is generic: what a material is (verses, abyat, their text and
 // labels) lives in its adapter (core/materials.js); adding a material changes data, not this page.
 import { S } from '../core/strings.ar.js';
@@ -106,10 +106,16 @@ function useMaterial(id, { silent } = {}) {
 
 // ---------- rendering ----------
 function head() {
-  ui.$('#head').innerHTML = `<h1 id="title">${esc(S.titles.range)}</h1><span class="muted small">${esc(L.usage)}</span><span class="muted small" id="credit"></span>`;
+  ui.$('#head').innerHTML = `<h1 id="title">${esc(WANT === 'tuhfa' && mats.some(x => x.m) ? L.titleTuhfa : S.titles.range)}</h1><span class="muted small">${esc(L.usage)}</span><span class="muted small" id="credit"></span>`;
 }
 function fill() {
-  ui.$$('[data-mat]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.mat === M.id)));
+  // RNG-44 (owner 2026-12-22, on «الاستماع إلى التحفة»: «مش عايز اشوف المادة دي خلاص ريداندانت»): the hub's card chose the
+  // material; the page offers only its recitations — the Quran's reciters under «القارئ», nothing for the Tuhfa
+  const here = kind(M.id), same = mats.filter(x => x.m && kind(x.id) === here), q = here === 'quran';
+  ui.$$('[data-mat]').forEach(x => { const m = mats.find(y => y.id === x.dataset.mat); x.setAttribute('aria-pressed', String(x.dataset.mat === M.id)); x.hidden = kind(m.id) !== here; if (q && m.who) x.textContent = m.who; });
+  for (const id of ['#matL', '#matG']) ui.$(id).hidden = same.length < 2;
+  ui.$('#matL').textContent = q ? L.reciter : L.material;
+  const t = q ? S.titles.range : L.titleTuhfa; ui.$("#title").textContent = t; document.title = t;
   ui.$('#units').innerHTML = M.units().map(u => `<button type="button" class="chip" data-unit="${u.id}" aria-pressed="${u.id === M.unit}"${u.disabled ? ' disabled' : ''}>${esc(u.label)}</button>`).join('');
   const g = M.group(); ui.$('#groupBox').hidden = !g;
   if (g) { ui.$('#groupL').textContent = g.label; ui.$('#rGroup').innerHTML = g.options.map(o => `<option value="${esc(o.v)}"${o.v === g.value ? ' selected' : ''}>${esc(o.t)}</option>`).join(''); }
@@ -142,7 +148,9 @@ function rememberSoon() { clearTimeout(remT); remT = setTimeout(() => { const s 
 // NFR-FEEL-03): it shows from the next visit
 function recentUi(show = true) {
   const box = ui.$('#recent'); if (!box) return; const cur = selRecord();
-  const chips = prefs.recent.map((r, i) => ({ r, i, t: recLabel(r) })).filter(x => x.t);
+  // RNG-43 (owner 2026-12-22: «لما اختار التحفة ليه بيعرض عليا القرءان لسه؟»): only the ranges of the material chosen (the Quran: any reciter)
+  const here = kind(M.id);
+  const chips = prefs.recent.map((r, i) => ({ r, i, t: recLabel(r) })).filter(x => x.t && kind(x.r.m) === here);
   box.hidden = !chips.length || (!show && box.hidden);
   ui.$('#recentChips').innerHTML = chips.map(x => `<button type="button" class="chip" data-recent="${x.i}" aria-pressed="${sameSel(x.r, cur)}">${esc(x.t)}</button>`).join('');
 }
@@ -150,6 +158,7 @@ function recentUi(show = true) {
 // Quran chip here and «قارئ المصحف» in Settings are the same (ui:reciter); a recent Quran range plays the reciter chosen now
 let reciter = null;
 const isQuran = id => mats.find(x => x.id === id)?.type === 'quran';
+const kind = id => (isQuran(id) ? 'quran' : id);   // the Quran in any recitation is one material (RNG-43, RNG-44)
 const quranNow = () => (isQuran(M?.id) ? M.id : mats.find(x => x.id === reciter && x.m)?.id) || null;
 function useRecent(i) {
   const r = prefs.recent[i]; if (!r || !recLabel(r)) return;
@@ -209,7 +218,7 @@ function render() {
   <section class="panel" id="recent" hidden aria-label="${esc(L.recent)}"><span class="muted small">${esc(L.recent)}</span><div class="chips scroll" id="recentChips"></div></section>
   <section class="panel" aria-label="${esc(S.titles.range)}">
     <span class="muted small" id="matL">${esc(L.material)}</span>
-    <div class="chips" role="group" aria-labelledby="matL">${mats.map(x => `<button type="button" class="chip" data-mat="${esc(x.id)}" aria-pressed="false"${x.m ? '' : ' disabled'}>${esc(x.m ? x.m.title : x.title)}</button>`).join('')}</div>
+    <div class="chips" id="matG" role="group" aria-labelledby="matL">${mats.map(x => `<button type="button" class="chip" data-mat="${esc(x.id)}" aria-pressed="false"${x.m ? '' : ' disabled'}>${esc(x.m ? x.m.title : x.title)}</button>`).join('')}</div>
     ${soon.length ? `<span class="muted small" id="matSoon">${esc(L.matSoon(soon.map(x => x.title).join(L.listSep)))}</span>` : ''}
     <span class="muted small" id="unitL">${esc(L.unit)}</span>
     <div class="chips" id="units" role="group" aria-labelledby="unitL"></div>
@@ -387,7 +396,7 @@ function bind() {
     if (d.echo) return setEcho(d.echo);
     if (b.id === 'turnGo') return goOn();
     if (d.recent) return useRecent(+d.recent);
-    if (d.mat) { if (d.mat === M.id) return; if (isQuran(M.id) && isQuran(d.mat) && prefs.sel[M.id]) prefs.sel[d.mat] = structuredClone(prefs.sel[M.id]); useMaterial(d.mat); fill(); apply(); savePrefs(); if (isQuran(d.mat)) { reciter = d.mat; store.set(RECITER_KEY, d.mat).catch(() => {}); } return; }
+    if (d.mat) { if (d.mat === M.id) return; const y = stay(b); if (isQuran(M.id) && isQuran(d.mat) && prefs.sel[M.id]) prefs.sel[d.mat] = structuredClone(prefs.sel[M.id]); useMaterial(d.mat); fill(); apply(); savePrefs(); if (isQuran(d.mat)) { reciter = d.mat; store.set(RECITER_KEY, d.mat).catch(() => {}); } y(); return; }
     // MAT-05
     if (d.go) { const k = +d.go; jump = null; seekTo(posOf(k)); if (!mine(audio.state())) { remember(); play(resume); } return; }
     if (b.id === 'shPrev') return shift(-1);
@@ -453,6 +462,7 @@ function migrate(saved) {
     const want = WANT === 'quran' ? (isQuran(prefs.m) ? prefs.m : mats.find(x => x.id === reciter && x.m)?.id || mats.find(x => x.type === 'quran' && x.m)?.id) : WANT;
     useMaterial(mats.some(x => x.id === want && x.m) ? want : prefs.m || mats.find(x => x.type === 'quran' && x.m)?.id, { silent: true });
     const given = { u: QUERY.get('u'), a: +QUERY.get('a'), b: +(QUERY.get('b') || QUERY.get('a')), ...(QUERY.get('s') ? { s: +QUERY.get('s') } : {}) };
+    if (WANT && M.id === want) savePrefs();   // RNG-44: a reload stays on the material the hub's card chose
     const asked = !!given.u && !!M.recLabel(given); if (asked) { M.useRecord(given); savePrefs(); } else if (given.u) ui.toast(L.notRecorded);   // not silently another range
     rebuild();
     if (prefs.pos && prefs.pos.k === rangeKey()) resume = Math.min(prefs.pos.p || 0, Math.max(0, total - 0.1));

@@ -108,6 +108,25 @@ test('HUB-14: «range/?m=quran&u=P&a=…&b=…» opens on that range of the reci
   assert.deepEqual(p.errors, []);
 });
 
+test('RNG-43, RNG-44: «آخر ما استمعت إليه» shows the ranges of the material chosen only; the page offers the reciters, not the material', async () => {
+  const { p } = await page();
+  const recent = [{ m: 'tuhfa', u: 'B', a: 1, b: 2 }, { m: 'husary', u: 'P', a: 2, b: 2 }, { m: 'minshawi', u: 'P', a: 1, b: 2 }];
+  await seed(p, FBASE, { kvs: { 'range:prefs': { m: 'tuhfa', sel: {}, recent, loop: true, rate: 1, tune: {}, pos: null, text: false } } });
+  const shown = async () => { await p.waitForSelector('#rFrom option', { state: 'attached' }); return p.$$eval('#recentChips [data-recent]', b => b.map(x => +x.dataset.recent)); };
+  await p.goto(FBASE + 'range/?m=tuhfa'); assert.deepEqual(await shown(), [0]);
+  await p.goto(FBASE + 'range/?m=quran'); assert.deepEqual(await shown(), [1, 2], 'the Quran: every reciter');
+  await p.click('[data-mat="minshawi"]'); await p.waitForTimeout(200);
+  assert.deepEqual(await p.$$eval('#recentChips [data-recent]', b => b.map(x => +x.dataset.recent)), [1, 2], 'another reciter: the same Quran ranges');
+  // RNG-44: with the Quran the chips are its reciters only, by name, under «القارئ»; with the Tuhfa there are none
+  assert.deepEqual(await p.$$eval('[data-mat]:not([hidden])', b => b.map(x => x.textContent)), ['المنشاوي', 'الحصري']);
+  assert.equal(await p.textContent('#matL'), 'القارئ');
+  await p.goto(FBASE + 'range/?m=tuhfa'); await p.waitForSelector('#rFrom option', { state: 'attached' });
+  assert.equal(await p.isHidden('#matG'), true); assert.equal(await p.textContent('#title'), 'الاستماع إلى التحفة');
+  await p.reload(); await p.waitForSelector('#rFrom option', { state: 'attached' });
+  assert.equal(await p.textContent('#title'), 'الاستماع إلى التحفة', 'a reload stays on the material the card chose');
+  assert.deepEqual(p.errors, []);
+});
+
 test('HIS-12, HIS-13: a question of «اختبار أي مدى» is not «سؤال قديم» and leads to its page; the empty record leads somewhere', async () => {
   const { p } = await page(); await p.goto(BASE + 'history/'); await settle(p);
   assert.deepEqual(await hrefs(p, '#main a.btn'), ['quiz/', 'exam/?id=tuhfa']);

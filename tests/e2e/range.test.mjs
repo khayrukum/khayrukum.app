@@ -448,10 +448,14 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   await p.goto(BASE + 'range/'); await settle(p);
   const mats = () => p.$$eval('[data-mat]', b => b.map(x => [x.textContent, x.getAttribute('aria-pressed'), x.disabled]));
   assert.deepEqual(await mats(), [['تحفة الأطفال', 'false', false], ['القرآن الكريم', 'true', false]], 'the materials come from the data; a first visit starts with the Quran');
+  // RNG-44: the hub chose the material, so no choice of it is offered here (one recitation of the Quran: nothing at all)
+  assert.equal(await p.isHidden('#matG'), true); assert.equal(await p.textContent('#title'), 'الاستماع والتكرار');
+  const toMat = async id => { await p.goto(BASE + `range/?m=${id}`); await settle(p); };
   assert.deepEqual(await p.$$eval('[data-unit]', b => b.map(x => x.textContent)), ['بالصفحة', 'بالربع', 'بالسورة', 'بالآية']);
   await p.selectOption('#rFrom', '1'); // page 2
   // the poem: its own units, labels and words
-  await p.click('[data-mat="tuhfa"]');
+  await toMat('tuhfa');
+  assert.equal(await p.isHidden('#matG'), true); assert.equal(await p.textContent('#title'), 'الاستماع إلى التحفة');
   assert.deepEqual(await p.$$eval('[data-unit]', b => b.map(x => [x.textContent, x.getAttribute('aria-pressed')])), [['بالباب', 'true'], ['بالبيت', 'false']]);
   assert.equal(await p.locator('#groupBox').isHidden(), true);
   assert.equal(await p.locator('#rFrom option').count(), 10);
@@ -503,14 +507,15 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   await p.click('[data-st="close"]'); await p.waitForSelector('#stage', { state: 'detached' });
   assert.equal(await p.evaluate(() => document.activeElement.id), 'stageBtn');
   assert.equal(await p.locator('audio, video').count(), 1);
-  // MAT-04: back to the Quran, its own choice is still there; recent ranges hold both materials
+  // MAT-04: back to the Quran, its own choice is still there; RNG-43: its recent ranges are the Quran's only
   await p.waitForTimeout(300);
-  await p.click('[data-mat="minshawi"]');
+  await toMat('minshawi');
   assert.match(await p.textContent('#rFrom option:checked'), /^ص ٢ /);
-  assert.equal(await au(p, a => a.paused), true, 'changing the material stops the other one');
+  assert.equal(await p.isHidden('#recent'), true, 'RNG-43: no Quran range was heard, so none is offered with the Quran');
+  await toMat('tuhfa');
   assert.deepEqual(await p.$$eval('#recentChips button', b => b.map(x => x.textContent)), ['تحفة الأطفال – بيت ٢ ← بيت ٥', 'تحفة الأطفال – المقدمة ← أحكام النون الساكنة والتنوين']);
   await p.click('#recentChips button >> nth=0'); await playing(p);
-  assert.deepEqual(await mats().then(m => m.map(x => x[1])), ['true', 'false'], 'a recent range brings its material back');
+  assert.deepEqual(await mats().then(m => m.map(x => x[1])), ['true', 'false'], 'the Tuhfa, and its recent range plays');
   assert.match(await p.textContent('#sum'), /^عدد الأبيات: ٤ – /);
   await p.click('#pp');
   // the choice and the material survive a reload
@@ -519,7 +524,7 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   assert.equal(await p.getAttribute('[data-unit="B"]', 'aria-pressed'), 'true');
   assert.equal(await p.locator('#textBox').evaluate(d => d.open), true);
   // the old address of the poem's page
-  await p.goto(BASE + 'range/'); await settle(p); await p.click('[data-mat="minshawi"]'); await p.waitForTimeout(300);
+  await toMat('minshawi'); await p.waitForTimeout(300);
   await p.goto(BASE + 'listen/'); await p.waitForURL(u => u.pathname.endsWith('/range/')); await settle(p);
   assert.deepEqual(await mats().then(m => m.map(x => x[1])), ['true', 'false'], '«/listen/» opens the page with the poem chosen');
   assert.deepEqual(await p.evaluate(() => window.__csp), []); assert.deepEqual(p.errors, []);

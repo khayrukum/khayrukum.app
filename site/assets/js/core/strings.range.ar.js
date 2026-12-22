@@ -1,8 +1,9 @@
 // UI strings of the listening page «الاستماع والتكرار» and its materials (RNG, MAT), kept apart from strings.ar.js so
 // that the other pages stay inside their JS budget (NFR-PERF-03). Modern Standard Arabic only (GEN-01).
 export const SR = {
-    usage: 'اختر المادة ثم المدى، وشغّله: يُسمَع متتابعًا ويُعاد حتى توقفه.',
-    credits: { muallim: 'تلاوة الشيخ محمود خليل الحصري – المصحف المعلّم' }, material: 'المادة', matQuran: 'القرآن الكريم', matSoon: list => `لم يُضَف صوتها إلى الموقع بعد: ${list}.`,
+    usage: 'اختر المدى وشغّله: يُسمَع متتابعًا ويُعاد حتى توقفه.',   // RNG-44: the material is chosen on the hub
+    credits: { muallim: 'تلاوة الشيخ محمود خليل الحصري – المصحف المعلّم' }, material: 'المادة', reciter: 'القارئ', titleTuhfa: 'الاستماع إلى التحفة',   // RNG-44
+     matQuran: 'القرآن الكريم', matSoon: list => `لم يُضَف صوتها إلى الموقع بعد: ${list}.`,
     text: 'نص المدى', textWait: 'يُحمَّل النص…', readT: t => `نص ${t}`,
     poem: {
       units: { C: 'بالباب', B: 'بالبيت' }, examples: 'أمثلة من القرآن:', exWhere: (sura, a) => `${sura} ${a}`, kicker: 'منظومة الشيخ سليمان الجمزوري – ٦١ بيتًا – ١٠ أبواب',

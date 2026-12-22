@@ -331,6 +331,7 @@ LIS-01…13 were merged into the one listening page; the table in REQUIREMENTS 3
 | HUB-13 | `core/go.js`, `pages/plan.js`, `pages/quiz.js`, `pages/mushaf.js`, `pages/matn.js` | `e2e/map` HUB-13 | done |
 | HUB-14 | `pages/range.js` | `e2e/map` HUB-14 | done |
 | HIS-12, HIS-13 | `pages/history.js` | `e2e/map` HIS-12 | done |
+| RNG-43, RNG-44 | `pages/range.js` (`recentUi`, `fill`), `core/materials.js` (`who`) | `e2e/map` RNG-43, `e2e/range` MAT-01…05, `e2e/reciter` | done |
 | OFF-30, OFF-31 | `core/offline-pack.js`, `pages/settings.js`, `tools/build.mjs` (`pack.bytes`), `core/strings.ar.js` | `e2e/map` OFF-30 | done |
 | QZ-18 | `pages/quiz.js` | `e2e/map` QZ-18 | done |
 | GEN-10, GEN-11 | `core/fmt.js` (`num`, `digits`, `count`, `noun`), `core/ui.js`, strings | `unit/fmt`, `e2e/review` | done |

@@ -27,7 +27,7 @@ export async function loadMaterials() {
     }
     // AUD-51: with two recitations of the Quran, each chip says whose it is
     const qs = out.filter(x => x.type === 'quran' && x.m);
-    if (qs.length > 1) for (const x of qs) { const who = x.short || x.reciter?.short; if (who) x.m.title = `${x.m.title} – ${who}`; }   // (`short` of a collection: a second edition of one reciter, AUD-52)
+    if (qs.length > 1) for (const x of qs) { const who = x.short || x.reciter?.short; if (who) { x.m.title = `${x.m.title} – ${who}`; x.who = who; } }   // (`short` of a collection: a second edition of one reciter, AUD-52)
   }
   // MAT-06: what has no recitation in this build can still be read
   for (const t of Object.values(TYPES)) await t.readable?.(out);

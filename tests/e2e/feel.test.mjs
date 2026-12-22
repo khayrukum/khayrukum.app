@@ -125,10 +125,11 @@ test('TST-101 b: «المصحف» — turns, sura/juz/page, tafsir sheet, full s
 
 test('TST-101 c: «المدى» — choosing, playing, سابق/تالي, seek, loop, speed, fine-tune, «وضع العرض»; settings kept', async () => {
   const { p, act } = await walker(BASEM, { sw: false });
-  await act('open', () => p.goto(BASEM + 'range/').then(() => p.waitForSelector('[data-mat]')), { load: true });
-  await act('material', () => p.locator('[data-mat]:not([disabled])').first().click(), { check: async () => (await p.$eval('#rFrom', x => x.options.length)) > 0 });
+  // RNG-44: the material comes from the hub's card
+  await act('open', () => p.goto(BASEM + 'range/?m=tuhfa').then(() => p.waitForSelector('#rFrom option', { state: 'attached' })).then(() => p.waitForLoadState('networkidle')).then(() => p.waitForTimeout(500)), { load: true, check: async () => (await p.$eval('#rFrom', x => x.options.length)) > 0 });
   const units = await p.$$eval('#units [data-unit]:not([disabled])', x => x.map(y => y.dataset.unit));
-  for (const u of [...units.slice(1), units[0]]) await act('unit ' + u, () => p.click(`#units [data-unit="${u}"]`));
+  // a unit with a group («بالآية»: the sura) opens its select under the chips pressed (RNG-44 put them higher on the screen)
+  for (const u of [...units.slice(1), units[0]]) await act('unit ' + u, () => p.click(`#units [data-unit="${u}"]`), { still: `#units [data-unit="${u}"]` });
   await act('from', () => p.selectOption('#rFrom', { index: 1 }));
   const nTo = await p.$eval('#rTo', x => x.options.length);
   await act('to', () => p.selectOption('#rTo', { index: Math.min(4, nTo - 1) }));

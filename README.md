@@ -33,6 +33,8 @@ Requirements: `docs/REQUIREMENTS.md`; coverage: `TRACEABILITY.md`; standing rule
 /            hub: «تابِع» (last mushaf page · last range · today's plan) → «اليوم» (plan · مراجعة الأخطاء · random)
              → «القرآن الكريم» (mushaf · range player · quiz on any span) → «تحفة الأطفال» (matn+sharh · exam · listening)
              → «سجلّك» (history); footer: settings · about · privacy
+range        the hub's card chooses the material: range/?m=quran «الاستماع والتكرار» (reciters under «القارئ»),
+             range/?m=tuhfa «الاستماع إلى التحفة» (no material chips); «آخر ما استمعت إليه» lists that material only (RNG-43/44)
 links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= · mushaf/?p= · quiz/?by=page&from=&to=
              (plan cards, quiz span, mushaf page, history items); the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa
 offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page

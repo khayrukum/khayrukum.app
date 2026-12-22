@@ -45,9 +45,11 @@ test('AUD-51: Settings offers «قارئ المصحف»; the choice is kept and 
 
 test('AUD-51: the range player shows one chip per reciter, each with its name', async () => {
   const p = await page();
-  await p.goto(BASE + 'range/'); await p.waitForSelector('[data-mat]');
-  const chips = await p.$$eval('[data-mat]', b => b.map(x => [x.dataset.mat, x.textContent, x.disabled]));
-  assert.deepEqual(chips.filter(c => c[0] !== 'tuhfa'), [['minshawi', 'القرآن الكريم – المنشاوي', false], ['husary', 'القرآن الكريم – الحصري', false]]);
+  await p.goto(BASE + 'range/'); await p.waitForSelector('[data-mat]:not([hidden])');
+  const chips = await p.$$eval('[data-mat]', b => b.map(x => [x.dataset.mat, x.textContent, x.disabled, x.hidden]));
+  // RNG-44: under «القارئ», by name; the Tuhfa is not offered here (the hub chose the Quran)
+  assert.deepEqual(chips.filter(c => c[0] !== 'tuhfa'), [['minshawi', 'المنشاوي', false, false], ['husary', 'الحصري', false, false]]);
+  assert.equal(chips.find(c => c[0] === 'tuhfa')[3], true); assert.equal(await p.textContent('#matL'), 'القارئ');
   await p.click('[data-mat="husary"]'); await p.click('#pp');
   await p.waitForFunction(() => { const a = document.querySelector('audio'); return a && !a.paused; }, null, { timeout: 15000 });
   assert.match(await p.evaluate(() => document.querySelector('audio').src), /\/audio\/husary\//);
@@ -58,14 +60,14 @@ test('AUD-51 (owner 2026-12-21): one choice of reciter — a recent range and «
   const p = await page();
   await p.context().route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
   // a range heard with al-Minshawi
-  await p.goto(BASE + 'range/'); await p.waitForSelector('[data-mat]');
+  await p.goto(BASE + 'range/'); await p.waitForSelector('[data-mat]:not([hidden])');
   await p.click('[data-mat="minshawi"]'); await p.click('[data-unit="S"]'); await p.click('#pp');
   await p.waitForFunction(() => { const a = document.querySelector('audio'); return a && !a.paused; }, null, { timeout: 15000 });
   await p.click('#pp'); await p.waitForTimeout(300);
   // al-Husary chosen in Settings: the range page opens on him, and the recent range plays his recitation
   await p.goto(BASE + 'settings/'); await p.waitForSelector('[data-reciter]'); await p.click('[data-reciter="husary"]');
   let v; for (let i = 0; i < 50 && v !== 'husary'; i++) { v = await kv(p, 'ui:reciter'); if (v !== 'husary') await p.waitForTimeout(100); }
-  await p.goto(BASE + 'range/'); await p.waitForSelector('[data-mat]');
+  await p.goto(BASE + 'range/'); await p.waitForSelector('[data-mat]:not([hidden])');
   assert.equal(await p.getAttribute('[data-mat="husary"]', 'aria-pressed'), 'true', 'the range page opens on the reciter chosen');
   await p.waitForSelector('[data-recent]', { state: 'attached' });
   await p.evaluate(() => document.querySelector('[data-recent]').click());
@@ -88,9 +90,9 @@ test('AUD-52: a second edition of one reciter is named by its edition, in Settin
     await p.goto(B2 + 'settings/'); await p.waitForSelector('[data-reciter]');
     assert.deepEqual(await p.$$eval('[data-reciter]', b => b.map(x => [x.dataset.reciter, x.textContent])),
       [['minshawi', 'الشيخ محمد صديق المنشاوي'], ['husary', 'الشيخ محمود خليل الحصري – المصحف المرتل'], ['muallim', 'الشيخ محمود خليل الحصري – المصحف المعلّم']]);
-    await p.goto(B2 + 'range/'); await p.waitForSelector('[data-mat]');
+    await p.goto(B2 + 'range/'); await p.waitForSelector('[data-mat]:not([hidden])');
     assert.deepEqual((await p.$$eval('[data-mat]', b => b.map(x => [x.dataset.mat, x.textContent]))).filter(c => c[0] !== 'tuhfa'),
-      [['minshawi', 'القرآن الكريم – المنشاوي'], ['husary', 'القرآن الكريم – الحصري'], ['muallim', 'القرآن الكريم – الحصري المعلّم']]);
+      [['minshawi', 'المنشاوي'], ['husary', 'الحصري'], ['muallim', 'الحصري المعلّم']]);   // RNG-44: by name under «القارئ»
     await p.click('[data-mat="muallim"]'); await p.waitForFunction(() => document.querySelector('#credit').textContent === 'تلاوة الشيخ محمود خليل الحصري – المصحف المعلّم'); // MAT-07
     await p.click('[data-unit="S"]'); await p.click('#pp');
     await p.waitForFunction(() => { const a = document.querySelector('audio'); return a && !a.paused; }, null, { timeout: 15000 });
