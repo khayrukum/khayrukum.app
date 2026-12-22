@@ -5,7 +5,7 @@
 //   node tools/asr/pron-score.mjs tilawa-pron.json
 import fs from 'node:fs';
 
-const rows = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')).filter(r => r.pron);
+const rows = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')).filter(r => r.pron && !r.unheard);   // a clip never followed has no notes to count
 const by = new Map(), cls = new Map();
 for (const r of rows) {
   if (!by.has(r.case)) by.set(r.case, { n: 0, clean: 0, notes: 0, words: 0 });
