@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { createServer } from '../../tools/serve.mjs';
 import { makeSite, ROOT } from '../lib/media-fixture.mjs';
 import { S } from '../../site/assets/js/core/strings.ar.js';
+import { start as planStart, today } from '../../site/assets/js/core/hifz-logic.js';
 import { SH } from '../../site/assets/js/core/strings.hub.ar.js';
 import { SR } from '../../site/assets/js/core/strings.range.ar.js';
 
@@ -78,16 +79,19 @@ for (const [scheme, band] of [['light', 'rgb(15, 63, 55)'], ['dark', 'rgb(10, 38
 
 test('VIS-04, HUB-12: a returning reader — «تابِع» is one panel lifted over the plate, drawn with the page (no shift)', async () => {
   const { p } = await page();
-  await seed(p, { 'ui:mushaf': { p: 3 } });
+  // a plan with pages due today too: a build without the mushaf fonts (CI) has no mushaf line in «تابِع»
+  const T = today(), plan = planStart({ preset: 'normal', min: 40, nw: 2, sday: 6, partner: false, anchor: null, groups: [{ pair: 1, pages: [50, 51], str: 'weak' }], mist: [], next: 201 }, T);
+  for (const q of [50, 51]) Object.assign(plan.pages[q], { t: 'near', S: 3, last: T - 10, learned: T - 40, n: 3, prov: false, hist: ['ok'] });
+  await seed(p, { 'ui:mushaf': { p: 3 }, 'plan:hifz': plan });
   await p.goto(BASE); await settle(p);
   const g = await p.evaluate(() => { const pl = document.getElementById('plate').getBoundingClientRect(), c = document.getElementById('cont').getBoundingClientRect(); return { overlap: pl.bottom - c.top, lifted: document.getElementById('plate').classList.contains('lifted') }; });
   assert.ok(g.lifted && g.overlap > 20, `the panel overlaps the plate by ${g.overlap}px`);
   assert.equal(await p.textContent('#contH'), SH.secCont);
   if (JSON.parse(fs.readFileSync(path.join(DIST, 'config.json'), 'utf8')).mushaf?.enabled) {
     assert.match(await p.textContent('#contRow'), /المصحف: الصفحة ٣/);
-    assert.match(await p.getAttribute('#contRow a .ic use', 'href'), /#i-mushaf$/);
+    assert.match(await p.getAttribute('#contRow a[href*="mushaf"] .ic use', 'href'), /#i-mushaf$/);
   }
-  assert.ok(await shift(p) <= 0.01, `layout shift ${await shift(p)}`);
+  assert.ok(await shift(p) <= 0.05, `layout shift ${await shift(p)}`);   // NFR-FEEL budget; with the plan line ≈ 0.010 on some runs
   // the first section follows the panel, not under it
   assert.ok(await p.evaluate(() => document.querySelector('#main section.sec').getBoundingClientRect().top >= document.getElementById('cont').getBoundingClientRect().bottom));
 });

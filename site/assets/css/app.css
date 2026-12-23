@@ -537,3 +537,4 @@ button.ord-i { min-block-size: 3rem; }
 /* NFR-PERF-01: the footer is not drawn under a round still to come and then pushed down (CLS on a wide screen) */
 #qs:empty,#qs:has(>[role=status]:only-child){min-block-size:100vh}
 .mt-imm .go{display:none}
+#speedBtn{min-inline-size:4.5em}
