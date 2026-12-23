@@ -2,12 +2,14 @@
 """REC-18: tajweed mistakes really made by learners — obadx/qdat_bench (Apache-2.0): 159 people reciting the end of
 5:109, each labelled by hand for three madds, ghunna, ikhfāʾ, qalqala.
   tajweed-qdat.py <train.parquet> --dump <dir>                      the clips for tajweed-check.mjs
-  tajweed-qdat.py <train.parquet> --engine <dir> --rows rows.json   remarks by label
+  tajweed-qdat.py <train.parquet> --engine <dir> --rows rows.json   remarks by label (rows of tajweed-check.mjs)
+  tajweed-qdat.py <train.parquet> --pron tilawa.json                the same for tilawa-check.mjs --pron
 Caution: the model's author chose the timing of long madds on this set, so its numbers here are on the flattering side.
 """
 import argparse, collections, io, json, os, sys
 import numpy as np
 
+TILAWA = {'ghunnah': 'ghunna', 'ikhfa': 'ghunna', 'qalqalah': 'qalqalah', 'NormalMaddRule': 'vowel_length', 'MonfaselMaddRule': 'vowel_length'}  # its class for each of the engine's
 RULES = [  # label column, the word it is on (0-based), the engine's rules, label → 'right' | 'wrong' | None (in between: shown, not counted)
     ('ghunna of the doubled nun (إنّ)', 'noon_moshaddadah_len', 4, {'ghunnah'}, {1: 'right', 0: 'wrong'}),
     ('ikhfāʾ (أنت)', 'noon_mokhfah_len', 5, {'ikhfa'}, {2: 'right', 0: 'wrong'}),
@@ -19,8 +21,11 @@ RULES = [  # label column, the word it is on (0-based), the engine's rules, labe
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('parquet'); ap.add_argument('--dump'); ap.add_argument('--engine'); ap.add_argument('--rows', nargs='+'); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument('parquet'); ap.add_argument('--dump'); ap.add_argument('--engine'); ap.add_argument('--rows', nargs='+'); ap.add_argument('--pron', nargs='+'); a = ap.parse_args()
     import pyarrow.parquet as pq
+    from quran_transcript import Aya
+    full = Aya(5, 109).get().uthmani.split(' '); words = full[next(i for i, w in enumerate(full) if w.startswith('قَالُوا')):]
+    assert len(words) == 8, words
     t = pq.read_table(a.parquet)
     if a.dump:
         import subprocess, wave
@@ -28,24 +33,22 @@ def main():
         for i, r in enumerate(t.select(['audio']).to_pylist()):
             pcm = subprocess.run(['ffmpeg', '-v', 'error', '-i', '-', '-f', 's16le', '-ac', '1', '-ar', '16000', '-'], input=r['audio']['bytes'], capture_output=True, check=True).stdout
             with wave.open(f'{a.dump}/{i}.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(pcm)
-            cases.append({'key': str(i), 'case': 'ok', 'k': None, 'wav': f'{i}.wav', 'secs': round(len(pcm) / 32000, 2)})
+            cases.append({'key': '5:109', 'id': i, 'case': 'ok', 'k': None, 'expected': full, 'wav': f'{i}.wav', 'secs': round(len(pcm) / 32000, 2)})
         json.dump(cases, open(a.dump + '/cases.json', 'w')); print(len(cases), 'clips,', round(sum(c['secs'] for c in cases)), 's'); return
-    sys.path.insert(0, a.engine)
-    import imam
-    from quran_transcript import Aya
+    if a.engine: sys.path.insert(0, a.engine)
+    if not a.pron: import imam
     lab = t.drop_columns(['audio']).to_pylist()
-    words = Aya(5, 109).get().uthmani.split(' '); words = words[next(i for i, w in enumerate(words) if w.startswith('قَالُوا')):]
-    assert len(words) == 8, words
-    rows = {r['key']: r for f in a.rows for r in json.load(open(f, encoding='utf-8'))}
-    got = collections.defaultdict(collections.Counter); clear = 0; cw = 0
+    rows = {r['id']: r for f in a.pron or a.rows for r in json.load(open(f, encoding='utf-8'))}
+    got = collections.defaultdict(collections.Counter)
     for i, l in enumerate(lab):
-        r = rows.get(str(i))
+        r = rows.get(i)
         if not r: continue
         notes = collections.defaultdict(set)
-        for w in imam.listen(imam.recited(words, r['heard']), r['heard'], heard_probs=r['probs'], heard_times=r['times'], min_prob=0.3, min_prob_jali=0.7, langs=('en',)):
+        for p in r['pron'] if a.pron else []: notes[p['i'] - (len(full) - 8)].add(p['cls'])
+        for w in [] if a.pron else imam.listen(imam.recited(words, r['heard']), r['heard'], heard_probs=r['probs'], heard_times=r['times'], min_prob=0.3, min_prob_jali=0.7, langs=('en',)):
             for x in w['notes']: notes[w['index']].add(x['rule'])
         for name, col, k, rules, _ in RULES:
-            got[name][(l[col], 'word' if 'word' in notes[k] else bool(notes[k] & rules))] += 1
+            got[name][(l[col], 'word' if 'word' in notes[k] else bool(notes[k] & ({TILAWA[x] for x in rules} if a.pron else rules)))] += 1
     print('| rule | said right: clips | wrongly remarked | done wrong: clips | caught | every label: remarked / clips |'); print('|---|---|---|---|---|---|')
     for name, col, k, rules, kind in RULES:
         c = got[name]; n = lambda v, x=None: sum(y for (a_, b_), y in c.items() if a_ == v and (x is None or b_ is x))
