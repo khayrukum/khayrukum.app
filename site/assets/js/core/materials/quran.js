@@ -2,9 +2,10 @@
 // rub', sura or verse. See ../materials.js for the contract.
 import { S } from '../strings.ar.js';
 import { SR } from '../strings.range.ar.js';
-import { esc, n } from '../fmt.js';
+import { n } from '../fmt.js';
 import { loadMeta, loadQuran, loadTafsir, loadWordParts, loadWords } from '../content.js';
 import { pageOf } from '../pages.js';
+import { href } from '../base.js';
 import { tokens, isMarkToken } from '../refs.js';
 import * as R from '../range-logic.js';
 import * as stage from '../stage.js';
@@ -100,6 +101,10 @@ export async function create(info, col, reciter) {
     record() { const cur = sel.unit === 'A' ? [sel.A.from, sel.A.to] : sel[sel.unit]; return { u: sel.unit, a: cur[0], b: cur[1], ...(sel.unit === 'A' ? { s: sel.A.sura } : {}) }; },
     recLabel(r) { const [A, B] = ends(r); if (!A || !B) return null; return r.a === r.b ? shortOf(r.u, A, r.s) : L.span(shortOf(r.u, A, r.s), shortOf(r.u, B, r.s)); },
     useRecord(r) { sel.unit = r.u; if (r.u === 'A') sel.A = { sura: r.s, from: r.a, to: r.b }; else sel[r.u] = [r.a, r.b]; },
+    // VIS-07 «اختبرني»: «اختبار أي مدى» on the pages of the range, the address of core/go.js `go.test` (HUB-13; not
+    // imported: «المدى» is at its JS budget, NFR-PERF-03; tests/e2e/visual.test.mjs holds the two to the same form); none for the khatm du'a,
+    // none for a range that wraps past the end of the mushaf (RNG-16, b < a): no one span of pages stands for it
+    test() { const { l, a, b } = picked(); if (b < a) return null; const x = l[a].from && pageOf(meta, ...l[a].from).page, y = l[b].to && pageOf(meta, ...l[b].to).page; return x && y ? href(`quiz/?by=page&from=${x}&to=${y}`) : null; },
     build(tune) { const { l, a, b } = picked(); return R.buildRange(meta, idx, l, a, b, tune); },
     label: e => (e.extra ? L.extra[e.id] : e.pre ? L.istiadha : e.bas ? L.basmala(suraName(e.bas)) : L.label(suraName(e.sura), n(e.aya))),
     // the lock screen / car display: the opening words of the verse (the owner recites from them), then where it is
@@ -123,10 +128,6 @@ export async function create(info, col, reciter) {
       }
     },
     view,
-    text(e) {
-      if (e.extra || e.pre) return null; const q = texts.get(e.sura || e.bas); if (!q) return null;
-      return { n: e.bas ? '' : n(e.aya), head: L.optS(suraName(e.sura || e.bas)), html: `<span class="qt" lang="ar">${esc(e.bas ? q.basmala : q.ayat[e.aya - 1])}</span>` };
-    },
     coverage() {
       return L.covered(lists.A.map(su => {
         if (su.ayas.length === meta.suras[su.sura - 1].ayas) return su.name;

@@ -26,6 +26,8 @@ before(async () => {
   await new Promise(r => setTimeout(r, 1100));   // build.json carries the build time
   build(DIRS.a2, '9.0.1');
   build(DIRS.b, '9.0.2');
+  // OFF-32: the outlines of a sura outside the precache (no such file exists yet: a fixture, the same in both builds)
+  for (const d of [DIRS.a, DIRS.b]) fs.writeFileSync(path.join(ROOT, d, 'data/outlines/003.json'), JSON.stringify({ schema: 'outline', version: '0.0.1-fixture', by: 'ours', sura: 3, sections: [] }));
   server = http.createServer((req, res) => current(req, res));
   await new Promise(r => server.listen(0, r));
   BASE = `http://localhost:${server.address().port}/`;
@@ -64,6 +66,9 @@ test('TST-24: build A → build B: toast in both tabs, «حدّث الآن», ea
   // OFF-05a (independent review 2026-12-05): a file kept once read (here a tafsir file) survives the update
   assert.equal(await t1.evaluate(async () => (await fetch('data/tafsir/muyassar/002.json')).ok), true);
   await t1.waitForFunction(async () => !!(await (await caches.open('khayr-data-v1')).match(new URL('data/tafsir/muyassar/002.json', location.href).href)), null, { timeout: 5000 });
+  // OFF-32: so is the outline file of a sura outside the precache
+  assert.equal(await t1.evaluate(async () => (await fetch('data/outlines/003.json')).ok), true);
+  await t1.waitForFunction(async () => !!(await (await caches.open('khayr-data-v1')).match(new URL('data/outlines/003.json', location.href).href)), null, { timeout: 5000 });
 
   use(DIRS.b);
   const l1 = t1.loads, l2 = t2.loads;
@@ -93,6 +98,7 @@ test('TST-24: build A → build B: toast in both tabs, «حدّث الآن», ea
   await t2.reload(); await t2.waitForSelector('#score');
   assert.match(await t2.textContent('#score'), /✓ ١ – متردد ١/);
   assert.equal(await t2.evaluate(async () => { try { return (await fetch('/data/tafsir/muyassar/002.json')).ok; } catch { return false; } }), true, 'OFF-05a: the tafsir read before the update is there offline');
+  assert.equal(await t2.evaluate(async () => { try { return (await (await fetch('/data/outlines/003.json')).json()).sura; } catch { return 0; } }), 3, 'OFF-32: the outline read before the update is there offline');
   assert.deepEqual(t1.errors.concat(t2.errors), []);
   await ctx.close();
 });

@@ -10,8 +10,8 @@ items to *Done* with the commit hash.
 
 ## Pending
 
-1. **Seeing the whole matn and the mushaf** (owner note 2026-11-30, «لسه مش عارف ازاي»): «نص المدى» (MAT-05) is the
-   first simple form. A fuller reader (the mushaf by page, the whole poem) is to be designed with the owner; the
+1. **Seeing the whole matn and the mushaf** (owner note 2026-11-30, «لسه مش عارف ازاي»): «نص المدى» (MAT-05) was the
+   first simple form; removed 2026-12-23 (RNG-46) — the range is read in «وضع العرض» and «المصحف» (MSH-13). A fuller reader (the mushaf by page, the whole poem) is to be designed with the owner; the
    adapter contract leaves room for it (`docs/MATERIALS.md`).
 1b. **«اختبار أي مدى», what is left** (QZ-01…14 are on the site: the whole Quran by rub', page, sura or juz', the Baqarah exams' questions, grades, drills, voice check and reciter's answer inside it, their cards off the home page): today's pages of the plan, the review asking by verse and «كمّل من حيث وقفت» are on the site too (QZ-15…17, a1aa9bb, 2026-12-12). Written content, rub' by rub' (CLAUDE.md rules 4 and 6): al-Baqarah 142–286 has its outlines (ours, not reviewed) and the look-alikes of the two books since 2026-12-09 (EX-41), waiting for the owner's review in `/admin/`; next, Al 'Imran onwards the same way (the books' text is kept outside Git, in the session's scratch folder or fetched again), and topic ends / repeated words / mid-verse / chains for al-Baqarah after 141. The Claude pages do not have this page.
 

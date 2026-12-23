@@ -2,7 +2,7 @@
 // offline banner (OFF-24), toasts, inline confirmations (GEN-07), canonical URL (IA-01), SW, analytics.
 import { S, ORIGIN, CONTACT } from './strings.ar.js';
 import { esc, digits } from './fmt.js';
-import { href, here, config, build } from './base.js';
+import { href, here, url, config, build } from './base.js';
 import * as store from './store.js';
 import * as platform from './platform.js';
 import * as swc from './sw-client.js';
@@ -77,6 +77,9 @@ export function canonicalize(keep = []) {
   link.href = ORIGIN + '/' + here() + (qs ? '?' + qs : '');
 }
 
+/** VIS-03: an icon of the set drawn for the app (assets/icons/ui.svg, precached); decoration, the label says what it is. */
+export const icon = (id, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="${url('assets/icons/ui.svg')}#${id}"/></svg>`;
+
 /**
  * Common page setup. opts: { notes: ['quran'|'tuhfa'], home: true, keep: [query params] }
  * Returns once storage is ready.
@@ -93,11 +96,12 @@ export async function initPage(opts = {}) {
   // (a link to the page itself: pressing it loads the page again)
   setTimeout(() => { const m = $('#main'); if (m && !m.childElementCount) m.innerHTML = `<a class="btn" role="alert" href="">${esc(S.loadError)} (${at})</a>`; }, 12e3);
   const home = $('#homelink');
-  if (home && opts.home !== false) home.innerHTML = `<a href="${href('')}">${esc(S.home)}</a>`;
+  // VIS-03 (owner 2026-12-23, «اعملهم»): the way back is a drawn chevron and the hub's name, not a typed arrow
+  if (home && opts.home !== false) home.innerHTML = `<a href="${href('')}">${icon('i-chev')}${esc(S.titles.hub)}</a>`;
   const foot = $('#footer');
   if (foot) {
     foot.className = 'stack';
-    foot.innerHTML = `<div class="notes" id="notes"></div><nav class="foot" aria-label="${esc(S.site)}"><a href="${href('settings/')}">${esc(S.footer.settings)}</a><a href="${href('about/')}">${esc(S.footer.about)}</a><a href="${href('privacy/')}">${esc(S.footer.privacy)}</a></nav>`;
+    foot.innerHTML = `<div class="notes" id="notes"></div><nav class="foot" aria-label="${esc(S.site)}"><a href="${href('settings/')}">${icon('i-settings')}${esc(S.footer.settings)}</a><a href="${href('about/')}">${esc(S.footer.about)}</a><a href="${href('privacy/')}">${esc(S.footer.privacy)}</a></nav>`;
     notesEl = $('#notes'); notesKinds = opts.notes || []; renderNotes();
   }
   const persistent = await store.ready(); at = 2;

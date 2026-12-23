@@ -10,6 +10,8 @@ import { inlineHtml, promptHtml, answerLines } from '../core/render.js';
 import * as audio from '../core/audio.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
+import * as platform from '../core/platform.js';
+import * as diag from '../core/diag.js';
 
 const KEY = 'admin:review', OPEN = 'admin:open';
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -52,8 +54,11 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
     const q = exams[id.split('/')[0]]?.questions.find(x => x.id === id); if (!q || !corpus) return '';
     return `<article class="panel stack" data-id="tip ${esc(id)}"><p class="muted small">${esc(q.ask || '')}</p><div class="frag">${promptHtml(q.prompt, corpus)}</div>${answerLines(q.answer, corpus)}<p>${inlineHtml(q.tip, corpus)}</p><p class="muted small">${esc(S.srcLine)} ${esc(q.books.map(b => S.bookAt(S.books[b.book], n(b.page))).join(AD.sep))}</p>${verdict('tip ' + id, [['ok', AD.good], ['note', AD.hasNote]])}</article>`;
   };
+  const holdM = (await store.get('ui:hold').catch(() => null)) || 'silent2';
   main.innerHTML = `<p>${esc(AD.intro)}</p>
     <div class="row"><button type="button" class="btn primary" id="copy">${esc(AD.copy)}</button><span class="muted small" id="prog" role="status"></span></div>
+    <section class="panel stack" id="diag"><h2>${esc(AD.logT)}</h2><p class="muted small">${esc(AD.log)}</p><textarea id="diagT" readonly rows="8" aria-label="${esc(AD.logT)}"></textarea><div class="row"><button type="button" class="btn primary" id="diagCopy">${esc(AD.logCopy)}</button><button type="button" class="btn" id="diagClear">${esc(AD.logClear)}</button></div></section>
+    <section class="panel stack" id="hold"><h2>${esc(AD.holdT)}</h2><p class="muted small">${esc(AD.hold)}</p><div class="chips" role="group" aria-label="${esc(AD.holdT)}">${Object.entries(AD.holds).map(([k, t]) => `<button type="button" class="chip" data-hold="${k}" aria-pressed="${k === holdM}">${esc(t)}</button>`).join('')}</div></section>
     ${col ? `<section class="panel stack" id="cal"><h2>${esc(AD.calT)}</h2><p class="muted small">${esc(AD.cal)}</p><div class="row"><button type="button" class="btn small" data-cal="-0.05" aria-label="${esc(AD.calLess)}">−</button><span class="muted small" id="calV"></span><button type="button" class="btn small" data-cal="0.05" aria-label="${esc(AD.calMore)}">+</button><button type="button" class="btn primary" data-cal="0">${esc(AD.calTry)}</button></div></section>` : ''}
     <section class="stack"><h2>${esc(AD.secV)}</h2><p class="muted small">${esc(col ? AD.secVsub : AD.audioOff)}</p>${first.length ? `<h3>${esc(AD.first)}</h3>${first.map(verse).join('')}` : ''}
       <details id="more"${first.length ? '' : ' open'}><summary>${esc(AD.rest(n(rest.length)))}</summary><div class="stack" id="restBox">${first.length ? '' : rest.map(verse).join('')}</div></details></section>
@@ -71,6 +76,10 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
     }
   }
   texts(main);
+  // REC-20: the device's log, read after what waits is written
+  const logLines = async () => { await diag.flush(); return (await store.get(diag.K)) || []; };
+  const logShow = async () => { const t = ui.$('#diagT'); t.value = (await logLines()).join('\n'); t.scrollTop = t.scrollHeight; };
+  logShow();
   const prog = () => { ui.$('#prog').textContent = AD.done(n(Object.values(st).filter(x => x.v).length), n(total)); };
   prog();
 
@@ -85,6 +94,10 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
       const c = calAt(); if (c?.it) audio.play({ key: 'adm:cal', it: c.it, start: c.t - 6, end: c.t, title: AD.calT });
       return;
     }
+    if (b.id === 'diagCopy') { const l = await logLines(); if (!l.length) return ui.toast(AD.logNone); ui.toast((await platform.copyText(l.join('\n'))) ? AD.logCopied(n(l.length)) : AD.logCopyNo); return logShow(); }
+    // AUD-53: the way a locked phone is kept sounding during a turn of «الترديد», read by the listening page
+    if (b.dataset.hold) { for (const o of ui.$$('[data-hold]')) o.setAttribute('aria-pressed', String(o === b)); diag.log('keep mode', b.dataset.hold); return store.set('ui:hold', b.dataset.hold); }
+    if (b.id === 'diagClear') { ui.$('#diagT').value = ''; ui.toast(AD.logCleared); await diag.flush(); await store.del(diag.K); return; }
     if (b.id === 'copy') {
       const lines = (tail ? [`tail ${tail}`] : []).concat(Object.entries(st).filter(([, x]) => x.v || x.note).map(([id, x]) => `${id}: ${x.v || 'note'}${x.v === 'shift' ? ' ' + sign(x.off || 0) : ''}${x.note ? ' «' + x.note + '»' : ''}`));
       if (!lines.length) { ui.toast(AD.none); return; }

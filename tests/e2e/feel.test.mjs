@@ -40,7 +40,7 @@ async function walker(base, { sw = true } = {}) {
   await p.addInitScript(() => {
     window.__ev = []; window.__ls = [];
     new PerformanceObserver(l => { for (const e of l.getEntries()) if (/click|pointer|key|change|input/.test(e.name)) window.__ev.push(e.duration); }).observe({ type: 'event', durationThreshold: 16, buffered: true });
-    new PerformanceObserver(l => { for (const e of l.getEntries()) window.__ls.push(e.value); }).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver(l => { for (const e of l.getEntries()) { window.__ls.push(e.value); (window.__lsw ||= []).push(e.value.toFixed(3) + ' ' + e.sources.map(x => (x.node?.id || x.node?.className || x.node?.nodeName || '?') + '@' + Math.round(x.previousRect.y) + '→' + Math.round(x.currentRect.y)).join(',')); } }).observe({ type: 'layout-shift', buffered: true });
   });
   await p.goto(base);
   if (sw) await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 45000 });
@@ -52,15 +52,15 @@ async function walker(base, { sw = true } = {}) {
   // that the page corrects by scrolling)
   // `load`: a page opened or reloaded is held to NFR-PERF-01 (CLS ≤ 0.05); a tap to 0.01
   async function act(label, f, { check, grows = false, still, load = false } = {}) {
-    await p.evaluate(() => { window.__ev = []; window.__ls = []; });
+    await p.evaluate(() => { window.__ev = []; window.__ls = []; window.__lsw = []; });
     const y0 = still && await p.$eval(still, x => x.getBoundingClientRect().top);
     await f(); await p.waitForTimeout(600);
     if (still) { const y1 = await p.$eval(still, x => x.getBoundingClientRect().top); assert.ok(Math.abs(y1 - y0) <= 2, `${label}: what was pressed moved ${Math.round(y1 - y0)} px`); grows = true; }
     if (check) assert.equal(await check(), true, `${label}: check`);
-    const m = await p.evaluate(() => ({ ev: Math.round(Math.max(0, ...window.__ev)), ls: window.__ls.reduce((a, x) => a + x, 0) }));
+    const m = await p.evaluate(() => ({ ev: Math.round(Math.max(0, ...window.__ev)), ls: window.__ls.reduce((a, x) => a + x, 0), w: (window.__lsw || []).join('; ') }));
     log.push(`${label}: ${m.ev} ms, shift ${m.ls.toFixed(3)}`);
     assert.ok(m.ev <= PAINT, `${label}: ${m.ev} ms from input to paint (≤ ${PAINT} at 4×)`);
-    if (!grows) assert.ok(m.ls <= (load ? 0.05 : SHIFT), `${label}: layout shift ${m.ls.toFixed(3)}`);
+    if (!grows) assert.ok(m.ls <= (load ? 0.05 : SHIFT), `${label}: layout shift ${m.ls.toFixed(3)} (${m.w})`);   // what moved, for a failure on CI
     assert.deepEqual(errs.splice(0), [], `${label}: errors`);
   }
   return { ctx, p, act, log };
@@ -123,7 +123,7 @@ test('TST-101 b: «المصحف» — turns, sura/juz/page, tafsir sheet, full s
   await act('reload', () => p.reload().then(() => p.waitForSelector('.mt-pg .w', { state: 'attached' })), { load: true, check: async () => (await val(p, '#muPg')) === pg });
 });
 
-test('TST-101 c: «المدى» — choosing, playing, سابق/تالي, seek, loop, speed, fine-tune, «وضع العرض»; settings kept', async () => {
+test('TST-101 c: «المدى» — choosing, playing, سابق/تالي, seek, loop, speed, «الترديد», fine-tune, «وضع العرض»; settings kept', async () => {
   const { p, act } = await walker(BASEM, { sw: false });
   // RNG-44: the material comes from the hub's card
   await act('open', () => p.goto(BASEM + 'range/?m=tuhfa').then(() => p.waitForSelector('#rFrom option', { state: 'attached' })).then(() => p.waitForLoadState('networkidle')).then(() => p.waitForTimeout(500)), { load: true, check: async () => (await p.$eval('#rFrom', x => x.options.length)) > 0 });
@@ -144,9 +144,15 @@ test('TST-101 c: «المدى» — choosing, playing, سابق/تالي, seek, 
   await act('−5 s', () => p.click('#back5'), { check: () => p.evaluate(() => !document.querySelector('audio').paused) });
   const lp = await p.$eval('#loop', x => x.getAttribute('aria-pressed'));
   await act('loop', () => p.click('#loop'), { check: async () => (await p.$eval('#loop', x => x.getAttribute('aria-pressed'))) !== lp });
-  await act('speed menu', () => p.click('#speedBtn'), { grows: true });
+  // RNG-46: the lists of the speed and of «الترديد» lie over the player: opening one moves nothing
+  await act('speed menu', () => p.click('#speedBtn'));
   await act('speed 1.25', () => p.click('#speeds [data-rate="1.25"]'), { check: () => p.evaluate(() => document.querySelector('audio').playbackRate === 1.25) });
-  await act('text', () => p.click('#textBox > summary'), { grows: true });
+  // (paused: a turn of «الترديد» while it plays opens the «دورك» row — a change of its own, not of the tap)
+  await act('pause', () => p.click('#pp'), { check: () => p.evaluate(() => document.querySelector('audio').paused) });
+  await act('«الترديد» menu', () => p.click('#echoBtn'), { check: () => p.isVisible('#echoes') });
+  await act('«الترديد» ×1', () => p.click('#echoes [data-echo="1"]'), { check: async () => (await p.getAttribute('#echoBtn', 'aria-label')).endsWith('مهلة بقدر المقطع') && (await p.isHidden('#echoes')) });
+  await act('«الترديد» off', () => p.click('#echoBtn').then(() => p.click('#echoes [data-echo="0"]')), { check: () => p.evaluate(() => !document.querySelector('#echoBtn').hasAttribute('data-on')) });
+  await act('play again', () => p.click('#pp'), { check: () => p.waitForFunction(() => !document.querySelector('audio').paused, null, { timeout: 8000 }).then(() => true) });
   await act('fine-tune', () => p.click('#tune > summary'), { grows: true });
   await act('fine-tune +', () => p.click('[data-tune="s"][data-d="1"]'), { still: '[data-tune="s"][data-d="1"]' });
   await act('fine-tune reset', () => p.click('#tuneReset'), { still: '#tuneReset' });

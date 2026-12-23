@@ -1,7 +1,8 @@
 // REC-18: several judges on the same clips, alone and two by two (a word is marked only when both mark it).
 //   node tools/asr/agree.mjs name=rows.json name=rows.json …
 // Rows of node-check.mjs / khatma-check.mjs are judged by the page's comparison — with `known`, as the page runs, by its
-// second opinion too (KNOWN_TH); rows of tajweed-judge.py --out carry their own marks (clear mistakes only are used).
+// second opinion too (KNOWN_TH); rows of tajweed-judge.py --out (clear mistakes only are used), tilawa-check.mjs and
+// tajweed-check.py carry their own marks.
 // Rows are matched by their clip (`wav`); a clip one of the judges could not read is left out of the lines it is in.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +12,8 @@ export const KNOWN_TH = -1; // core/recite.js
 
 /** The words a row marks as mistakes: a Set of their numbers, or null when the clip was not read. */
 export function marked(r) {
-  if ('marks' in r) return r.marks && new Set(r.marks.flatMap((m, i) => m.clear.length ? [i] : []));
+  if (r.unheard) return null; // never followed (tilawa-check.mjs)
+  if ('marks' in r) return r.marks && new Set(r.marks.flatMap((m, i) => (typeof m === 'string' ? m === 'wrong' || m === 'missing' : m.clear.length) ? [i] : []));
   const sc = r.known?.diac;
   return new Set(compare(r.expected, r.heard).words.flatMap((w, i) => (w.state === 'wrong' || w.state === 'missing') && !(sc?.[i] >= KNOWN_TH) ? [i] : []));
 }

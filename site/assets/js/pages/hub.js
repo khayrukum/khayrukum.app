@@ -7,17 +7,21 @@ import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
 import * as swc from '../core/sw-client.js';
-import { loadIndex, loadExam, answerNumbers } from '../core/content.js';
+import { loadIndex, loadExam, answerNumbers, loadMeta } from '../core/content.js';
 import { isGradable } from '../core/registry.js';
 import { attemptTally, live } from '../core/stats.js';
 import { collection, cachedCount } from '../core/audio-cache.js';
-import { summary, today, plan as planToday, rollDay } from '../core/hifz-logic.js';
+import { summary, today, plan as planToday, rollDay, items, isDone } from '../core/hifz-logic.js';
+import { juzOfPage } from '../core/mushaf-logic.js';
 import { H } from '../core/strings.hifz.ar.js';
 import { dueNow, askable } from '../core/srs.js';
 
-const main = ui.$('#main'); ui.$('#app').classList.add('hub-w'); // two columns of cards on a wide screen
-const card = (link, num, numCls, title, sub, key) =>
-  `<li><a class="card" href="${href(link)}"><span class="num${numCls}" aria-hidden="true">${num}</span><span class="t"><b>${esc(title)}</b><span class="s">${esc(sub)}</span><span class="prg" data-prg="${esc(key)}" hidden></span></span><span class="arrow" aria-hidden="true">←</span></a></li>`;
+const main = ui.$('#main'); ui.$('#app').classList.add('hub-w'); // two columns of sections on a wide screen
+// VIS-03: one icon per kind of action (read, listen, test…), in a green tile — gold for the Tuhfa's section
+const tile = (id, g) => `<span class="ic${g ? ' g' : ''}">${ui.icon(id)}</span>`, chev = ui.icon('i-chev', 'i chev');
+// the line of «مراجعة الأخطاء» is always written (a count, or «لا مراجعات…»): its place is kept from the start (NFR-FEEL-03)
+const card = (link, id, g, title, sub, key) =>
+  `<li><a class="card" href="${href(link)}">${tile(id, g)}<span class="t"><b>${esc(title)}</b><span class="s">${esc(sub)}</span><span class="prg" data-prg="${esc(key)}"${key === 'due' ? '>\u00a0' : ' hidden>'}</span></span>${chev}</a></li>`;
 
 async function render() {
   const [idx, cfg] = await Promise.all([loadIndex(), config()]);
@@ -30,34 +34,38 @@ async function render() {
   const tuhfa = exams.filter(e => e.kind === 'tuhfa');
   const pub = l => l.filter(e => e.status === 'published');
   const soon = l => l.filter(e => e.status === 'soon');
-  const tajweedCard = e => card(`exam/?id=${encodeURIComponent(e.id)}`, SH.tuhfaIcon, ' g', e.title, e.card + (audioOn && e.audio ? SH.tuhfaAudioTail : e.audio ? SH.tuhfaNoAudioTail : ''), 'exam:' + e.id);
-  main.innerHTML = `
-  <header class="hub-head">
-    <img src="${url('assets/icons/icon-192.png')}" width="96" height="96" alt="${esc(SH.iconAlt)}">
+  const tajweedCard = e => card(`exam/?id=${encodeURIComponent(e.id)}`, 'i-test', 1, e.title, e.card + (audioOn && e.audio ? SH.tuhfaAudioTail : e.audio ? SH.tuhfaNoAudioTail : ''), 'exam:' + e.id);
+  // HUB-12: «تابِع» is read before anything is drawn, so the page is drawn once and nothing below it moves (NFR-FEEL-03)
+  const rows = await cont(cfg).catch(() => []);
+  // VIS-04: the plate — the logo, the title, the hadith and the line under it; «جاهز للعمل دون إنترنت» keeps its place
+  const plate = ui.$('#plate');
+  plate.classList.toggle('lifted', rows.length > 0);
+  plate.innerHTML = `<img src="${url('assets/icons/icon-192.png')}" width="64" height="64" alt="${esc(SH.iconAlt)}">
     <h1>${esc(S.titles.hub)}</h1>
-    <p class="hadith">${esc(SH.hadith)} <span class="small muted">${esc(SH.hadithSrc)}</span></p>
-    <p class="muted">${esc(SH.tagline)}</p>
-    <p class="small muted" id="ready" hidden>${esc(S.ready)}</p>
-  </header>
+    <p class="hadith">${esc(SH.hadith)}<small>${esc(SH.hadithSrc)}</small></p>
+    <p>${esc(SH.tagline)}</p>
+    <p class="small rd" id="ready">${esc(S.ready)}</p>`;
+  main.innerHTML = `${rows.length ? `<section class="lift" id="cont" aria-labelledby="contH"><h2 id="contH">${ui.icon('i-continue')}${esc(SH.secCont)}</h2><div id="contRow">${rows.map(([u, t, id, sub = '']) => `<a class="card" href="${u}">${tile(id)}<span class="t"><b>${esc(t)}</b>${sub}</span>${chev}</a>`).join('')}</div></section>` : ''}
   <div id="hints" class="stack"></div>
-  <section class="sec" id="cont" hidden><h2>${esc(SH.secCont)}</h2><div class="chips" id="contRow"></div></section>
   <section class="sec"><h2>${esc(SH.secToday)}</h2><ul class="list">
-    ${card('plan/', '✓', ' g', SH.plan, SH.planSub, 'plan')}
-    ${card('random/?due=1', '☀', ' g', SH.due, SH.dueSub, 'due')}
-    ${card('random/', '↻', ' g', SH.random, SH.randomSub, 'random')}
+    ${card('plan/', 'i-plan', 0, SH.plan, SH.planSub, 'plan')}
+    ${card('random/?due=1', 'i-review', 0, SH.due, SH.dueSub, 'due')}
+    ${card('random/', 'i-random', 0, SH.random, SH.randomSub, 'random')}
   </ul></section>
   <section class="sec"><h2>${esc(SH.secQuran)}</h2><ul class="list">
-    ${cfg.mushaf?.enabled ? card('mushaf/', SH.mushafIcon, ' g', SH.mushaf, SH.mushafSub, 'mushaf') : ''}
-    ${card('range/?m=quran', '▶', ' g', SH.range, SH.rangeSub + (hasRange ? '' : SH.rangeSoonTail), 'range')}
+    ${cfg.mushaf?.enabled ? card('mushaf/', 'i-mushaf', 0, SH.mushaf, SH.mushafSub, 'mushaf') : ''}
+    ${card('range/?m=quran', 'i-listen', 0, SH.range, SH.rangeSub + (hasRange ? '' : SH.rangeSoonTail), 'range')}
     ${/* QZ-14: «اختبار أي مدى» is the one way into the Quran exams; the Baqarah exams are inside it */''}
-    ${card('quiz/', SH.quizIcon, ' g', SH.quiz, SH.quizSub, 'quiz')}
+    ${card('quiz/', 'i-test', 0, SH.quiz, SH.quizSub, 'quiz')}
   </ul></section>
-  <section class="sec"><h2>${esc(SH.secTuhfa)}</h2><ul class="list">${card('matn/', SH.matnIcon, ' g', SH.matn, SH.matnSub, 'matn')}${pub(tuhfa).map(tajweedCard).join('')}${hasRange ? card('range/?m=tuhfa', '▶', ' g', SH.tuhfaListen, SH.tuhfaListenSub, 'tlisten') : ''}</ul>${soon(tuhfa).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
+  <section class="sec"><h2>${esc(SH.secTuhfa)}</h2><ul class="list">${card('matn/', 'i-matn', 1, SH.matn, SH.matnSub, 'matn')}${pub(tuhfa).map(tajweedCard).join('')}${hasRange ? card('range/?m=tuhfa', 'i-listen', 1, SH.tuhfaListen, SH.tuhfaListenSub, 'tlisten') : ''}</ul>${soon(tuhfa).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
   <section class="sec"><h2>${esc(SH.secMine)}</h2><ul class="list">
-    ${card('history/', '٪', '', SH.history, SH.historySub, 'history')}
+    ${card('history/', 'i-history', 0, SH.history, SH.historySub, 'history')}
   </ul></section>`;
-  swc.onReady(() => { const r = ui.$('#ready'); if (r) r.hidden = false; });
-  await Promise.all([progress(idx), hints(), audioStatus(audioOn), cont(cfg).catch(() => {})]);
+  // (CSP: no inline style; the bar's width is set before the page is painted)
+  for (const i of main.querySelectorAll('[data-w]')) i.style.setProperty('--w', i.dataset.w + '%');
+  swc.onReady(() => ui.$('#ready')?.classList.add('on'));
+  await Promise.all([progress(idx), hints(), audioStatus(audioOn)]);
 }
 
 function put(key, html) { const el = main.querySelector(`[data-prg="${key}"]`); if (el) { el.innerHTML = html; el.hidden = !html; } return el; }
@@ -105,16 +113,35 @@ async function progress(idx) {
   } else put('plan', '');
 }
 
-// HUB-12: «تابِع» — the places left last, one tap each: the mushaf page, the last range heard, today's pages of the plan
+// HUB-12: «تابِع» — the places left last, one tap each: the mushaf page, the last range heard, today's pages of the plan.
+// Rows of [address, title, icon, second line (html)]. VIS-04 (owner 2026-12-23, «اعملهم»): each row has its second line,
+// read with the rest before the page is drawn, so nothing moves when it comes
+const sub = t => `<span class="s">${esc(t)}</span>`;
 async function cont(cfg) {
   const [mu, rp, hz] = await Promise.all([store.get('ui:mushaf'), store.get('range:prefs'), store.get('plan:hifz')].map(x => x.catch(() => null)));
   const out = [];
-  // counted as the spans of QZ-15 (quiz.js `loadToday`); a plan that cannot be read leaves the rest of the hub alone
-  try { if (hz?.pages && Object.keys(hz.pages).length) { const s0 = structuredClone(hz), T = today(); rollDay(s0, T); const pl = planToday(s0, T), k = new Set([s0.cur, ...pl.learnedToday, ...pl.morning, ...pl.near, ...pl.far].filter(Boolean)).size; if (k) out.push([href('plan/'), SH.contPlan(H.pages(n(k), k))]); } } catch { /* the plan's own page says what is wrong */ }
-  if (cfg.mushaf?.enabled && mu?.p >= 1) out.push([href(`mushaf/?p=${mu.p}`), SH.contMushaf(n(mu.p))]);
-  if (cfg.audio?.enabled && rp?.recent?.length) out.push([href('range/?resume=1'), SH.contRange]);
-  const box = ui.$('#cont'); if (!out.length || !box) return;
-  ui.$('#contRow').innerHTML = out.map(([u, t]) => `<a class="chip" href="${u}">${esc(t)}</a>`).join(''); box.hidden = false;
+  // counted as the spans of QZ-15 (quiz.js `loadToday`); a plan that cannot be read leaves the rest of the hub alone.
+  // The pages as runs («ص ١٠–١٢، ٥٠»); the bar: today's items done, as the plan's own ring counts them (PLN, plan.js)
+  try {
+    if (hz?.pages && Object.keys(hz.pages).length) {
+      const s0 = structuredClone(hz), T = today(); rollDay(s0, T); const pl = planToday(s0, T);
+      const ps = [...new Set([s0.cur, ...pl.learnedToday, ...pl.morning, ...pl.near, ...pl.far].filter(Boolean))].sort((a, b) => a - b), runs = [];
+      for (const p of ps) { const r = runs.at(-1); if (r && r[1] === p - 1) r[1] = p; else runs.push([p, p]); }
+      const its = items(s0, pl), done = its.filter(x => isDone(s0, x)).length;
+      if (ps.length) out.push([href('plan/'), SH.contPlan(SH.contPages(runs.slice(0, 2).map(([a, b]) => n(a) + (b > a ? '–' + n(b) : '')).join(SH.sep) + (runs.length > 2 ? '…' : ''))), 'i-plan',
+        its.length ? `<span class="prg"><span class="bar"><i data-w="${Math.round((done / its.length) * 100)}"></i></span><span>${esc(H.ring(n(done), n(its.length)))}</span></span>` : '']);
+    }
+  } catch { /* the plan's own page says what is wrong */ }
+  // the page's sura and verse, and its juz' as the mushaf's own head names it (MSH, mushaf-logic.js)
+  if (cfg.mushaf?.enabled && mu?.p >= 1) {
+    const m = await loadMeta().catch(() => null), f = m?.pages[mu.p - 1];
+    out.push([href(`mushaf/?p=${mu.p}`), SH.contMushaf(n(mu.p)), 'i-mushaf', f ? sub(SH.contWhere(m.suras[f[0] - 1].name, n(f[1]), n(juzOfPage(m, mu.p)))) : '']);
+  }
+  // the range the tap opens (range/?resume=1: the material and range chosen last, `rp.t`, kept by range.js), named as
+  // «آخر ما استمعت إليه» names it, and whether it repeats; prefs from before `rp.t` was kept: the last one heard, if of the same material
+  const r0 = rp?.recent?.[0], t = rp && 't' in rp ? rp.t : r0?.m === rp?.m && r0?.t;
+  if (cfg.audio?.enabled && r0) out.push([href('range/?resume=1'), SH.contRange, 'i-listen', t ? sub(t + (rp.loop ? S.listen.looping : '')) : '']);
+  return out;
 }
 
 async function audioStatus(on) {
@@ -143,18 +170,18 @@ async function hints() {
   }
   // HUB-07: install card, dismissible for 30 days
   if (!platform.isStandalone() && !(await dismissed('ui:install', 30))) {
-    const d = document.createElement('div'); d.className = 'panel install';
-    let body = `<b>${esc(SH.install)}</b>`;
-    if (platform.isIOS()) {
+    const d = document.createElement('div'); d.className = 'panel install'; const ios = platform.isIOS();
+    let body = `<b>${esc(SH.install)}</b><button type="button" class="btn primary" data-install${ios ? ' aria-expanded="false" aria-controls="iosSteps"' : ' hidden'}>${esc(SH.installBtn)}</button><button type="button" class="btn quiet" data-later>${esc(SH.installLater)}</button>`;
+    if (ios) {
       const v = platform.iosMajor(); const keys = Object.keys(SH.iosSteps).map(Number).sort((a, b) => b - a);
       const steps = SH.iosSteps[keys.find(k => v >= k) || keys[keys.length - 1]];
-      body += `<ol>${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
+      body += `<ol id="iosSteps" hidden>${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
     }
-    body += `<div class="row"><button type="button" class="btn primary" data-install hidden>${esc(SH.installBtn)}</button><button type="button" class="btn" data-later>${esc(SH.installLater)}</button></div>`;
     d.innerHTML = body;
     const ib = d.querySelector('[data-install]');
-    platform.onInstallable(() => { ib.hidden = false; });
-    ib.addEventListener('click', async () => { if (await platform.promptInstall()) d.remove(); });
+    if (!ios) platform.onInstallable(() => { ib.hidden = false; });
+    // on an iPhone there is no prompt: the button shows the steps (Safari's own menu does the rest)
+    ib.addEventListener('click', async () => { if (ios) { const o = d.querySelector('ol'); o.hidden = !o.hidden; ib.setAttribute('aria-expanded', String(!o.hidden)); return; } if (await platform.promptInstall()) d.remove(); });
     d.querySelector('[data-later]').addEventListener('click', () => { store.set('ui:install', { dismissedAt: Date.now() }); d.remove(); });
     if (platform.isIOS() || platform.canPromptInstall()) box.appendChild(d);
     else platform.onInstallable(() => { if (!d.isConnected) box.appendChild(d); });
