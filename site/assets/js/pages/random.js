@@ -144,9 +144,9 @@ function questionView() {
   const g = cur.grades[i] || '';
   let h = '';
   if (resumedNote && !DUE) h += `<p class="banner">${esc(R.resumed(n(cur.grades.filter(Boolean).length), n(N)))}</p>`;
-  h += `<article class="q${g ? ' r-' + g : ''}" id="rq"><div class="qtags"><span class="qtag">${esc(e ? `${e.entry.short} – ${e.entry.sub}` : q.src === 'quran' ? QZ.pageTitle : q.src)}</span><span class="qtag alt">${esc(round?.title || q.title || (t.choice ? (q.kind === 'tuhfa' ? R.whichTitleT : R.whichTitleQ) : q.type))}</span><span class="qn">${esc(R.qOf(n(i + 1), n(N)))}</span>${g ? `<span class="gradetag">– ${esc(S.grades[g])}</span>` : ''}</div>`;
+  h += `<article class="q${g ? ' r-' + g : ''}" id="rq"><div class="qtags"><span class="qtag">${esc(e ? `${e.entry.short} – ${e.entry.sub}` : q.src === 'quran' ? QZ.pageTitle : q.src)}</span><span class="qtag alt">${esc(round?.title || q.title || (t.choice ? (q.kind === 'tuhfa' ? R.whichTitleT : R.whichTitleQ) : q.type))}</span><span class="qn">${esc(R.qOf(n(i + 1), n(N)))}</span></div>`;
   h += `<div class="ask">${q.ask ? inlineHtml(q.ask, corpus) : esc(round?.intro || '')}</div>`;
-  h += t.render(q, { corpus });
+  h += t.render(q, { corpus }) + (g ? `<span class="gradetag ${g}">${g === 'ok' ? ui.icon('i-test') : ''}${esc(S.grades[g])}</span>` : '');
   if (t.choice) {
     // multiple choice: a tap answers and grades the question; the choice is kept with the set
     const pick = cur.picks?.[i]; const fam2 = e ? fam(e.entry) : ''; const lo = Math.max(q.range[0], prefs.ranges[fam2]?.[0] ?? q.range[0]), hi = Math.min(q.range[1], prefs.ranges[fam2]?.[1] ?? q.range[1]);

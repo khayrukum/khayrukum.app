@@ -34,10 +34,15 @@ Requirements: `docs/REQUIREMENTS.md`; coverage: `TRACEABILITY.md`; standing rule
              → «القرآن الكريم» (mushaf · range player · quiz on any span) → «تحفة الأطفال» (matn+sharh · exam · listening)
              → «سجلّك» (history); footer: settings · about · privacy
 range        the hub's card chooses the material: range/?m=quran «الاستماع والتكرار» (reciters under «القارئ»),
-             range/?m=tuhfa «الاستماع إلى التحفة» (no material chips); «آخر ما استمعت إليه» lists that material only (RNG-43/44)
+             range/?m=tuhfa «الاستماع إلى التحفة» (no material chips); «آخر ما استمعت إليه» lists that material only (RNG-43/44);
+             the player's chips: «كرّر» · speed · «الترديد» (RNG-46); the range is read in «وضع العرض» and, for the
+             Quran, «تابِع في المصحف» (no «نص المدى» since 2026-12-23)
 links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= · mushaf/?p= · quiz/?by=page&from=&to=
-             (plan cards, quiz span, mushaf page, history items); the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa
-offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page
+             (plan cards, quiz span, mushaf page, history items, the player's «تابِع في المصحف» / «اختبرني»);
+             the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa
+offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page (and the outlines, OFF-32)
+outlines     «قبل أن تبدأ» of «اختبار أي مدى» covers every sura that has outlines (data/outlines/, QZ-19); above a sura's
+             sections, «مقصد سورة … عند البقاعي» with the book's link to its Shamela page (CNT-04)
 ```
 Rules for any new feature: put it in the hub section of what it is for, one name everywhere, link it to the pages
 of the same stretch, at most two taps for common tasks, no dead ends. Before a release, a separate review agent
@@ -49,11 +54,13 @@ site/        the site, runs as-is (node tools/serve.mjs site 8080) — no servic
   assets/js/core/   refs, store (IndexedDB), grading, stats, registry, render, audio, platform, ui …
   assets/js/types/  one module per question type (ARCH-02)
   assets/js/pages/  one entry module per page
-  data/             quran/ (generated), tuhfa/, exams/, plan/, audio/, round-types.json
+  data/             quran/ (generated), tuhfa/, exams/, outlines/ (generated, DATA-64), plan/, audio/, round-types.json
 schemas/     JSON Schemas for every data file
 tools/       build, validate-data, content-lint, check-audio, import-tanzil, import-tuhfa, release-check, port/
 tests/       unit/ (node:test), e2e/ (Playwright)
-data/source/ verbatim inputs: Tanzil Uthmani + Simple-Clean + metadata, tuhfa-tashkeel.json
+data/source/ verbatim inputs: Tanzil Uthmani + Simple-Clean + metadata, tuhfa-tashkeel.json; our sources:
+             outlines/NNN.json (one per sura → tools/write-outlines.mjs) and outlines/aims-biqai.json
+             (the 114 aims, CNT-04), mutashabihat/, tuhfa-sharh.json
 ```
 
 ### Commands
@@ -91,4 +98,8 @@ Recitation of the Tuhfa: all rights reserved to the reciter, used with permissio
 Recitation of الشيخ محمد صديق المنشاوي: published on the owner's decision (LIC-23), files outside this repository,
 fetched at build time (`npm run build:site`, AUD-42).
 «التفسير الميسر» (`data/source/tafsir/`, `site/data/tafsir/`): مجمع الملك فهد لطباعة المصحف الشريف, verbatim, with credit (LIC-24).
+The aim of a sura in «قبل أن تبدأ»: البقاعي، «مصاعد النظر للإشراف على مقاصد السور» (shamela.ws/book/1404), all 114
+collected in `data/source/outlines/aims-biqai.json` and checked page by page against Shamela; shown in his words without
+the lead word «ومقصودها», 11 cut at their first clause and ending with «…», with the page's link (CNT-04, LIC-32); the
+outlines themselves are ours, not reviewed (CNT-03).
 Fonts: SIL OFL. Other content: © the project, all rights reserved.

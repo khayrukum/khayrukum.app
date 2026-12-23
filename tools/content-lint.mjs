@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { SITE, readJson, walk, ok, fail } from './lib/util.mjs';
+import { ROOT, SITE, readJson, tryJson, walk, ok, fail } from './lib/util.mjs';
 import { S } from '../site/assets/js/core/strings.ar.js';
 
 let errors = 0;
@@ -38,6 +38,15 @@ for (const f of files.filter(f => f.startsWith('data/exams/') && f !== 'data/exa
       const words = inner.split(/\s+/).filter(x => /[ء-ي]/.test(x));
       if (words.length >= 2) E(`${f} ${w}: quote «${inner}» is not an inline token (DATA-02); tokenize it or list it in plainQuotes`);
     }
+  }
+}
+
+// DATA-64: the outlines of every sura (ours: titles and items; the aim is a book's own sentence, quoted as it is)
+for (const f of files.filter(f => /^data\/outlines\/\d{3}\.json$/.test(f))) {
+  const plain = new Set(tryJson(path.join(ROOT, 'data/source/outlines', path.basename(f)))?.plainQuotes || []);
+  for (const sec of readJson(path.join(SITE, f)).sections) for (const [w, s] of [[`${sec.from}.title`, sec.title], ...sec.items.map(it => [it.range, it.text])]) {
+    const m = wordRe.exec(strip(s.replace(/\[\[[^\]]+\]\]/g, ''))); if (m) E(`${f} ${w}: colloquial word «${m[2]}» (GEN-01)`);
+    for (const q of s.matchAll(/«([^«»]+)»/g)) if (!q[1].includes('[[') && !plain.has(q[1]) && q[1].split(/\s+/).filter(x => /[\u0621-\u064A]/.test(x)).length >= 2) E(`${f} ${w}: quote «${q[1]}» is not an inline token (DATA-02)`);
   }
 }
 

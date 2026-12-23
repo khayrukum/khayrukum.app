@@ -8,7 +8,7 @@ export const QZ = {
   unit: { rub: (k, name, a) => `الربع ${k} – ${name} ${a}`, page: (k, name) => `صفحة ${k} – ${name}`, sura: (k, name) => `${k} – ${name}`, juz: k => `الجزء ${k}` },
   span: (c, from, to) => `${count(c, ['آية واحدة', 'آيتان', 'آيات', 'آية', 'آية'])} – من ${from} إلى ${to}`, verse: (name, a) => `${name} ${a}`,
   tally: (g, t, ok, mid, bad) => `أجبت ${g} من ${t}: صحيح ${ok} – متردد ${mid} – خطأ ${bad}`, none: 'لم تُجب في هذا المدى بعد.',
-  rounds: { next: 'أكمل بعد الآية', letters: 'أوائل الحروف', hide: 'الإخفاء التدريجي', rand: 'رقم عشوائي', which: 'ما رقمها؟', order: 'رتّب الآيات', pmap: 'خريطة الصفحة' },
+  rounds: { summary: 'قبل أن تبدأ', next: 'أكمل بعد الآية', letters: 'أوائل الحروف', hide: 'الإخفاء التدريجي', rand: 'رقم عشوائي', which: 'ما رقمها؟', order: 'رتّب الآيات', pmap: 'خريطة الصفحة' },
   readIt: (name, a) => `اقرأ الآية ${a} من سورة ${name}، ثم اكشفها.`, group: (from, to) => `من ${from} إلى ${to}`, roundsLabel: 'الجولات',
   nextIntro: 'تُعرض نهاية آية، فاقرأ الآية التي بعدها من حفظك، ثم اكشف الإجابة وقيّم نفسك.',
   lettersIntro: 'اقرأ الآية من أوائل حروف كلماتها، واضغط الحرف لتظهر كلمته.',
@@ -23,5 +23,9 @@ export const QZ = {
   track: { new: 'الجديد', near: 'القريب', far: 'البعيد' },
   today: 'من خطة اليوم', todayPages: (sec, a, b) => (b ? `${sec}: ص ${a}–${b}` : `${sec}: ص ${a}`),
   resume: k => `تابِع من حيث توقفت (${k})`, notLoaded: k => `لم يُحمَّل بعدُ نصّ ${k} من الأسئلة المستحقة. افتح الموقع وأنت متصل لتظهر.`, spanTo: (a, b) => `${a} إلى ${b}`,
-  unitShort: { rub: k => `الربع ${k}`, page: k => `صفحة ${k}`, juz: k => `الجزء ${k}` }
+  unitShort: { rub: k => `الربع ${k}`, page: k => `صفحة ${k}`, juz: k => `الجزء ${k}` },
+  // QZ-19, CNT-04: a section's heading (no rub' when the sura is one section) and the cited aim of a sura
+  sec: (k, name, a, b, t) => `${k ? `الربع ${k} – ` : 'سورة '}${name} ${a}\u2060–\u2060${b}${t ? ': ' + t : ''}`,
+  aim: (name, who) => `مقصد سورة ${name} عند ${who}:`, books: { masaid: ['البقاعي', 'مصاعد النظر'], basair: ['الفيروزآبادي', 'بصائر ذوي التمييز'] },
+  oursAim: 'الملخص والتنبيهات من إعداد الموقع، ولم تُراجَع بعد؛ أما «مقصد السورة» فبلفظ صاحبه من الكتاب المذكور معه، دون عبارته التمهيدية، وعلامة «…» تدلّ على اختصاره.'
 };

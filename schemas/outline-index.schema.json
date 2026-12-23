@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "outline-index",
+  "description": "DATA-64: the suras that have a file in site/data/outlines/ (a sura not listed has no outlines yet; it is not a failed read).",
+  "type": "object",
+  "required": ["schema", "version", "suras"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "outline-index" },
+    "version": { "type": "string" },
+    "suras": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 114 } }
+  }
+}

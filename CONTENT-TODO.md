@@ -21,6 +21,10 @@ Status on 2026-11-07, branch `v1`. Items are ordered by what blocks the first re
 The fonts are in `site/assets/fonts/` with their OFL texts in `LICENSES/`. They were taken unmodified from
 github.com/google/fonts (`ofl/ibmplexsansarabic`, `ofl/amiri`, `ofl/amiriquran`) and only re-wrapped
 as WOFF2 (same glyphs, same names). Headings use IBM Plex Sans Arabic (Reem Kufi was dropped: hard to read at small sizes).
+Since 2026-12-23 (VIS-02) the two «Amiri» files are subsets: `tools/fonts/subset-amiri.py` cuts the files as distributed
+(kept outside Git in `local-fonts/`, sha256 in the tool) to the characters the site's text uses, all OpenType features and
+names kept (the OFL allows modified versions; Amiri has no Reserved Font Name). Titles use Amiri 700. After adding text in
+a new letter, run the tool again (`tests/unit/fonts-subset.test.mjs` says when).
 
 ## 2. Tuhfa verification (LIC-11, OWNER-2) — done
 
@@ -78,3 +82,13 @@ ships audio. If background audio fails in the iOS home-screen app, the limitatio
 
 Exam 3 (rub' 5–6, 2:75–105) is listed as «soon» in `site/data/exams/index.json`. Adding it is data only: write
 `site/data/exams/baqarah-3.json` (refs, see README) and set `status: "published"`.
+
+## 8. Outlines of «قبل أن تبدأ» (CNT-01, CNT-03, CNT-04) — waiting for review
+
+- Al-Baqarah's outlines, all 20 rub's, are ours and not reviewed. **Rub's 1–4 (2:1–74) await review** like the rest
+  (owner 2026-12-23, answer 6: they were written by hand in the exams `baqarah-1`, `-2` and carried no mark; they now
+  show «من إعداد الموقع، ولم تُراجَع بعد»). A reviewed section gets `true` as its fifth element in
+  `data/source/outlines/002.json`; then `node tools/write-outlines.mjs`.
+- The aims of all 114 suras (al-Biqa'i, «مصاعد النظر», `data/source/outlines/aims-biqai.json`) are collected and checked
+  against Shamela; none needs the fallback book. They show for a sura once its outlines are written (plan
+  `docs/plans/2026-12-23-outlines.md`, steps 4–5).

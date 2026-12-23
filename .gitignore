@@ -27,3 +27,5 @@ dist-rec/
 local-models/
 # the page fonts of «المصحف» (MSH-07): fetched by tools/mushaf/fetch-fonts.mjs
 local-mushaf/
+# the Amiri files as distributed, cut down by tools/fonts/subset-amiri.py (VIS-02)
+local-fonts/

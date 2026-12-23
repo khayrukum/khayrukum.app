@@ -14,7 +14,9 @@ export function session(a) {
   function pos() {
     const el = a.el(); if (!el) return;
     try {
-      ms.playbackState = st.playing ? 'playing' : st.item ? 'paused' : 'none';
+      // AUD-53: a turn of «الترديد» whose silence sounds is part of the playing (the lock screen keeps the player); its
+      // pause ends the turn. With `timer` nothing sounds: «paused» is the truth
+      ms.playbackState = st.playing || (st.held?.s && !st.held.p) ? 'playing' : st.item ? 'paused' : 'none';
       // AUD-43: a page that plays a range gives the range's own clock (audio.setClock)
       const c = a.clock()?.now(), d = c ? c.dur : a.duration(), t = c ? c.time : a.rel();
       if (d && ms.setPositionState) ms.setPositionState({ duration: d, playbackRate: el.playbackRate || 1, position: Math.max(0, Math.min(t, d)) });
@@ -32,5 +34,10 @@ export function session(a) {
     } catch { /* ignore */ }
     pos();
   }
-  return { meta, pos };
+  return { meta, pos, silence };
 }
+// AUD-53: the silent clip that keeps a locked phone's page sounding during a turn: one second of silence as a WAV
+// (8 kHz, 8 bits, mono; 128 is silence; the numbers little-endian, as on every phone), made on the device once and
+// played from a blob URL (CSP media-src blob:). 65537 = PCM, one channel; 524289 = one byte a sample, 8 bits.
+export const wav = (n = 8000) => new Blob(['RIFF', new Uint32Array([36 + n]), 'WAVEfmt ', new Uint32Array([16, 65537, 8000, 8000, 524289]), 'data', new Uint32Array([n]), new Uint8Array(n).fill(128)], { type: 'audio/wav' });
+let su = null; const silence = () => (su ||= URL.createObjectURL(wav()));

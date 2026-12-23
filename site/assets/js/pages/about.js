@@ -1,4 +1,4 @@
-// «عن التطبيق» (ABT-01, LIC-01, LIC-11, LIC-21, LIC-30, D-5).
+// «عن التطبيق» (ABT-01, LIC-01, LIC-11, LIC-21, LIC-30, LIC-32, D-5).
 import { S, CONTACT } from '../core/strings.ar.js';
 import { P } from '../core/strings.pages.ar.js';
 import { esc, n, fullDate } from '../core/fmt.js';
@@ -25,6 +25,7 @@ const A = P.about;
       ${item(A.poemH, `<p>${esc(A.poem)}${review ? ' ' + esc(review) : ''}</p>`)}
       ${item(A.audioH, `<p>${esc(S.credit.audio)}. ${esc(audioOn ? A.audioPermission : A.audioPending)}</p>${audioOn ? `<p class="muted small"><b>${esc(A.limitH)}:</b> ${esc(A.limit)}</p>` : ''}`)}
       ${cfg.mushaf?.enabled ? item(A.mushafH, `<p>${esc(A.mushaf)}</p>`) : ''}
+      ${item(A.outlinesH, `<p>${esc(A.outlines)} <a href="https://shamela.ws/book/1404" rel="noopener">${esc(A.masaid)}</a></p>`)}
       ${item(A.fontsH, `<p>${esc(A.fonts)}</p>`)}
       ${item(A.licH, `<ul>${A.lic.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p><a href="${esc(cfg.repo || '')}" rel="noopener">${esc(A.repo)}</a></p>`)}
     </section>

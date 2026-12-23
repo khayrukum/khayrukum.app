@@ -12,13 +12,14 @@ A Quran-memorization and Tuhfat al-Atfal PWA. Two places carry it:
 ## Before anything
 1. `git pull --ff-only origin v1`; read `CLAUDE.md`, `docs/REQUIREMENTS.md`, `docs/SYNC-QUEUE.md`.
 2. Standing rules (CLAUDE.md wins over this list): interactive and smooth at phone width (375–390 px); everything works offline; all UI text Modern Standard Arabic (فصحى), never dialect; Quran text only from Tanzil (`data/source/quran-uthmani.txt`), never typed; text we write is marked «من إعداد الموقع · لم يُراجَع بعد» until reviewed; no audio in Git (the owner's trial address may carry it).
-3. The owner writes Egyptian Arabic — reply in Egyptian Arabic, plain words, no internal tool names. Ask only when his answer changes what you build; for doubtful content, ask with multiple-choice questions before fixing.
+3. Questions to the owner about anything visible come with pictures (owner 2026-12-23: «بعد كده حط مع الاسئلة صور تفهمني»): a screenshot of each option at phone width, or a quick mock, sent before the question.
+4. The owner writes Egyptian Arabic — reply in Egyptian Arabic, plain words, no internal tool names. Ask only when his answer changes what you build; for doubtful content, ask with multiple-choice questions before fixing.
 
 ## Making a change
 1. **Claude pages first** when the owner asks for a feature: read the artifact (`Artifact read`, then `paths` for the files), edit the saved copies, smoke-test them locally (serve the folder with `tools/serve.mjs`, open with Playwright at 390 px, check `pageerror`), publish with `url` + `file_path` (index.html) + `files` map of only the changed files.
 2. **Repo**: requirement IDs for every behaviour (add to REQUIREMENTS.md with the owner's words and date), a test for it, then `npm test` (lint, validate, build, unit, e2e). Look at a screenshot at phone width for anything visual.
 3. Known traps:
-   - JS budget 150 KB per page graph (raised from 120 by the owner, 2026-12-10), CSS budget 40 KB (nearly full: compact new rules); no dynamic `import()` (ARCH-07); strings are split per page (`strings.*.ar.js`).
+   - JS budget 150 KB per page graph (raised from 120 by the owner, 2026-12-10), CSS budget 44 KB (raised by the owner 2026-12-23; nearly full: compact new rules); no dynamic `import()` (ARCH-07); strings are split per page (`strings.*.ar.js`).
    - Write Arabic letter ranges in regexes as `\\u` escapes from Python/sed, not via a file-writing tool that may turn them into literal characters.
    - The vendored Transformers.js build exports only `pipeline` and `env` — take classes (e.g. Tensor) from returned objects; a unit test guards the worker's imports.
    - The service worker has four caches: versioned app, `khayr-audio-v1`, `khayr-asr-v1`, `khayr-data-v1` (read-once files that must survive deploys).
@@ -28,7 +29,8 @@ A Quran-memorization and Tuhfat al-Atfal PWA. Two places carry it:
 Defined in `.claude/agents/`: **app-planner** (model fable) writes `docs/plans/<date>-<topic>.md` with requirement IDs,
 acceptance tests and the owner's open questions; **app-developer** builds one step at a time (no commit, no push);
 **app-tester** (sonnet) tests each step as QA and as a user, adds missing tests, reports defects; **reviewer**
-(sonnet) reviews the diff before any push or merge. Order for a feature: plan → owner answers the plan's questions →
+(sonnet) reviews the diff before any push or merge; **visual-designer** (owner 2026-12-23: «ايجنت بخبرة جرافيكس
+ديزاين … حاجة اسلامية و مبهرة و بسيطة») reviews the look and writes the design direction and spec in `docs/design/`. Order for a feature: plan → owner answers the plan's questions →
 for each step: develop → test → fix → review → `npm test` → one push. The lead (the main session) assigns files so
 two agents never edit the same file at once, and reports to the owner.
 

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createServer } from '../../tools/serve.mjs';
 import { makeSite, ROOT, VERSE, LEAD, PAUSE, BAYT, WORDS_1_2 } from '../lib/media-fixture.mjs';
+import { SR } from '../../site/assets/js/core/strings.range.ar.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -16,6 +17,7 @@ let axeSource = null; try { axeSource = fs.readFileSync(require.resolve('axe-cor
 const q = n => JSON.parse(fs.readFileSync(path.join(ROOT, `site/data/quran/00${n}.json`), 'utf8'));
 const Q1 = q(1), Q2 = q(2);
 const abyat = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/tuhfa/abyat.json'), 'utf8')).abyat;
+const SR_ECHO = SR.echoOpts, SHORT = SR.echoShort;
 let site, srv, BASE, browser; const open = new Set();
 
 before(async () => {
@@ -26,6 +28,8 @@ before(async () => {
 afterEach(async () => { for (const c of open) await c.close().catch(() => {}); open.clear(); });
 after(async () => { await browser?.close(); srv?.close(); site?.cleanup(); });
 
+// RNG-46: «الترديد» is a chip in the player; its modes are in the list it opens
+const pickEcho = async (p, v) => { if (await p.isHidden('#echoes')) await p.click('#echoBtn'); await p.click(`#echoes [data-echo="${v}"]`); };
 async function page(opts = {}, { fullscreen = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...opts }); open.add(ctx);
   const p = await ctx.newPage(); p.errors = [];
@@ -146,7 +150,7 @@ test('RNG-05…08: a range plays as clips cut inside the pauses, crosses to the 
   await au(p, (a, t) => { a.currentTime = t; }, start(9) + 0.2);
   await nowT(p, /^يُقرأ الآن: سورة البقرة – آية ٢$/);
   assert.equal(await p.textContent('#nowS'), 'ص ٢ – يتكرر');
-  assert.equal(await p.textContent('#pp'), '⏸');
+  assert.equal(await p.getAttribute('#pp', 'data-s'), 'pause'); // VIS-07: an icon, not a text glyph
   // near the end of the last verse in f1 → the next clip is in the other file, at 2:6 (its isti'adha skipped)
   await au(p, (a, t) => { a.currentTime = t; }, start(13) - 1.2);
   await p.waitForFunction(() => /f2\.wav$/.test(document.querySelector('audio').currentSrc), null, { timeout: 15000 }); await playing(p);
@@ -167,8 +171,8 @@ test('RNG-05…08: a range plays as clips cut inside the pauses, crosses to the 
   // without «كرّر» the range stops at its end and offers ▶ again (no dead end)
   await playing(p); await p.click('#loop');
   await au(p, (a, t) => { a.currentTime = t; }, start(11) - 1.2);
-  await p.waitForFunction(() => document.querySelector('audio').paused && document.querySelector('#pp').textContent === '▶', null, { timeout: 15000 });
-  assert.equal(await p.textContent('#nowT'), 'اضغط ▶ ليبدأ المدى');
+  await p.waitForFunction(() => document.querySelector('audio').paused && document.querySelector('#pp').dataset.s === 'play', null, { timeout: 15000 });
+  assert.equal(await p.textContent('#nowT'), 'اضغط زر التشغيل ليبدأ المدى');
   await p.click('#pp'); await playing(p);
   await nowT(p, /بسملة سورة البقرة$/);
   // seek across files with the keyboard and the ±5 buttons; previous / next verse
@@ -443,7 +447,7 @@ test('STG-30/31, RNG-22, TAF-01/02: «التفسير الميسر» under the ve
   assert.equal(/data\/tafsir\//.test(pre.slice(0, pre.indexOf('self.addEventListener'))), false, 'no tafsir file in the precache list');
 });
 
-test('MAT-01…05: one listening page for every material — the poem by chapter and by bayt, each material keeps its own choice, recent ranges across materials, «نص المدى», the old address lands here', async () => {
+test('MAT-01…05: one listening page for every material — the poem by chapter and by bayt, each material keeps its own choice, recent ranges across materials, the text in «وضع العرض» (RNG-46: no «نص المدى»), the old address lands here', async () => {
   const { p } = await page({ viewport: { width: 390, height: 800 } });
   await p.goto(BASE + 'range/'); await settle(p);
   const mats = () => p.$$eval('[data-mat]', b => b.map(x => [x.textContent, x.getAttribute('aria-pressed'), x.disabled]));
@@ -460,7 +464,7 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   assert.equal(await p.locator('#groupBox').isHidden(), true);
   assert.equal(await p.locator('#rFrom option').count(), 10);
   assert.match(await p.textContent('#rFrom option >> nth=0'), /^١ – /);
-  assert.equal(await p.textContent('#nextV'), 'البيت ←'); assert.equal(await p.getAttribute('#nextV', 'aria-label'), 'البيت التالي');
+  assert.match(await p.getAttribute('#nextV use', 'href'), /#i-next$/); assert.equal(await p.getAttribute('#nextV', 'aria-label'), 'البيت التالي'); // VIS-07: an icon, named for the material
   assert.match(await p.textContent('#credit'), /الشيخ أحمد مهدي/);
   assert.match(await p.textContent('#sum'), new RegExp(`^عدد الأبواب: ١ – المدة ٠:${String(Math.floor(1 + BAYT * 5 + 0.5)).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}`)); // a chapter is its whole clip
   // by chapter: the second chapter follows from its own file
@@ -476,15 +480,10 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   await playing(p);
   const t0 = await au(p, a => a.currentTime); assert.ok(t0 >= 1 + BAYT - 0.05 && t0 < 1 + BAYT + 1.5, `starts at bayt 2 (${t0})`);
   assert.match(await p.textContent('#sum'), /^عدد الأبيات: ٤ – /);
-  // «نص المدى» (MAT-05): rows of the chosen range, the one heard is marked, a tap goes there
-  await p.click('#textBox > summary'); await p.waitForSelector('#text .tx');
-  assert.deepEqual(await p.$$eval('#text .tx .n', x => x.map(e => e.textContent)), ['٢', '٣', '٤', '٥']);
-  assert.deepEqual(await p.$$eval('#text .tx-h', x => x.map(e => e.textContent)), ['المقدمة'], 'a range that starts inside a chapter still names it');
-  assert.deepEqual(await p.$$eval('#text .tx >> nth=1 >> .h', h => h.map(x => x.textContent.replace(/يُراجَع.*$/, ''))).then(h => h.map((x, i) => x.startsWith(abyat[3][i]))), [true, true]);
-  assert.equal(await p.textContent('#text .tx.on .n'), '٢');
-  await p.click('#text .tx >> nth=2'); await nowT(p, /– بيت ٤$/);
+  // RNG-46 (owner 2026-12-23): no «نص المدى» — the text of the range is read in «وضع العرض» (the Tuhfa has no mushaf)
+  assert.equal(await p.locator('#textBox, #text').count(), 0);
+  await nowT(p, /– بيت ٢$/); await p.click('#nextV'); await nowT(p, /– بيت ٣$/); await p.click('#nextV'); await nowT(p, /– بيت ٤$/);
   await p.click('#pp'); await p.waitForFunction(() => document.querySelector('audio').paused); // hold it on this bayt
-  assert.equal(await p.textContent('#text .tx.on .n'), '٤');
   // «وضع العرض» on the bayt being heard
   await p.click('#stageBtn'); await p.waitForSelector('#stText.in');
   assert.deepEqual(await p.$$eval('#stText .bayt.both .h', h => h.map(x => x.textContent)), abyat[4]);
@@ -522,7 +521,7 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   await p.waitForTimeout(300); await p.reload(); await settle(p);
   assert.deepEqual(await mats().then(m => m.map(x => x[1])), ['true', 'false']);
   assert.equal(await p.getAttribute('[data-unit="B"]', 'aria-pressed'), 'true');
-  assert.equal(await p.locator('#textBox').evaluate(d => d.open), true);
+  assert.equal('text' in (await prefs(p)), false, 'RNG-46: no open state of a text box is kept');
   // the old address of the poem's page
   await toMat('minshawi'); await p.waitForTimeout(300);
   await p.goto(BASE + 'listen/'); await p.waitForURL(u => u.pathname.endsWith('/range/')); await settle(p);
@@ -544,7 +543,7 @@ test('MAT-01, MAT-06: a material whose audio is not in the build (as tools/build
   await p.goto(BASE + 'range/'); await settle(p);
   assert.equal(await p.locator('details[data-read][open]').count(), 0);
   // the shape of v2.5: one Quran choice at the top level
-  await p.evaluate(() => new Promise((res, rej) => { const r = indexedDB.open('khayrukum'); r.onsuccess = () => { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ unit: 'A', A: { sura: 2, from: 3, to: 5 }, P: [1, 1], Q: [1, 1], S: [1, 1], recent: [{ u: 'P', a: 3, b: 4 }], loop: false, rate: 1.25, tune: {}, pos: null, updatedAt: 1 }, 'range:prefs'); tx.oncomplete = () => { r.result.close(); res(); }; tx.onerror = rej; }; }));
+  await p.evaluate(() => new Promise((res, rej) => { const r = indexedDB.open('khayrukum'); r.onsuccess = () => { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ unit: 'A', A: { sura: 2, from: 3, to: 5 }, P: [1, 1], Q: [1, 1], S: [1, 1], recent: [{ u: 'P', a: 3, b: 4 }], loop: false, rate: 1.25, tune: {}, pos: null, text: true, updatedAt: 1 }, 'range:prefs'); tx.oncomplete = () => { r.result.close(); res(); }; tx.onerror = rej; }; }));
   await p.reload(); await settle(p);
   assert.deepEqual(await p.$$eval('[data-mat]', b => b.map(x => [x.textContent, x.getAttribute('aria-pressed'), x.disabled])), [['القرآن الكريم', 'true', false], ['تحفة الأطفال', 'false', true]]);
   assert.equal(await p.textContent('#matSoon'), 'لم يُضَف صوتها إلى الموقع بعد: تحفة الأطفال.');
@@ -553,9 +552,10 @@ test('MAT-01, MAT-06: a material whose audio is not in the build (as tools/build
   assert.match(await p.textContent('#rFrom option:checked'), /^آية ٣( – .+…)?$/); assert.match(await p.textContent('#rTo option:checked'), /^آية ٥( – .+…)?$/);
   assert.equal(await p.getAttribute('#loop', 'aria-pressed'), 'false'); assert.match(await p.textContent('#speedBtn'), /١٫٢٥|1\.25/);
   assert.deepEqual(await p.$$eval('#recentChips button', b => b.map(x => x.textContent)), ['ص ٣ ← ص ٤']);
-  // the sura is named above its verses in «نص المدى»
-  await p.click('#textBox > summary'); await p.waitForSelector('#text .tx');
-  assert.deepEqual(await p.$$eval('#text .tx-h', x => x.map(e => e.textContent)), ['سورة البقرة']); assert.deepEqual(await p.$$eval('#text .tx .n', x => x.map(e => e.textContent)), ['٣', '٤', '٥']);
+  // RNG-46: the open state of «نص المدى» that it kept goes with the next save, silently
+  assert.equal(await p.locator('#textBox').count(), 0);
+  await p.click('#loop'); await p.waitForTimeout(300); const kept = await prefs(p);
+  assert.equal('text' in kept, false); assert.equal(kept.loop, true); assert.equal(kept.rate, 1.25);
   assert.deepEqual(asked, [], 'the manifest that is not in the build is never asked for');
   assert.deepEqual(p.errors, []);
 });
@@ -602,11 +602,13 @@ test('TST-21 on the listening page: speed applies at once, survives a file chang
   assert.ok(now >= pos - 0.3 && now < pos + 4, `resumed near ${pos.toFixed(2)} s (now ${now.toFixed(2)} s)`);
   assert.equal(await au(p, a => a.playbackRate), 1.5);
   // AUD-12: the slider over the whole range
-  await p.click('[data-rate="1"]');
-  await p.click('#textBox > summary'); await p.waitForSelector('#text .tx'); // makes the page long enough to scroll past the bar
+  await p.click('#speedBtn'); await p.click('[data-rate="1"]');
+  assert.equal(await p.isHidden('#speeds'), true, 'RNG-46: the list closes on a choice');
+  await p.click('#tune > summary'); // makes the page long enough to scroll past the bar
   await p.evaluate(() => window.scrollTo(0, 900)); await p.waitForTimeout(150);
   const y0 = await p.evaluate(() => scrollY); assert.ok(y0 > 0);
-  const box = await p.locator('#seek').boundingBox(); assert.ok(box.y >= 0 && box.y < 300, `the now-playing bar stays visible (sticky), y=${box.y}`);
+  // VIS-07 (2026-12-23): the text is above the player now, so the bar stays on screen at either edge
+  const box = await p.locator('#seek').boundingBox(); assert.ok(box.y >= 0 && box.y + box.height <= 844, `the now-playing bar stays visible (sticky), y=${box.y}`);
   const attrs = await p.$eval('#seek', e => ({ role: e.getAttribute('role'), min: e.getAttribute('aria-valuemin'), max: +e.getAttribute('aria-valuemax'), text: e.getAttribute('aria-valuetext'), ta: getComputedStyle(e).touchAction }));
   assert.equal(attrs.role, 'slider'); assert.equal(attrs.min, '0'); assert.ok(attrs.max > 40); assert.match(attrs.text, /^[٠-٩]+:[٠-٩]{2} من [٠-٩]+:[٠-٩]{2}$/); assert.equal(attrs.ta, 'none');
   const total = attrs.max; const val = () => p.$eval('#seek', e => +e.getAttribute('aria-valuenow'));
@@ -631,7 +633,7 @@ test('TST-21 on the listening page: speed applies at once, survives a file chang
   assert.ok(Math.abs(k1 - (k0 + 5)) <= 1 && Math.abs(k2 - (k0 - 5)) <= 1, `ArrowLeft +5 / ArrowRight −5: ${k0} → ${k1} → ${k2}`);
   await p.keyboard.press('Home'); assert.ok((await val()) <= 1);
   // persisted
-  await p.click('[data-rate="1.5"]'); await p.waitForTimeout(300); // the speed panel is still open
+  await p.click('#speedBtn'); await p.click('[data-rate="1.5"]'); await p.waitForTimeout(300);
   await p.reload(); await settle(p);
   assert.equal(await p.textContent('#speedBtn'), '١٫٥×');
   await p.click('#pp'); await playing(p);
@@ -925,8 +927,9 @@ test('RNG-40 «الترديد»: the recitation stops where the reciter stopped,
   await p.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { const ac = new AudioContext(), o = ac.createOscillator(), g = ac.createGain(), d = ac.createMediaStreamDestination(); g.gain.value = 0; o.connect(g); g.connect(d); o.start(); window.__voice = v => { g.gain.value = v; }; return d.stream; }; });
   await p.goto(BASE + 'range/'); await settle(p);
   await p.click('[data-unit="S"]');
-  await p.click('[data-echo="1"]');
+  await pickEcho(p, '1');
   assert.equal(await p.getAttribute('[data-echo="1"]', 'aria-pressed'), 'true');
+  assert.deepEqual(await p.$eval('#echoBtn', b => [b.getAttribute('aria-label'), b.textContent, b.hasAttribute('data-on'), b.getAttribute('aria-expanded')]), ['الترديد: مهلة بقدر المقطع', 'مهلة', true, 'false'], 'RNG-46: the chip names the mode; the list closed');
   await p.click('#pp'); await playing(p);
   // the fixture's reciter pauses half-way through each verse (a phrase cue) and between verses
   const turnShown = () => p.waitForSelector('#turn:not([hidden])', { timeout: 12000 });
@@ -944,11 +947,11 @@ test('RNG-40 «الترديد»: the recitation stops where the reciter stopped,
   // kept as the reader's choice
   assert.equal((await prefs(p)).echo, '1');
   // «بلا توقف»: no turn
-  await p.click('[data-echo="0"]'); await playing(p);
+  await pickEcho(p, '0'); await playing(p);
   await p.waitForTimeout(4000);
   assert.equal(await p.locator('#turn').isHidden(), true); assert.equal(await au(p, a => a.paused), false);
   // by voice: the microphone opens on the tap; the turn says it goes on when the reader is silent; «أكمل» still works
-  await p.click('[data-echo="v"]');
+  await pickEcho(p, 'v');
   await turnShown();
   assert.equal(await p.textContent('#turnT'), 'دورك: ردِّد، ويكمل حين تسكت');
   await p.waitForTimeout(3000); assert.equal(await au(p, a => a.paused), true, 'silence alone does not end the turn');
@@ -971,7 +974,7 @@ test('RNG-41: by voice, a microphone the phone takes away (a car, a headset) is 
   });
   await p.goto(BASE + 'range/'); await settle(p);
   await p.click('[data-unit="S"]');
-  await p.click('[data-echo="v"]');
+  await pickEcho(p, 'v');
   await p.click('#pp'); await playing(p);
   await p.waitForFunction(() => window.__track);
   // the car takes the line during the reader's turn: the track ends by itself; the recitation goes on, and stays on
@@ -988,18 +991,107 @@ test('RNG-41: by voice, a microphone the phone takes away (a car, a headset) is 
   await p.waitForSelector('#turn[hidden]', { state: 'attached', timeout: 8000 }); await playing(p);
   // pausing and playing again, or choosing «بصوتك» again, does not open the microphone again
   await p.click('#pp'); await p.waitForTimeout(300); await p.click('#pp'); await playing(p);
-  await p.click('[data-echo="1"]'); await p.click('[data-echo="v"]'); await p.waitForTimeout(500);
+  await pickEcho(p, '1'); await pickEcho(p, 'v'); await p.waitForTimeout(500);
   assert.equal(await p.evaluate(() => window.__asks), 1, 'asked once');
   // a fresh page, the microphone open, during a turn by voice: «بمدة ثابتة» goes on at once and stays on
-  await p.reload(); await settle(p); await p.click('[data-echo="v"]'); await p.click('#pp'); await playing(p);
+  await p.reload(); await settle(p); await pickEcho(p, 'v'); await p.click('#pp'); await playing(p);
   await p.waitForSelector('#turn:not([hidden])', { timeout: 12000 });
-  await p.click('[data-echo="1"]'); await playing(p); const t1 = await au(p, x => x.currentTime); await p.waitForTimeout(1500);
+  await pickEcho(p, '1'); await playing(p); const t1 = await au(p, x => x.currentTime); await p.waitForTimeout(1500);
   assert.ok(await au(p, x => x.currentTime) > t1 + 0.8 || !(await p.locator('#turn').isHidden()), 'on after leaving «بصوتك» in a turn');
   // a fresh page, the microphone open: «بلا توقف» while playing closes it, and the recitation goes on
-  await p.reload(); await settle(p); await p.click('[data-echo="v"]'); await p.click('#pp'); await playing(p);
+  await p.reload(); await settle(p); await pickEcho(p, 'v'); await p.click('#pp'); await playing(p);
   await p.waitForFunction(() => window.__track && window.__track.readyState === 'live');
-  await p.click('[data-echo="0"]'); const a = await au(p, x => x.currentTime); await p.waitForTimeout(2500);
+  await pickEcho(p, '0'); const a = await au(p, x => x.currentTime); await p.waitForTimeout(2500);
   assert.equal(await au(p, x => x.paused), false, 'on after «بلا توقف»');
   assert.ok(await au(p, x => x.currentTime) > a + 1, 'still playing');
+  assert.deepEqual(p.errors, []);
+});
+
+test('RNG-46 (owner 2026-12-23: «الترديد ممكن يتحط في المشغل ايكون واحدة زي السرعة»): «الترديد» is one chip in the player — its list opens over the player (nothing moves, the player keeps its height), a choice closes it and the chip names the mode; keys and Escape; «حتى أُنهي بصوتي» still runs a turn', async () => {
+  const { p } = await page({ permissions: ['microphone'] });
+  await p.addInitScript(() => {
+    window.__ls = []; new PerformanceObserver(l => { for (const e of l.getEntries()) window.__ls.push(e.value); }).observe({ type: 'layout-shift', buffered: true });
+    navigator.mediaDevices.getUserMedia = async () => { const ac = new AudioContext(), o = ac.createOscillator(), g = ac.createGain(), d = ac.createMediaStreamDestination(); g.gain.value = 0; o.connect(g); g.connect(d); o.start(); return d.stream; };
+  });
+  await p.goto(BASE + 'range/'); await settle(p);
+  // the old panel under the range picker is gone; the chip sits in the player's row with «كرّر» and the speed
+  assert.equal(await p.locator('section [data-echo], #textBox').count(), 0);
+  assert.deepEqual(await p.$$eval('.nowbar .now .chips > .chip', c => c.map(x => x.id)), ['loop', 'speedBtn', 'echoBtn']);
+  assert.match(await p.getAttribute('#echoBtn use', 'href'), /#i-echo$/);
+  const geo = () => p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return { bar: document.querySelector('.nowbar').getBoundingClientRect().height, y: r('echoBtn').top, loop: r('loop').left, speed: [r('speedBtn').left, r('speedBtn').width], echo: [r('echoBtn').left, r('echoBtn').width], one: Math.abs(r('loop').top - r('echoBtn').top) < 1 }; });
+  const g0 = await geo(); assert.ok(g0.one, 'one row');
+  assert.deepEqual(await p.$eval('#echoBtn', b => [b.getAttribute('aria-label'), b.textContent, b.hasAttribute('data-on'), b.getAttribute('aria-expanded'), b.getAttribute('aria-controls')]), ['الترديد: بلا توقف', 'الترديد', false, 'false', 'echoes']);
+  // opens over the player: inside its card, above the chip; nothing moved and the player is no taller
+  await p.evaluate(() => { window.__ls = []; }); await p.click('#echoBtn');
+  assert.equal(await p.getAttribute('#echoBtn', 'aria-expanded'), 'true');
+  const box = await p.evaluate(() => { const l = document.getElementById('echoes').getBoundingClientRect(), c = document.querySelector('.nowbar .now').getBoundingClientRect(), b = document.getElementById('echoBtn').getBoundingClientRect(); return { inCard: l.top >= c.top && l.left >= c.left - 1 && l.right <= c.right + 1, above: l.bottom <= b.top, n: document.querySelectorAll('#echoes [data-echo]').length, on: document.querySelector('#echoes [aria-pressed=true]').dataset.echo }; });
+  assert.deepEqual(box, { inCard: true, above: true, n: 5, on: '0' });
+  assert.deepEqual(await geo(), g0, 'nothing moved, the player kept its height');
+  // one list at a time: the speeds close it, and a tap elsewhere closes them
+  await p.click('#speedBtn'); assert.deepEqual([await p.isHidden('#echoes'), await p.isHidden('#speeds'), await p.getAttribute('#echoBtn', 'aria-expanded')], [true, false, 'false']);
+  await p.click('#loop'); assert.equal(await p.isHidden('#speeds'), true); await p.click('#loop');
+  // the speeds' list the same way: above its chip, inside the card, nothing moved; Escape and a choice by key give the focus back
+  await p.click('#speedBtn');
+  assert.deepEqual(await p.evaluate(() => { const r = x => x.getBoundingClientRect(), l = r(document.getElementById('speeds')), c = r(document.querySelector('.nowbar .now')); return [l.bottom <= r(document.getElementById('speedBtn')).top, l.top >= c.top && l.left >= c.left - 1 && l.right <= c.right + 1]; }), [true, true]);
+  assert.deepEqual(await geo(), g0, 'speeds: nothing moved'); await p.click('#speedBtn');
+  await p.focus('#speedBtn'); await p.keyboard.press('Enter'); assert.equal(await p.evaluate(() => document.activeElement.dataset.rate), '1');
+  await p.keyboard.press('Escape'); assert.deepEqual([await p.isHidden('#speeds'), await p.evaluate(() => document.activeElement.id)], [true, 'speedBtn']);
+  await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); assert.deepEqual([await p.isHidden('#speeds'), await p.evaluate(() => document.activeElement.id)], [true, 'speedBtn']);
+  // every mode: the chip names it short and in full, keeps its width; «كرّر» and the speed stay where they are
+  for (const [v, t] of SR_ECHO) {
+    await p.click('#echoBtn'); await p.click(`#echoes [data-echo="${v}"]`);
+    assert.equal(await p.isHidden('#echoes'), true, v + ': a choice closes the list');
+    const b = await p.$eval('#echoBtn', b => [b.getAttribute('aria-label'), b.textContent, b.hasAttribute('data-on'), b.scrollWidth <= b.clientWidth]);
+    assert.deepEqual(b, ['الترديد: ' + t, v === '0' ? 'الترديد' : SHORT[v], v !== '0', true], v);
+    assert.deepEqual(await geo(), g0, v + ': nothing moved');
+    assert.equal((await prefs(p)).echo, v, v + ': kept');
+  }
+  assert.ok((await p.evaluate(() => window.__ls.reduce((a, x) => a + x, 0))) <= 0.001, 'no layout shift');
+  // the keyboard: Enter opens and puts the focus on the mode chosen; Escape closes and gives it back; a choice by key too
+  await p.focus('#echoBtn'); await p.keyboard.press('Enter');
+  assert.equal(await p.evaluate(() => document.activeElement.dataset.echo), 'v', 'the last chosen');
+  await p.keyboard.press('Escape'); assert.equal(await p.isHidden('#echoes'), true); assert.equal(await p.evaluate(() => document.activeElement.id), 'echoBtn');
+  await p.keyboard.press('Enter'); await p.keyboard.press('Shift+Tab'); assert.equal(await p.evaluate(() => document.activeElement.dataset.echo), '2');
+  await p.keyboard.press('Enter'); assert.equal(await p.isHidden('#echoes'), true); assert.equal(await p.evaluate(() => document.activeElement.id), 'echoBtn');
+  assert.equal(await p.getAttribute('#echoBtn', 'aria-label'), 'الترديد: مهلة مضاعفة');
+  // the reviewer's findings (2026-12-23): Escape closes wherever the focus is; a press anywhere else (the title, the
+  // footer, the margin) closes; the focus leaving list and chip closes; every option is ≥ 44 px tall
+  await p.click('#echoBtn'); await p.evaluate(() => document.activeElement.blur()); await p.keyboard.press('Escape');
+  assert.deepEqual([await p.isHidden('#echoes'), await p.evaluate(() => document.activeElement.id)], [true, 'echoBtn'], 'Escape from anywhere');
+  for (const at of ['#title', 'footer', 'body']) {
+    await p.click('#speedBtn'); await p.click(at, at === 'body' ? { position: { x: 2, y: 2 } } : {});
+    assert.deepEqual([await p.isHidden('#speeds'), await p.getAttribute('#speedBtn', 'aria-expanded')], [true, 'false'], 'a press on ' + at + ' closes');
+  }
+  await p.focus('#echoBtn'); await p.keyboard.press('Enter'); await p.focus('#echoes [data-echo="v"]'); await p.keyboard.press('Tab');
+  assert.deepEqual([await p.isHidden('#echoes'), await p.getAttribute('#echoBtn', 'aria-expanded')], [true, 'false'], 'Tab out closes');
+  await p.focus('#echoBtn'); await p.keyboard.press('Enter'); await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab');
+  assert.equal(await p.isHidden('#echoes'), false, 'moving inside the list keeps it open'); await p.keyboard.press('Escape');
+  for (const [c, l] of [['speedBtn', 'speeds'], ['echoBtn', 'echoes']]) {
+    await p.click('#' + c); assert.ok(Math.min(...await p.$$eval(`#${l} .chip`, x => x.map(e => e.getBoundingClientRect().height))) >= 44, l + ': options ≥ 44 px'); await p.click('#' + c);
+  }
+  assert.ok((await p.evaluate(() => window.__ls.reduce((a, x) => a + x, 0))) <= 0.001, 'still no layout shift');
+  // kept across a reload (once written); «حتى أُنهي بصوتي» from the chip still gives the reader his turn
+  await p.waitForFunction(() => new Promise(res => { const r = indexedDB.open('khayrukum'); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('range:prefs'); g.onsuccess = () => { r.result.close(); res(g.result?.echo === '2'); }; }; }));
+  await p.reload(); await settle(p);
+  assert.equal(await p.textContent('#echoBtn'), 'مهلتان');
+  await p.click('[data-unit="S"]'); await pickEcho(p, 'v'); await p.click('#pp'); await playing(p);
+  await p.waitForSelector('#turn:not([hidden])', { timeout: 12000 });
+  assert.equal(await p.textContent('#turnT'), 'دورك: ردِّد، ويكمل حين تسكت');
+  await p.click('#turnGo'); await playing(p); await p.click('#pp');
+  // 320 px: the chip keeps the row to one line with its icon alone (its name stays in `aria-label`); the list fits the card
+  await p.setViewportSize({ width: 320, height: 700 }); await p.waitForTimeout(300);
+  await p.click('#echoBtn');
+  const n = await p.evaluate(() => { const r = x => (typeof x === 'string' ? document.getElementById(x) : x).getBoundingClientRect(), c = r(document.querySelector('.nowbar .now')), l = r('echoes'); return { one: Math.abs(r('loop').top - r('echoBtn').top) < 1, inCard: l.top >= c.top, label: document.getElementById('echoBtn').getAttribute('aria-label'), over: document.documentElement.scrollWidth - innerWidth }; });
+  assert.deepEqual(n, { one: true, inCard: true, label: 'الترديد: حتى أُنهي بصوتي', over: 0 });
+  assert.ok(Math.min(...await p.$$eval('#echoes .chip', x => x.map(e => e.getBoundingClientRect().height))) >= 44, '320 px: options ≥ 44 px'); await p.click('#echoBtn');
+  // large text: at 150 % on 390 px the row stays one line (the chip its icon alone); at 200 % the list scrolls inside itself, on the screen
+  await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => { document.documentElement.style.fontSize = '150%'; }); await p.waitForTimeout(300);
+  assert.deepEqual(await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); return [Math.abs(r('loop').top - r('echoBtn').top) < 1, [...document.querySelectorAll('.mn > .chip')].every(x => x.scrollWidth <= x.clientWidth), document.documentElement.scrollWidth - innerWidth]; }), [true, true, 0], '150 %: one row');
+  await p.evaluate(() => { document.documentElement.style.fontSize = '200%'; }); await p.waitForTimeout(300);
+  for (const [c, l] of [['speedBtn', 'speeds'], ['echoBtn', 'echoes']]) {
+    await p.click('#' + c);
+    const L2 = await p.evaluate(l => { const e = document.getElementById(l), r = e.getBoundingClientRect(); e.scrollTop = 1e4; return { on: r.top >= 0 && r.bottom <= innerHeight, all: e.scrollHeight <= e.clientHeight || e.scrollTop > 0, over: document.documentElement.scrollWidth - innerWidth }; }, l);
+    assert.deepEqual(L2, { on: true, all: true, over: 0 }, '200 %: ' + l + ' on the screen, scrolling inside itself'); await p.keyboard.press('Escape');
+  }
   assert.deepEqual(p.errors, []);
 });

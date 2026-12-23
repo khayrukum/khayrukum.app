@@ -1,0 +1,50 @@
+// TST-113 (REC-18): what a tajweed-aware CTC model wrote, read from its frames (tools/asr/tajweed-check.mjs)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { bestPath, LEAD } from '../../tools/asr/tajweed-check.mjs';
+import { wordsOfFrames } from '../../tools/asr/khatma-check.mjs';
+import { marked, agree, table } from '../../tools/asr/agree.mjs';
+
+const symbols = ['ب', 'ا', 'ن'];
+/** frames of log-probabilities whose best symbol is the given one (0 = blank) */
+const frames = ids => Float32Array.from(ids.flatMap(i => [0, 1, 2, 3].map(j => Math.log(j === i ? 0.7 : 0.1))));
+
+test('TST-113: a symbol held over frames is one symbol; the same symbol after a blank is a second one (a madd is its count)', () => {
+  const r = bestPath(frames([0, 1, 1, 0, 2, 0, 2, 2, 0, 3, 0]), 11, 4, symbols, 1);
+  assert.equal(r.heard, 'بااـن'.replace('ـ', ''));
+  assert.deepEqual(r.probs, [0.7, 0.7, 0.7, 0.7]);
+});
+
+test('TST-113: times are of the clip, without the silence put before it, and end with the last sound', () => {
+  const secs = 1.2, n = 100, ids = Array(n).fill(0), step = (secs + 2 * LEAD) / n; // 20 ms a frame
+  ids[20] = 1; ids[50] = 2; ids[51] = 2;
+  const r = bestPath(frames(ids), n, 4, symbols, secs);
+  assert.equal(r.times.length, r.heard.length + 1);
+  assert.ok(Math.abs(r.times[0] - (20.5 * step - LEAD)) < 1e-3 && Math.abs(r.times[1] - (50.5 * step - LEAD)) < 1e-3);
+  assert.ok(Math.abs(r.times[2] - (52 * step - LEAD)) < 1e-3, 'the end of the last sound, not of the clip');
+});
+
+test('TST-113: silence gives an empty script, not an error', () => {
+  assert.deepEqual(bestPath(frames([0, 0, 0]), 3, 4, symbols, 0.1), { heard: '', probs: [], times: [0] });
+});
+
+test('TST-113: word pieces are joined into words, each with the time it starts', () => {
+  const vocab = { 0: '▁قل', 1: '▁ه', 2: 'و', 3: '' };
+  assert.deepEqual(wordsOfFrames([3, 0, 0, 3, 1, 2, 2, 3], vocab, 3, 0.08), { heard: 'قل هو', times: [0.08, 0.32] });
+});
+
+test('TST-113: two judges that must agree — a word is marked only by both; a clip one could not read is left out of the pair', () => {
+  const expected = ['قل', 'هو', 'الله', 'أحد'], none = { clear: [], tajweed: [] }, bad = { clear: ['letter'], tajweed: [] };
+  const row = (wav, c, k, o) => ({ wav, case: c, k, expected, ...o });
+  const whisper = [row('0', 'ok', null, { heard: 'قل الله أحد' }), row('1', 'del', 1, { heard: 'قل الله أحد' }), row('2', 'ok', null, { heard: 'قل هو الله أحد' })];
+  const taj = [row('0', 'ok', null, { marks: [none, none, bad, none] }), row('1', 'del', 1, { marks: [none, bad, none, { clear: [], tajweed: ['ikhfa'] }] }), row('2', 'ok', null, { marks: null })];
+  assert.deepEqual([...marked(whisper[0])], [1]);
+  assert.deepEqual([...marked({ ...whisper[0], known: { diac: [-0.1, -0.5, -0.1, -0.1] } })], [], 'the page\'s second opinion lets it off');
+  assert.deepEqual([...marked({ marks: ['right', 'wrong', 'near', 'missing'] })], [1, 3], 'an engine that marks the words itself');
+  assert.equal(marked({ marks: ['right'], unheard: true }), null, 'a clip it never followed is not clean');
+  const g = agree(new Map([['w', whisper], ['t', taj]])), at = (n, c) => g.find(x => x.name === n && x.case === c);
+  assert.deepEqual([at('w', 'ok').n, at('w', 'ok').clean, at('w', 'del').caught], [2, 1, 1]);
+  assert.deepEqual([at('t', 'ok').n, at('t', 'ok').clean, at('t', 'del').clean], [1, 0, 1]);
+  assert.deepEqual([at('w + t', 'ok').n, at('w + t', 'ok').clean, at('w + t', 'del').caught], [1, 1, 1]);
+  assert.match(table(g), /\| w \+ t \| 2 \| 100 % \| 100 % \| 0\.0 % \|/);
+});

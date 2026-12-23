@@ -1,6 +1,8 @@
 {
   "schema": "exam",
   "version": "1.0.0",
+  "by": "ours",
+  "review": "unreviewed",
   "id": "baqarah-1",
   "ported": {"from":"exam-1.html","tool":"tools/port/align.mjs","status":"complete"},
   "summary": [

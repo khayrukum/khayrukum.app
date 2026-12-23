@@ -42,11 +42,19 @@ const KV_SHAPE = {
   'plan:hifz': v => v.v === 1 && isObj(v.pages) && isObj(v.set) && opt(v.log, Array.isArray) && opt(v.gmis, arrOf(isObj)),
   plan: v => opt(v.pair, x => Number.isInteger(x) && x >= 1) && opt(v.week, w => isObj(w) && opt(w.reps, arrOf(isNum)) && opt(w.checks, isObj)) && opt(v.mistakes, arrOf(isObj)) && opt(v.done, arrOf(isNum)) && opt(v.history, arrOf(isObj)),
   // MAT-04: one choice per material under `sel`; the fields at the top level are the shape before materials (still accepted, migrated on load)
-  'range:prefs': v => opt(v.m, x => x === null || typeof x === 'string') && opt(v.sel, s => isObj(s) && Object.values(s).every(isObj)) && opt(v.recent, arrOf(isObj)) && opt(v.text, x => typeof x === 'boolean') && opt(v.unit, x => ['P', 'Q', 'S', 'A'].includes(x)) && opt(v.P, arrOf(isNum)) && opt(v.Q, arrOf(isNum)) && opt(v.A, isObj) && opt(v.rate, x => isNum(x) && x > 0 && x <= 4) && opt(v.loop, x => typeof x === 'boolean') && opt(v.tune, t => isObj(t) && Object.values(t).every(isNum)) && opt(v.pos, x => x === null || isObj(x)),
+  'range:prefs': v => opt(v.m, x => x === null || typeof x === 'string') && opt(v.sel, s => isObj(s) && Object.values(s).every(isObj)) && opt(v.recent, arrOf(isObj)) && opt(v.text, x => typeof x === 'boolean') && opt(v.t, x => x === null || typeof x === 'string') && opt(v.unit, x => ['P', 'Q', 'S', 'A'].includes(x)) && opt(v.P, arrOf(isNum)) && opt(v.Q, arrOf(isNum)) && opt(v.A, isObj) && opt(v.rate, x => isNum(x) && x > 0 && x <= 4) && opt(v.loop, x => typeof x === 'boolean') && opt(v.tune, t => isObj(t) && Object.values(t).every(isNum)) && opt(v.pos, x => x === null || isObj(x)),
   'listen:prefs': v => opt(v.sel, Array.isArray) && opt(v.rate, x => isNum(x) && x > 0 && x <= 4) && opt(v.loop, x => typeof x === 'boolean') && opt(v.open, isObj)
 };
 /** Errors for one kv entry (empty when the value is usable). Pure. */
+// the few settings kept as a bare value, not an object (review 2026-12-23: a backup with them was refused, SET-04)
+const KV_SCALAR = {
+  'ui:hold': v => ['silent2', 'silent1', 'timer'].includes(v), // AUD-53
+  'ui:swipeHint': v => v === 1 || v === true,                // IMM: the swipe hint was shown
+  'ui:tail': v => isNum(v) && v >= 0 && v <= 1,                // AUD-47
+  'ui:reciter': v => isStr(v) && /^[a-z0-9:-]{1,64}$/.test(v)  // AUD-51: a collection's id
+};
 export function checkKvValue(key, v, now = Date.now()) {
+  if (KV_SCALAR[key]) return KV_SCALAR[key](v) ? [] : [`${key}: wrong shape`];
   if (!isObj(v)) return [`${key}: expected an object`];
   if (v.updatedAt !== undefined && !(isNum(v.updatedAt) && v.updatedAt >= 0 && v.updatedAt <= now + 86400000)) return [`${key}: bad updatedAt`];
   const shape = KV_SHAPE[key] || KV_SHAPE[key.split(':')[0]];
@@ -57,6 +65,7 @@ export function checkKvValue(key, v, now = Date.now()) {
 
 export async function makeBackup() {
   const [kv, events, dev, cfg, b] = await Promise.all([store.allKv(), store.events(), store.device(), config(), build()]);
+  delete kv['diag:log']; // DATA-51, REC-20: the device's own log stays on the device
   return { format: 'khayrukum-backup', schema: 1, exportedAt: Date.now(), appVersion: b?.version || cfg.appVersion || '', device: dev, kv, events };
 }
 

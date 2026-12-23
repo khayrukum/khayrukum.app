@@ -6,7 +6,7 @@ import { S } from '../core/strings.ar.js';
 import { QZ } from '../core/strings.quiz.ar.js';
 import { esc, n } from '../core/fmt.js';
 import { getJson } from '../core/base.js';
-import { loadMeta, loadQuran, loadIndex, loadExam, answerNumbers, answerRefs } from '../core/content.js';
+import { loadMeta, loadQuran, loadIndex, loadExam, loadOutlineIndex, loadOutline, answerNumbers, answerRefs } from '../core/content.js';
 import { getType } from '../core/registry.js';
 import * as audio from '../core/audio.js';
 import * as rc from '../core/rec-card.js';
@@ -110,51 +110,79 @@ function pickerHtml() {
 }
 
 // QZ-11 (owner 2026-12-08: «امتحانات البقرة … مش دي خلاص متغطية بامتحانات المدى» — «ماتضيعش حاجة»): the written
-// questions and outlines of the exams whose verses the span holds. Nothing is copied: the questions keep their ids, and
+// questions and look-alike notes of the exams whose verses the span holds. Nothing is copied: the questions keep their ids, and
 // their grades stay in the exam's own saved state (`exam:<id>`), so what was answered there is here and the reverse.
+// What arrives for a span no longer chosen is dropped (`g`, the span's load number).
 const loaded = {}, states = {}, wopen = {};
-async function loadWritten(c) {
-  written = []; sums = [];
-  const a = ord(meta, ...c.from), z = ord(meta, ...c.to); let moved = false;
+let gen = 0, pend = false;
+async function loadWritten(c, g) {
+  const W = [], U = [], a = ord(meta, ...c.from), z = ord(meta, ...c.to); let moved = false;
   for (const e of exams) {
     const [lo, hi] = e.range, held = v => { const o = ord(meta, e.sura, v); return o >= a && o <= z; };
     if (ord(meta, e.sura, hi) < a || ord(meta, e.sura, lo) > z) continue;
     const ex = loaded[e.id] ||= await loadExam(e);
     states[e.id] ||= { grades: {}, ...(await store.get('exam:' + e.id)) };
     if (!Object.keys(extra).length) extra = (await getJson('data/quran/extra.json').catch(() => null))?.ayat || {};
+    if (g !== gen) return;
     for (const q of ex.questions) {
       // as in EX-40: a question belongs to the first verse of its answer that is the exam's own
       const v = answerNumbers(q), at = v.find(x => x >= lo && x <= hi) ?? (v[0] < lo ? lo : hi);
       if (!held(at)) continue;
-      if (WRITTEN.includes(q.type)) written.push(q);
+      if (WRITTEN.includes(q.type)) W.push(q);
       // a written «أكمل بعد الآية» is the generated one of the verse before its answer: its grade moves to that verse, once
       else if (q.type === 'next' && v[0] > 1) { const k = e.sura + ':' + (v[0] - 1), g = states[e.id].grades[q.id]; if (g && !grades[k]) { grades[k] = g; moved = true; } }
     }
     for (const b of ex.summary || []) {
-      const items = b.kind === 'outline' ? b.items.filter(it => held(parseRef(it.range).aya))
-        : b.kind === 'lookalikes' ? b.items.filter(it => it.refs.some(r => { const p = parseRef(r); return p.sura === e.sura && held(p.aya); })) : [];
-      if (items.length) sums.push({ ...b, items, ours: ex.review === 'unreviewed' });
+      const items = b.kind === 'lookalikes' ? b.items.filter(it => it.refs.some(r => { const p = parseRef(r); return p.sura === e.sura && held(p.aya); })) : [];
+      if (items.length) U.push({ ...b, items, ours: ex.review === 'unreviewed', k: ord(meta, e.sura, hi) + 0.5 });
     }
     for (const r of ex.rounds) titles[r.id] ||= r.title;
   }
-  if (moved) store.set(GKEY, grades);
+  written = W; sums = U; if (moved) store.set(GKEY, grades);
+  // QZ-19 (owner 2026-12-23: «نكمله ل باقي السور»): the outlines of the span's suras (data/outlines/, DATA-64): their
+  // sections that hold an item starting in the span, then the sura's aim (CNT-04), in Quran order. The index is
+  // precached: the tab is there at once, «loading» in it until the files come, and goes only if nothing belongs.
+  const oi = await loadOutlineIndex().catch(() => null), ss = surasOf(meta, c.from, c.to).filter(s => oi?.suras.includes(s));
+  if (g !== gen) return false;
+  const add = o => {
+    if (g !== gen || !o) return; const s = o.sura, n0 = U.length;
+    for (const x of o.sections) {
+      const items = x.items.filter(it => { const p = ord(meta, s, parseRef(it.range).aya); return p >= a && p <= z; });
+      if (items.length) U.push({ ...x, sura: s, one: o.sections.length === 1, items, ours: x.review === 'unreviewed', k: ord(meta, s, x.from) });
+    }
+    if (o.aim && U.length > n0) U.push({ aim: o.aim, sura: s, k: ord(meta, s, 1) - 0.5 });
+    U.sort((x, y) => x.k - y.k); if (st.round === 'summary') keep(renderRound);
+  };
+  pend = ss.length > 0;
+  Promise.all(ss.map(s => loadOutline(s).then(add, () => 0))).then(() => { if (g === gen && pend) { pend = false; if (st.round === 'summary') keep(() => { if (!sums.length) tabs(); renderRound(); }); else if (!sums.length) keep(tabs); } });
+  return true;
+}
+// a redraw keeps the focus (NFR-FEEL): the same control, or the round's tab
+function keep(f) {
+  const e = document.activeElement, q = e?.id ? '#' + e.id : e?.dataset?.go ? `[data-go="${e.dataset.go}"]` : '', r = e?.closest?.('#rounds');
+  f(); if (q && !e.isConnected) (ui.$(q) || (r && ui.$('#tab-' + st.round)))?.focus({ preventScroll: true });
 }
 const titles = {}, title = r => QZ.rounds[r] || titles[r] || r;
 const ofType = r => written.filter(q => q.type === r);
 function tabs() {
-  ROUNDS = [sums.length ? 'summary' : '', 'next', ...WRITTEN.filter(t => ofType(t).length), 'rand', 'which', 'letters', 'hide', list.length >= SPAN ? 'order' : '', 'pmap'].filter(Boolean);
+  ROUNDS = [sums.length || pend ? 'summary' : '', 'next', ...WRITTEN.filter(t => ofType(t).length), 'rand', 'which', 'letters', 'hide', list.length >= SPAN ? 'order' : '', 'pmap'].filter(Boolean);
   if (!ROUNDS.includes(st.round)) st.round = 'next';
   ui.$('#rounds').innerHTML = ROUNDS.map(r => { const qs = ofType(r), done = qs.filter(q => states[q.src].grades[q.id]).length;
     return `<button type="button" role="tab" class="rt" id="tab-${r}" aria-controls="qs" aria-selected="${st.round === r}" tabindex="${st.round === r ? 0 : -1}">${esc(title(r))}${qs.length ? `<span class="c">${n(done)}/${n(qs.length)}</span>` : ''}</button>`; }).join('');
 }
+// the «ours» note says the quoted aims are not ours (CNT-04); a corrected point shows its source (CNT-02)
+const link = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`;
 function summaryHtml() {
-  return (sums.some(b => b.ours) ? `<p class="muted small" role="note">${esc(S.exam.oursSummary)}</p>` : '') + sums.map(b => `<div class="q sum"><h3>${esc(b.title || S.exam.lookalikes)}</h3><ul>${b.items.map(it => {
+  return (sums.some(b => b.ours) ? `<p class="muted small" role="note">${esc(sums.some(b => b.aim) ? QZ.oursAim : S.exam.oursSummary)}</p>` : '') + sums.map(b => (b.aim ? `<p class="muted small aim">${esc(QZ.aim(name(b.sura), QZ.books[b.aim.book][0]))} «${inlineHtml(b.aim.text, { ...corpus, verse: (s, a) => b.aim.ayat?.[s + ':' + a] ?? corpus.verse(s, a) })}» – ${link(b.aim.src, QZ.books[b.aim.book][1])}</p>`
+    : `<div class="q sum"><h3>${esc(b.rub ? QZ.sec(b.one ? '' : n(b.rub), name(b.sura), n(b.from), n(b.to), b.title) : b.title || S.exam.lookalikes)}</h3><ul>${b.items.map(it => {
     const rs = it.range ? [parseRef(it.range)] : it.refs.map(parseRef), ref = it.range ? (rs[0].aya === rs[0].ayaTo ? n(rs[0].aya) : n(rs[0].aya) + '–' + n(rs[0].ayaTo)) : rs.map(p => n(p.aya)).join(' / ');
-    return `<li><span class="ref">${ref}</span><span class="tx">${inlineHtml(it.text, corpus)}</span></li>`; }).join('')}</ul></div>`).join('');
+    return `<li><span class="ref">${ref}</span><span class="tx">${inlineHtml(it.text, corpus)}${it.src ? ` <small class="muted">(${esc(S.source)}: ${it.src.map(([t, u]) => link(u, t)).join('، ')})</small>` : ''}</span></li>`; }).join('')}</ul></div>`)).join('');
 }
+// VIS-06: the grade given, as a badge under the question («صحيح» with the test icon), on both kinds of card
+const tag = g => (g ? `<span class="gradetag ${g}">${g === 'ok' ? ui.icon('i-test') : ''}${esc(S.grades[g])}</span>` : '');
 function writtenCard(q, i) {
   const t = getType(q.type), g = states[q.src].grades[q.id] || '', open = !!wopen[q.id], ctx = { corpus, exam: loaded[q.src] };
-  let h = `<article class="q${g ? ' r-' + g : ''}" id="w-${i}"><div class="qtop"><span class="qn">${esc(QZ.q(n(i + 1)))}</span>${g ? `<span class="gradetag">– ${esc(S.grades[g])}</span>` : ''}${q.ask ? `<span class="ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>${t.render(q, ctx)}`;
+  let h = `<article class="q${g ? ' r-' + g : ''}" id="w-${i}"><div class="qtop"><span class="qn">${esc(QZ.q(n(i + 1)))}</span>${q.ask ? `<span class="ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>${t.render(q, ctx)}${tag(g)}`;
   if (open) h += `<div class="ans"><div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}${aa.button(q) ? `<div>${aa.button(q)}</div>` : ''}</div>`;
   const words = asr && rc.words(q, corpus); if (words) h += rc.html(q.id, words, states[q.src].rec?.[q.id]);
   return h + `<div class="row"><button type="button" class="btn${open ? '' : ' show'}" data-wopen="${i}" aria-expanded="${open}">${esc(open ? S.exam.hide : S.exam.reveal)}</button>
@@ -272,7 +300,7 @@ const recHost = q => (q.src ? {
 function nextCard(i, k) {
   const v = list[i], nx = nextOf(v), g = grades[vk(v)], open = deck('next').open[i] || g;
   let h = `<article class="q${g ? ' r-' + g : ''}" id="q-${i}"><div class="qtop"><span class="qn">${esc(QZ.q(n(k + 1)))}</span><span class="ask">${esc(name(v[0]))} – ${esc(QZ.after)}</span></div>
-    ${promptHtml(promptRefs(v).map((ref, j) => (j ? { ref } : { ref, dots: 'before' })), corpus)}`;
+    ${promptHtml(promptRefs(v).map((ref, j) => (j ? { ref } : { ref, dots: 'before' })), corpus)}${tag(g)}`;
   // QZ-13: the answer recited and checked by voice (REC-01…08), and heard in the reciter's voice, as in the exams
   const q = asked(i), rec = asr ? rc.html(q.id, rc.words(q, corpus), st.rec?.[q.id]) : '';
   if (!open) return h + rec + `<button type="button" class="btn show" data-open="${i}">${esc(QZ.show)}</button></article>`;
@@ -288,7 +316,7 @@ function readCard(r, i) {
 
 function renderRound() {
   const r0 = st.round;
-  if (r0 === 'summary') { ui.$('#qs').innerHTML = summaryHtml() + `<div class="row"><button type="button" class="btn show" data-go="next">${esc(S.exam.start)}</button></div>`; return; }
+  if (r0 === 'summary') { ui.$('#qs').innerHTML = summaryHtml() + (pend ? `<p class="muted" role="status">${esc(QZ.loading)}</p>` : '') + `<div class="row"><button type="button" class="btn show" data-go="next">${esc(S.exam.start)}</button></div>`; return; }
   if (WRITTEN.includes(r0)) { ui.$('#qs').innerHTML = ofType(r0).map(writtenCard).join(''); return; }
   if (DRILLS[r0]) { ui.$('#qs').innerHTML = drillHtml(r0); return; }
   if (r0 === 'rand') { ui.$('#qs').innerHTML = randHtml(); return; }
@@ -305,16 +333,17 @@ function renderRound() {
 // once and kept offline
 async function load() {
   rc.drop(); audio.stop(); chrome();
-  const c = cur(); list = verses(meta, c.from, c.to);
+  const c = cur(), g = ++gen; pend = false; list = verses(meta, c.from, c.to);
   const need = surasOf(meta, c.from, c.to), nx = nextOf(c.to); if (nx && nx[1] === 1) need.push(nx[0]);
   const miss = need.filter(s => !texts[s]);
   if (miss.length) {
     ui.$('#qs').innerHTML = `<p class="muted" role="status">${esc(QZ.loading)}</p>`;
-    try { (await Promise.all(miss.map(s => loadQuran(s)))).forEach((q, i) => { texts[miss[i]] = q.ayat; }); }
+    try { (await Promise.all(miss.map(s => loadQuran(s)))).forEach((q, i) => { texts[miss[i]] = q.ayat; }); if (g !== gen) return false; }
     // QZ-18: what was said of the span before is cleared, so the message is the next thing under the picker
-    catch { for (const id of ['#qzSpan', '#qzTally', '#qzGo', '#rounds']) ui.$(id).innerHTML = ''; ui.$('#qs').innerHTML = `<div class="banner" role="alert">${esc(QZ.offline)} <button type="button" class="btn" data-act="retry">${esc(QZ.retry)}</button></div>`; return false; }
+    catch { if (g !== gen) return false; for (const id of ['#qzSpan', '#qzTally', '#qzGo', '#rounds']) ui.$(id).innerHTML = ''; ui.$('#qs').innerHTML = `<div class="banner" role="alert">${esc(QZ.offline)} <button type="button" class="btn" data-act="retry">${esc(QZ.retry)}</button></div>`; return false; }
   }
-  await loadWritten(c); tally(); renderRound(); save(); return true; // (the decks just dealt are kept: a reload shows the same cards)
+  if (!(await loadWritten(c, g))) return false;
+  tally(); renderRound(); save(); return true; // (the decks just dealt are kept: a reload shows the same cards)
 }
 function draw() { main.innerHTML = pickerHtml(); return load(); }
 
