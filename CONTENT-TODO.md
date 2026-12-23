@@ -92,3 +92,8 @@ Exam 3 (rub' 5–6, 2:75–105) is listed as «soon» in `site/data/exams/index.
 - The aims of all 114 suras (al-Biqa'i, «مصاعد النظر», `data/source/outlines/aims-biqai.json`) are collected and checked
   against Shamela; none needs the fallback book. They show for a sura once its outlines are written (plan
   `docs/plans/2026-12-23-outlines.md`, steps 4–5).
+- Al-Baqarah 2:204–207 (rub' 13, in `002.json` and the exam `baqarah-7`) copies four words of «الميسر» («نفسه طلبًا لرضا
+  الله», LIC-24). The tool does not hold `basis: "earlier"` to that check; reword at its review.
+- Since the owner's answer of 2026-12-23 (Q6 with pictures) an aim is carried on to where its meaning completes. The lead
+  read 15, 50, 53, 57, 59, 69, 73, 74, 77, 84, 86, 101 and 114 from Shamela (78 is from the verify report); the others were
+  judged by a skim only and are read again when each wave's aims are compared.

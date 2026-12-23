@@ -47,6 +47,12 @@ export const haystack = (ayat, S, a = 1, b = ayat.length, clean = cleanText()[S]
   const vw = words(ayat.slice(a - 1, b));
   return ' ' + plains(vw) + '  ' + plains(vw, spoken) + '  ' + plains(words(clean.slice(a - 1, b))) + ' ';
 };
+// LIC-24: «التفسير الميسر» is shown verbatim only, never reworded into our text. Its text of verses a..b of sura S
+// (site/data/tafsir/muyassar/NNN.json, one text per verse; a text shared by verses that go together counted once), as
+// one string to look up in like `haystack`.
+const TAF = {};
+export const tafsirOf = S => (TAF[S] ||= readJson(new URL(`../../site/data/tafsir/muyassar/${String(S).padStart(3, '0')}.json`, import.meta.url)).ayat);
+export const tafsirHay = (S, a, b, taf = tafsirOf(S)) => ' ' + [...new Set(taf.slice(a - 1, b))].map(t => t.split(/\s+/).map(plain).filter(Boolean).join(' ')).join(' ') + ' ';
 const runs = text => text.split(/\[\[[^\]]*\]\]/).map(t => t.split(/\s+/).map(plain).filter(Boolean));
 /** The first four words in a row of `text` that `hay` holds, or null. `[[…]]` references are not text and break a run. */
 export function quoted(text, hay) {
@@ -75,10 +81,11 @@ export const rubAt = (meta, s, a) => { let r = 1; for (const x of meta.rubs) if 
 
 /**
  * Check one sura's source. `ayat` is the sura's Tanzil text (site/data/quran/NNN.json `ayat`); `aim` is the sura's aim
- * from the book's file (checkAims), shipped when the sura has a file.
+ * from the book's file (checkAims), shipped when the sura has a file; `tafsir` the sura's «التفسير الميسر» (read from
+ * site/data/tafsir/muyassar/ when not given), against which a source of basis "muyassar" is checked (LIC-24).
  * @returns {{ errors: string[], warnings: string[], out: object|null }} `out` is the shipped file, null on errors
  */
-export function checkSura(src, { meta, ayat, aim: bookAim }) {
+export function checkSura(src, { meta, ayat, aim: bookAim, tafsir }) {
   const errors = [], warnings = [], E = m => errors.push(m), W = m => warnings.push(m);
   const S = src?.sura, at0 = `outline ${String(S).padStart(3, '0')}`;
   if (src?.schema !== 'outlines-source') E(`${at0}: schema must be "outlines-source"`);
@@ -119,6 +126,8 @@ export function checkSura(src, { meta, ayat, aim: bookAim }) {
       if (BRACKET.test(text)) E(`${iw}: holds a typed Quran bracket (rule 4)`);
       const vw = words(ayat.slice(a - 1, b)), q = quoted(text, hay(a, b));
       if (q) E(`${iw}: «${text}» quotes the verses by hand: «${q}» (rule 4)`);
+      const tq = src.basis === 'muyassar' && quoted(text, tafsirHay(S, a, b, tafsir));
+      if (tq) E(`${iw}: «${text}» copies «التفسير الميسر» of its verses: «${tq}» (LIC-24: four words in a row)`);
       if (vw.length > LIMITS.wide) W(`${iw}: covers ${vw.length} Quran words (more than ${LIMITS.wide})`);
       // a [[q:…]] reference is to a verse of the item
       for (const m of text.matchAll(/\[\[q:([^\]]+)\]\]/g)) {
@@ -155,18 +164,21 @@ export function checkSura(src, { meta, ayat, aim: bookAim }) {
 }
 
 // CNT-04: the aims of «مصاعد النظر» (book 1404), data/source/outlines/aims-biqai.json:
-//   { book, card, aims: [{ sura, text, show?, page_id, vol_page, url, cut, quotes? }] } — one per sura, `text` the
+//   { book, card, aims: [{ sura, text, first?, show?, page_id, vol_page, url, cut, quotes? }] } — one per sura, `text` the
 //   author's sentence as the page has it (the source record), `cut` when it was cut at the end of its first clause,
 //   `quotes` the verses («sura:aya») it quotes, and then `show`: the same sentence with each quotation given as a
 //   `[[q:…]]` reference to those verses (CLAUDE.md rule 4: no Quran words typed on the site, not even the author's).
-// The book's lead words («ومقصودها:», «مقصودها:», «ومقصودها،», «والمقصود من هذه السورة:») go (the quiz says whose aim it
-// is); a cut sentence ends with «…»; nothing else changes. What ships is `show` when there is one, else `text`, with the
+// The book's lead words («ومقصودها:», «مقصودها:», «ومقصودها،», «والمقصود من هذه السورة:», and before them «وأحسن من
+// هذا:» / «وأحسن من هذا، أن يقال:» where the author gives a second wording he prefers) go (the quiz says whose aim it
+// is); a cut sentence ends with «…»; nothing else changes. Where the shipped wording is the one the author calls better
+// (owner 2026-12-23, Q7: suras 50 and 114), `first` keeps the first wording of the page, for the record; it is not shown.
+// A sentence that stops before its meaning completes is carried on to where it does, cut there (owner, Q6). What ships is `show` when there is one, else `text`, with the
 // Tanzil text of the verses it refers to (`ayat`, as data/quran/extra.json does for the exams, EX-33). The tool fails
 // when `show` is not `text` with its quotations swapped for references (letters compared without vowels, alif, waw and
 // ya), a reference is not to a listed verse, or what ships holds Quran words not given as a reference: four in a row
 // from anywhere in the Quran, two in a row from a listed verse, or two in a row of the Quran between parentheses.
-export const LEAD = /^(?:\u0648?\u0645\u0642\u0635\u0648\u062F\u0647\u0627|\u0648\u0627\u0644\u0645\u0642\u0635\u0648\u062F \u0645\u0646 \u0647\u0630\u0647 \u0627\u0644\u0633\u0648\u0631\u0629)\s*[:\u060C]\s*/;
-const AIMKEYS = ['sura', 'text', 'show', 'page_id', 'vol_page', 'url', 'cut', 'quotes'];
+export const LEAD = /^(?:\u0648\u0623\u062D\u0633\u0646 \u0645\u0646 \u0647\u0630\u0627(?:\u060C \u0623\u0646 \u064A\u0642\u0627\u0644)?:\s*)?(?:(?:\u0648?\u0645\u0642\u0635\u0648\u062F\u0647\u0627|\u0648\u0627\u0644\u0645\u0642\u0635\u0648\u062F \u0645\u0646 \u0647\u0630\u0647 \u0627\u0644\u0633\u0648\u0631\u0629)\s*[:\u060C]\s*)?/;
+const AIMKEYS = ['sura', 'text', 'first', 'show', 'page_id', 'vol_page', 'url', 'cut', 'quotes'];
 const QURAN = {}, ayatOf = s => (QURAN[s] ||= readJson(new URL(`../../site/data/quran/${String(s).padStart(3, '0')}.json`, import.meta.url)).ayat);
 const QC = { verse: (s, a) => (s >= 1 && s <= 114 ? ayatOf(s)[a - 1] : undefined) };
 // a word reduced to its consonants: the mushaf's and the book's spellings of a quotation then agree
@@ -196,6 +208,7 @@ export function checkAims(file) {
     if (body === t) { E(`${w}: does not begin with the book's lead word («ومقصودها:»)`); return; }
     if (!body.trim() || t.length > LIMITS.aim) E(`${w}: empty, or more than ${LIMITS.aim} characters`);
     if (BRACKET.test(t) || t.includes('[[')) E(`${w}: holds a Quran bracket or reference`);
+    if (x.first !== undefined && (typeof x.first !== 'string' || x.first.replace(LEAD, '') === x.first || !/^\u0648\u0623\u062D\u0633\u0646 \u0645\u0646 \u0647\u0630\u0627/.test(t))) E(`${w}: first is the page's first wording, kept when text is the one the author calls better («وأحسن من هذا»)`);
     const listed = x.quotes || [];
     for (const [r, at] of quranRuns(body)) {
       if (at.some(v => listed.includes(v))) quotes.push([S, r, at.filter(v => listed.includes(v))]);

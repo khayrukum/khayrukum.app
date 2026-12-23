@@ -27,3 +27,11 @@ description: "Use when writing or checking Quran or Tuhfa content (questions, ex
 ## Marking and review
 - Content we write carries `by: ours, review: unreviewed` and shows «من إعداد الموقع · لم يُراجَع بعد» (exam summary, every tip, the sharh header) — CNT-01.
 - Doubtful tajweed points go to the owner as short multiple-choice questions before any change; he answers from his shaykh or book. Record his decision and date in the source note.
+## Outlines of «قبل أن تبدأ» (CNT-03, plan `docs/plans/2026-12-23-outlines.md`)
+- Source: `data/source/outlines/NNN.json`, `basis: "muyassar"`; sections are the sura's pieces between rub' starts (`meta.json` `rubs`); items tile each section.
+- Read the passage in `site/data/tafsir/muyassar/NNN.json` and the verses in `site/data/quran/NNN.json`. Say **what the verses are about**, in a few words of our own, in فصحى: a landmark for a memoriser, not a tafsir — no rulings, no reasons of revelation, no names or events «الميسر» does not state for those verses. Never copy its wording (LIC-24). The tool fails on four words in a row of «الميسر»'s text of the item's verses (since 2026-12-23: the pilot's checker found four); say it in other words, not by dropping or swapping one word.
+- No Quran words typed: the tool fails on four in a row; avoid three in a row too (scan each item against `haystack()` of `tools/lib/outlines.mjs` for its verses, as the pilot did). Common traps: «خير أمة أخرجت للناس», «كل نفس ذائقة الموت», «وما محمد إلا رسول», two verses joined («في البلاد» + «متاع قليل»). No `[[q:…]]` in the first pass.
+- A boundary falls where the subject changes; a rub' start is always one. Titles (40 characters at most) name the section's two or three subjects; a sura of one section has none (its name heads it).
+- Nothing about look-alikes (CLAUDE.md rule 6). Do not write or touch `aim`: it comes from `aims-biqai.json` (CNT-04).
+- Grain (owner 2026-12-23, Q4 «A مفصّل»): an item every two to three verses, as the pilot (suras 1, 3, 78, 103–114).
+- Run `node tools/write-outlines.mjs --check` (and without `--check` to write `site/data/outlines/`); hand over the files, not a commit.

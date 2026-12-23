@@ -95,6 +95,10 @@ const counterOf = async (p, t) => (await p.locator(`#tab-${t} .c`).count()) ? nu
 const goTab = async (p, t) => { await p.click('#tab-' + t); await p.waitForTimeout(150); };
 const cardCount = p => p.locator('#qs article.q').count();
 const noSideways = p => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+// QZ-20: «قبل أن تبدأ» is folds (a sura, its sections inside); a card is a fold that holds its list itself, headed by
+// its summary. All are closed until opened: what must be seen or tapped is opened first.
+const CARD = '#qs details:has(> ul)', HEAD = CARD + ' > summary';
+const openAll = async p => { await p.$$eval('#qs details', ds => ds.forEach(d => { d.open = true; })); await p.waitForTimeout(100); };
 const examGrade = async (p, id, qid, type, v) => {
   await p.goto(BASE + 'exam/?id=' + id); await settle(p);
   await p.click('#tab-' + type); await p.waitForTimeout(200);
@@ -281,11 +285,11 @@ test('QZ-11 f: summary round for rub 2 holds only items of the span; «start» g
   assert.equal(await p.getAttribute('#tab-summary', 'aria-selected'), 'false');
   await goTab(p, 'summary');
   assert.equal(await p.getAttribute('#tab-summary', 'aria-selected'), 'true');
-  assert.equal(await p.locator('#qs .q.sum').count(), m.cards.length, 'blocks');
-  assert.deepEqual(await p.$$eval('#qs .q.sum', b => b.map(x => x.querySelectorAll('li').length)), m.cards.map(b => b.items.length), 'items per block');
+  assert.equal(await p.locator(CARD).count(), m.cards.length, 'blocks');
+  assert.deepEqual(await p.$$eval(CARD, b => b.map(x => x.querySelectorAll('li').length)), m.cards.map(b => b.items.length), 'items per block');
   // QZ-19: an outline section is headed by its rub', sura and verses
-  assert.equal(await p.textContent('#qs .q.sum h3'), QZ.sec(n(2), meta.suras[1].name, n(26), n(43), ''));
-  const refs = await p.$$eval('#qs .q.sum', b => b.map(x => [...x.querySelectorAll('li .ref')].map(r => r.textContent)));
+  assert.equal(await p.textContent(HEAD), QZ.sec(n(2), meta.suras[1].name, n(26), n(43), ''));
+  const refs = await p.$$eval(CARD, b => b.map(x => [...x.querySelectorAll('li .ref')].map(r => r.textContent)));
   m.cards.forEach((b, k) => refs[k].forEach(r => {
     const v = nums(r);
     if (b.kind === 'outline') assert.ok(v.every(x => x >= lo && x <= hi), `outline item ${r} lies inside ${lo}-${hi}`);
@@ -305,7 +309,7 @@ test('QZ-11 f: summary round for rub 2 holds only items of the span; «start» g
   await openSpan(p, ['rub', 5, 5]); await goTab(p, 'summary');
   assert.equal(await p.locator('#qs [role="note"]').count(), 1);
   assert.equal((await p.textContent('#qs [role="note"]')).trim(), note(model('rub', 5, 5)));
-  assert.deepEqual(await p.$$eval('#qs .q.sum', b => b.map(x => x.querySelectorAll('li').length)), model('rub', 5, 5).cards.map(b => b.items.length));
+  assert.deepEqual(await p.$$eval(CARD, b => b.map(x => x.querySelectorAll('li').length)), model('rub', 5, 5).cards.map(b => b.items.length));
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
@@ -317,9 +321,11 @@ test('QZ-11 g: spans outside the exams show only the generated tabs', async () =
   assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true', 'a saved written round falls back to «next»');
   assert.ok(await cardCount(p) > 0);
   for (const t of ['letters', 'hide']) { await goTab(p, t); assert.ok(await cardCount(p) > 0, t); }
-  for (const sp of [['sura', 3, 3], ['sura', 114, 114], ['rub', 21, 21], ['juz', 30, 30]]) {
+  // no written question and no look-alike outside the exams; «قبل أن تبدأ» comes from the outline files alone (QZ-19:
+  // the pilot of 2026-12-23 wrote suras 1, 3, 78 and 103–114), so it is there exactly when the span's sura has one
+  for (const [sp, outl] of [[['sura', 3, 3], OI.includes(3)], [['sura', 114, 114], OI.includes(114)], [['rub', 21, 21], OI.includes(3)], [['juz', 30, 30], OI.some(s => s >= 78)], [['sura', 4, 4], OI.includes(4)]]) {
     await openSpan(p, sp);
-    assert.deepEqual(await tabIds(p), ['next', ...GEN], sp.join('/'));
+    assert.deepEqual(await tabIds(p), [...(outl ? ['summary'] : []), 'next', ...GEN], sp.join('/'));
   }
   assert.deepEqual(p.errors, []); await ctx.close();
 });
@@ -382,7 +388,7 @@ const FX = { 78: fx(78, { text: 'fixture aim of sura 78', book: 'masaid', src: '
   79: fx(79, { text: 'fixture aim of sura 79 [[q:94:1:1-2]]', book: 'basair', src: 'https://shamela.ws/book/9856/600', ayat: { '94:1': json('data/quran/094.json').ayat[0] } }), 80: fx(80) };
 async function fxPage() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
-  await ctx.route('**/data/outlines/index.json', r => r.fulfill({ json: { schema: 'outline-index', version: '0', suras: [...OI, 3, 78, 79, 80].sort((a, b) => a - b) } }));
+  await ctx.route('**/data/outlines/index.json', r => r.fulfill({ json: { schema: 'outline-index', version: '0', suras: [...new Set([...OI, 3, 78, 79, 80])].sort((a, b) => a - b) } }));
   await ctx.route(/\/data\/outlines\/0(78|79|80)\.json$/, r => r.fulfill({ json: FX[+r.request().url().match(/(\d{3})\.json$/)[1]] }));
   await ctx.route('**/data/outlines/003.json', r => r.abort());
   const p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
@@ -390,7 +396,8 @@ async function fxPage() {
 }
 const OUTL_FX = { ...OUTL, ...FX };
 // what #qs shows, in order: «aim:<sura>» for an aim line, «<heading>|<items>» for a card
-const shown = p => p.$$eval('#qs > *', els => els.filter(e => e.matches('.aim, .q.sum')).map(e => e.matches('.aim') ? 'aim' : e.querySelector('h3').textContent + '|' + e.querySelectorAll('li').length));
+// (a card's list, not the card: the aim line of a sura of one card is inside it, above its list)
+const shown = p => p.$$eval('#qs .aim, #qs details > ul', els => els.map(e => e.matches('.aim') ? 'aim' : e.parentElement.querySelector(':scope > summary').textContent + '|' + e.children.length));
 const want = m => m.sums.map(b => (b.kind === 'aim' ? 'aim' : b.kind === 'outline' ? QZ.sec(OUTL_FX[b.sura].sections.length === 1 ? '' : n(b.sec.rub), meta.suras[b.sura - 1].name, n(b.sec.from), n(b.sec.to), b.sec.title) + '|' + b.items.length : (b.title || S.exam.lookalikes) + '|' + b.items.length));
 
 test('QZ-19, CNT-04: a sura with an aim shows it once, its book linking to the Shamela page, also on a span that holds only the middle of the sura', async () => {
@@ -400,7 +407,7 @@ test('QZ-19, CNT-04: a sura with an aim shows it once, its book linking to the S
   const m = model('page', pg, pg, OUTL_FX);
   assert.equal((await tabIds(p))[0], 'summary', 'the tab exists outside al-Baqarah');
   assert.equal((await tabText(p, 'summary')).trim(), QZ.rounds.summary, 'and keeps its one name (NFR-FEEL-09) with no exam in the span');
-  await goTab(p, 'summary');
+  await goTab(p, 'summary'); await openAll(p);
   // the page holds the end of sura 78 and the start of 79: one aim line for each, 78's first
   assert.equal(await p.locator('#qs .aim').count(), m.sums.filter(b => b.kind === 'aim').length);
   assert.equal((await p.locator('#qs .aim').first().textContent()).trim(), `${QZ.aim(meta.suras[77].name, QZ.books.masaid[0])} «fixture aim of sura 78» – ${QZ.books.masaid[1]}`);
@@ -411,10 +418,10 @@ test('QZ-19, CNT-04: a sura with an aim shows it once, its book linking to the S
   assert.deepEqual(await shown(p), want(m));
   // only the items that start in the page; a sura of one section is headed by its name
   const lo = m.sp.from[0] === 78 ? m.sp.from[1] : 1, hi = m.sp.to[0] === 78 ? m.sp.to[1] : 40;
-  const refs = await p.locator('#qs .q.sum').first().locator('li .ref').allTextContents();
+  const refs = await p.locator(CARD).first().locator('li .ref').allTextContents();
   assert.ok(refs.length > 0 && refs.every(r => nums(r)[0] >= lo && nums(r)[0] <= hi), `items start in ${lo}–${hi}: ${refs}`);
   assert.ok(refs.length < FX[78].sections[0].items.length, 'not the whole sura');
-  assert.equal(await p.locator('#qs .q.sum h3').first().textContent(), QZ.sec('', meta.suras[77].name, n(1), n(40), ''));
+  assert.equal(await p.locator(HEAD).first().textContent(), QZ.sec('', meta.suras[77].name, n(1), n(40), ''));
   // the note says the aim is quoted, the rest ours, and stands apart from the aim line
   assert.equal((await p.textContent('#qs [role="note"]')).trim(), QZ.oursAim);
   assert.equal(await p.locator('#qs .aim [role="note"], #qs [role="note"] .aim').count(), 0);
@@ -434,7 +441,7 @@ test('QZ-19: a span of three suras shows each aim above its own sections, and no
   assert.equal(await p.textContent('#qs .aim .qf'), json('data/quran/094.json').ayat[0].split(' ').slice(0, 2).join(' '));
   assert.equal(await p.locator('#qs .aim .muted').count(), 0, 'no unresolved reference');
   assert.equal(await p.locator('#qs p:empty').count(), 0, 'no empty line for sura 80');
-  assert.equal(await p.locator('#qs .q.sum').count(), FX[78].sections.length + FX[79].sections.length + FX[80].sections.length);
+  assert.equal(await p.locator(CARD).count(), FX[78].sections.length + FX[79].sections.length + FX[80].sections.length);
   // «ابدأ الاختبار» still leads on
   await p.click('[data-go="next"]'); await p.waitForTimeout(200);
   assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true');
@@ -448,9 +455,10 @@ test('QZ-19, QZ-18: a sura whose outline file cannot be read, or that has none, 
     assert.deepEqual(await tabIds(p), ['next', ...GEN], sp.join('/'));
     assert.ok(await cardCount(p) > 0, sp.join('/') + ': the quiz opens');
   }
-  // a span of many suras reads each file on its own: 78 and 79 show their aims, the rest show nothing and block nothing
+  // a span of many suras reads each file on its own: 78 and 79 (fixtures) show their aims, 80 (a fixture without one)
+  // nothing, and every written sura of the juz' after them its own aim; the rest show nothing and block nothing
   await openSpan(p, ['juz', 30, 30]); await goTab(p, 'summary');
-  assert.equal(await p.locator('#qs .aim').count(), 2);
+  assert.equal(await p.locator('#qs .aim').count(), 2 + OI.filter(s => s > 80 && OUTL[s].aim).length);
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
@@ -460,7 +468,7 @@ test('CNT-02: a corrected point shows «المصدر» with its link (rub\' 15 o
   const { ctx, p } = await page();
   for (const [r, it] of withSrc) {
     await openSpan(p, ['rub', r, r]); await goTab(p, 'summary');
-    const li = p.locator('#qs .q.sum li', { has: p.locator(`a[href="${it.src[0][1]}"]`) });
+    const li = p.locator(CARD + ' li', { has: p.locator(`a[href="${it.src[0][1]}"]`) });
     assert.equal(await li.count(), 1, `rub ${r}: ${it.range}`);
     assert.match(await li.textContent(), new RegExp(`${S.source}: ${it.src[0][0]}`));
   }
@@ -475,7 +483,7 @@ test('OFF-32: the outlines of a span read online are there offline after a reloa
   await p.reload(); await settle(p); await p.waitForSelector('#rounds .rt');
   assert.equal((await tabIds(p))[0], 'summary');
   await goTab(p, 'summary');
-  assert.equal(await p.locator('#qs .q.sum').count(), model('rub', 3, 3).cards.length);
+  assert.equal(await p.locator(CARD).count(), model('rub', 3, 3).cards.length);
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
@@ -515,11 +523,12 @@ test('QZ-19: outlines that arrive late never show under the span chosen meanwhil
   const p = await ctx.newPage();
   await openQ(p, 'by=sura&from=1&to=1');
   await p.selectOption('#qzA', '2'); await p.waitForTimeout(700);
-  await p.selectOption('#qzA', '3'); await p.waitForTimeout(3500);
+  await p.selectOption('#qzA', '4'); await p.waitForTimeout(3500);
   if (await p.locator('#tab-summary').count()) await goTab(p, 'summary');
-  const heads = await p.locator('#qs .q.sum h3').allTextContents();
+  const heads = await p.locator(HEAD).allTextContents();
   await ctx.close();
-  assert.deepEqual(heads, [], 'Al-Imran has no outlines');
+  assert.ok(!OI.includes(4), 'the test needs a sura with no outlines yet');
+  assert.deepEqual(heads, [], 'An-Nisa has no outlines');
 });
 
 test('QZ-19, QZ-18: no outline request holds the quiz: the tab is there at once with «جارٍ التحميل…», its content when the file arrives', async () => {
@@ -539,7 +548,7 @@ test('QZ-19, QZ-18: no outline request holds the quiz: the tab is there at once 
   assert.equal(await p.locator('#qs .aim').count(), 0, 'not yet');
   const x0 = (await p.locator('#tab-next').boundingBox()).x;
   await p.focus('[data-go="next"]');
-  await p.waitForSelector('#qs .aim', { timeout: 6000 });
+  await p.waitForSelector('#qs .aim', { state: 'attached', timeout: 6000 });
   assert.ok(Date.now() - t0 >= 3500, 'the content came with the file');
   assert.equal(await p.locator('#qs [role="status"]').count(), 0, 'and the loading line went');
   assert.equal((await p.locator('#tab-next').boundingBox()).x, x0, 'the row of tabs did not move');
@@ -555,7 +564,7 @@ test('QZ-19: a round saved as «قبل أن تبدأ» opens on it while the fil
   await p.reload(); await p.waitForSelector('#rounds .rt', { timeout: 2000 });
   assert.equal(await p.getAttribute('#tab-summary', 'aria-selected'), 'true', 'still on the saved round');
   assert.equal((await p.textContent('#qs [role="status"]')).trim(), QZ.loading);
-  await p.waitForSelector('#qs .aim', { timeout: 5000 });
+  await p.waitForSelector('#qs .aim', { state: 'attached', timeout: 5000 });
   assert.equal(await p.getAttribute('#tab-summary', 'aria-selected'), 'true');
   // sura 3 is in the index, its file cannot be read: the tab is there, then goes, the focus moved to the round shown
   await ctx.route('**/data/outlines/003.json', async r => { await new Promise(x => setTimeout(x, 1000)); await r.abort(); });
@@ -590,10 +599,246 @@ test('CNT-04: al-Baqarah\'s aim is al-Biqa\'i\'s sentence without the book\'s le
   assert.equal(aim.src, src.url);
   assert.ok(src.text.endsWith(aim.text.slice(0, -1)) && aim.text.endsWith('\u2026') && !/^\u0648?\u0627?\u0644?\u0645\u0642\u0635\u0648\u062F/.test(aim.text), aim.text);
   const { ctx, p } = await page();
-  await openSpan(p, ['rub', 9, 9]); await goTab(p, 'summary');
+  await openSpan(p, ['rub', 9, 9]); await goTab(p, 'summary'); await openAll(p);
   assert.equal((await p.locator('#qs .aim').textContent()).trim(), `${QZ.aim(meta.suras[1].name, QZ.books.masaid[0])} «${aim.text}» – ${QZ.books.masaid[1]}`);
   assert.equal(await p.getAttribute('#qs .aim a', 'href'), src.url);
   const src15 = p.locator('#qs .sum li a');
   if (await src15.count()) assert.ok((await src15.first().boundingBox()).height >= 24, '«المصدر» link: 24 px');
   assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+// ---------- QZ-20: «قبل أن تبدأ» folds (owner 2026-12-23, with pictures: «C مستويين», «B كله مقفول», «B أيوه، مطوية») ----------
+const waitOutlines = p => p.waitForFunction(() => !document.querySelector('#qs [role="status"]'), null, { timeout: 8000 });
+const folds = p => p.$$eval('#qs details[data-fold]', ds => ds.map(d => [d.dataset.fold, d.open, d.parentElement.closest('details')?.dataset.fold || '']));
+const sumOf = k => `#qs details[data-fold="${k}"] > summary`;
+
+test('QZ-20 a: all closed when the tab opens, a list of suras like a table of contents; closed folds hide the aims too', async () => {
+  const { ctx, p } = await page(); await openSpan(p, ['juz', 30, 30]); await goTab(p, 'summary'); await waitOutlines(p);
+  const m = model('juz', 30, 30), suras = [...new Set(m.sums.map(b => b.sura))];
+  const f = await folds(p);
+  assert.deepEqual(f.filter(x => !x[2]).map(x => x[0]), suras.map(s => 's' + s), 'one fold per sura with outlines, in order');
+  assert.equal(f.filter(x => x[1]).length, 0, 'every fold closed');
+  assert.equal(await p.locator('#qs .aim:visible, #qs li:visible').count(), 0, 'no aim line and no item shows');
+  assert.equal(await p.locator('#qs .aim').count(), m.sums.filter(b => b.kind === 'aim').length, 'the aims are there, inside their folds');
+  // each closed fold is one row, its summary a touch target (2.75 rem)
+  const hs = await p.$$eval('#qs > details', ds => ds.map(d => [d.getBoundingClientRect().height, d.querySelector('summary').getBoundingClientRect().height]));
+  assert.ok(hs.every(([d, s]) => s >= 44 && d <= s + 16), JSON.stringify(hs));
+  assert.equal(await p.textContent('#qs [data-folds]'), S.exam.openAll, 'more than three folds: the open-all button');
+  // the headings: «سورة النبأ ١–٤٠» for a sura of one section
+  assert.equal(await p.textContent(sumOf('s78')), QZ.sec('', meta.suras[77].name, n(1), n(40), ''));
+  assert.ok(await noSideways(p));
+  // rub' 2: one fold (a sura with one section in the span holds its list itself), closed, and fewer than four: no button
+  await openSpan(p, ['rub', 2, 2]); await goTab(p, 'summary'); await waitOutlines(p);
+  assert.equal(await p.locator('#qs [data-folds]').count(), 0);
+  assert.equal(await p.locator('#qs details[open]').count(), 0);
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+test('QZ-20 b: two levels — the sura, its aim and its sections inside; each fold remembered by itself, across reloads and spans', async () => {
+  const { ctx, p } = await page(); await openSpan(p, ['juz', 2, 2]); await goTab(p, 'summary'); await waitOutlines(p);
+  const m = model('juz', 2, 2), secs = m.cards.filter(b => b.kind === 'outline');
+  let f = await folds(p);
+  assert.deepEqual(f.filter(x => !x[2]).map(x => x[0]), ['s2']);
+  assert.equal(await p.textContent(sumOf('s2')), QZ.sec('', meta.suras[1].name, n(m.sp.from[1]), n(m.sp.to[1]), ''));
+  assert.deepEqual(f.filter(x => x[2] === 's2').map(x => x[0]), m.cards.map(b => (b.kind === 'outline' ? '2:' + b.sec.from : 'l' + b.k)), 'its sections inside it');
+  assert.ok(secs.length > 3);
+  await p.click(sumOf('s2')); await p.waitForTimeout(150);
+  assert.equal(await p.locator('#qs .aim:visible').count(), 1, 'the aim shows when the sura opens');
+  assert.equal(await p.locator('#qs details[data-fold^="2:"][open]').count(), 0, 'its sections stay closed');
+  const k = '2:' + secs[1].sec.from;
+  await p.click(sumOf(k)); await p.waitForTimeout(400);
+  assert.equal(await p.locator(`#qs details[data-fold="${k}"] li:visible`).count(), secs[1].items.length);
+  assert.deepEqual((await kv(p, 'quiz')).fold, { s2: 1, [k]: 1 }, 'saved');
+  await p.reload(); await settle(p); await waitOutlines(p);
+  f = await folds(p);
+  assert.deepEqual(f.filter(x => x[1]).map(x => x[0]).sort(), ['s2', k].sort(), 'open after a reload, the rest closed');
+  // the rub' of that section: the sura's fold holds its list itself — and is that section's fold, one key per section in
+  // every view (tester 2026-12-23), so it is open as the section was left
+  await openSpan(p, ['rub', secs[1].sec.rub, secs[1].sec.rub]); await goTab(p, 'summary'); await waitOutlines(p);
+  assert.equal(await p.textContent(HEAD), QZ.sec(n(secs[1].sec.rub), meta.suras[1].name, n(secs[1].sec.from), n(secs[1].sec.to), secs[1].sec.title));
+  assert.deepEqual(await folds(p), [[k, true, '']]);
+  await p.click(sumOf(k)); await p.waitForTimeout(400);
+  // closed there, closed in every span that holds it; the sura's own fold keeps its state
+  await openSpan(p, ['juz', 2, 2]); await goTab(p, 'summary'); await waitOutlines(p);
+  f = await folds(p);
+  assert.deepEqual(f.filter(x => x[1]).map(x => x[0]), ['s2']);
+  // and the other way: the section opened inside its sura is open when its rub' is shown alone
+  await p.click(sumOf(k)); await p.waitForTimeout(300);
+  await openSpan(p, ['rub', secs[1].sec.rub, secs[1].sec.rub]); await goTab(p, 'summary'); await waitOutlines(p);
+  assert.deepEqual(await folds(p), [[k, true, '']]);
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+test('QZ-20 c: the keyboard — Enter and Space fold and unfold, the focus stays on the summary; nothing above a fold moves', async () => {
+  const { ctx, p } = await page(); await openSpan(p, ['juz', 2, 2]); await goTab(p, 'summary'); await waitOutlines(p);
+  await p.focus(sumOf('s2'));
+  await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+  assert.equal(await p.getAttribute('#qs details[data-fold="s2"]', 'open'), '', 'Enter opens');
+  assert.equal(await p.evaluate(() => document.activeElement.parentElement.dataset.fold), 's2');
+  await p.keyboard.press('Space'); await p.waitForTimeout(150);
+  assert.equal(await p.getAttribute('#qs details[data-fold="s2"]', 'open'), null, 'Space closes');
+  assert.equal(await p.evaluate(() => document.activeElement.parentElement.dataset.fold), 's2', 'the focus stays');
+  await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+  // a section opens in place: the tabs, the note, the sura's heading and the sections before it do not move
+  const ks = (await folds(p)).filter(x => x[2] === 's2').map(x => x[0]);
+  const tops = () => p.evaluate(ks => [document.querySelector('#rounds'), document.querySelector('#qs [role="note"]'), document.querySelector('[data-fold="s2"] > summary'), ...ks.slice(0, 3).map(k => document.querySelector(`[data-fold="${k}"]`))].map(e => Math.round(e.getBoundingClientRect().top + scrollY)), ks);
+  const t0 = await tops(); await p.click(sumOf(ks[2])); await p.waitForTimeout(150);
+  assert.deepEqual(await tops(), t0);
+  assert.ok(await noSideways(p), 'no sideways scroll at 375 px with a section open');
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+test('QZ-20 d: «افتح الكل / اطوِ الكل» opens every fold, both levels, then folds them all; its name follows the folds', async () => {
+  const { ctx, p } = await page(); await openSpan(p, ['juz', 2, 2]); await goTab(p, 'summary'); await waitOutlines(p);
+  const all = (await folds(p)).map(x => x[0]);
+  assert.equal(await p.textContent('#qs [data-folds]'), S.exam.openAll);
+  await p.click('#qs [data-folds]'); await p.waitForTimeout(400);
+  assert.equal(await p.locator('#qs details:not([open])').count(), 0, 'all open');
+  assert.equal(await p.textContent('#qs [data-folds]'), S.exam.closeAll);
+  assert.deepEqual(Object.keys((await kv(p, 'quiz')).fold).sort(), [...all].sort(), 'saved');
+  assert.equal(await p.getAttribute('#tab-summary', 'aria-selected'), 'true', 'the page stays on the round (the button is the folds\' only)');
+  // one closed by hand: the button opens again
+  await p.click(sumOf(all.at(-1))); await p.waitForTimeout(150);
+  assert.equal(await p.textContent('#qs [data-folds]'), S.exam.openAll);
+  await p.click('#qs [data-folds]'); await p.waitForTimeout(150);
+  await p.click('#qs [data-folds]'); await p.waitForTimeout(400);
+  assert.equal(await p.locator('#qs details[open]').count(), 0, 'all closed');
+  assert.deepEqual((await kv(p, 'quiz')).fold, {});
+  // «ابدأ الاختبار» leads on
+  await p.click('[data-go="next"]'); await p.waitForTimeout(200);
+  assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true');
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+test('QZ-20 e: the exam page folds its «قبل أن تبدأ» the same way: closed, remembered per exam, «ابدأ الاختبار» under the list', async () => {
+  const { ctx, p } = await page();
+  const ex5 = exOf('baqarah-5').ex;
+  await p.goto(BASE + 'exam/?id=baqarah-5'); await settle(p);
+  const heads = ex5.summary.map(b => b.title || (b.kind === 'pageStarts' ? S.exam.pageStarts : S.exam[b.kind]));
+  assert.deepEqual(await p.$$eval('#qs details[data-fold] > summary', s => s.map(x => x.textContent)), heads);
+  assert.equal(await p.locator('#qs details[open]').count(), 0, 'all closed');
+  assert.ok((await p.locator('#qs .btn.show[data-round]').boundingBox()).y < 800, '«ابدأ الاختبار» on the first screen at 375 × 800');
+  await p.click('#qs details[data-fold="outline1"] > summary'); await p.waitForTimeout(400);
+  assert.equal(await p.locator('#qs details[data-fold="outline1"] li:visible').count(), ex5.summary[1].items.length);
+  await p.reload(); await settle(p);
+  assert.deepEqual(await p.$$eval('#qs details[open]', d => d.map(x => x.dataset.fold)), ['outline1'], 'kept after a reload');
+  assert.deepEqual((await kv(p, 'exam:baqarah-5')).fold, { outline1: 1 });
+  await p.focus('#qs details[data-fold="outline0"] > summary'); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+  assert.equal(await p.getAttribute('#qs details[data-fold="outline0"]', 'open'), '', 'Enter opens');
+  // the Tuhfa exam: its chapters, codes and look-alikes, three folds, no open-all button
+  await p.goto(BASE + 'exam/?id=tuhfa'); await settle(p);
+  assert.equal(await p.locator('#qs details[data-fold]').count(), 3);
+  assert.equal(await p.locator('#qs [data-folds], #qs details[open]').count(), 0);
+  assert.ok(await noSideways(p));
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+// ---------- tester 2026-12-23: what QZ-20 a–e did not walk (320 px, offline, back / forward, the iPhone's screen) ----------
+const offEdge = p => p.$$eval('#qs details *', els => els.filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1); }).length);
+const opened = p => p.$$eval('#qs details[open]', d => d.map(x => x.dataset.fold).sort());
+
+test('QZ-20 f: 320 px, every fold open: no sideways scroll and nothing past the edge, on the quiz and on the exam page', async () => {
+  const { ctx, p } = await page(); await p.setViewportSize({ width: 320, height: 568 });
+  for (const open of [() => openSpan(p, ['juz', 2, 2]).then(() => goTab(p, 'summary')).then(() => waitOutlines(p)), () => openSpan(p, ['juz', 30, 30]).then(() => goTab(p, 'summary')).then(() => waitOutlines(p)),
+    () => p.goto(BASE + 'exam/?id=baqarah-5').then(() => settle(p)), () => p.goto(BASE + 'exam/?id=tuhfa').then(() => settle(p))]) {
+    await open(); await openAll(p);
+    assert.equal(await offEdge(p), 0, p.url()); assert.ok(await noSideways(p), p.url());
+  }
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+test('QZ-20 g, OFF-32: the folds work offline after the first visit, and are as they were left after back and forward', async () => {
+  const { ctx, p } = await page(); await openSpan(p, ['juz', 30, 30]);
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
+  await goTab(p, 'summary'); await waitOutlines(p);
+  await p.click(sumOf('s78')); await p.waitForTimeout(300);
+  await p.goto(BASE + 'exam/?id=tuhfa'); await settle(p);
+  await p.goBack(); await settle(p); await waitOutlines(p);
+  assert.deepEqual(await opened(p), ['s78'], 'back');
+  await p.goForward(); await settle(p);
+  await ctx.setOffline(true);
+  await p.goBack(); await settle(p); await waitOutlines(p);
+  assert.deepEqual(await opened(p), ['s78'], 'back, offline');
+  await p.click(sumOf('s114')); await p.waitForTimeout(300);
+  await p.reload(); await settle(p); await waitOutlines(p);
+  assert.deepEqual(await opened(p), ['s114', 's78'], 'reload, offline');
+  assert.equal(await p.locator('#qs details[data-fold="s114"] li:visible').count(), OUTL[114].sections[0].items.length);
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+// tester and reviewer 2026-12-23: outline files that come late are drawn without moving what the reader sees — the row of
+// «افتح الكل» is there while files are pending, a fold that comes above the screen's first fold is put above it with the
+// page scrolled by as much, and the focus stays on «افتح الكل»
+test('QZ-20 i: late outline files move nothing on the screen; «افتح الكل» keeps its row and the focus', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await ctx.route(/\/data\/outlines\/(078|10[3-9]|11[0-2])\.json$/, async r => { await new Promise(x => setTimeout(x, 2500)); await r.continue(); });
+  const p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
+  // where the fold on the screen is at every frame (the list is drawn anew at each arrival, so Chrome's layout-shift entries
+  // see only what lies outside it — the footer, pushed down in the page while the scroll keeps it in place)
+  await p.addInitScript(() => { window.__y = []; const f = () => { const a = document.querySelector('#qs>[data-fold="s113"]>summary'); if (a && window.__on) window.__y.push(a.getBoundingClientRect().top); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  await p.goto(BASE + 'quiz/?by=juz&from=30&to=30'); await p.waitForSelector('#rounds .rt');
+  await goTab(p, 'summary'); await p.waitForSelector(sumOf('s113'));
+  assert.equal(await p.locator('#qs [role="status"]').count(), 1, 'files still pending');
+  assert.deepEqual((await folds(p)).map(x => x[0]), ['s113', 's114'], 'two folds so far');
+  assert.equal(await p.locator('#qs [data-folds]').count(), 1, 'the row of «افتح الكل» is kept while files are pending');
+  await p.click(sumOf('s114')); await p.waitForTimeout(400);   // the reader opened one meanwhile (and the page has room to scroll)
+  const top = () => p.$eval(sumOf('s113'), e => e.getBoundingClientRect().top), y0 = await top();
+  await p.focus('#qs [data-folds]'); await p.evaluate(() => { window.__on = 1; });
+  await waitOutlines(p); await p.waitForTimeout(200);
+  assert.deepEqual((await folds(p)).filter(x => !x[2]).map(x => x[0]), ['s78', ...Array.from({ length: 12 }, (_, i) => 's' + (103 + i))], 'every sura with outlines, in order');
+  assert.ok(Math.abs((await top()) - y0) <= 1, `the fold that was on the screen stayed (${y0} → ${await top()})`);
+  assert.ok(await p.evaluate(() => scrollY) > 0, 'the page scrolled by what came above it');
+  const ys = await p.evaluate(() => window.__y);
+  assert.ok(ys.length > 10 && ys.every(y => Math.abs(y - y0) <= 1), `at every frame (${ys.length}): ${Math.min(...ys)}–${Math.max(...ys)}, was ${y0}`);
+  assert.equal(await p.evaluate(() => document.activeElement?.hasAttribute('data-folds')), true, 'the focus stayed on «افتح الكل»');
+  assert.equal(await p.textContent('#qs [data-folds]'), S.exam.openAll);
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+// reviewer 2026-12-23: the row of «افتح الكل» is kept only while more than one outline file is coming (one rub' has no
+// flash of it); and on the exam page the height a fold closed at the bottom left goes with a change of round
+test('QZ-20 j: one file pending, no row of «افتح الكل»; the exam page drops the kept height when the round changes', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await ctx.route('**/data/outlines/078.json', async r => { await new Promise(x => setTimeout(x, 1500)); await r.continue(); });
+  const p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
+  await p.goto(BASE + 'quiz/?by=sura&from=78&to=78'); await p.waitForSelector('#rounds .rt'); await goTab(p, 'summary');
+  assert.equal(await p.locator('#qs [role="status"]').count(), 1, 'the file still pending');
+  assert.equal(await p.locator('#qs [data-folds]').count(), 0, 'no row for one file');
+  await waitOutlines(p);
+  assert.equal(await p.locator('#qs [data-folds]').count(), 0);
+  await p.goto(BASE + 'exam/?id=baqarah-5'); await settle(p);
+  for (const k of await p.$$eval('#qs details[data-fold]', d => d.map(x => x.dataset.fold))) await p.click(sumOf(k));
+  const last = (await p.$$eval('#qs details[data-fold]', d => d.map(x => x.dataset.fold))).at(-1);
+  // near the bottom of the page, the last fold's summary on the screen: closing it makes the page shorter than the scroll
+  await p.evaluate(k => { scrollTo(0, document.documentElement.scrollHeight); scrollBy(0, document.querySelector(`#qs details[data-fold="${k}"] > summary`).getBoundingClientRect().top - 100); }, last); await p.waitForTimeout(150);
+  const y0 = await p.$eval(sumOf(last), e => e.getBoundingClientRect().top);
+  await p.click(sumOf(last)); await p.waitForTimeout(150);
+  assert.ok(Math.abs(await p.$eval(sumOf(last), e => e.getBoundingClientRect().top) - y0) <= 1, 'the summary closed at the bottom stayed');
+  assert.notEqual(await p.$eval('#qs', e => e.style.minHeight), '', 'the page kept its height for it');
+  const first = await p.getAttribute('#qs .btn.show[data-round]', 'data-round');
+  await p.click('#tab-' + first); await p.waitForTimeout(300);
+  assert.equal(await p.$eval('#qs', e => e.style.minHeight), '', 'another round: the kept height is gone');
+  const gap = () => p.evaluate(() => Math.round(document.documentElement.scrollHeight - document.querySelector('#footer').getBoundingClientRect().bottom - scrollY));
+  const g1 = await gap(); await p.reload(); await settle(p);
+  assert.equal(await p.getAttribute('#tab-' + first, 'aria-selected'), 'true');
+  assert.equal(g1, await gap(), 'no blank space under the round: as after a reload');
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+// QZ-20 as amended (tester 2026-12-23: «on the first screen» was not true at 390 × 664): «ابدأ الاختبار» comes right under
+// the closed list, at most 200 px below the first screen of an iPhone 13 in Safari; the first round's tab is on that screen
+test('QZ-20 h: on an iPhone 13 in Safari (390 × 664) «ابدأ الاختبار» is a short scroll away at most, and the first round\'s tab on the first screen', async () => {
+  const { ctx, p } = await page(); await p.setViewportSize({ width: 390, height: 664 });
+  const ends = {};
+  for (const { e } of [...EX, { e: { id: 'tuhfa' } }]) {
+    await p.goto(BASE + 'exam/?id=' + e.id); await settle(p);
+    const b = await p.locator('#qs .btn.show[data-round]').boundingBox(), last = await p.locator('#qs > details[data-fold]').last().boundingBox();
+    ends[e.id] = Math.round(b.y + b.height);
+    assert.ok(b.y + b.height <= 664 + 200, `${e.id}: ends at ${ends[e.id]}`);
+    assert.ok(b.y - (last.y + last.height) < 60, `${e.id}: right under the list`);
+    const t = await p.locator(`#tab-${await p.getAttribute('#qs .btn.show[data-round]', 'data-round')}`).boundingBox();
+    assert.ok(t && t.y >= 0 && t.y + t.height <= 664, `${e.id}: the first round's tab on the first screen`);
+  }
+  assert.ok(ends.tuhfa <= 664, 'the Tuhfa exam: on the first screen');
+  await ctx.close();
 });

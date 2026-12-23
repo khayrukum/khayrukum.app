@@ -42,7 +42,8 @@ links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= 
              the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa
 offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page (and the outlines, OFF-32)
 outlines     «قبل أن تبدأ» of «اختبار أي مدى» covers every sura that has outlines (data/outlines/, QZ-19); above a sura's
-             sections, «مقصد سورة … عند البقاعي» with the book's link to its Shamela page (CNT-04)
+             sections, «مقصد سورة … عند البقاعي» with the book's link to its Shamela page (CNT-04); folded (QZ-20):
+             a sura, its aim and its sections inside, all closed when the tab opens; the exam page's tab folds the same
 ```
 Rules for any new feature: put it in the hub section of what it is for, one name everywhere, link it to the pages
 of the same stretch, at most two taps for common tasks, no dead ends. Before a release, a separate review agent

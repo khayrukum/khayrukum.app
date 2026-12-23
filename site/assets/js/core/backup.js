@@ -22,7 +22,8 @@ export const BACKUP_SCHEMA = {
     }
   }
 };
-const KV_KEY = /^(device|exam:[a-z0-9-]+|random:(prefs|current)|review:current|plan:[a-z0-9-]+|listen:prefs|range:prefs|ui:[a-zA-Z]+)$/;
+// SET-04 (review 2026-12-23): «اختبار أي مدى» (quiz, quiz:g) and one rub' of an exam (exam:<id>:r<n>, EX-40) go too
+const KV_KEY = /^(device|exam:[a-z0-9-]+(:r[0-9]{1,2})?|quiz|quiz:g|stage:prefs|random:(prefs|current)|review:current|plan:[a-z0-9-]+|listen:prefs|range:prefs|ui:[a-zA-Z]+)$/;
 
 
 // Shape of every stored value (NFR-PRV-05, DATA-61): a damaged or hand-edited backup is refused
@@ -33,11 +34,17 @@ const opt = (v, f) => v === undefined || f(v);
 const arrOf = f => v => Array.isArray(v) && v.every(f);
 const isStr = v => typeof v === 'string';
 const GRADE = v => v === 'ok' || v === 'mid' || v === 'bad';
+const FOLD = f => isObj(f) && Object.values(f).every(x => x === 1); // QZ-20: the folds left open
 const KV_SHAPE = {
-  exam: v => opt(v.round, isStr) && opt(v.grades, g => isObj(g) && Object.values(g).every(GRADE)) && opt(v.open, isObj) && opt(v.rand, r => r === null || isObj(r)) && opt(v.pmap, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done))) && opt(v.order, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done) && arrOf(isNum)(x.picked))) && opt(v.hide, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done))) && opt(v.letters, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done))) && opt(v.drill, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done))),
+  exam: v => opt(v.fold, FOLD) && opt(v.round, isStr) && opt(v.grades, g => isObj(g) && Object.values(g).every(GRADE)) && opt(v.open, isObj) && opt(v.rand, r => r === null || isObj(r)) && opt(v.pmap, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done))) && opt(v.order, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done) && arrOf(isNum)(x.picked))) && opt(v.hide, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done))) && opt(v.letters, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done))) && opt(v.drill, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done))),
   'random:prefs': v => opt(v.src, arrOf(isStr)) && opt(v.n, x => isNum(x) && x >= 1 && x <= 200) && opt(v.ranges, isObj),
   'random:current': v => arrOf(isStr)(v.set) && Array.isArray(v.grades) && v.grades.length === v.set.length && v.grades.every(g => g === null || GRADE(g)) && Number.isInteger(v.idx) && v.idx >= 0 && v.idx < Math.max(1, v.set.length) && opt(v.done, x => typeof x === 'boolean'),
   'review:current': v => KV_SHAPE['random:current'](v),
+  // QZ-01…20: the span, its round and decks, the spans left lately, the folds; and the grade of each verse («s:a»)
+  quiz: v => opt(v.kind, x => ['rub', 'page', 'sura', 'juz'].includes(x)) && opt(v.a, Number.isInteger) && opt(v.b, Number.isInteger) && opt(v.round, isStr) && opt(v.decks, isObj) && opt(v.recent, arrOf(isObj)) && opt(v.fold, FOLD) && opt(v.stage, isNum),
+  // STG-28, STG-30: «تسميع» and «التفسير» of «وضع العرض» (core/stage.js)
+  'stage:prefs': v => opt(v.memo, x => typeof x === 'boolean') && opt(v.taf, x => typeof x === 'boolean'),
+  'quiz:g': v => Object.entries(v).every(([k, g]) => /^\d{1,3}:\d{1,3}$/.test(k) && GRADE(g)),
   // PLN-17: the memorization plan (core/hifz-logic.js)
   'plan:hifz': v => v.v === 1 && isObj(v.pages) && isObj(v.set) && opt(v.log, Array.isArray) && opt(v.gmis, arrOf(isObj)),
   plan: v => opt(v.pair, x => Number.isInteger(x) && x >= 1) && opt(v.week, w => isObj(w) && opt(w.reps, arrOf(isNum)) && opt(w.checks, isObj)) && opt(v.mistakes, arrOf(isObj)) && opt(v.done, arrOf(isNum)) && opt(v.history, arrOf(isObj)),
@@ -63,9 +70,11 @@ export function checkKvValue(key, v, now = Date.now()) {
   return ok ? [] : [`${key}: wrong shape`];
 }
 
+// what is this device's only: not exported, and skipped (not refused) in a backup made before this rule (reviewer 2026-12-23)
+const DEVICE_ONLY = ['diag:log', 'admin:review', 'admin:open'];
 export async function makeBackup() {
   const [kv, events, dev, cfg, b] = await Promise.all([store.allKv(), store.events(), store.device(), config(), build()]);
-  delete kv['diag:log']; // DATA-51, REC-20: the device's own log stays on the device
+  for (const k of DEVICE_ONLY) delete kv[k]; // DATA-51, REC-20: the device's own log and the admin's review stay on the device
   return { format: 'khayrukum-backup', schema: 1, exportedAt: Date.now(), appVersion: b?.version || cfg.appVersion || '', device: dev, kv, events };
 }
 
@@ -74,7 +83,7 @@ export function parseBackup(text) {
   let data;
   try { data = JSON.parse(String(text).trim()); } catch { return { ok: false, errors: ['not JSON'] }; }
   const errors = validate(BACKUP_SCHEMA, data);
-  if (data && data.kv && typeof data.kv === 'object') for (const [k, v] of Object.entries(data.kv)) { if (!KV_KEY.test(k)) errors.push('unknown key ' + k); else errors.push(...checkKvValue(k, v)); }
+  if (data && data.kv && typeof data.kv === 'object') for (const [k, v] of Object.entries(data.kv)) { if (DEVICE_ONLY.includes(k)) { delete data.kv[k]; continue; } if (!KV_KEY.test(k)) errors.push('unknown key ' + k); else errors.push(...checkKvValue(k, v)); }
   return { ok: errors.length === 0, data, errors };
 }
 
@@ -95,6 +104,7 @@ export function mergeKv(key, local, incoming) {
     return base;
   }
   if (key === 'device') return local; // keep this device's identity
+  if (key === 'quiz:g') return { ...incoming, ...local }; // the verses graded on either device; this one's grade wins
   return ts(incoming) > ts(local) ? incoming : local;
 }
 

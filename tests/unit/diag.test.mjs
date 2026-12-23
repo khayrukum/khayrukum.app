@@ -59,7 +59,9 @@ test('DATA-54 (review 2026-12-23): a page left while a write waits, or between i
 });
 
 test('REC-20, DATA-51: the log is not in the backup and the module stays small', () => {
-  assert.match(fs.readFileSync(new URL('../../site/assets/js/core/backup.js', import.meta.url), 'utf8'), /delete kv\['diag:log'\]/);
+  // (since 2026-12-23 with the other device-only keys, admin:review and admin:open: one list, deleted from the export)
+  const bk = fs.readFileSync(new URL('../../site/assets/js/core/backup.js', import.meta.url), 'utf8');
+  assert.match(bk, /const DEVICE_ONLY = \[[^\]]*'diag:log'/); assert.match(bk, /for \(const k of DEVICE_ONLY\) delete kv\[k\]/);
   const src = fs.readFileSync(new URL('../../site/assets/js/core/diag.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*\n/gm, '').replace(/\/\*\*.*\*\/\n/g, '').replace(/^\s+/gm, '');
   // 1000 B until the DATA-54 guard (skip the write once `pagehide` fired) took it to ≈1.1 KB (2026-12-23); 1200 B
   // since the guard is checked again before the read and the write, the lines put back (review 2026-12-23: 1189 B)

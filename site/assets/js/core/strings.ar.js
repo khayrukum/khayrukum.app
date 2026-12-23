@@ -53,7 +53,7 @@ export const S = {
     reveal: 'اكشف الإجابة', hide: 'أخفِ', answerH: 'الإجابة',
     // REC: reciting the answer by voice
     gradeGroup: 'قيّم إجابتك',
-    start: 'ابدأ الاختبار ←',
+    start: 'ابدأ الاختبار ←', openAll: 'افتح الكل', closeAll: 'اطوِ الكل', // QZ-20
     listen: '▶ استمع', listenBayt: '▶ استمع إلى البيت', stop: '⏸ إيقاف',
     randAya: 'اختر آية عشوائية', randBayt: 'اختر بيتًا عشوائيًّا',
     flAskAya: 'سمّع الآية من أوائل حروفها', flAskBayt: 'سمّع البيت من أوائل حروفه', flReveal: 'اكشف الآية', flRevealT: 'اكشف البيت', flHide: 'أخفِ',
