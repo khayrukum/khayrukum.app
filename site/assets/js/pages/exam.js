@@ -57,13 +57,16 @@ function syncPlayButtons() {
 
 function header() {
   const credit = col ? `<span ${MS}>${esc(S.credit.audio)}</span>` : '';
-  ui.$('#head').innerHTML = `<span ${MS}>${esc(entry.intro || '')}</span><h1 id="title">${esc(entry.title)}</h1><span ${MS}>${esc(TU() ? E.usageTuhfa : E.usage)}</span>${credit}`;
+  // VIS-06 (owner 2026-12-23, «اعملهم»): the title, then one short line — the exam's card on the hub (a rub': its exam's title)
+  ui.$('#head').innerHTML = `<h1 id="title">${esc(entry.title)}</h1><span class="muted">${esc(entry.head || entry.card || '')}</span><span ${MS}>${esc(TU() ? E.usageTuhfa : E.usage)}</span>${credit}`;
   document.title = entry.title;
 }
 
 function scoreLine() {
   const t = attemptTally(st.grades, gradable);
-  ui.$('#score').innerHTML = `<b>${esc(E.score(n(t.ok), n(t.mid), n(t.bad), n(gradable.length)))}</b>`;
+  // VIS-06: how far, as a bar of the three grades over the exam's questions
+  ui.$('#score').innerHTML = `<b>${esc(E.score(n(t.ok), n(t.mid), n(t.bad), n(gradable.length)))}</b><span class="stack-bar"><i class="ok"></i><i class="mid"></i><i class="bad"></i></span>`;
+  for (const i of ui.$$('#score i')) i.style.setProperty('--w', (t[i.className] / (gradable.length || 1)) * 100 + '%');
 }
 
 function tabs() {
@@ -110,8 +113,9 @@ function questionHtml(q, i) {
   const g = st.grades[q.id] || '';
   const open = !!st.open[q.id];
   const ctx = { corpus, exam: ex };
-  let h = `<article class="q${g ? ' r-' + g : ''}" id="${qDom(q.id)}">${DV}qtop">${SP}qn">${esc(E.q(n(i + 1)))}</span>${g ? `${SP}gradetag">– ${esc(S.grades[g])}</span>` : ''}${q.ask ? `${SP}ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>`;
-  h += t.render(q, ctx);
+  let h = `<article class="q${g ? ' r-' + g : ''}" id="${qDom(q.id)}">${DV}qtop">${SP}qn">${esc(E.q(n(i + 1)))}</span>${q.ask ? `${SP}ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>`;
+  // VIS-06 (owner 2026-12-23, «اعملهم»): the grade given, as a badge under the question (as drawn: «صحيح» with the test icon)
+  h += t.render(q, ctx) + (g ? `${SP}gradetag ${g}">${g === 'ok' ? ui.icon('i-test') : ''}${esc(S.grades[g])}</span>` : '');
   if (open) {
     h += `${DV}ans">${DV}ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}`;
     // EX-11: first bayt reference
@@ -460,7 +464,7 @@ function notFound(msg) {
     const [lo, hi] = entry.range;
     ex.questions = ex.questions.filter(q => { const v = answerNumbers(q), a = v.find(x => x >= lo && x <= hi) ?? (v[0] < lo ? lo : hi); return a >= rb.from && a <= rb.to; });
     ex.summary = ex.summary.filter((b, i) => b.kind !== 'outline' || i === entry.rubs.indexOf(R));
-    entry = { ...entry, range: [rb.from, rb.to], title: E.rubTitle(n(R)), intro: entry.title };
+    entry = { ...entry, range: [rb.from, rb.to], title: E.rubTitle(n(R)), head: entry.title };
     key += ':r' + R; all = { grades: {}, ...await store.get('exam:' + entry.id) };
   }
   gradable = ex.questions.filter(q => isGradable(q.type, 'exam')).map(q => q.id);

@@ -29,7 +29,8 @@ const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const main = ui.$('#main');
 let mats = [], M = null, prefs, clips = [], items = [], flat = [], total = 0, resume = 0, bar = null, lastSave = 0, busy = false, jump = null;
 
-const savePrefs = () => { prefs.updatedAt = Date.now(); return store.set('range:prefs', prefs); };
+// VIS-04: the name of the range chosen now (`t`) is kept with it: the hub's «آخر ما استمعت إليه» opens this one (?resume=1)
+const savePrefs = () => { prefs.updatedAt = Date.now(); if (M) prefs.t = recLabel(selRecord()); return store.set('range:prefs', prefs); };
 const rangeKey = () => `${M.id}|${M.key()}`;
 
 function rebuild() {
@@ -108,7 +109,7 @@ function useMaterial(id, { silent } = {}) {
 
 // ---------- rendering ----------
 function head() {
-  ui.$('#head').innerHTML = `<h1 id="title">${esc(WANT === 'tuhfa' && mats.some(x => x.m) ? L.titleTuhfa : S.titles.range)}</h1><span class="muted small">${esc(L.usage)}</span><span class="muted small" id="credit"></span>`;
+  ui.$('#head').innerHTML = `<h1 id="title">${esc(WANT === 'tuhfa' && mats.some(x => x.m) ? L.titleTuhfa : S.titles.range)}</h1><span class="muted small" id="credit"></span>`;
 }
 function fill() {
   // RNG-44 (owner 2026-12-22, on «الاستماع إلى التحفة»: «مش عايز اشوف المادة دي خلاص ريداندانت»): the hub's card chose the
@@ -128,8 +129,10 @@ function fill() {
   ui.$('#prevV').setAttribute('aria-label', M.words.prev); ui.$('#nextV').setAttribute('aria-label', M.words.next);
 }
 function summary() {
-  const { l, a, b } = M.picked();
-  ui.$('#sum').textContent = `${M.sum(n(R.selCount(l, a, b)), clock(total))} – ${L.span(M.endName(l[a], 'from'), M.endName(l[b], 'to'))}${b < a ? ' – ' + L.wrap : ''}`;
+  const { l, a, b } = M.picked(), c = M.sum(n(R.selCount(l, a, b)), clock(total));
+  ui.$('#sum').textContent = `${c} – ${L.span(M.endName(l[a], 'from'), M.endName(l[b], 'to'))}${b < a ? ' – ' + L.wrap : ''}`;
+  // VIS-07: the range in one line, named as «آخر ما استمعت إليه» names it, over its count and length
+  ui.$('#pickT').textContent = recLabel(selRecord()); ui.$('#pickS').textContent = c; testLink();
   shiftUi(); recentUi();
 }
 // ---------- quick selection (RNG-18, RNG-19) ----------
@@ -139,7 +142,8 @@ const sameSel = (x, y) => (x.m === y.m || (isQuran(x.m) && isQuran(y.m))) &&   /
 const recLabel = r => mats.find(x => x.id === r.m)?.m?.recLabel(r) || null;
 /** A range that is played goes to the front of «آخر ما استمعت إليه» (8 kept, all materials together). */
 function remember() {
-  const r = selRecord(); if (prefs.recent[0] && sameSel(prefs.recent[0], r)) return;
+  // the name is kept with the entry: the hub's «تابِع» shows it without loading the materials (VIS-04)
+  const r = selRecord(), r0 = prefs.recent[0]; r.t = recLabel(r); if (r0 && sameSel(r0, r) && r0.t === r.t) return;
   prefs.recent = [r, ...prefs.recent.filter(x => !sameSel(x, r))].slice(0, 8); savePrefs(); recentUi(false);
 }
 /** A range chosen while something is playing counts once it has been heard for a moment (not every step of choosing). */
@@ -172,7 +176,7 @@ function useRecent(i) {
 /** RNG-20: once the range is chosen («إلى», or a recent range), the player comes into view by itself. */
 function toPlayer() {
   const el = ui.$('#pp')?.closest('.now'); if (!el) return; const r = el.getBoundingClientRect();
-  if (r.top >= 0 && r.bottom <= innerHeight) return;
+  if (r.top >= 0 && r.bottom <= innerHeight) return; anchor = null;
   el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: r.height > innerHeight ? 'start' : 'center' });
 }
 /** «المدى السابق / التالي»: the same number of items, just before or after, inside the same run. */
@@ -182,8 +186,9 @@ function shifted(dir) {
   if (dir < 0 ? a === lo : b === hi) return null;
   return dir < 0 ? [Math.max(lo, a - len), Math.max(lo, a - len) + len - 1] : [Math.min(hi, b + len) - len + 1, Math.min(hi, b + len)];
 }
+function testLink() { const a = ui.$('#toTest'), u = M.test?.(); if (a) { a.hidden = !u; if (u) a.href = u; } }
 function shiftUi() { const p = ui.$('#shPrev'), q = ui.$('#shNext'); if (!p) return; p.disabled = !shifted(-1); q.disabled = !shifted(1); }
-function shift(dir) { const x = shifted(dir); if (!x) return; M.setPicked(x[0], x[1]); fill(); apply(0); savePrefs(); }
+function shift(dir, b) { const x = shifted(dir); if (!x) return; const y = stay(b); M.setPicked(x[0], x[1]); fill(); apply(0); savePrefs(); y(); }
 
 // ---------- «نص المدى» (MAT-05): what was chosen, as text; the one being heard is marked, a tap goes to it ----------
 let textKey = '';
@@ -215,9 +220,26 @@ function render() {
     return;
   }
   const soon = mats.filter(x => !x.m);
+  // VIS-07 (owner 2026-12-23, «زي الصور بالظبط» / «اعملهم»): the range in one line with «غيّر المدى», its text on paper,
+  // then the player — the play button between the verse before and after it, then its options and where to go on
   main.innerHTML = `
+  <div class="panel pick"><span class="t"><b id="pickT"></b><span class="muted small" id="pickS"></span></span><button type="button" class="btn" id="pickBtn" aria-controls="rangeP">${esc(L.change)}</button></div>
+  <details class="panel" id="textBox"><summary>${esc(L.text)}</summary><div id="text" class="txs"></div></details>
+  <div class="nowbar"><div class="now">
+    <div class="t"><b id="nowT">${esc(L.idleT)}</b><span class="sub" id="nowS"></span></div>
+    <div class="seekrow"><button type="button" class="skip" id="back5" aria-label="${esc(S.listen.back5)}">${esc(S.listen.back5t)}</button>
+      <div id="seek" class="track" role="slider" tabindex="0" aria-label="${esc(S.listen.seek)}" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext=""><i class="fill"></i><i class="knob"></i></div>
+      <button type="button" class="skip" id="fwd5" aria-label="${esc(S.listen.fwd5)}">${esc(S.listen.fwd5t)}</button></div>
+    <div class="times"><span id="tCur">${clock(0)}</span><span id="tDur">${clock(0)}</span></div>
+    <div class="ctls"><button type="button" class="rb" id="prevV">${ui.icon('i-prev')}</button><button class="ctl" type="button" id="pp" aria-label="${esc(L.play)}">${ui.icon('i-play')}</button><button type="button" class="rb" id="nextV">${ui.icon('i-next')}</button></div>
+    <div class="row echo-turn" id="turn" hidden role="status"><span class="grow" id="turnT"></span><div class="meter"><span id="turnL"></span></div><button type="button" class="btn" id="turnGo">${esc(L.turnGo)}</button></div>
+    <div class="chips"><button class="chip" type="button" id="loop" aria-pressed="${!!prefs.loop}">${ui.icon('i-repeat')}${esc(S.listen.loop)}</button><button class="chip" type="button" id="speedBtn" aria-expanded="false" aria-controls="speeds" aria-label="${esc(S.listen.speedBtn + ' ' + fmtRate(prefs.rate))}">${esc(fmtRate(prefs.rate))}</button></div>
+    <div class="speeds" id="speeds" hidden><span>${esc(S.listen.speed)}</span>${SPEEDS.map(r => `<button type="button" class="chip" data-rate="${r}" aria-pressed="${r === prefs.rate}">${esc(fmtRate(r))}</button>`).join('')}</div>
+  </div></div>
+  <div class="now opts"><div class="row tools"><a class="btn" id="toMushaf" href="${href('mushaf/')}" hidden>${ui.icon('i-mushaf')}${esc(L.toMushaf)}</a><a class="btn" id="toTest" hidden>${ui.icon('i-test')}${esc(S.go.test)}</a></div></div>
+  <div class="row"><button type="button" class="btn primary grow" id="stageBtn">${esc(L.stage)}</button></div>
   <section class="panel" id="recent" hidden aria-label="${esc(L.recent)}"><span class="muted small">${esc(L.recent)}</span><div class="chips scroll" id="recentChips"></div></section>
-  <section class="panel" aria-label="${esc(S.titles.range)}">
+  <section class="panel" id="rangeP" aria-label="${esc(S.titles.range)}">
     <span class="muted small" id="matL">${esc(L.material)}</span>
     <div class="chips" id="matG" role="group" aria-labelledby="matL">${mats.map(x => `<button type="button" class="chip" data-mat="${esc(x.id)}" aria-pressed="false"${x.m ? '' : ' disabled'}>${esc(x.m ? x.m.title : x.title)}</button>`).join('')}</div>
     ${soon.length ? `<span class="muted small" id="matSoon">${esc(L.matSoon(soon.map(x => x.title).join(L.listSep)))}</span>` : ''}
@@ -229,20 +251,7 @@ function render() {
     <div class="row"><button type="button" class="btn grow" id="shPrev">${esc(L.shPrev)}</button><button type="button" class="btn grow" id="shNext">${esc(L.shNext)}</button></div>
     <span class="muted small" id="sum"></span>
   </section>
-  <div class="nowbar"><div class="now">
-    <div class="t"><b id="nowT">${esc(L.idleT)}</b><span class="sub" id="nowS"></span></div>
-    <div class="seekrow"><button type="button" class="skip" id="back5" aria-label="${esc(S.listen.back5)}">${esc(S.listen.back5t)}</button>
-      <div id="seek" class="track" role="slider" tabindex="0" aria-label="${esc(S.listen.seek)}" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext=""><i class="fill"></i><i class="knob"></i></div>
-      <button type="button" class="skip" id="fwd5" aria-label="${esc(S.listen.fwd5)}">${esc(S.listen.fwd5t)}</button></div>
-    <div class="times"><span id="tCur">${clock(0)}</span><span id="tDur">${clock(0)}</span></div>
-    ${/* VIS-07: the play button in the middle, ringed in gold leaf; the verse before and after it; «كرّر» and the speed at the sides */''}
-    <div class="ctls"><button class="chip" type="button" id="loop" aria-pressed="${!!prefs.loop}">${esc(S.listen.loop)}</button><button type="button" class="rb" id="prevV">${ui.icon('i-prev')}</button><button class="ctl" type="button" id="pp" aria-label="${esc(L.play)}">${ui.icon('i-play')}</button><button type="button" class="rb" id="nextV">${ui.icon('i-next')}</button><button class="chip" type="button" id="speedBtn" aria-expanded="false" aria-controls="speeds" aria-label="${esc(S.listen.speedBtn + ' ' + fmtRate(prefs.rate))}">${esc(fmtRate(prefs.rate))}</button></div>
-  </div><div class="speeds" id="speeds" hidden><span>${esc(S.listen.speed)}</span>${SPEEDS.map(r => `<button type="button" class="chip" data-rate="${r}" aria-pressed="${r === prefs.rate}">${esc(fmtRate(r))}</button>`).join('')}</div>
-  <div class="row echo-turn" id="turn" hidden role="status"><span class="grow" id="turnT"></span><div class="meter"><span id="turnL"></span></div><button type="button" class="btn" id="turnGo">${esc(L.turnGo)}</button></div></div>
-  <div class="row"><button type="button" class="btn primary grow" id="stageBtn">${esc(L.stage)}</button></div>
   <section class="panel" aria-labelledby="echoL"><span class="muted small" id="echoL">${esc(L.echo)} – ${esc(L.echoHint)}</span><div class="chips" role="group" aria-labelledby="echoL">${L.echoOpts.map(([v, t]) => `<button type="button" class="chip" data-echo="${v}" aria-pressed="${String(prefs.echo ?? '0') === v}">${esc(t)}</button>`).join('')}</div></section>
-  <a class="btn" id="toMushaf" href="${href('mushaf/')}" hidden>${esc(L.toMushaf)}</a>
-  <details class="panel" id="textBox"><summary>${esc(L.text)}</summary><div id="text" class="txs"></div></details>
   <details class="panel" id="tune"><summary>${esc(L.tune)}</summary><p class="muted small">${esc(L.tuneHint)}</p>
     ${[['s', L.tuneStart], ['e', L.tuneEnd]].map(([k, t]) => `<div class="kv"><span>${esc(t)}: <b id="tv-${k}"></b></span><span class="row"><button type="button" class="btn small" data-tune="${k}" data-d="-1" aria-label="${esc(L.earlier(t))}">${esc(L.minus)}</button><button type="button" class="btn small" data-tune="${k}" data-d="1" aria-label="${esc(L.later(t))}">${esc(L.plus)}</button></span></div>`).join('')}
     <div class="row"><button type="button" class="btn small" id="tuneReset">${esc(L.tuneReset)}</button></div></details>
@@ -255,7 +264,17 @@ function render() {
     seek: seekTo, skip: d => seekTo(pos(audio.state()) + d), text: (t, d) => S.listen.timeOf(clock(t), clock(d)),
     onPaint: (t, d) => { ui.$('#tCur').textContent = clock(t); ui.$('#tDur').textContent = clock(d); }
   });
-  sync(audio.state());
+  sync(audio.state()); pinUi();
+}
+// VIS-07: the player pinned at the foot of the screen (its place is further down) is drawn whole — rounded, the
+// phone's home bar kept clear (.pin) — and its height (--bh) lifts the toasts over it and keeps a focused control
+// from hiding under it (scroll-padding)
+function pinUi() {
+  const nb = ui.$('.nowbar'), de = document.documentElement.style; let on = false;
+  const set = () => { nb.classList.toggle('pin', on); de.setProperty('--bh', on ? nb.offsetHeight + 'px' : '0px'); };
+  // the root reaches far above the screen: a jump from below it to above it (a link, a focus) is still a change
+  new IntersectionObserver(([e]) => { on = !e.isIntersecting && getComputedStyle(nb).position === 'sticky'; set(); }, { rootMargin: '99999px 0px -24px' }).observe(ui.$('.opts'));
+  new ResizeObserver(set).observe(nb);
 }
 function tuneUi() {
   const c0 = clips[0], c1 = clips[clips.length - 1]; if (!c0 || !ui.$('#tv-s')) return;
@@ -314,12 +333,12 @@ function keep() { const v = { k: rangeKey(), p: Math.round(resume * 10) / 10 }; 
 // NFR-FEEL-03: the text above the fine-tune grows or shrinks by a verse when an edge moves; the button pressed stays
 // under the finger (the page is moved by what changed above it)
 let anchor = null;
-function stay(b) {
-  const y0 = b.getBoundingClientRect().top, at = Date.now(), off = () => { anchor = null; };
+function stay(q) {
+  const el = () => (typeof q === 'string' ? ui.$(q) : q), y0 = el().getBoundingClientRect().top, at = Date.now(), off = () => { anchor = null; };
   // the text is drawn again when its verses come (textUi): corrected in the same task, before anything is painted.
   // Only for this press: a new touch, key or wheel, or a second, ends it (the reader may have moved on)
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(ev, off, { once: true, capture: true, passive: true });
-  anchor = () => { if (Date.now() - at > 1000 || !b.isConnected) { anchor = null; return; } const dy = b.getBoundingClientRect().top - y0; if (Math.abs(dy) > 0.5) scrollBy({ top: dy, behavior: 'instant' }); };
+  anchor = () => { const b = el(); if (Date.now() - at > 1000 || !b?.isConnected) { anchor = null; return; } const dy = b.getBoundingClientRect().top - y0; if (Math.abs(dy) > 0.5) scrollBy({ top: dy, behavior: 'instant' }); };
   return anchor;
 }
 // ---------- RNG-40 «الترديد»: stop where the reciter stopped; the reader repeats; then on ----------
@@ -407,8 +426,8 @@ function bind() {
     if (d.mat) { if (d.mat === M.id) return; const y = stay(b); if (isQuran(M.id) && isQuran(d.mat) && prefs.sel[M.id]) prefs.sel[d.mat] = structuredClone(prefs.sel[M.id]); useMaterial(d.mat); fill(); apply(); savePrefs(); if (isQuran(d.mat)) { reciter = d.mat; store.set(RECITER_KEY, d.mat).catch(() => {}); } y(); return; }
     // MAT-05
     if (d.go) { const k = +d.go; jump = null; seekTo(posOf(k)); if (!mine(audio.state())) { remember(); play(resume); } return; }
-    if (b.id === 'shPrev') return shift(-1);
-    if (b.id === 'shNext') return shift(1);
+    if (b.id === 'pickBtn') { ui.$('#rangeP').scrollIntoView({ behavior: ui.glide() }); return ui.$('#units [aria-pressed=true]')?.focus({ preventScroll: true }); }
+    if (b.id === 'shPrev' || b.id === 'shNext') return shift(b.id === 'shPrev' ? -1 : 1, b);
     if (b.id === 'back5') return seekTo(pos(audio.state()) - 5);
     if (b.id === 'fwd5') return seekTo(pos(audio.state()) + 5);
     if (b.id === 'prevV') return step(-1);
@@ -417,7 +436,7 @@ function bind() {
     if (b.id === 'stageBtn') return openStage(b);
     if (b.id === 'speedBtn') { const sp = ui.$('#speeds'); sp.hidden = !sp.hidden; b.setAttribute('aria-expanded', String(!sp.hidden)); return; }
     if (d.rate) { prefs.rate = +d.rate; audio.setRate(prefs.rate); ui.$('#speedBtn').textContent = fmtRate(prefs.rate); ui.$('#speedBtn').setAttribute('aria-label', S.listen.speedBtn + ' ' + fmtRate(prefs.rate)); ui.$$('[data-rate]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.rate === prefs.rate))); savePrefs(); return; }
-    if (d.unit) { if (d.unit === M.unit) return; M.setUnit(d.unit); fill(); apply(); savePrefs(); return; }
+    if (d.unit) { if (d.unit === M.unit) return; const y = stay(`[data-unit="${d.unit}"]`); M.setUnit(d.unit); fill(); apply(); savePrefs(); y(); return; }
     // RNG-09: ±1 s on the start or the end of the range; hear the result at once
     if (d.tune) {
       const key = d.tune === 's' ? clips[0].startKey : clips[clips.length - 1].endKey;
@@ -434,14 +453,15 @@ function bind() {
   });
   main.addEventListener('change', e => {
     const t = e.target;
-    if (t.id === 'rGroup') { M.setGroup(t.value); fill(); apply(); savePrefs(); return; }
-    if (t.id !== 'rFrom' && t.id !== 'rTo') return;
+    if (t.id !== 'rGroup' && t.id !== 'rFrom' && t.id !== 'rTo') return;
+    // NFR-FEEL-03: «نص المدى» above is drawn again — the select changed stays where it was (Safari has no scroll anchoring)
+    const y = stay(t); if (t.id === 'rGroup') { M.setGroup(t.value); fill(); apply(); savePrefs(); return y(); }
     // RNG-04: the end the reader did not touch moves so that the range stays ordered and without a gap
     // (owner 2026-12-05: «لما أختار من، خلّي إلى تبقى زي من»): a new «من» starts a new range — «إلى» becomes the same
     const from = +ui.$('#rFrom').value, to = t.id === 'rFrom' ? from : +ui.$('#rTo').value;
     const [a, b] = R.linkEnds(M.list(), from, to, t.id === 'rFrom' ? 'from' : 'to');
     ui.$('#rFrom').value = String(a); ui.$('#rTo').value = String(b);
-    M.setPicked(a, b); apply(); savePrefs(); if (t.id === 'rTo') toPlayer();
+    M.setPicked(a, b); apply(); savePrefs(); y(); if (t.id === 'rTo') toPlayer();
   });
   main.addEventListener('toggle', e => { if (e.target.id !== 'textBox') return; prefs.text = e.target.open; savePrefs(); textUi(true); }, true);
 }

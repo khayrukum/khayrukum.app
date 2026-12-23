@@ -606,7 +606,8 @@ test('TST-21 on the listening page: speed applies at once, survives a file chang
   await p.click('#textBox > summary'); await p.waitForSelector('#text .tx'); // makes the page long enough to scroll past the bar
   await p.evaluate(() => window.scrollTo(0, 900)); await p.waitForTimeout(150);
   const y0 = await p.evaluate(() => scrollY); assert.ok(y0 > 0);
-  const box = await p.locator('#seek').boundingBox(); assert.ok(box.y >= 0 && box.y < 300, `the now-playing bar stays visible (sticky), y=${box.y}`);
+  // VIS-07 (2026-12-23): the text is above the player now, so the bar stays on screen at either edge
+  const box = await p.locator('#seek').boundingBox(); assert.ok(box.y >= 0 && box.y + box.height <= 844, `the now-playing bar stays visible (sticky), y=${box.y}`);
   const attrs = await p.$eval('#seek', e => ({ role: e.getAttribute('role'), min: e.getAttribute('aria-valuemin'), max: +e.getAttribute('aria-valuemax'), text: e.getAttribute('aria-valuetext'), ta: getComputedStyle(e).touchAction }));
   assert.equal(attrs.role, 'slider'); assert.equal(attrs.min, '0'); assert.ok(attrs.max > 40); assert.match(attrs.text, /^[٠-٩]+:[٠-٩]{2} من [٠-٩]+:[٠-٩]{2}$/); assert.equal(attrs.ta, 'none');
   const total = attrs.max; const val = () => p.$eval('#seek', e => +e.getAttribute('aria-valuenow'));

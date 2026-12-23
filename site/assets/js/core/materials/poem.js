@@ -7,6 +7,7 @@ import { esc, n } from '../fmt.js';
 import { loadTuhfa, loadTuhfaSharh, loadMeta, loadWordParts, loadWords } from '../content.js';
 import * as stage from '../stage.js';
 import * as R from '../range-logic.js';
+import { href } from '../base.js';
 
 // the text of each poem collection; a new poem adds its loader here
 const LOADERS = { tuhfa: loadTuhfa }, SHARH = { tuhfa: loadTuhfaSharh };
@@ -101,6 +102,7 @@ export async function create(info, col, reciter) {
     record() { return { u: sel.unit, a: sel[sel.unit][0], b: sel[sel.unit][1] }; },
     recLabel(r) { const l = lists[r.u]; const A = l?.find(x => x.n === r.a), B = l?.find(x => x.n === r.b); if (!A || !B) return null; return P.rec(info.title, r.a === r.b ? shortOf(r.u, A) : L.span(shortOf(r.u, A), shortOf(r.u, B))); },
     useRecord(r) { sel.unit = r.u; sel[r.u] = [r.a, r.b]; },
+    test: () => href('exam/?id=' + info.id),   // VIS-07 «اختبرني»: the poem's exam, as core/go.js `go.tuhfa.test` (HUB-13)
     build(tune) { const { l, a, b } = picked(); return R.selection(l, a, b).flatMap(([i, j]) => clipsOf(l[i].from, l[j].to, sel.unit === 'C', tune)); },
     label: e => P.label(chapterOf(e.bayt).name, n(e.bayt)),
     sub: (e, loop) => P.sub(T.abyat[e.bayt][0], loop),

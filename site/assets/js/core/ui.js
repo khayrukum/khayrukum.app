@@ -96,7 +96,8 @@ export async function initPage(opts = {}) {
   // (a link to the page itself: pressing it loads the page again)
   setTimeout(() => { const m = $('#main'); if (m && !m.childElementCount) m.innerHTML = `<a class="btn" role="alert" href="">${esc(S.loadError)} (${at})</a>`; }, 12e3);
   const home = $('#homelink');
-  if (home && opts.home !== false) home.innerHTML = `<a href="${href('')}">${esc(S.home)}</a>`;
+  // VIS-03 (owner 2026-12-23, «اعملهم»): the way back is a drawn chevron and the hub's name, not a typed arrow
+  if (home && opts.home !== false) home.innerHTML = `<a href="${href('')}">${icon('i-chev')}${esc(S.titles.hub)}</a>`;
   const foot = $('#footer');
   if (foot) {
     foot.className = 'stack';

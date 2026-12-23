@@ -108,7 +108,7 @@ test('merge rules (DATA-44): events, kv, mistake tombstones, done union; idempot
 });
 
 test('SET-04 (review 2026-12-23): the settings kept as bare values go out in a backup and come back in', () => {
-  const kv = { 'ui:hold': 'silent1', 'ui:swipeHint': 1, 'ui:tail': 0.15, 'ui:reciter': 'ahmad-mahdi', 'range:prefs': { rate: 1 } };
+  const kv = { 'ui:hold': 'silent1', 'ui:swipeHint': 1, 'ui:tail': 0.15, 'ui:reciter': 'ahmad-mahdi', 'range:prefs': { rate: 1, t: 'ص ٢ ← ص ٣' } };   // VIS-04: the name of the range chosen
   // as makeBackup writes it (JSON), then read as the import reads it
   const text = JSON.stringify({ format: 'khayrukum-backup', schema: 1, exportedAt: 1, appVersion: '', device: null, kv, events: [] });
   const r = parseBackup(text); assert.deepEqual(r.errors, []); assert.equal(r.ok, true);
@@ -116,7 +116,7 @@ test('SET-04 (review 2026-12-23): the settings kept as bare values go out in a b
   assert.deepEqual(plan.kv, kv, 'all four written back as they were');
   assert.deepEqual(planImport(kv, [], r.data).kv, {}, 'imported twice: nothing changes (DATA-61)');
   // a damaged value is still refused
-  for (const [k, v] of [['ui:hold', 'loud'], ['ui:tail', 5], ['ui:swipeHint', 'x'], ['ui:reciter', { id: 1 }], ['ui:mushaf', 1]]) assert.equal(parseBackup(JSON.stringify({ ...JSON.parse(text), kv: { [k]: v } })).ok, false, k);
+  for (const [k, v] of [['ui:hold', 'loud'], ['ui:tail', 5], ['ui:swipeHint', 'x'], ['ui:reciter', { id: 1 }], ['ui:mushaf', 1], ['range:prefs', { t: 5 }]]) assert.equal(parseBackup(JSON.stringify({ ...JSON.parse(text), kv: { [k]: v } })).ok, false, k);
 });
 
 test('random exam: every source gets an equal share', () => {

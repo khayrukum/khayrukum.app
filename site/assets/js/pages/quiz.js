@@ -152,9 +152,11 @@ function summaryHtml() {
     const rs = it.range ? [parseRef(it.range)] : it.refs.map(parseRef), ref = it.range ? (rs[0].aya === rs[0].ayaTo ? n(rs[0].aya) : n(rs[0].aya) + '–' + n(rs[0].ayaTo)) : rs.map(p => n(p.aya)).join(' / ');
     return `<li><span class="ref">${ref}</span><span class="tx">${inlineHtml(it.text, corpus)}</span></li>`; }).join('')}</ul></div>`).join('');
 }
+// VIS-06: the grade given, as a badge under the question («صحيح» with the test icon), on both kinds of card
+const tag = g => (g ? `<span class="gradetag ${g}">${g === 'ok' ? ui.icon('i-test') : ''}${esc(S.grades[g])}</span>` : '');
 function writtenCard(q, i) {
   const t = getType(q.type), g = states[q.src].grades[q.id] || '', open = !!wopen[q.id], ctx = { corpus, exam: loaded[q.src] };
-  let h = `<article class="q${g ? ' r-' + g : ''}" id="w-${i}"><div class="qtop"><span class="qn">${esc(QZ.q(n(i + 1)))}</span>${g ? `<span class="gradetag">– ${esc(S.grades[g])}</span>` : ''}${q.ask ? `<span class="ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>${t.render(q, ctx)}`;
+  let h = `<article class="q${g ? ' r-' + g : ''}" id="w-${i}"><div class="qtop"><span class="qn">${esc(QZ.q(n(i + 1)))}</span>${q.ask ? `<span class="ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>${t.render(q, ctx)}${tag(g)}`;
   if (open) h += `<div class="ans"><div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}${aa.button(q) ? `<div>${aa.button(q)}</div>` : ''}</div>`;
   const words = asr && rc.words(q, corpus); if (words) h += rc.html(q.id, words, states[q.src].rec?.[q.id]);
   return h + `<div class="row"><button type="button" class="btn${open ? '' : ' show'}" data-wopen="${i}" aria-expanded="${open}">${esc(open ? S.exam.hide : S.exam.reveal)}</button>
@@ -272,7 +274,7 @@ const recHost = q => (q.src ? {
 function nextCard(i, k) {
   const v = list[i], nx = nextOf(v), g = grades[vk(v)], open = deck('next').open[i] || g;
   let h = `<article class="q${g ? ' r-' + g : ''}" id="q-${i}"><div class="qtop"><span class="qn">${esc(QZ.q(n(k + 1)))}</span><span class="ask">${esc(name(v[0]))} – ${esc(QZ.after)}</span></div>
-    ${promptHtml(promptRefs(v).map((ref, j) => (j ? { ref } : { ref, dots: 'before' })), corpus)}`;
+    ${promptHtml(promptRefs(v).map((ref, j) => (j ? { ref } : { ref, dots: 'before' })), corpus)}${tag(g)}`;
   // QZ-13: the answer recited and checked by voice (REC-01…08), and heard in the reciter's voice, as in the exams
   const q = asked(i), rec = asr ? rc.html(q.id, rc.words(q, corpus), st.rec?.[q.id]) : '';
   if (!open) return h + rec + `<button type="button" class="btn show" data-open="${i}">${esc(QZ.show)}</button></article>`;

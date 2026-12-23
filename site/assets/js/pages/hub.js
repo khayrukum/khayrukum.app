@@ -7,11 +7,12 @@ import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
 import * as swc from '../core/sw-client.js';
-import { loadIndex, loadExam, answerNumbers } from '../core/content.js';
+import { loadIndex, loadExam, answerNumbers, loadMeta } from '../core/content.js';
 import { isGradable } from '../core/registry.js';
 import { attemptTally, live } from '../core/stats.js';
 import { collection, cachedCount } from '../core/audio-cache.js';
-import { summary, today, plan as planToday, rollDay } from '../core/hifz-logic.js';
+import { summary, today, plan as planToday, rollDay, items, isDone } from '../core/hifz-logic.js';
+import { juzOfPage } from '../core/mushaf-logic.js';
 import { H } from '../core/strings.hifz.ar.js';
 import { dueNow, askable } from '../core/srs.js';
 
@@ -44,7 +45,7 @@ async function render() {
     <p class="hadith">${esc(SH.hadith)}<small>${esc(SH.hadithSrc)}</small></p>
     <p>${esc(SH.tagline)}</p>
     <p class="small rd" id="ready">${esc(S.ready)}</p>`;
-  main.innerHTML = `${rows.length ? `<section class="lift" id="cont" aria-labelledby="contH"><h2 id="contH">${ui.icon('i-continue')}${esc(SH.secCont)}</h2><div id="contRow">${rows.map(([u, t, id]) => `<a class="card" href="${u}">${tile(id)}<span class="t"><b>${esc(t)}</b></span>${chev}</a>`).join('')}</div></section>` : ''}
+  main.innerHTML = `${rows.length ? `<section class="lift" id="cont" aria-labelledby="contH"><h2 id="contH">${ui.icon('i-continue')}${esc(SH.secCont)}</h2><div id="contRow">${rows.map(([u, t, id, sub = '']) => `<a class="card" href="${u}">${tile(id)}<span class="t"><b>${esc(t)}</b>${sub}</span>${chev}</a>`).join('')}</div></section>` : ''}
   <div id="hints" class="stack"></div>
   <section class="sec"><h2>${esc(SH.secToday)}</h2><ul class="list">
     ${card('plan/', 'i-plan', 0, SH.plan, SH.planSub, 'plan')}
@@ -61,6 +62,8 @@ async function render() {
   <section class="sec"><h2>${esc(SH.secMine)}</h2><ul class="list">
     ${card('history/', 'i-history', 0, SH.history, SH.historySub, 'history')}
   </ul></section>`;
+  // (CSP: no inline style; the bar's width is set before the page is painted)
+  for (const i of main.querySelectorAll('[data-w]')) i.style.setProperty('--w', i.dataset.w + '%');
   swc.onReady(() => ui.$('#ready')?.classList.add('on'));
   await Promise.all([progress(idx), hints(), audioStatus(audioOn)]);
 }
@@ -111,14 +114,33 @@ async function progress(idx) {
 }
 
 // HUB-12: «تابِع» — the places left last, one tap each: the mushaf page, the last range heard, today's pages of the plan.
-// Rows of [address, title, icon].
+// Rows of [address, title, icon, second line (html)]. VIS-04 (owner 2026-12-23, «اعملهم»): each row has its second line,
+// read with the rest before the page is drawn, so nothing moves when it comes
+const sub = t => `<span class="s">${esc(t)}</span>`;
 async function cont(cfg) {
   const [mu, rp, hz] = await Promise.all([store.get('ui:mushaf'), store.get('range:prefs'), store.get('plan:hifz')].map(x => x.catch(() => null)));
   const out = [];
-  // counted as the spans of QZ-15 (quiz.js `loadToday`); a plan that cannot be read leaves the rest of the hub alone
-  try { if (hz?.pages && Object.keys(hz.pages).length) { const s0 = structuredClone(hz), T = today(); rollDay(s0, T); const pl = planToday(s0, T), k = new Set([s0.cur, ...pl.learnedToday, ...pl.morning, ...pl.near, ...pl.far].filter(Boolean)).size; if (k) out.push([href('plan/'), SH.contPlan(H.pages(n(k), k)), 'i-plan']); } } catch { /* the plan's own page says what is wrong */ }
-  if (cfg.mushaf?.enabled && mu?.p >= 1) out.push([href(`mushaf/?p=${mu.p}`), SH.contMushaf(n(mu.p)), 'i-mushaf']);
-  if (cfg.audio?.enabled && rp?.recent?.length) out.push([href('range/?resume=1'), SH.contRange, 'i-listen']);
+  // counted as the spans of QZ-15 (quiz.js `loadToday`); a plan that cannot be read leaves the rest of the hub alone.
+  // The pages as runs («ص ١٠–١٢، ٥٠»); the bar: today's items done, as the plan's own ring counts them (PLN, plan.js)
+  try {
+    if (hz?.pages && Object.keys(hz.pages).length) {
+      const s0 = structuredClone(hz), T = today(); rollDay(s0, T); const pl = planToday(s0, T);
+      const ps = [...new Set([s0.cur, ...pl.learnedToday, ...pl.morning, ...pl.near, ...pl.far].filter(Boolean))].sort((a, b) => a - b), runs = [];
+      for (const p of ps) { const r = runs.at(-1); if (r && r[1] === p - 1) r[1] = p; else runs.push([p, p]); }
+      const its = items(s0, pl), done = its.filter(x => isDone(s0, x)).length;
+      if (ps.length) out.push([href('plan/'), SH.contPlan(SH.contPages(runs.slice(0, 2).map(([a, b]) => n(a) + (b > a ? '–' + n(b) : '')).join(SH.sep) + (runs.length > 2 ? '…' : ''))), 'i-plan',
+        its.length ? `<span class="prg"><span class="bar"><i data-w="${Math.round((done / its.length) * 100)}"></i></span><span>${esc(H.ring(n(done), n(its.length)))}</span></span>` : '']);
+    }
+  } catch { /* the plan's own page says what is wrong */ }
+  // the page's sura and verse, and its juz' as the mushaf's own head names it (MSH, mushaf-logic.js)
+  if (cfg.mushaf?.enabled && mu?.p >= 1) {
+    const m = await loadMeta().catch(() => null), f = m?.pages[mu.p - 1];
+    out.push([href(`mushaf/?p=${mu.p}`), SH.contMushaf(n(mu.p)), 'i-mushaf', f ? sub(SH.contWhere(m.suras[f[0] - 1].name, n(f[1]), n(juzOfPage(m, mu.p)))) : '']);
+  }
+  // the range the tap opens (range/?resume=1: the material and range chosen last, `rp.t`, kept by range.js), named as
+  // «آخر ما استمعت إليه» names it, and whether it repeats; prefs from before `rp.t` was kept: the last one heard, if of the same material
+  const r0 = rp?.recent?.[0], t = rp && 't' in rp ? rp.t : r0?.m === rp?.m && r0?.t;
+  if (cfg.audio?.enabled && r0) out.push([href('range/?resume=1'), SH.contRange, 'i-listen', t ? sub(t + (rp.loop ? S.listen.looping : '')) : '']);
   return out;
 }
 

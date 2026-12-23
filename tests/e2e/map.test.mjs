@@ -73,7 +73,8 @@ test('HUB-12: «تابِع» lists today\'s pages of the plan and the mushaf pag
   await p.goto(BASE); await settle(p); await p.waitForSelector('#cont:not([hidden])');
   const links = await hrefs(p, '#contRow a');
   assert.deepEqual(links, ['plan/', ...(CFG.mushaf?.enabled ? ['mushaf/?p=300'] : [])]);
-  assert.match(await p.textContent('#contRow'), /وِرد اليوم: ٥ صفحات/);
+  // VIS-04 (owner 2026-12-23, «اعملهم»): the five pages named as their runs, the bar under them counts what is done
+  assert.match(await p.textContent('#contRow'), /وِرد اليوم: ص ٥٠–٥٢، ١٠٠–١٠١أتممتَ ٠ من ٥/);
   if (CFG.mushaf?.enabled) assert.match(await p.textContent('#contRow'), /المصحف: الصفحة ٣٠٠/);
 });
 

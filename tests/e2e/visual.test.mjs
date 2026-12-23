@@ -14,6 +14,7 @@ import { S } from '../../site/assets/js/core/strings.ar.js';
 import { start as planStart, today } from '../../site/assets/js/core/hifz-logic.js';
 import { SH } from '../../site/assets/js/core/strings.hub.ar.js';
 import { SR } from '../../site/assets/js/core/strings.range.ar.js';
+import { H } from '../../site/assets/js/core/strings.hifz.ar.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -68,6 +69,9 @@ for (const [scheme, band] of [['light', 'rgb(15, 63, 55)'], ['dark', 'rgb(10, 38
     const cards = await p.$$eval('#main a.card', a => a.map(c => ({ ic: c.querySelector('.ic use')?.getAttribute('href'), g: c.querySelector('.ic').classList.contains('g'), chev: !!c.querySelector('svg.chev'), label: c.querySelector('.t b').textContent, sec: c.closest('section').querySelector('h2').textContent })));
     assert.ok(cards.length >= 8);
     for (const c of cards) { assert.match(c.ic, /assets\/icons\/ui\.svg#i-[a-z]+$/, c.label); assert.ok(c.chev, c.label); assert.equal(c.g, c.sec === SH.secTuhfa, c.label); }
+    // the tester's finding (2026-12-23): a gold tile took the grade button's border, padding and height (44×48); every tile is the same
+    const tiles = await p.$$eval('#main a.card .ic', a => a.map(t => { const r = t.getBoundingClientRect(), cs = getComputedStyle(t); return [Math.round(r.width), Math.round(r.height), cs.borderTopStyle]; }));
+    for (const t of tiles) assert.deepEqual(t, [44, 44, 'none']);
     assert.equal(await p.locator('.num, .arrow, .hub-head').count(), 0);
     assert.ok(await p.$eval('#main a.card .ic use', u => u.getBBox().width > 0), 'the icon file was read and drawn');
     assert.equal(await p.getAttribute('meta[name=theme-color][media*=light]', 'content'), '#0f3f37', 'the status bar runs into the plate');
@@ -211,5 +215,228 @@ test('VIS-02, VIS-03, offline: after the first visit the plate, its lattice, the
   assert.equal(await p.evaluate(() => fetch('assets/icons/girih.svg').then(r => r.status)), 200);
   await p.waitForFunction(() => [...document.querySelectorAll('#main a.card .ic use')].every(u => u.getBBox().width > 0));
   assert.ok(await p.evaluate(() => [...document.fonts].some(f => f.family.replace(/"/g, '') === 'Amiri' && f.weight === '700' && f.status === 'loaded')));
+  assert.deepEqual(p.errors, []);
+});
+
+// ---------- the parts the tester found missing against the mockups (owner 2026-12-23: «اعملهم») ----------
+const ratio = (a, b) => { const L = c => { const [r, g, bl] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; }; const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+/** «rgb(…)», «rgba(…)» or «color(srgb … / a)» → [r, g, b, a] in 0–255 */
+const rgba = t => { let m = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(t); if (m) return [+m[1], +m[2], +m[3], m[4] == null ? 1 : +m[4]];
+  m = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/.exec(t); assert.ok(m, t); return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] == null ? 1 : +m[4]]; };
+const over = (top, under) => top.slice(0, 3).map((v, i) => v * top[3] + under[i] * (1 - top[3]));
+
+test('VIS-04 (owner 2026-12-23, «اعملهم»): each row of «تابِع» has its second line — the page\'s sura, verse and juz\', today\'s pages with a bar of what is done, the range heard and whether it repeats — drawn with the panel', async () => {
+  const { ctx, p } = await page();
+  await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
+  const T = today(), plan = planStart({ preset: 'normal', min: 40, nw: 2, sday: 6, partner: false, anchor: null, groups: [{ pair: 1, pages: [50, 51], str: 'weak' }], mist: [], next: 201 }, T);
+  for (const q of [50, 51]) Object.assign(plan.pages[q], { t: 'near', S: 3, last: T - 10, learned: T - 40, n: 3, prov: false, hist: ['ok'] });
+  plan.day.g = { 50: 'ok' }; plan.day.k = { 50: 'near' };
+  const prefs = { m: 'minshawi', sel: {}, recent: [{ m: 'minshawi', u: 'P', a: 2, b: 3, t: 'ص ٢ ← ص ٣' }], loop: true, rate: 1, tune: {}, pos: null, text: false };
+  await p.goto(FBASE + 'config.json');
+  await p.evaluate(kvs => new Promise((res, rej) => { const r = indexedDB.open('khayrukum', 1);
+    r.onupgradeneeded = () => { const db = r.result; db.createObjectStore('kv'); const ev = db.createObjectStore('events', { keyPath: 'id' }); ev.createIndex('t', 't'); ev.createIndex('qid', 'qid'); ev.createIndex('src', 'src'); };
+    r.onerror = () => rej(r.error); r.onsuccess = () => { const db = r.result, tx = db.transaction('kv', 'readwrite'); for (const [k, v] of Object.entries(kvs)) tx.objectStore('kv').put(v, k); tx.oncomplete = () => { db.close(); res(); }; }; }),
+    { 'ui:mushaf': { p: 12 }, 'plan:hifz': plan, 'range:prefs': prefs });
+  await p.goto(FBASE); await settle(p);
+  const rows = await p.$$eval('#contRow a.card', a => a.map(c => ({ href: c.getAttribute('href'), b: c.querySelector('.t b').textContent, s: c.querySelector('.t .s, .t .prg')?.textContent || '', w: c.querySelector('.bar > i')?.style.getPropertyValue('--w') || '' })));
+  assert.deepEqual(rows.map(r => r.b), [SH.contPlan('ص ٥٠–٥١'), SH.contMushaf('١٢'), SH.contRange], 'the pages as runs, not a count');
+  assert.deepEqual(rows.map(r => r.s), [H.ring('١', '٢'), SH.contWhere('البقرة', '٧٧', '١'), 'ص ٢ ← ص ٣' + S.listen.looping]);
+  assert.equal(rows[0].w, '50%', 'the bar: one of today\'s two pages done, as the plan\'s ring counts it');
+  assert.ok(await shift(p) <= 0.05, `layout shift ${await shift(p)}`);
+  assert.ok(await overflow(p) <= 0); assert.deepEqual(p.errors, []);
+});
+
+test('VIS-04: the range heard is kept with its name, so the hub shows it without loading the materials', async () => {
+  const { p } = await page();
+  await p.goto(FBASE + 'range/?m=quran&u=P&a=2&b=3'); await p.waitForSelector('#pp');
+  await p.click('#pp'); await p.waitForFunction(() => document.querySelector('#pp').dataset.s === 'pause', null, { timeout: 15000 }); await p.click('#pp');
+  const r0 = await p.evaluate(() => new Promise(res => { const r = indexedDB.open('khayrukum'); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('range:prefs'); g.onsuccess = () => { r.result.close(); res(g.result.recent[0]); }; }; }));
+  assert.equal(r0.t, await p.textContent('#recentChips .chip'), 'the same name as the chip of «آخر ما استمعت إليه»');
+  assert.equal(r0.t, await p.textContent('#pickT'), 'and as the range\'s own line');
+});
+
+for (const scheme of ['light', 'dark']) {
+  test(`VIS-07 (owner 2026-12-23, «اعملهم», ${scheme}): the range in one line with «غيّر المدى», its text above the player, the options and «تابِع في المصحف» / «اختبرني» under it; the highlighted verse number reads (≥ 4.5:1)`, async () => {
+    const { p } = await page({ scheme });
+    await p.goto(FBASE + 'range/?m=quran'); await p.waitForSelector('#pp'); await p.waitForTimeout(300);
+    // one line: the name, its count and length, the button
+    const pick = await p.$eval('.pick', el => { const r = el.getBoundingClientRect(), b = el.querySelector('#pickBtn').getBoundingClientRect(); return { h: r.height, mid: Math.abs((b.top + b.bottom) / 2 - (r.top + r.bottom) / 2), t: el.querySelector('#pickT').textContent, s: el.querySelector('#pickS').textContent }; });
+    assert.equal(pick.t, 'ص ١'); assert.match(pick.s, /^عدد الصفحات: ١ – المدة /); assert.ok(pick.h < 80 && pick.mid < 2, JSON.stringify(pick));
+    assert.equal(await p.textContent('#pickBtn'), SR.change);
+    // the order as drawn: the range, its text, the player, its options and links; the picker below
+    const top = id => p.$eval(id, el => el.getBoundingClientRect().top);
+    const order = [await top('.pick'), await top('#textBox'), await top('.nowbar'), await top('.opts'), await top('#rangeP')];
+    assert.deepEqual([...order].sort((a, b) => a - b), order, 'pick, text, player, options, picker: ' + order);
+    assert.ok(await p.$eval('.ctls', c => [...c.children].map(x => x.id).join()) === 'prevV,pp,nextV', 'the play button between the verse before and after, alone in its row');
+    // «كرّر» and the speed under the controls, in the player's card that stays on screen (the owner uses them while listening)
+    assert.deepEqual(await p.$$eval('.nowbar .now .chips > .chip', c => c.map(x => x.id)), ['loop', 'speedBtn']);
+    assert.ok(await p.$eval('#turn', t => !!t.closest('.nowbar .now')), 'the «دورك» row is inside the player card');
+    assert.match(await p.getAttribute('#loop use', 'href'), /#i-repeat$/); assert.doesNotMatch(await p.textContent('#loop'), /↻/, 'drawn, not typed');
+    // the links of HUB-13, as core/go.js writes them (go.test, go.tuhfa.test)
+    assert.equal(await p.getAttribute('#toTest', 'href'), '/quiz/?by=page&from=1&to=1'.replace(/^\//, new URL(FBASE).pathname));
+    assert.match(await p.getAttribute('#toTest use', 'href'), /#i-test$/); assert.equal((await p.textContent('#toTest')).trim(), S.go.test);
+    assert.equal(await p.$eval('.now .t b', b => getComputedStyle(b).textWrap), 'balance', 'the title line is balanced, no word left alone');
+    // «غيّر المدى» brings the picker into view under the player, its unit chosen in focus
+    await p.click('#pickBtn'); await p.waitForTimeout(700);
+    const g = await p.evaluate(() => ({ r: document.getElementById('rangeP').getBoundingClientRect().top, n: document.querySelector('.nowbar').getBoundingClientRect().bottom, f: document.activeElement.dataset.unit }));
+    assert.ok(g.r >= g.n - 1 && g.r < 844, JSON.stringify(g)); assert.equal(g.f, 'P');
+    // the verse heard: its number on the tint ≥ 4.5:1 (the tester measured 4.11:1 in light)
+    await p.evaluate(() => scrollTo(0, 0)); await p.click('#textBox > summary'); await p.waitForSelector('#text .tx');
+    await p.click('#pp'); await p.waitForSelector('#text .tx.on .n'); await p.click('#pp');
+    const c = await p.evaluate(() => { const on = document.querySelector('#text .tx.on'), cs = x => getComputedStyle(x); return { n: cs(on.querySelector('.n')).color, row: cs(on).backgroundColor, paper: cs(document.getElementById('text')).backgroundColor }; });
+    const bg = over(rgba(c.row), rgba(c.paper)), k = ratio(rgba(c.n).slice(0, 3), bg);
+    assert.ok(k >= 4.5, `${scheme}: the number on the highlighted row ${k.toFixed(2)}:1 (${JSON.stringify(c)})`);
+    // the text sits above the player, and while it is read the player stays on screen under it (sticky at both edges)
+    assert.ok(await p.evaluate(() => !!(document.getElementById('textBox').compareDocumentPosition(document.querySelector('.nowbar')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    const nb = await p.$eval('.nowbar', el => { const r = el.getBoundingClientRect(); return [r.top, r.bottom, parseFloat(getComputedStyle(el).insetBlockEnd)]; });
+    assert.ok(nb[0] >= 0 && nb[1] <= 844 + 1 && nb[2] >= 0 && nb[2] < 10, 'the player is on screen, over the home bar\'s inset: ' + nb);
+    assert.ok(await overflow(p) <= 0); assert.deepEqual(p.errors, []);
+  });
+}
+
+test('VIS-07: the Tuhfa\'s «اختبرني» is its exam (go.tuhfa.test); no mushaf link', async () => {
+  const { p } = await page();
+  await p.goto(FBASE + 'range/?m=tuhfa'); await p.waitForSelector('#pp'); await p.waitForTimeout(300);
+  assert.match(await p.getAttribute('#toTest', 'href'), /exam\/\?id=tuhfa$/);
+  assert.equal(await p.locator('#toMushaf').isHidden(), true);
+});
+
+test('VIS-03 (owner 2026-12-23, «اعملهم»): the way back on every page is a drawn chevron and the hub\'s name, a target of 44 px', async () => {
+  const { p } = await page();
+  for (const u of ['range/?m=quran', 'exam/?id=baqarah-1', 'quiz/', 'plan/', 'random/', 'history/', 'settings/', 'about/', 'mushaf/', 'matn/']) {
+    await p.goto(FBASE + u); await p.waitForSelector('#homelink a');
+    const a = await p.$eval('#homelink a', a => { const i = a.querySelector('svg.i'), r = a.getBoundingClientRect(); return { use: i?.querySelector('use').getAttribute('href'), tf: i && getComputedStyle(i).transform, first: a.firstElementChild === i, t: a.textContent, h: r.height, w: i?.getBoundingClientRect().width }; });
+    assert.match(a.use, /assets\/icons\/ui\.svg#i-chev$/, u); assert.equal(a.tf, 'matrix(-1, 0, 0, 1, 0, 0)', u + ': it points back'); assert.ok(a.first, u);
+    assert.equal(a.t, S.titles.hub, u + ': no typed arrow'); assert.ok(a.h >= 44, `${u}: ${a.h}px`); assert.ok(a.w > 10, u);
+  }
+  assert.deepEqual(p.errors, []);
+});
+
+test('VIS-06 (owner 2026-12-23, «اعملهم»): the exam — its title over one short line, the bar of the grades, the «صحيح» badge under the question', async () => {
+  const { p } = await page();
+  await p.goto(BASE + 'exam/?id=baqarah-1'); await settle(p);
+  const idx = JSON.parse(fs.readFileSync(path.join(DIST, 'data/exams/index.json'), 'utf8')), e = idx.exams.find(x => x.id === 'baqarah-1');
+  assert.deepEqual(await p.$$eval('#head > *', a => a.slice(0, 2).map(x => x.tagName + ':' + x.textContent)), [`H1:${e.title}`, `SPAN:${e.card}`], 'the long line above the title is gone');
+  const start = p.locator('.btn.show[data-round]').first(); if (await start.count()) { await start.click(); await settle(p); }
+  const q = p.locator('article.q').first();
+  await q.locator('.grade .g.ok').click(); await p.waitForTimeout(200);
+  const q1 = p.locator('article.q').first();
+  const badge = await q1.evaluate(el => { const b = el.querySelector('.gradetag'), pr = el.querySelector('.prompt'); return b && { t: b.textContent, ok: b.classList.contains('ok'), icon: b.querySelector('use')?.getAttribute('href'), below: !pr || b.getBoundingClientRect().top >= pr.getBoundingClientRect().bottom, bg: getComputedStyle(b).backgroundColor }; });
+  assert.ok(badge, 'a badge'); assert.equal(badge.t, S.grades.ok); assert.ok(badge.ok && badge.below); assert.match(badge.icon, /#i-test$/);
+  assert.equal(badge.bg, 'rgb(227, 238, 231)', 'on the soft green');
+  // the score line keeps its words and draws a bar: ok / mid / bad over the exam's questions
+  const sc = await p.$eval('#score', el => ({ t: el.textContent, w: [...el.querySelectorAll('.stack-bar > i')].map(i => [i.className, i.style.getPropertyValue('--w')]) }));
+  assert.match(sc.t, /✓ ١ – متردد ٠ – ✗ ٠ – من ٦٥ سؤالًا/);
+  assert.deepEqual(sc.w.map(([c]) => c), ['ok', 'mid', 'bad']); assert.ok(Math.abs(parseFloat(sc.w[0][1]) - 100 / 65) < 0.01, sc.w[0][1]); assert.equal(parseFloat(sc.w[1][1]), 0);
+  assert.ok(await p.$eval('#score .stack-bar', b => b.getBoundingClientRect().width > 40));
+  assert.ok(await overflow(p) <= 0); assert.deepEqual(p.errors, []);
+});
+
+// ---------- added by the tester (2026-12-23) ----------
+test('VIS-04: a range kept before its name was (no «t») has no second line; a page that opens a juz\' names the new juz\'; more than two runs end in «…»; nothing moves', async () => {
+  const { ctx, p } = await page();
+  await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
+  const T = today(), pages = [50, 51, 52, 100, 101, 300];
+  const plan = planStart({ preset: 'normal', min: 40, nw: 2, sday: 6, partner: false, anchor: null, groups: [{ pair: 1, pages }], mist: [], next: 401 }, T);
+  for (const q of pages) Object.assign(plan.pages[q], { t: 'near', S: 3, last: T - 10, learned: T - 40, n: 3, prov: false, hist: ['ok'] });
+  const prefs = { m: 'minshawi', sel: {}, recent: [{ m: 'minshawi', u: 'P', a: 2, b: 3 }], loop: true, rate: 1, tune: {}, pos: null, text: false };
+  await p.goto(FBASE + 'config.json');
+  await p.evaluate(kvs => new Promise((res, rej) => { const r = indexedDB.open('khayrukum', 1);
+    r.onupgradeneeded = () => { const db = r.result; db.createObjectStore('kv'); const ev = db.createObjectStore('events', { keyPath: 'id' }); ev.createIndex('t', 't'); ev.createIndex('qid', 'qid'); ev.createIndex('src', 'src'); };
+    r.onerror = () => rej(r.error); r.onsuccess = () => { const db = r.result, tx = db.transaction('kv', 'readwrite'); for (const [k, v] of Object.entries(kvs)) tx.objectStore('kv').put(v, k); tx.oncomplete = () => { db.close(); res(); }; }; }),
+    { 'ui:mushaf': { p: 22 }, 'plan:hifz': plan, 'range:prefs': prefs });
+  await p.goto(FBASE); await settle(p);
+  const rows = await p.$$eval('#contRow a.card', a => a.map(c => ({ b: c.querySelector('.t b').textContent, s: c.querySelector('.t .s')?.textContent ?? null })));
+  assert.equal(rows[0].b, SH.contPlan('ص ٥٠–٥٢، ١٠٠–١٠١…'));
+  assert.equal(rows[1].s, SH.contWhere('البقرة', '١٤٢', '٢'));
+  assert.deepEqual(rows[2], { b: SH.contRange, s: null });
+  assert.ok(await shift(p) <= 0.05, `layout shift ${await shift(p)}`); assert.deepEqual(p.errors, []);
+});
+
+test('VIS-06: the grade badge in the random quiz', async () => {
+  const { p } = await page();
+  await p.goto(BASE + 'random/'); await settle(p);
+  // the set is random: a multiple-choice question (no grade row) is graded by the choice tapped (seen failing on a full run)
+  await p.waitForSelector('#rq .grade .g.ok, #rq .choice');
+  if (await p.locator('#rq .grade .g.ok').count()) await p.click('#rq .grade .g.ok'); else await p.locator('#rq .choice').first().click();
+  await p.waitForTimeout(300);
+  const g = await p.$eval('#rq', a => /\br-(ok|mid|bad)\b/.exec(a.className)?.[1]); assert.ok(g, 'graded');
+  assert.equal(await p.textContent(`#rq .gradetag.${g}`), S.grades[g]);
+  assert.deepEqual(p.errors, []);
+});
+
+test('VIS-06: the «أكمل بعد الآية» card of «اختبار أي مدى» shows the badge too', async () => {
+  const { p } = await page();
+  await p.goto(BASE + 'quiz/?by=page&from=3&to=3'); await settle(p);
+  // the verse indexes of the set are random: take the first card by its id, so that it is the same one after the redraw
+  await p.locator('#main article.q button.show').first().waitFor(); const id = await p.locator('#main article.q:has(button.show)').first().getAttribute('id');
+  await p.click(`#${id} button.show`); await p.click(`#${id} .g.ok`); await p.waitForTimeout(300);
+  assert.equal(await p.locator(`#${id} .grade`).count(), 1);
+  assert.equal(await p.locator(`#${id} .gradetag.ok`).count(), 1, 'the badge');
+});
+
+test('VIS-07, NFR-FEEL-03: with «نص المدى» open above, every control that draws it again stays under the finger without the browser\'s scroll anchoring (Safari)', async () => {
+  const { p } = await page();
+  await p.goto(FBASE + 'range/?m=quran&u=P&a=1&b=1'); await p.waitForSelector('#pp'); await p.waitForTimeout(300);
+  // Safari has no scroll anchoring: Chromium's would hide the defect (0–1 px)
+  await p.evaluate(() => { document.documentElement.style.overflowAnchor = 'none'; document.body.style.overflowAnchor = 'none'; });
+  await p.click('#textBox > summary'); await p.waitForSelector('#text .tx');
+  await p.click('#pickBtn'); await p.waitForTimeout(1500);
+  const top = sel => p.$eval(sel, e => e.getBoundingClientRect().top);
+  const held = async (sel, act, what) => {
+    const y0 = await top(sel), t0 = await p.textContent('#text'); await act(); await p.waitForTimeout(700);
+    assert.notEqual(await p.textContent('#text'), t0, what + ': the text above was drawn again');
+    const dy = await top(sel) - y0; assert.ok(Math.abs(dy) <= 2, `${what} moved by ${Math.round(dy)} px`);
+  };
+  await held('#shNext', () => p.click('#shNext'), '«المدى التالي»');
+  await held('#shPrev', () => p.click('#shPrev'), '«المدى السابق»');
+  await held('#rTo', () => p.selectOption('#rTo', '2'), '«إلى»');
+  await held('#rFrom', () => p.selectOption('#rFrom', '1'), '«من»');
+  await held('[data-unit="Q"]', () => p.click('[data-unit="Q"]'), 'the unit chip (drawn again itself)');
+  await held('[data-unit="P"]', () => p.click('[data-unit="P"]'), 'the unit chip, back');
+  assert.deepEqual(p.errors, []);
+});
+
+test('VIS-07: «اختبرني» is not offered for a range that wraps past the end (RNG-16), and comes back for an ordered one', async () => {
+  const { p } = await page();
+  await p.goto(FBASE + 'range/?m=quran'); await p.waitForSelector('#pp'); await p.waitForTimeout(300);
+  await p.selectOption('#rFrom', '2'); await p.selectOption('#rTo', '1');
+  assert.match(await p.textContent('#sum'), new RegExp(SR.wrap), 'a closed loop');
+  assert.equal(await p.locator('#toTest').isHidden(), true, 'no one span of pages stands for it');
+  await p.selectOption('#rTo', '3');
+  assert.equal(await p.getAttribute('#toTest', 'href'), '/quiz/?by=page&from=3&to=4'.replace(/^\//, new URL(FBASE).pathname));
+});
+
+test('VIS-04 (review 2026-12-23): «آخر ما استمعت إليه» names what its tap opens — the range chosen last, not the one heard last', async () => {
+  const { p } = await page();
+  await p.goto(FBASE + 'range/?m=quran&u=P&a=2&b=3'); await p.waitForSelector('#pp');
+  await p.click('#pp'); await p.waitForFunction(() => document.querySelector('#pp').dataset.s === 'pause', null, { timeout: 15000 }); await p.click('#pp');
+  // the Tuhfa, opened from its card and not played: the tap on the hub opens it (range/?resume=1)
+  await p.goto(FBASE + 'range/?m=tuhfa'); await p.waitForSelector('#pp'); await p.waitForTimeout(500);
+  const tuhfa = await p.textContent('#pickT');
+  await p.goto(FBASE); await settle(p);
+  const row = p.locator('#contRow a.card[href$="range/?resume=1"]');
+  assert.equal(await row.locator('.t .s').textContent(), tuhfa + S.listen.looping);
+  await row.click(); await p.waitForSelector('#pp'); await p.waitForTimeout(500);
+  assert.equal(await p.textContent('#pickT'), tuhfa, 'the tap opens the range named');
+  assert.deepEqual(p.errors, []);
+});
+
+test('VIS-07 (review 2026-12-23): pinned at the foot of the screen the player is whole — rounded, over the home bar\'s inset — and a toast rises over it', async () => {
+  const { p } = await page();
+  await p.setViewportSize({ width: 390, height: 664 });
+  await p.goto(FBASE + 'range/?m=quran&u=P&a=1&b=2'); await p.waitForSelector('#pp'); await p.waitForTimeout(300);
+  await p.click('#textBox > summary'); await p.waitForSelector('#text .tx'); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300);
+  const pin = () => p.evaluate(() => { const nb = document.querySelector('.nowbar'), r = nb.getBoundingClientRect(), cs = getComputedStyle(nb.querySelector('.now'));
+    return { on: nb.classList.contains('pin'), bottom: r.bottom, h: r.height, radius: cs.borderEndStartRadius, bh: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bh')), pad: getComputedStyle(document.querySelector('#units [data-unit]')).scrollMarginBlockEnd, inBar: getComputedStyle(document.querySelector('.nowbar button')).scrollMarginBlockEnd }; });
+  const a = await pin();
+  assert.ok(a.on && a.bottom <= 664 && a.radius !== '0px', JSON.stringify(a));
+  assert.ok(Math.abs(a.bh - a.h) < 1, 'its height lifts the toasts'); assert.equal(a.pad, a.bh + 'px', 'and keeps a focused control clear of it'); assert.equal(a.inBar, '0px', 'not the controls inside the bar (focusing them must not scroll the page)');
+  await p.evaluate(u => import(u).then(m => m.toast('—')), new URL('assets/js/core/ui.js', FBASE).href);
+  const t = await p.$eval('.toast', e => e.getBoundingClientRect().bottom), pp = await p.$eval('#pp', e => e.getBoundingClientRect().top);
+  assert.ok(t <= pp, `the toast (${t}) stays over the play button (${pp})`);
+  // in its own place (not pinned at the foot): no lift, the card's own shape
+  await p.evaluate(() => document.querySelector('.opts').scrollIntoView({ block: 'center' })); await p.waitForTimeout(400);
+  const b = await pin(); assert.ok(!b.on && b.bh === 0, JSON.stringify(b));
   assert.deepEqual(p.errors, []);
 });

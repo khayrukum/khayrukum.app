@@ -36,7 +36,8 @@ Requirements: `docs/REQUIREMENTS.md`; coverage: `TRACEABILITY.md`; standing rule
 range        the hub's card chooses the material: range/?m=quran «الاستماع والتكرار» (reciters under «القارئ»),
              range/?m=tuhfa «الاستماع إلى التحفة» (no material chips); «آخر ما استمعت إليه» lists that material only (RNG-43/44)
 links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= · mushaf/?p= · quiz/?by=page&from=&to=
-             (plan cards, quiz span, mushaf page, history items); the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa
+             (plan cards, quiz span, mushaf page, history items, the player's «تابِع في المصحف» / «اختبرني»);
+             the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa
 offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page
 ```
 Rules for any new feature: put it in the hub section of what it is for, one name everywhere, link it to the pages

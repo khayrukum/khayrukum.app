@@ -34,6 +34,7 @@ does not already play (see `core/materials/poem.js`).
    key() → string                                 identifies the chosen range
    opt(x) → string, endName(x, 'from'|'to'), sum(count, duration)       labels
    record() → r, recLabel(r) → string | null, useRecord(r)              «آخر ما استمعت إليه»
+   test() → href | null                           «اختبرني» under the player (VIS-07): an exam of this range
    build(tune) → clips                            as range-logic.js builds them: { part:{ it }, start, end, entries, startKey, endKey, first }
    label(e), sub(e, loop)                         the entry being heard
    prepare(flat, refresh)                         load what view() and text() need; call refresh when it arrives

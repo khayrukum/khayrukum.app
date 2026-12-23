@@ -8,6 +8,7 @@ export const SH = {
     // HUB-11 (v3.0, usability review 2026-12-22): sections named by what is in them, the Quran's three tools together
     secCont: 'تابِع', secToday: 'اليوم', secQuran: 'القرآن الكريم', secTuhfa: 'تحفة الأطفال', secMine: 'سجلّك',
     contPlan: p => `وِرد اليوم: ${p}`, contMushaf: p => `المصحف: الصفحة ${p}`, contRange: 'آخر ما استمعت إليه',
+    contPages: p => `ص ${p}`, sep: '، ', contWhere: (sura, a, j) => `${sura} ${a} – الجزء ${j}`,   // VIS-04: the rows' second lines
     tuhfaListen: 'الاستماع إلى التحفة', tuhfaListenSub: 'أبيات تختارها تُسمَع متتابعةً مع التكرار',
     due: 'مراجعة الأخطاء', dueSub: 'ما أخطأت فيه يعود إليك في موعده حتى يثبت',
     dueCount: k => `${k} مستحقّة اليوم`, dueClear: 'لا مراجعات مستحقّة اليوم ✓', dueLater: t => `لا شيء مستحقّ الآن – القادمة ${t}`,
