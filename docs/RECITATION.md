@@ -87,8 +87,39 @@ job on the four cases, its delay per word (ms from the end of a word to its mark
 
 ## Tajweed, a lighter word model, and real mistakes (REC-18, 2026-12-22/23)
 
-Measured on a laptop, in the page's own onnxruntime-web (1.22-dev, WebAssembly, one thread). The Tuhfa and the larger
-Quran set need the audio in R2: the job `tajweed` of asr-bench (`.github/asr-bench-tajweed`), not run yet.
+**The bench** (job `tajweed`, `.github/asr-bench-tajweed`; [run 51395047293](https://github.com/khayrukum/khayrukum.app/actions/runs/51395047293), 2026-12-23):
+al-Minshawi's 62 verses and the 61 abyat, the same clips as REC-19; khatma and tajweed-v2 in the page's own onnxruntime-web
+(1.22-dev, WebAssembly, one thread). «A + B»: a word is marked only when both mark it; tajweed-v2 counts with its clear
+mistakes only (letter, vowel, a sound or word left out or added), at its authors' thresholds; nothing was tuned here.
+
+| the Tuhfa | correct, no false mark | over a phone | cut word caught | replaced word caught | words wrongly marked, all clips |
+|---|---|---|---|---|---|
+| whisper-base, comparison alone | 31 % | 16 % | 95 % | 95 % | 20.2 % |
+| khatma (= tilawi) | 72 % | 46 % | 98 % | 93 % | 8.1 % |
+| tajweed-v2 | 20 % | 8 % | 93 % | 92 % | 20.2 % |
+| whisper-base + khatma | 84 % | 66 % | 93 % | 90 % | 4.7 % |
+| **khatma + tajweed-v2** | **93 %** | **69 %** | **92 %** | **87 %** | **2.8 %** |
+
+| the Quran | correct, no false mark | over a phone | cut word caught | replaced word caught | words wrongly marked, all clips |
+|---|---|---|---|---|---|
+| whisper-base, comparison alone | 100 % | 98 % | 97 % | 95 % | 0.7 % |
+| khatma (= tilawi) | 94 % | 100 % | 92 % | 84 % | 1.1 % |
+| tajweed-v2 | 89 % | 77 % | 97 % | 85 % | 3.0 % |
+| whisper-base + khatma | 100 % | 100 % | 90 % | 82 % | 0.2 % |
+| khatma + tajweed-v2 | 100 % | 100 % | 89 % | 71 % | 0.2 % |
+
+- **For the Tuhfa, khatma + tajweed-v2 is the best so far that could fit a phone** (the page today, with its second opinion:
+  43 % / 26 % / 93 % / 93 %, REC-15). The two err on different words. It costs both downloads, 89 + 26 MB, a little over the
+  100 MB asked for, and about 0.17 × real time on one thread of the runner; tajweed-v2's judge would have to be written in JS.
+- **For the Quran the page's model stays ahead**: requiring two to agree loses replaced words.
+- **Tajweed remarks on the Tuhfa are not usable yet**: on Ahmad Mahdi's own recitation 26 % of the words get one (ikhfāʾ,
+  ghunna, idghām first), none of the 61 abyat is without. A poem is not held to every rule, and its rules here come from a
+  converted text. On al-Minshawi's correct verses it is 0.6 % of the words.
+- Cautions: one reciter each; cut and replaced words are made, not real mistakes (real ones below); the pair was picked
+  from this table and not confirmed on another voice; the `whisper` rows of the run's last table are without the second opinion (a
+  fault of `agree.mjs`, fixed after the run), and are named so here.
+
+On a laptop, same runtime:
 
 - **HisnLabs/tajweed-v2** (Apache-2.0). Its 8-bit file does not load in the page's runtime (no `ConvInteger` before
   1.24); with its two convolutions in float (`tajweed-model.py`, 23 → 26 MB) it does. About 0.1 × real time on the
