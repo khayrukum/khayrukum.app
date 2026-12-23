@@ -12,7 +12,8 @@ A Quran-memorization and Tuhfat al-Atfal PWA. Two places carry it:
 ## Before anything
 1. `git pull --ff-only origin v1`; read `CLAUDE.md`, `docs/REQUIREMENTS.md`, `docs/SYNC-QUEUE.md`.
 2. Standing rules (CLAUDE.md wins over this list): interactive and smooth at phone width (375–390 px); everything works offline; all UI text Modern Standard Arabic (فصحى), never dialect; Quran text only from Tanzil (`data/source/quran-uthmani.txt`), never typed; text we write is marked «من إعداد الموقع · لم يُراجَع بعد» until reviewed; no audio in Git (the owner's trial address may carry it).
-3. The owner writes Egyptian Arabic — reply in Egyptian Arabic, plain words, no internal tool names. Ask only when his answer changes what you build; for doubtful content, ask with multiple-choice questions before fixing.
+3. Questions to the owner about anything visible come with pictures (owner 2026-12-23: «بعد كده حط مع الاسئلة صور تفهمني»): a screenshot of each option at phone width, or a quick mock, sent before the question.
+4. The owner writes Egyptian Arabic — reply in Egyptian Arabic, plain words, no internal tool names. Ask only when his answer changes what you build; for doubtful content, ask with multiple-choice questions before fixing.
 
 ## Making a change
 1. **Claude pages first** when the owner asks for a feature: read the artifact (`Artifact read`, then `paths` for the files), edit the saved copies, smoke-test them locally (serve the folder with `tools/serve.mjs`, open with Playwright at 390 px, check `pageerror`), publish with `url` + `file_path` (index.html) + `files` map of only the changed files.
