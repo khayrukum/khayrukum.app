@@ -40,7 +40,7 @@ async function walker(base, { sw = true } = {}) {
   await p.addInitScript(() => {
     window.__ev = []; window.__ls = [];
     new PerformanceObserver(l => { for (const e of l.getEntries()) if (/click|pointer|key|change|input/.test(e.name)) window.__ev.push(e.duration); }).observe({ type: 'event', durationThreshold: 16, buffered: true });
-    new PerformanceObserver(l => { for (const e of l.getEntries()) window.__ls.push(e.value); }).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver(l => { for (const e of l.getEntries()) { window.__ls.push(e.value); (window.__lsw ||= []).push(e.value.toFixed(3) + ' ' + e.sources.map(x => (x.node?.id || x.node?.className || x.node?.nodeName || '?') + '@' + Math.round(x.previousRect.y) + '→' + Math.round(x.currentRect.y)).join(',')); } }).observe({ type: 'layout-shift', buffered: true });
   });
   await p.goto(base);
   if (sw) await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 45000 });
@@ -52,15 +52,15 @@ async function walker(base, { sw = true } = {}) {
   // that the page corrects by scrolling)
   // `load`: a page opened or reloaded is held to NFR-PERF-01 (CLS ≤ 0.05); a tap to 0.01
   async function act(label, f, { check, grows = false, still, load = false } = {}) {
-    await p.evaluate(() => { window.__ev = []; window.__ls = []; });
+    await p.evaluate(() => { window.__ev = []; window.__ls = []; window.__lsw = []; });
     const y0 = still && await p.$eval(still, x => x.getBoundingClientRect().top);
     await f(); await p.waitForTimeout(600);
     if (still) { const y1 = await p.$eval(still, x => x.getBoundingClientRect().top); assert.ok(Math.abs(y1 - y0) <= 2, `${label}: what was pressed moved ${Math.round(y1 - y0)} px`); grows = true; }
     if (check) assert.equal(await check(), true, `${label}: check`);
-    const m = await p.evaluate(() => ({ ev: Math.round(Math.max(0, ...window.__ev)), ls: window.__ls.reduce((a, x) => a + x, 0) }));
+    const m = await p.evaluate(() => ({ ev: Math.round(Math.max(0, ...window.__ev)), ls: window.__ls.reduce((a, x) => a + x, 0), w: (window.__lsw || []).join('; ') }));
     log.push(`${label}: ${m.ev} ms, shift ${m.ls.toFixed(3)}`);
     assert.ok(m.ev <= PAINT, `${label}: ${m.ev} ms from input to paint (≤ ${PAINT} at 4×)`);
-    if (!grows) assert.ok(m.ls <= (load ? 0.05 : SHIFT), `${label}: layout shift ${m.ls.toFixed(3)}`);
+    if (!grows) assert.ok(m.ls <= (load ? 0.05 : SHIFT), `${label}: layout shift ${m.ls.toFixed(3)} (${m.w})`);   // what moved, for a failure on CI
     assert.deepEqual(errs.splice(0), [], `${label}: errors`);
   }
   return { ctx, p, act, log };
