@@ -82,3 +82,13 @@ ships audio. If background audio fails in the iOS home-screen app, the limitatio
 
 Exam 3 (rub' 5–6, 2:75–105) is listed as «soon» in `site/data/exams/index.json`. Adding it is data only: write
 `site/data/exams/baqarah-3.json` (refs, see README) and set `status: "published"`.
+
+## 8. Outlines of «قبل أن تبدأ» (CNT-01, CNT-03, CNT-04) — waiting for review
+
+- Al-Baqarah's outlines, all 20 rub's, are ours and not reviewed. **Rub's 1–4 (2:1–74) await review** like the rest
+  (owner 2026-12-23, answer 6: they were written by hand in the exams `baqarah-1`, `-2` and carried no mark; they now
+  show «من إعداد الموقع، ولم تُراجَع بعد»). A reviewed section gets `true` as its fifth element in
+  `data/source/outlines/002.json`; then `node tools/write-outlines.mjs`.
+- The aims of all 114 suras (al-Biqa'i, «مصاعد النظر», `data/source/outlines/aims-biqai.json`) are collected and checked
+  against Shamela; none needs the fallback book. They show for a sura once its outlines are written (plan
+  `docs/plans/2026-12-23-outlines.md`, steps 4–5).

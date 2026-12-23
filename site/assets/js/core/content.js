@@ -21,6 +21,9 @@ export const loadWords = part => once('wd' + part, () => getJson(`data/audio/wor
 // RNG-40: the reciter's measured silences of a part ([] when not measured), from the same file
 export const loadPauses = part => once('pz' + part, () => getJson(`data/audio/words/${part}.json`).then(j => j.pauses || [], () => []));
 export const loadMeta = () => once('meta', () => getJson('data/quran/meta.json'));
+// DATA-64 / QZ-19: the suras that have outlines, and the outlines of one sura
+export const loadOutlineIndex = () => once('oi', () => getJson('data/outlines/index.json'));
+export const loadOutline = s => once('o' + s, () => getJson(`data/outlines/${String(s).padStart(3, '0')}.json`));
 
 /** Corpus accessor used by refs.resolveRef. Missing texts resolve to undefined. */
 export async function loadCorpus(kinds = ['quran', 'tuhfa']) {

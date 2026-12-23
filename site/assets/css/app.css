@@ -216,6 +216,7 @@ button.g { border: 1px solid; background: var(--surface); border-radius: 0.75rem
 .sum li { display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; }
 .sum .ref { flex: none; font-family: var(--f-display); color: var(--gold); font-size: 0.9rem; min-inline-size: 2.5rem; }
 .sum .tx { flex: 1 1 12rem; min-inline-size: 0; }
+.sum a, .aim a { padding-block: 0.3rem; }
 .pg { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.5rem; }
 .pg > div { border: var(--ls); border-radius: 0.5rem; padding: 0.4rem 0.6rem; display: flex; flex-direction: column; }
 .pg b { font-family: var(--f-display); font-size: 0.85rem; color: var(--gold); }

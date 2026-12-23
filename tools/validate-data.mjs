@@ -153,6 +153,34 @@ for (const m of quranCollections) {
   ok(`${m.id}: ${m.items.length} part files, ${nv} verses, ${nc} cues valid`);
 }
 
+// ---------- outlines (DATA-64; tools/write-outlines.mjs checks the sources) ----------
+{
+  const oi = check('data/outlines/index.json', 'outline-index');
+  const have = fs.existsSync(path.join(SITE, 'data/outlines')) ? fs.readdirSync(path.join(SITE, 'data/outlines')).filter(f => f !== 'index.json') : [];
+  for (const f of have) if (!oi?.suras.includes(+f.slice(0, 3))) E(`data/outlines/${f} is not in data/outlines/index.json`);
+  let ns = 0;
+  for (const s of oi?.suras || []) {
+    const pad = String(s).padStart(3, '0'), o = check(`data/outlines/${pad}.json`, 'outline'); if (!o) continue;
+    if (o.sura !== s) E(`data/outlines/${pad}.json: sura ${o.sura}`);
+    const ayat = tryJson(path.join(SITE, `data/quran/${pad}.json`))?.ayat, last = meta?.suras?.[s - 1]?.ayas;
+    const oc = { verse: (x, a) => (x === s ? ayat?.[a - 1] : undefined) };
+    for (const sec of o.sections) for (const it of sec.items) {
+      const w = `data/outlines/${pad}.json ${it.range}`; let p;
+      try { p = parseRef(it.range); } catch (err) { E(`${w}: ${err.message}`); continue; }
+      if (p.sura !== s || p.aya < sec.from || p.ayaTo > sec.to || (last && sec.to > last)) E(`${w}: outside its section ${sec.from}–${sec.to} of sura ${s}`);
+      if (ayat) for (const part of splitInline(it.text)) (part.refs || []).forEach(r => { try { resolveRef(r, oc); } catch (err) { E(`${w}: inline ${r} does not resolve (${err.message})`); } });
+    }
+    // CNT-04: the aim's references (the author's quotations) resolve from the verses it carries, which are Tanzil's
+    if (o.aim) {
+      const ac = { verse: (x, a) => o.aim.ayat?.[x + ':' + a] }, qs = Object.keys(o.aim.ayat || {}).map(k => k.split(':').map(Number));
+      for (const part of splitInline(o.aim.text)) (part.refs || []).forEach(r => { try { resolveRef(r, ac); } catch (err) { E(`data/outlines/${pad}.json aim: inline ${r} does not resolve (${err.message})`); } });
+      for (const [x, a] of qs) { const t = tryJson(path.join(SITE, `data/quran/${String(x).padStart(3, '0')}.json`))?.ayat?.[a - 1]; if (t !== o.aim.ayat[x + ':' + a]) E(`data/outlines/${pad}.json aim: ${x}:${a} is not the Tanzil text`); }
+    }
+    ns++;
+  }
+  ok(`outlines: ${ns} suras valid`);
+}
+
 // ---------- exams (DATA-20…24, LIC-04) ----------
 const qx = fs.existsSync(path.join(SITE, 'data/quran/extra.json')) ? readJson(path.join(SITE, 'data/quran/extra.json')) : null;
 const corpus = {

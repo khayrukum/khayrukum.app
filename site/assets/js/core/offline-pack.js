@@ -1,7 +1,7 @@
 // OFF-30 (usability review 2026-12-22: page 300 of the mushaf and a new rub' in «اختبار أي مدى» did not open offline):
-// «احفظ المصحف كله» — the text of every sura, the lines of every mushaf page and its page fonts, kept in the data cache
+// «احفظ المصحف كله» — the text of every sura and its outlines (OFF-32), the lines of every mushaf page and its page fonts, kept in the data cache
 // the worker already serves them from (sw.template.js keeps them once read; this reads them all, ahead of time).
-import { url, config } from './base.js';
+import { url, config, getJson } from './base.js';
 
 const DATA_CACHE = 'khayr-data-v1';   // the same name as in sw.template.js
 const pad = (k, w) => String(k).padStart(w, '0');
@@ -10,6 +10,7 @@ const pad = (k, w) => String(k).padStart(w, '0');
 export async function packFiles() {
   const cfg = await config(), out = [];
   for (let s = 1; s <= 114; s++) out.push(`data/quran/${pad(s, 3)}.json`);
+  for (const s of (await getJson('data/outlines/index.json').catch(() => null))?.suras || []) out.push(`data/outlines/${pad(s, 3)}.json`);
   if (cfg.mushaf?.enabled) {
     for (let k = 1; k <= 13; k++) out.push(`data/mushaf/l${pad(k, 2)}.json`);
     for (let p = 1; p <= 604; p++) out.push(`assets/mushaf/p${pad(p, 3)}.woff2`);
