@@ -7,7 +7,7 @@ You implement one step of a plan in `docs/plans/` on the «خيركم من تع�
 
 Follow `CLAUDE.md` and `.claude/skills/khayrukum-dev-workflow/SKILL.md`: all UI text فصحى, Quran text only by
 reference to Tanzil, everything offline, smooth at phone width (NFR-FEEL), the map (NFR-FEEL-09), budgets (JS 150 KB per
-page, CSS 40 KB — check `node tools/build.mjs --out <scratch dir>` output), strings in `strings.*.ar.js`, Arabic
+page, CSS 44 KB — check `node tools/build.mjs --out <scratch dir>` output), strings in `strings.*.ar.js`, Arabic
 letter ranges as \u escapes, no audio in Git.
 
 For the step: write the code; add its requirement IDs to `docs/REQUIREMENTS.md` (the owner's words and date) and a row

@@ -2,6 +2,7 @@
 // only; data/asr.json exists only in a build that carries it.
 import { href } from './base.js';
 import { compare } from './recite-check.js';
+import { log } from './diag.js';
 
 let info, worker = null, ready = null, seq = 0, loaded = false;
 /** The model is in this page already (no download to show). */
@@ -69,15 +70,18 @@ globalThis.addEventListener?.('pagehide', () => { for (const end of [...open]) e
 // the microphone, or 'mic' after `ms` or when the page is left; one that opens after that is closed again, never left on
 let granted = false;
 const mic = ms => new Promise((ok, no) => {
+  const t0 = Date.now(), dt = () => Date.now() - t0; log('mic ask', ms);
   const done = () => { clearTimeout(t); t = 0; globalThis.removeEventListener?.('pagehide', gone); };
-  const gone = () => { if (t) { done(); no(new Error('mic')); } };
+  const gone = () => { if (t) { done(); log('mic timeout', dt()); no(new Error('mic')); } };
   let t = setTimeout(gone, ms);
   globalThis.addEventListener?.('pagehide', gone);
-  navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { if (t) { done(); ok(s); } else s.getTracks().forEach(x => x.stop()); }, e => { if (t) { done(); no(e); } });
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { log(t ? 'mic ok' : 'mic late', dt()); if (t) { done(); ok(s); } else s.getTracks().forEach(x => x.stop()); }, e => { log('mic err', `${e?.name}: ${String(e?.message).slice(0, 70)} ${dt()}`); if (t) { done(); no(e); } });
 });
 // iPhone: a page that has played sound keeps the audio session for playing only (core/audio.js, AUD-02), and a
 // microphone asked for in that state can be refused: the session is opened for both while recording, then given back
-const session = type => { try { const a = navigator.audioSession; if (!a) return null; const was = a.type; a.type = type; return was; } catch { return null; } };
+const session = type => { try { const a = navigator.audioSession; if (!a) return null; const was = a.type; a.type = type; log('session', `${was}>${a.type}`); return was; } catch { return null; } };
+// REC-20: what the phone did to the microphone while it was open (a call, Siri, a headset, the lock screen)
+const watch = (stream, ac) => { for (const k of stream.getAudioTracks()) for (const e of ['ended', 'mute', 'unmute']) k.addEventListener(e, () => log('track ' + e)); ac.addEventListener?.('statechange', () => log('ctx', ac.state)); };
 /**
  * RNG-40 «الترديد» by voice: the microphone's loudness only (no model, nothing recorded or sent), so the recitation
  * goes on as soon as the reader has repeated and fallen silent. → { level() 0…1 (RMS), close() }. Rejects when refused.
@@ -88,7 +92,7 @@ export async function ear(onLost) {
   const ac = new (AudioCtx())(); ac.resume?.().catch(() => {});
   const t0 = Date.now(), was = session('play-and-record');
   let stream; try { stream = await mic(granted ? 8e3 : 3e4); granted = true; } catch (e) { granted = false; if (was) session(was); ac.close().catch(() => {}); try { e.ms = Date.now() - t0; } catch { /* frozen */ } throw e; }
-  ac.resume?.().catch(() => {});
+  ac.resume?.().catch(() => {}); watch(stream, ac);
   const src = ac.createMediaStreamSource(stream), an = ac.createAnalyser(), mute = ac.createGain(); an.fftSize = 1024; mute.gain.value = 0;
   src.connect(an); an.connect(mute); mute.connect(ac.destination); const buf = new Float32Array(an.fftSize);
   let shut = false;
@@ -115,8 +119,8 @@ export async function record(expected, onPart, onText) {
   // first time, 8 s once it was allowed on this page). Asked once only: a second request would be outside the tap.
   const t0 = Date.now(), was = session('play-and-record');
   let stream; try { stream = await mic(granted ? 8e3 : 3e4); granted = true; } catch (e) { granted = false; if (was) session(was); ac.close().catch(() => {}); try { e.ms = Date.now() - t0; } catch { /* frozen */ } throw e; }
-  ac.resume?.().catch(() => {});
-  let stopped = false, src, proc;
+  ac.resume?.().catch(() => {}); watch(stream, ac);
+  let stopped = false, src, proc, t1 = 0;
   const end = () => { stopped = true; open.delete(end); try { src?.disconnect(); proc?.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); ac.close().catch(() => {}); if (was) session(was === 'play-and-record' ? was : 'playback'); }; // RNG-41: the recitation plays on
   open.add(end);
   try {
@@ -126,13 +130,13 @@ export async function record(expected, onPart, onText) {
   worker.postMessage({ type: 'start', id, model: info.model, rate, words: expected });
   waiting.set(id, { part: m => { onPart?.([...m.marks].map((c, i) => soft(c, m.known[i])).join('')); onText?.(m.text || ''); } });
   proc.onaudioprocess = e => { if (stopped) return; const x = new Float32Array(e.inputBuffer.getChannelData(0)); let m = 0; for (let i = 0; i < x.length; i += 4) m = Math.max(m, Math.abs(x[i])); peak = m; top = Math.max(top, m); n += x.length; worker?.postMessage({ type: 'pcm', id, x }, [x.buffer]); };
-  src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
+  src.connect(proc); proc.connect(mute); mute.connect(ac.destination); t1 = performance.now(); log('rec start', rate);
   const drop = () => { waiting.get(id)?.no?.(new Error('cancelled')); waiting.delete(id); worker?.postMessage({ type: 'drop', id }); };
   return {
     level: () => peak,
-    cancel() { end(); drop(); },
+    cancel() { end(); drop(); log('rec cancel'); },
     async stop() {
-      end();
+      end(); log('rec stop', `got ${n} want ${Math.round((performance.now() - t1) * rate / 1e3)}`);
       if (n < rate / 2) { drop(); throw new Error('silence'); } // nothing came from the microphone
       // a voice reaches well above this; below it the model only «hears» what it makes up (e.g. «والمؤمنين»)
       if (top < 0.02) { drop(); throw Object.assign(new Error('quiet'), { level: top }); }

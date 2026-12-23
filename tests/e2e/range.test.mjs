@@ -146,7 +146,7 @@ test('RNG-05…08: a range plays as clips cut inside the pauses, crosses to the 
   await au(p, (a, t) => { a.currentTime = t; }, start(9) + 0.2);
   await nowT(p, /^يُقرأ الآن: سورة البقرة – آية ٢$/);
   assert.equal(await p.textContent('#nowS'), 'ص ٢ – يتكرر');
-  assert.equal(await p.textContent('#pp'), '⏸');
+  assert.equal(await p.getAttribute('#pp', 'data-s'), 'pause'); // VIS-07: an icon, not a text glyph
   // near the end of the last verse in f1 → the next clip is in the other file, at 2:6 (its isti'adha skipped)
   await au(p, (a, t) => { a.currentTime = t; }, start(13) - 1.2);
   await p.waitForFunction(() => /f2\.wav$/.test(document.querySelector('audio').currentSrc), null, { timeout: 15000 }); await playing(p);
@@ -167,8 +167,8 @@ test('RNG-05…08: a range plays as clips cut inside the pauses, crosses to the 
   // without «كرّر» the range stops at its end and offers ▶ again (no dead end)
   await playing(p); await p.click('#loop');
   await au(p, (a, t) => { a.currentTime = t; }, start(11) - 1.2);
-  await p.waitForFunction(() => document.querySelector('audio').paused && document.querySelector('#pp').textContent === '▶', null, { timeout: 15000 });
-  assert.equal(await p.textContent('#nowT'), 'اضغط ▶ ليبدأ المدى');
+  await p.waitForFunction(() => document.querySelector('audio').paused && document.querySelector('#pp').dataset.s === 'play', null, { timeout: 15000 });
+  assert.equal(await p.textContent('#nowT'), 'اضغط زر التشغيل ليبدأ المدى');
   await p.click('#pp'); await playing(p);
   await nowT(p, /بسملة سورة البقرة$/);
   // seek across files with the keyboard and the ±5 buttons; previous / next verse
@@ -460,7 +460,7 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   assert.equal(await p.locator('#groupBox').isHidden(), true);
   assert.equal(await p.locator('#rFrom option').count(), 10);
   assert.match(await p.textContent('#rFrom option >> nth=0'), /^١ – /);
-  assert.equal(await p.textContent('#nextV'), 'البيت ←'); assert.equal(await p.getAttribute('#nextV', 'aria-label'), 'البيت التالي');
+  assert.match(await p.getAttribute('#nextV use', 'href'), /#i-next$/); assert.equal(await p.getAttribute('#nextV', 'aria-label'), 'البيت التالي'); // VIS-07: an icon, named for the material
   assert.match(await p.textContent('#credit'), /الشيخ أحمد مهدي/);
   assert.match(await p.textContent('#sum'), new RegExp(`^عدد الأبواب: ١ – المدة ٠:${String(Math.floor(1 + BAYT * 5 + 0.5)).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}`)); // a chapter is its whole clip
   // by chapter: the second chapter follows from its own file

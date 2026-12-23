@@ -10,7 +10,7 @@ export const SR = {
       optC: (n, name) => `${n} – ${name}`, optB: (n, h) => `بيت ${n} – ${h}`, bayt: n => `بيت ${n}`, rec: (title, range) => `${title} – ${range}`,
       sum: { C: (k, d) => `عدد الأبواب: ${k} – المدة ${d}`, B: (k, d) => `عدد الأبيات: ${k} – المدة ${d}` },
       label: (chapter, b) => `${chapter} – بيت ${b}`, sub: (h, loop) => `${h}${loop ? ' – يتكرر' : ''}`,
-      prev: 'البيت السابق', next: 'البيت التالي', prevT: '→ البيت', nextT: 'البيت ←'
+      prev: 'البيت السابق', next: 'البيت التالي'
     },
     unit: 'الوحدة', units: { P: 'بالصفحة', Q: 'بالربع', S: 'بالسورة', A: 'بالآية' },
     sura: 'السورة', from: 'من', to: 'إلى',
@@ -21,10 +21,10 @@ export const SR = {
     recent: 'آخر ما استمعت إليه', shPrev: '→ المدى السابق', shNext: 'المدى التالي ←',
     sum: { P: (k, d) => `عدد الصفحات: ${k} – المدة ${d}`, Q: (k, d) => `عدد الأرباع: ${k} – المدة ${d}`, A: (k, d) => `عدد الآيات: ${k} – المدة ${d}`, S: (k, d) => `عدد السور: ${k} – المدة ${d}` },
     span: (a, b) => `${a} ← ${b}`, verse: (sura, aya) => `${sura} ${aya}`,
-    idleT: 'اضغط ▶ ليبدأ المدى', nowT: label => `يُقرأ الآن: ${label}`, pausedT: label => `متوقف عند: ${label}`,
+    idleT: 'اضغط زر التشغيل ليبدأ المدى', nowT: label => `يُقرأ الآن: ${label}`, pausedT: label => `متوقف عند: ${label}`,
     label: (sura, aya) => `سورة ${sura} – آية ${aya}`, media: (words, more) => `${words}${more ? '…' : ''}`, basmala: sura => `بسملة سورة ${sura}`, istiadha: 'الاستعاذة',
     sub: (page, loop) => `ص ${page}${loop ? ' – يتكرر' : ''}`, page: n => `ص ${n}`,
-    play: 'تشغيل', pause: 'إيقاف مؤقت', prev: 'الآية السابقة', next: 'الآية التالية', prevT: '→ الآية', nextT: 'الآية ←',
+    play: 'تشغيل', pause: 'إيقاف مؤقت', prev: 'الآية السابقة', next: 'الآية التالية',
     stage: '⛶ وضع العرض', toMushaf: 'تابِع في المصحف',
     // RNG-40 «الترديد»
     echo: 'الترديد', echoHint: 'يتوقف حيث وقف الشيخ، فتردِّد ما سمعته، ثم يكمل.',

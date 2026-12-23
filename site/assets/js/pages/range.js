@@ -19,6 +19,7 @@ import * as stage from '../core/stage.js';
 import * as E from '../core/echo-logic.js';
 import { ear } from '../core/recite.js';
 import { loadPauses } from '../core/content.js';
+import { log } from '../core/diag.js';
 
 const L = SR;
 // read before the address is made canonical (IA-01)
@@ -99,6 +100,7 @@ function useMaterial(id, { silent } = {}) {
   ui.setNotes(M.notes);
   audio.useSession(session);
   store.get('ui:tail').then(v => audio.setTail(v ?? TAIL)).catch(() => {});
+  store.get('ui:hold').then(audio.setKeep).catch(() => {}); // AUD-53: the way tried on /admin/
   audio.setNav(() => step(-1), () => step(1));
   // AUD-43: the lock screen and a car count the time of the range, not of the file it is read from
   audio.setClock(() => { const s = audio.state(); return mine(s) && total ? { time: pos(s), dur: total } : null; }, seekTo);
@@ -123,8 +125,7 @@ function fill() {
   const opts = sel => l.map((x, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(M.opt(x))}</option>`).join('');
   ui.$('#rFrom').innerHTML = opts(a); ui.$('#rTo').innerHTML = opts(b);
   ui.$('#credit').textContent = M.credit; ui.$('#cover').textContent = M.coverage();
-  ui.$('#prevV').textContent = M.words.prevT; ui.$('#prevV').setAttribute('aria-label', M.words.prev);
-  ui.$('#nextV').textContent = M.words.nextT; ui.$('#nextV').setAttribute('aria-label', M.words.next);
+  ui.$('#prevV').setAttribute('aria-label', M.words.prev); ui.$('#nextV').setAttribute('aria-label', M.words.next);
 }
 function summary() {
   const { l, a, b } = M.picked();
@@ -170,7 +171,7 @@ function useRecent(i) {
 }
 /** RNG-20: once the range is chosen («إلى», or a recent range), the player comes into view by itself. */
 function toPlayer() {
-  const el = ui.$('#pp')?.parentElement; if (!el) return; const r = el.getBoundingClientRect();
+  const el = ui.$('#pp')?.closest('.now'); if (!el) return; const r = el.getBoundingClientRect();
   if (r.top >= 0 && r.bottom <= innerHeight) return;
   el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: r.height > innerHeight ? 'start' : 'center' });
 }
@@ -229,16 +230,16 @@ function render() {
     <span class="muted small" id="sum"></span>
   </section>
   <div class="nowbar"><div class="now">
-    <button class="ctl" type="button" id="pp" aria-label="${esc(L.play)}">▶</button>
-    <div class="t"><b id="nowT">${esc(L.idleT)}</b><span class="sub" id="nowS"></span>
-      <div class="seekrow"><button type="button" class="skip" id="back5" aria-label="${esc(S.listen.back5)}">${esc(S.listen.back5t)}</button>
-        <div id="seek" class="track" role="slider" tabindex="0" aria-label="${esc(S.listen.seek)}" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext=""><i class="fill"></i><i class="knob"></i></div>
-        <button type="button" class="skip" id="fwd5" aria-label="${esc(S.listen.fwd5)}">${esc(S.listen.fwd5t)}</button></div>
-      <div class="times"><span id="tCur">${clock(0)}</span><span id="tDur">${clock(0)}</span></div></div>
-    <div class="side"><button class="btn" type="button" id="loop" aria-pressed="${!!prefs.loop}">${esc(S.listen.loop)}</button><button class="btn" type="button" id="speedBtn" aria-expanded="false" aria-controls="speeds" aria-label="${esc(S.listen.speedBtn + ' ' + fmtRate(prefs.rate))}">${esc(fmtRate(prefs.rate))}</button></div>
+    <div class="t"><b id="nowT">${esc(L.idleT)}</b><span class="sub" id="nowS"></span></div>
+    <div class="seekrow"><button type="button" class="skip" id="back5" aria-label="${esc(S.listen.back5)}">${esc(S.listen.back5t)}</button>
+      <div id="seek" class="track" role="slider" tabindex="0" aria-label="${esc(S.listen.seek)}" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext=""><i class="fill"></i><i class="knob"></i></div>
+      <button type="button" class="skip" id="fwd5" aria-label="${esc(S.listen.fwd5)}">${esc(S.listen.fwd5t)}</button></div>
+    <div class="times"><span id="tCur">${clock(0)}</span><span id="tDur">${clock(0)}</span></div>
+    ${/* VIS-07: the play button in the middle, ringed in gold leaf; the verse before and after it; «كرّر» and the speed at the sides */''}
+    <div class="ctls"><button class="chip" type="button" id="loop" aria-pressed="${!!prefs.loop}">${esc(S.listen.loop)}</button><button type="button" class="rb" id="prevV">${ui.icon('i-prev')}</button><button class="ctl" type="button" id="pp" aria-label="${esc(L.play)}">${ui.icon('i-play')}</button><button type="button" class="rb" id="nextV">${ui.icon('i-next')}</button><button class="chip" type="button" id="speedBtn" aria-expanded="false" aria-controls="speeds" aria-label="${esc(S.listen.speedBtn + ' ' + fmtRate(prefs.rate))}">${esc(fmtRate(prefs.rate))}</button></div>
   </div><div class="speeds" id="speeds" hidden><span>${esc(S.listen.speed)}</span>${SPEEDS.map(r => `<button type="button" class="chip" data-rate="${r}" aria-pressed="${r === prefs.rate}">${esc(fmtRate(r))}</button>`).join('')}</div>
   <div class="row echo-turn" id="turn" hidden role="status"><span class="grow" id="turnT"></span><div class="meter"><span id="turnL"></span></div><button type="button" class="btn" id="turnGo">${esc(L.turnGo)}</button></div></div>
-  <div class="row"><button type="button" class="btn primary grow" id="stageBtn">${esc(L.stage)}</button><button type="button" class="btn" id="prevV"></button><button type="button" class="btn" id="nextV"></button></div>
+  <div class="row"><button type="button" class="btn primary grow" id="stageBtn">${esc(L.stage)}</button></div>
   <section class="panel" aria-labelledby="echoL"><span class="muted small" id="echoL">${esc(L.echo)} – ${esc(L.echoHint)}</span><div class="chips" role="group" aria-labelledby="echoL">${L.echoOpts.map(([v, t]) => `<button type="button" class="chip" data-echo="${v}" aria-pressed="${String(prefs.echo ?? '0') === v}">${esc(t)}</button>`).join('')}</div></section>
   <a class="btn" id="toMushaf" href="${href('mushaf/')}" hidden>${esc(L.toMushaf)}</a>
   <details class="panel" id="textBox"><summary>${esc(L.text)}</summary><div id="text" class="txs"></div></details>
@@ -284,8 +285,8 @@ function sync(s) {
   mushafLink();
   if (!M || !ui.$('#pp')) return;
   const on = mine(s), playing = on && s.playing, c = current(s), p = pos(s);
-  const pp = ui.$('#pp'); const sym = playing ? '⏸' : '▶';
-  if (pp.textContent !== sym) { pp.textContent = sym; pp.setAttribute('aria-label', playing ? L.pause : L.play); }
+  const pp = ui.$('#pp'), st = playing ? 'pause' : 'play';
+  if (pp.dataset.s !== st) { pp.dataset.s = st; pp.innerHTML = ui.icon('i-' + st); pp.setAttribute('aria-label', playing ? L.pause : L.play); }
   const text = c ? M.label(c.e) : '';
   const title = !c ? L.idleT : playing ? L.nowT(text) : on || p > 0 ? L.pausedT(text) : L.idleT;
   if (ui.$('#nowT').textContent !== title) ui.$('#nowT').textContent = title;
@@ -345,12 +346,14 @@ function setEcho(v) {
 // the microphone is opened once per «بصوتك»; if the phone takes it away (a car's line, a headset, a call) it is not
 // opened again — the turn falls back to the stretch's time and a half, said once — and the recitation that the audio
 // session's change paused goes on by itself.
-let micLost = false;
+let micLost = false, micHid = false;
 function hearOn() {
   if (mic || micAsk || micLost) return;
-  micAsk = ear(lost).then(m => { mic = m; micNo = false; if (prefs.echo !== 'v') hearOff(); }, () => { micNo = true; ui.toast(L.echoNoMic); }).finally(() => { micAsk = null; });
+  micAsk = ear(lost).then(m => { mic = m; micNo = false; turnOn?.vis?.(); if (prefs.echo !== 'v') hearOff(); }, () => { micNo = true; ui.toast(L.echoNoMic); }).finally(() => { micAsk = null; });
 }
-function lost() { mic = null; micLost = micNo = true; ui.toast(L.echoMicLost); if (turnOn) goOn(); keepOn(true); }
+// RNG-45: an iPhone stops the microphone of a hidden page: not lost, heard again back in view; a recitation the
+// reader paused stays paused (keepOn() only guards one that plays)
+function lost() { mic = null; if (document.hidden) { log('mic hidden'); micHid = true; return keepOn(); } micLost = micNo = true; ui.toast(L.echoMicLost); const t = !!turnOn; if (t) goOn(); keepOn(t || performance.now() - audio.sysPausedAt() < 2000); }   // paused by the reader: stays paused; by the phone a moment before (car, headset): goes on
 /** quiet: the page is being left — nothing to keep playing. */
 function hearOff(quiet) { if (!mic) return; mic.close(); mic = null; if (!quiet) keepOn(); }
 /** The recitation is playing (or was just let go on): if the audio session's change pauses it within the next moment
@@ -375,10 +378,14 @@ audio.on('hold', h => {
   entered = null; endTurn(); turnOn = {}; const voice = prefs.echo === 'v' && mic, bar = ui.$('#turnL');
   ui.$('#turnT').textContent = voice ? L.turnVoice : L.turn; ui.$('#turn').hidden = false;
   if (voice) {
-    const tr = E.turn(); let last = performance.now();
-    turnOn.iv = setInterval(() => { const now = performance.now(), lv = mic ? mic.level() : 0; const r = tr.feed(lv, Math.min(100, now - last)); last = now; bar.style.inlineSize = Math.min(100, Math.round(lv * 400)) + '%'; if (r === 'done') goOn(); }, 50);
-    // never a dead end: a microphone that went silent (the phone took it) still lets the recitation go on
-    turnOn.t = setTimeout(goOn, Math.max(8, 3 * E.waitFor(from, at, prefs.rate, 1)) * 1000);
+    const tr = E.turn(), t0 = performance.now(), half = E.waitFor(from, at, prefs.rate, 1.5) * 1000; let last = t0;
+    // RNG-45: hidden (the phone locked), the turn takes the stretch's time and a half and the bar stands; back in view
+    // the microphone is heard again. Never a dead end: a microphone that went silent still lets the recitation go on
+    (turnOn.vis = () => {
+      clearInterval(turnOn.iv); clearTimeout(turnOn.t); const v = !document.hidden && mic; last = performance.now(); log('turn', v ? 'voice' : 'hidden');
+      if (v) turnOn.iv = setInterval(() => { const now = performance.now(), lv = mic ? mic.level() : 0; const r = tr.feed(lv, Math.min(100, now - last)); last = now; bar.style.inlineSize = Math.min(100, Math.round(lv * 400)) + '%'; if (r === 'done') goOn(); }, 50);
+      turnOn.t = setTimeout(goOn, t0 + (v ? Math.max(8e3, 2 * half) : half) - performance.now());
+    })();
   } else {
     const ms = E.waitFor(from, at, prefs.rate, factor()) * 1000, t0 = performance.now();
     turnOn.iv = setInterval(() => { bar.style.inlineSize = Math.min(100, Math.round(((performance.now() - t0) / ms) * 100)) + '%'; }, 100);
@@ -388,6 +395,7 @@ audio.on('hold', h => {
 // the reader moved on by himself (play, a seek, «التالي»): the turn ends
 audio.on('change', () => { if (turnOn && !audio.held()) endTurn(); if (guard) setTimeout(guardCheck, 50); });
 addEventListener('pagehide', () => { endTurn(); hearOff(true); });
+document.addEventListener('visibilitychange', () => { turnOn?.vis?.(); if (!document.hidden && micHid) { micHid = false; if (prefs.echo === 'v') hearOn(); } });
 
 function bind() {
   main.addEventListener('click', e => {

@@ -21,6 +21,10 @@ Status on 2026-11-07, branch `v1`. Items are ordered by what blocks the first re
 The fonts are in `site/assets/fonts/` with their OFL texts in `LICENSES/`. They were taken unmodified from
 github.com/google/fonts (`ofl/ibmplexsansarabic`, `ofl/amiri`, `ofl/amiriquran`) and only re-wrapped
 as WOFF2 (same glyphs, same names). Headings use IBM Plex Sans Arabic (Reem Kufi was dropped: hard to read at small sizes).
+Since 2026-12-23 (VIS-02) the two «Amiri» files are subsets: `tools/fonts/subset-amiri.py` cuts the files as distributed
+(kept outside Git in `local-fonts/`, sha256 in the tool) to the characters the site's text uses, all OpenType features and
+names kept (the OFL allows modified versions; Amiri has no Reserved Font Name). Titles use Amiri 700. After adding text in
+a new letter, run the tool again (`tests/unit/fonts-subset.test.mjs` says when).
 
 ## 2. Tuhfa verification (LIC-11, OWNER-2) — done
 

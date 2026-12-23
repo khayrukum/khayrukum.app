@@ -184,6 +184,7 @@ LIS-01…13 were merged into the one listening page; the table in REQUIREMENTS 3
 | DATA-50…52 | `core/store.js` | e2e namespace, lint | done |
 | DATA-53 | `ui.initPage` → `platform.persist()` | — | done |
 | DATA-54 | BroadcastChannel + `visibilitychange` | — | done |
+| DATA-54 with REC-20 (2026-12-23) | `core/diag.js` (no flush after `pagehide` until `pageshow`) | `e2e/lock-tester` (DATA-54 case), `unit/diag` | done |
 | DATA-60/61 | `core/backup.js`, `schemas/backup.schema.json` | unit, e2e | done |
 
 ## 5 Audio
@@ -339,3 +340,7 @@ LIS-01…13 were merged into the one listening page; the table in REQUIREMENTS 3
 | MSH-18, MSH-19, MTN-09 | `core/imm.js`, `pages/mushaf.js`, `pages/matn.js`, `app.css` | `e2e/review` | done |
 | EX-42, RNG-42, NFR-PERF-07, NFR-A11Y-10 | `pages/exam.js`, `app.css`, matn/mushaf HTML | `e2e/review` (TST-106) | done |
 | REC-18 | asked of the helper (PR #16) | — | waiting for measurements |
+| REC-20 | `core/diag.js`, `core/recite.js`, `core/audio.js`, `core/backup.js` (left out), `pages/admin.js`, `core/strings.admin.ar.js` | `unit/diag`, `e2e/diag` (TST-107) | done (trial: the owner's iPhone log pending) |
+| AUD-53, RNG-45; AUD-03 amended | `core/audio.js` (`keep`, `unlock`, `still`, `setKeep`, `holdAt`, `release`, `pause`, `skip`), `core/audio-session.js` (`wav`, `playing` during a turn), `pages/range.js` (`ui:hold`, turn by voice when hidden, `lost`), `pages/admin.js` «تجربة الشاشة المقفلة», `core/strings.admin.ar.js` | `unit/hold`, `e2e/lock`, `e2e/lock-tester` (TST-108); `e2e/range` TST-102/104 | done here; trial on the owner's locked iPhone pending (plan list A) |
+| VIS-01…07; NFR-PERF-03 (CSS 44 KB), NFR-TYP-01, NFR-THM-02 amended; HUB-07, HUB-12 restyled | `app.css` (tokens, plate, `.ic`, `.lift`, `.sec > h2`, player, reading frame, grades, `.mu` text colours), `assets/icons/ui.svg`, `assets/icons/girih.svg`, `core/ui.js` (`icon()`, footer), `pages/hub.js`, `pages/range.js` (player markup, `#pp` icon), `strings.hub.ar.js`, `strings.range.ar.js`, `index.html` (plate, preloads, `theme-color`), every page's `theme-color`, `manifest.webmanifest`, `assets/fonts/amiri-{400,700}.woff2` (subset), `tools/fonts/subset-amiri.py`, `tools/build.mjs` | `e2e/visual` (TST-110), `unit/contrast`, `unit/fonts-subset`, `unit/icons`; `e2e/range`, `e2e/a11y` | done (WebKit render check pending: `render-check` workflow) |
+| Review 2026-12-23 on mobile step 1/2 and VIS-*: AUD-53, REC-20/DATA-54, SET-04, VIS-06, HUB-07, NFR-THM-02 amended | `core/audio.js` (a system pause of the silence ends the turn — `pause` listener, `kStop`, `mk`; `KEEP_MAX` 3 min `keep cap`), `core/diag.js` (`flush`: the page-left check before the read and the write, lines back to the queue), `core/backup.js` (`KV_SCALAR`), `app.css` (plain `content` for `.g.*::before`), `manifest.webmanifest` (`theme_color` `#0f3f37`), `core/ui.js` (doc comment back on `initPage`) | `e2e/lock` (TST-108: system pause, both ways), `unit/diag` (TST-107), `unit/logic` (SET-04 round trip), `e2e/visual` (TST-110: iPhone install steps, grade signs) | done; the 3-minute cap has no test of its own (it would wait 3 minutes) |
