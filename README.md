@@ -34,7 +34,9 @@ Requirements: `docs/REQUIREMENTS.md`; coverage: `TRACEABILITY.md`; standing rule
              → «القرآن الكريم» (mushaf · range player · quiz on any span) → «تحفة الأطفال» (matn+sharh · exam · listening)
              → «سجلّك» (history); footer: settings · about · privacy
 range        the hub's card chooses the material: range/?m=quran «الاستماع والتكرار» (reciters under «القارئ»),
-             range/?m=tuhfa «الاستماع إلى التحفة» (no material chips); «آخر ما استمعت إليه» lists that material only (RNG-43/44)
+             range/?m=tuhfa «الاستماع إلى التحفة» (no material chips); «آخر ما استمعت إليه» lists that material only (RNG-43/44);
+             the player's chips: «كرّر» · speed · «الترديد» (RNG-46); the range is read in «وضع العرض» and, for the
+             Quran, «تابِع في المصحف» (no «نص المدى» since 2026-12-23)
 links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= · mushaf/?p= · quiz/?by=page&from=&to=
              (plan cards, quiz span, mushaf page, history items, the player's «تابِع في المصحف» / «اختبرني»);
              the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa

@@ -19,6 +19,8 @@ before(async () => {
 afterEach(async () => { for (const c of open) await c.close().catch(() => {}); open.clear(); });
 after(async () => { await browser?.close(); srv?.close(); site?.cleanup(); });
 
+// RNG-46: «الترديد» is a chip in the player; its modes are in the list it opens
+const pickEcho = async (p, v) => { if (await p.isHidden('#echoes')) await p.click('#echoBtn'); await p.click(`#echoes [data-echo="${v}"]`); };
 async function page(extra) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'], serviceWorkers: 'block' }); open.add(ctx);
   const p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
@@ -37,7 +39,7 @@ async function echoRange(p, echo, way) {
   await p.goto(BASE + 'range/'); await p.waitForLoadState('networkidle');
   if (way) { await p.evaluate(async w => (await import('/assets/js/core/store.js')).set('ui:hold', w), way); await p.reload(); await p.waitForLoadState('networkidle'); }
   await p.waitForTimeout(200);
-  await p.click('[data-unit="S"]'); await p.click(`[data-echo="${echo}"]`); await p.click('#pp');
+  await p.click('[data-unit="S"]'); await pickEcho(p, echo); await p.click('#pp');
 }
 const turnShown = p => p.waitForSelector('#turn:not([hidden])', { timeout: 15000 });
 const turnGone = (p, timeout = 12000) => p.waitForSelector('#turn[hidden]', { state: 'attached', timeout });
@@ -50,7 +52,7 @@ const ENDS = {
   'the page’s ▶': p => p.click('#pp'),
   '«السابق / التالي»': p => p.click('#nextV'),
   '±5 seconds': p => p.click('#fwd5'),
-  '«بلا توقف»': p => p.click('[data-echo="0"]'),
+  '«بلا توقف»': p => pickEcho(p, '0'),
   'another range': p => p.click('[data-unit="P"]'),
   'the lock screen’s stop': p => p.evaluate(() => window.__ms.stop()),
   'the lock screen’s next': p => p.evaluate(() => window.__ms.nexttrack())

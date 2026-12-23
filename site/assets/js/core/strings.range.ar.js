@@ -4,7 +4,7 @@ export const SR = {
     change: 'غيّر المدى',   // VIS-07: the range in one line opens its picker
     credits: { muallim: 'تلاوة الشيخ محمود خليل الحصري – المصحف المعلّم' }, material: 'المادة', reciter: 'القارئ', titleTuhfa: 'الاستماع إلى التحفة',   // RNG-44
      matQuran: 'القرآن الكريم', matSoon: list => `لم يُضَف صوتها إلى الموقع بعد: ${list}.`,
-    text: 'نص المدى', textWait: 'يُحمَّل النص…', readT: t => `نص ${t}`,
+    readT: t => `نص ${t}`,
     poem: {
       units: { C: 'بالباب', B: 'بالبيت' }, examples: 'أمثلة من القرآن:', exWhere: (sura, a) => `${sura} ${a}`, kicker: 'منظومة الشيخ سليمان الجمزوري – ٦١ بيتًا – ١٠ أبواب',
       optC: (n, name) => `${n} – ${name}`, optB: (n, h) => `بيت ${n} – ${h}`, bayt: n => `بيت ${n}`, rec: (title, range) => `${title} – ${range}`,
@@ -29,6 +29,7 @@ export const SR = {
     // RNG-40 «الترديد»
     echo: 'الترديد', echoHint: 'يتوقف حيث وقف الشيخ، فتردِّد ما سمعته، ثم يكمل.',
     echoOpts: [['0', 'بلا توقف'], ['1', 'مهلة بقدر المقطع'], ['1.5', 'مهلة ونصف'], ['2', 'مهلة مضاعفة'], ['v', 'حتى أُنهي بصوتي']],
+    echoShort: { 1: 'مهلة', 1.5: 'مهلة ونصف', 2: 'مهلتان', v: 'بصوتي' },   // RNG-46: the mode on the player's chip
     turn: 'دورك: ردِّد ما سمعته', turnVoice: 'دورك: ردِّد، ويكمل حين تسكت', turnGo: 'أكمل',
     echoNoMic: 'تعذّر فتح الميكروفون، فالمهلة بقدر المقطع ونصفه.',
     echoMicLost: 'أُغلق الميكروفون (قد تكون السيارة أو السماعة أخذته)، فالمهلة بقدر المقطع ونصفه.',

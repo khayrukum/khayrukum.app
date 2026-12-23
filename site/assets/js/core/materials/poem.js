@@ -15,7 +15,7 @@ const rowOf = (T, b) => ({ n: n(b), head: T.chapters.find(c => b >= c.from && b 
 
 /**
  * Poems the page can show as text although their recitation is not in this build (MAT-06): for every known poem
- * that `mats` does not already play, an entry { id, title, type, m: null, read() → rows of «نص المدى» }.
+ * that `mats` does not already play, an entry { id, title, type, m: null, read() → its rows of text }.
  */
 export async function readable(mats) {
   for (const id of Object.keys(LOADERS)) {
@@ -109,7 +109,6 @@ export async function create(info, col, reciter) {
     media: e => ({ title: T.abyat[e.bayt][0], place: P.label(chapterOf(e.bayt).name, n(e.bayt)) }),
     prepare() { if (!timed || wdAsked) return; wdAsked = true; loadWords(info.id).then(w => { wd = w; for (const e of all) if (w['b' + e.bayt]) stage.setWords(e.key, w['b' + e.bayt]); }).catch(() => {}); },
     view(e) { const c = chapterOf(e.bayt); return { id: e.key, kind: 't', hems: T.abyat[e.bayt], note: T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? S.reviewNote : '', ctx: S.listen.stageCtx(n(c.n), c.name), num: S.listen.stageNum(n(e.bayt)), times: [0], t0: e.s, t1: e.end, ev: wd?.['b' + e.bayt] || null, tafHtml: (askSharh(), sharhOf(e.bayt)) }; },
-    text: e => rowOf(T, e.bayt),
     coverage: () => P.kicker
   };
 }

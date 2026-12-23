@@ -133,10 +133,18 @@ for (const scheme of ['light', 'dark']) {
     await p.click('#pp'); await p.waitForFunction(() => document.querySelector('#pp').dataset.s === 'pause', null, { timeout: 15000 });
     assert.match(await p.getAttribute('#pp use', 'href'), /#i-pause$/);
     await p.click('#pp'); await p.waitForFunction(() => document.querySelector('#pp').dataset.s === 'play');
-    // the range text as a page of the mushaf: paper, a gold hairline and the accent rule
-    await p.click('#textBox > summary'); await p.waitForSelector('#text .tx');
-    const fr = await p.$eval('#text', el => { const cs = getComputedStyle(el); return [cs.backgroundColor, cs.borderTopColor, cs.outlineStyle]; });
-    assert.deepEqual(fr, [scheme === 'light' ? 'rgb(251, 246, 230)' : 'rgb(24, 32, 28)', 'rgb(184, 146, 74)', 'solid']);
+    // RNG-46: «الترديد» is a drawn icon on a chip; its list lies over the player on its surface, edged in gold leaf
+    assert.match(await p.getAttribute('#echoBtn use', 'href'), /#i-echo$/);
+    await p.click('#echoBtn');
+    const fr = await p.$eval('#echoes', el => { const cs = getComputedStyle(el); return [cs.position, cs.backgroundColor, cs.borderTopColor]; });
+    assert.deepEqual(fr, ['absolute', scheme === 'light' ? 'rgb(255, 253, 248)' : 'rgb(21, 32, 29)', 'rgb(184, 146, 74)']);
+    await p.click('#echoes [data-echo="1"]');
+    const on = await p.$eval('#echoBtn', b => [getComputedStyle(b).backgroundColor, getComputedStyle(document.getElementById('loop')).backgroundColor]);
+    assert.equal(on[0], on[1], 'on, it is drawn as «كرّر» pressed');
+    await p.click('#echoBtn');
+    const hint = await p.evaluate(() => { const cs = x => getComputedStyle(x); return [cs(document.querySelector('#echoes small')).color, cs(document.getElementById('echoes')).backgroundColor]; });
+    const k = ratio(rgba(hint[0]).slice(0, 3), over(rgba(hint[1]), [0, 0, 0]));
+    assert.ok(k >= 4.5, `${scheme}: the hint of «الترديد» reads ${k.toFixed(2)}:1`); await p.click('#echoBtn'); assert.equal(await p.isHidden('#echoes'), true, 'the chip closes its list');
     assert.ok(await overflow(p) <= 0); assert.deepEqual(p.errors, []);
   });
 }
@@ -256,20 +264,21 @@ test('VIS-04: the range heard is kept with its name, so the hub shows it without
 });
 
 for (const scheme of ['light', 'dark']) {
-  test(`VIS-07 (owner 2026-12-23, «اعملهم», ${scheme}): the range in one line with «غيّر المدى», its text above the player, the options and «تابِع في المصحف» / «اختبرني» under it; the highlighted verse number reads (≥ 4.5:1)`, async () => {
+  test(`VIS-07 (owner 2026-12-23, «اعملهم», ${scheme}): the range in one line with «غيّر المدى», the player under it (RNG-46: no «نص المدى»), the options and «تابِع في المصحف» / «اختبرني» under it`, async () => {
     const { p } = await page({ scheme });
     await p.goto(FBASE + 'range/?m=quran'); await p.waitForSelector('#pp'); await p.waitForTimeout(300);
     // one line: the name, its count and length, the button
     const pick = await p.$eval('.pick', el => { const r = el.getBoundingClientRect(), b = el.querySelector('#pickBtn').getBoundingClientRect(); return { h: r.height, mid: Math.abs((b.top + b.bottom) / 2 - (r.top + r.bottom) / 2), t: el.querySelector('#pickT').textContent, s: el.querySelector('#pickS').textContent }; });
     assert.equal(pick.t, 'ص ١'); assert.match(pick.s, /^عدد الصفحات: ١ – المدة /); assert.ok(pick.h < 80 && pick.mid < 2, JSON.stringify(pick));
     assert.equal(await p.textContent('#pickBtn'), SR.change);
-    // the order as drawn: the range, its text, the player, its options and links; the picker below
+    // the order as drawn: the range, the player, its options and links; the picker below
     const top = id => p.$eval(id, el => el.getBoundingClientRect().top);
-    const order = [await top('.pick'), await top('#textBox'), await top('.nowbar'), await top('.opts'), await top('#rangeP')];
-    assert.deepEqual([...order].sort((a, b) => a - b), order, 'pick, text, player, options, picker: ' + order);
+    const order = [await top('.pick'), await top('.nowbar'), await top('.opts'), await top('#rangeP')];
+    assert.deepEqual([...order].sort((a, b) => a - b), order, 'pick, player, options, picker: ' + order);
+    assert.equal(await p.locator('#textBox').count(), 0, 'RNG-46: the text is read in «وضع العرض» and «المصحف»');
     assert.ok(await p.$eval('.ctls', c => [...c.children].map(x => x.id).join()) === 'prevV,pp,nextV', 'the play button between the verse before and after, alone in its row');
-    // «كرّر» and the speed under the controls, in the player's card that stays on screen (the owner uses them while listening)
-    assert.deepEqual(await p.$$eval('.nowbar .now .chips > .chip', c => c.map(x => x.id)), ['loop', 'speedBtn']);
+    // «كرّر», the speed and «الترديد» (RNG-46) under the controls, in the player's card that stays on screen (the owner uses them while listening)
+    assert.deepEqual(await p.$$eval('.nowbar .now .chips > .chip', c => c.map(x => x.id)), ['loop', 'speedBtn', 'echoBtn']);
     assert.ok(await p.$eval('#turn', t => !!t.closest('.nowbar .now')), 'the «دورك» row is inside the player card');
     assert.match(await p.getAttribute('#loop use', 'href'), /#i-repeat$/); assert.doesNotMatch(await p.textContent('#loop'), /↻/, 'drawn, not typed');
     // the links of HUB-13, as core/go.js writes them (go.test, go.tuhfa.test)
@@ -280,14 +289,8 @@ for (const scheme of ['light', 'dark']) {
     await p.click('#pickBtn'); await p.waitForTimeout(700);
     const g = await p.evaluate(() => ({ r: document.getElementById('rangeP').getBoundingClientRect().top, n: document.querySelector('.nowbar').getBoundingClientRect().bottom, f: document.activeElement.dataset.unit }));
     assert.ok(g.r >= g.n - 1 && g.r < 844, JSON.stringify(g)); assert.equal(g.f, 'P');
-    // the verse heard: its number on the tint ≥ 4.5:1 (the tester measured 4.11:1 in light)
-    await p.evaluate(() => scrollTo(0, 0)); await p.click('#textBox > summary'); await p.waitForSelector('#text .tx');
-    await p.click('#pp'); await p.waitForSelector('#text .tx.on .n'); await p.click('#pp');
-    const c = await p.evaluate(() => { const on = document.querySelector('#text .tx.on'), cs = x => getComputedStyle(x); return { n: cs(on.querySelector('.n')).color, row: cs(on).backgroundColor, paper: cs(document.getElementById('text')).backgroundColor }; });
-    const bg = over(rgba(c.row), rgba(c.paper)), k = ratio(rgba(c.n).slice(0, 3), bg);
-    assert.ok(k >= 4.5, `${scheme}: the number on the highlighted row ${k.toFixed(2)}:1 (${JSON.stringify(c)})`);
-    // the text sits above the player, and while it is read the player stays on screen under it (sticky at both edges)
-    assert.ok(await p.evaluate(() => !!(document.getElementById('textBox').compareDocumentPosition(document.querySelector('.nowbar')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    // the player stays on screen (sticky at both edges)
+    await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200);
     const nb = await p.$eval('.nowbar', el => { const r = el.getBoundingClientRect(); return [r.top, r.bottom, parseFloat(getComputedStyle(el).insetBlockEnd)]; });
     assert.ok(nb[0] >= 0 && nb[1] <= 844 + 1 && nb[2] >= 0 && nb[2] < 10, 'the player is on screen, over the home bar\'s inset: ' + nb);
     assert.ok(await overflow(p) <= 0); assert.deepEqual(p.errors, []);
@@ -375,17 +378,16 @@ test('VIS-06: the «أكمل بعد الآية» card of «اختبار أي م�
   assert.equal(await p.locator(`#${id} .gradetag.ok`).count(), 1, 'the badge');
 });
 
-test('VIS-07, NFR-FEEL-03: with «نص المدى» open above, every control that draws it again stays under the finger without the browser\'s scroll anchoring (Safari)', async () => {
+test('VIS-07, NFR-FEEL-03: every control of the range picker stays under the finger without the browser\'s scroll anchoring (Safari)', async () => {
   const { p } = await page();
   await p.goto(FBASE + 'range/?m=quran&u=P&a=1&b=1'); await p.waitForSelector('#pp'); await p.waitForTimeout(300);
   // Safari has no scroll anchoring: Chromium's would hide the defect (0–1 px)
   await p.evaluate(() => { document.documentElement.style.overflowAnchor = 'none'; document.body.style.overflowAnchor = 'none'; });
-  await p.click('#textBox > summary'); await p.waitForSelector('#text .tx');
   await p.click('#pickBtn'); await p.waitForTimeout(1500);
   const top = sel => p.$eval(sel, e => e.getBoundingClientRect().top);
   const held = async (sel, act, what) => {
-    const y0 = await top(sel), t0 = await p.textContent('#text'); await act(); await p.waitForTimeout(700);
-    assert.notEqual(await p.textContent('#text'), t0, what + ': the text above was drawn again');
+    const y0 = await top(sel), t0 = await p.textContent('#pickT'); await act(); await p.waitForTimeout(700);
+    assert.notEqual(await p.textContent('#pickT'), t0, what + ': the range changed');
     const dy = await top(sel) - y0; assert.ok(Math.abs(dy) <= 2, `${what} moved by ${Math.round(dy)} px`);
   };
   await held('#shNext', () => p.click('#shNext'), '«المدى التالي»');
@@ -426,7 +428,9 @@ test('VIS-07 (review 2026-12-23): pinned at the foot of the screen the player is
   const { p } = await page();
   await p.setViewportSize({ width: 390, height: 664 });
   await p.goto(FBASE + 'range/?m=quran&u=P&a=1&b=2'); await p.waitForSelector('#pp'); await p.waitForTimeout(300);
-  await p.click('#textBox > summary'); await p.waitForSelector('#text .tx'); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300);
+  // RNG-46: with no text above it, the player fits in its place on a phone; something tall above it stands for a long
+  // range name or a large type size
+  await p.evaluate(() => { document.querySelector('.pick').style.marginBlockEnd = '420px'; scrollTo(0, 0); }); await p.waitForTimeout(300);
   const pin = () => p.evaluate(() => { const nb = document.querySelector('.nowbar'), r = nb.getBoundingClientRect(), cs = getComputedStyle(nb.querySelector('.now'));
     return { on: nb.classList.contains('pin'), bottom: r.bottom, h: r.height, radius: cs.borderEndStartRadius, bh: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bh')), pad: getComputedStyle(document.querySelector('#units [data-unit]')).scrollMarginBlockEnd, inBar: getComputedStyle(document.querySelector('.nowbar button')).scrollMarginBlockEnd }; });
   const a = await pin();

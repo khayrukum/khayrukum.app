@@ -123,7 +123,7 @@ test('TST-101 b: «المصحف» — turns, sura/juz/page, tafsir sheet, full s
   await act('reload', () => p.reload().then(() => p.waitForSelector('.mt-pg .w', { state: 'attached' })), { load: true, check: async () => (await val(p, '#muPg')) === pg });
 });
 
-test('TST-101 c: «المدى» — choosing, playing, سابق/تالي, seek, loop, speed, fine-tune, «وضع العرض»; settings kept', async () => {
+test('TST-101 c: «المدى» — choosing, playing, سابق/تالي, seek, loop, speed, «الترديد», fine-tune, «وضع العرض»; settings kept', async () => {
   const { p, act } = await walker(BASEM, { sw: false });
   // RNG-44: the material comes from the hub's card
   await act('open', () => p.goto(BASEM + 'range/?m=tuhfa').then(() => p.waitForSelector('#rFrom option', { state: 'attached' })).then(() => p.waitForLoadState('networkidle')).then(() => p.waitForTimeout(500)), { load: true, check: async () => (await p.$eval('#rFrom', x => x.options.length)) > 0 });
@@ -144,9 +144,15 @@ test('TST-101 c: «المدى» — choosing, playing, سابق/تالي, seek, 
   await act('−5 s', () => p.click('#back5'), { check: () => p.evaluate(() => !document.querySelector('audio').paused) });
   const lp = await p.$eval('#loop', x => x.getAttribute('aria-pressed'));
   await act('loop', () => p.click('#loop'), { check: async () => (await p.$eval('#loop', x => x.getAttribute('aria-pressed'))) !== lp });
-  await act('speed menu', () => p.click('#speedBtn'), { grows: true });
+  // RNG-46: the lists of the speed and of «الترديد» lie over the player: opening one moves nothing
+  await act('speed menu', () => p.click('#speedBtn'));
   await act('speed 1.25', () => p.click('#speeds [data-rate="1.25"]'), { check: () => p.evaluate(() => document.querySelector('audio').playbackRate === 1.25) });
-  await act('text', () => p.click('#textBox > summary'), { grows: true });
+  // (paused: a turn of «الترديد» while it plays opens the «دورك» row — a change of its own, not of the tap)
+  await act('pause', () => p.click('#pp'), { check: () => p.evaluate(() => document.querySelector('audio').paused) });
+  await act('«الترديد» menu', () => p.click('#echoBtn'), { check: () => p.isVisible('#echoes') });
+  await act('«الترديد» ×1', () => p.click('#echoes [data-echo="1"]'), { check: async () => (await p.getAttribute('#echoBtn', 'aria-label')).endsWith('مهلة بقدر المقطع') && (await p.isHidden('#echoes')) });
+  await act('«الترديد» off', () => p.click('#echoBtn').then(() => p.click('#echoes [data-echo="0"]')), { check: () => p.evaluate(() => !document.querySelector('#echoBtn').hasAttribute('data-on')) });
+  await act('play again', () => p.click('#pp'), { check: () => p.waitForFunction(() => !document.querySelector('audio').paused, null, { timeout: 8000 }).then(() => true) });
   await act('fine-tune', () => p.click('#tune > summary'), { grows: true });
   await act('fine-tune +', () => p.click('[data-tune="s"][data-d="1"]'), { still: '[data-tune="s"][data-d="1"]' });
   await act('fine-tune reset', () => p.click('#tuneReset'), { still: '#tuneReset' });

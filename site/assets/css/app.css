@@ -88,7 +88,7 @@ p { margin: 0; }
   padding: 0.35rem 0.9rem; min-block-size: 2.75rem; display: inline-flex; align-items: center; gap: 0.35rem;
 }
 a.chip { color: inherit; text-decoration: none; }
-.chip[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.chip[aria-pressed=true], #echoBtn[data-on] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .chip.bad[aria-pressed=true] { background: var(--bad); border-color: var(--bad); color: var(--surface); }
 .chip .sub { font-size: 0.8rem; opacity: 0.85; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -311,7 +311,6 @@ details[open].panel > summary::after { content: "－"; }
 .gl.ok { color: var(--ok); } .gl.mid { color: var(--mid); } .gl.bad { color: var(--bad); }
 
 /* ---------- listen ---------- */
-/* VIS-07: the text is above the player, so it stays on screen at both edges — under the text read, over what follows */
 /* pinned at the foot (.pin, range.js pinUi): clear of the iPhone's home bar, the strip under it covered, rounded whole */
 .nowbar { position: sticky; inset-block: 0 calc(var(--sb) + 0.4rem); z-index: 20; background: var(--bg); padding-block-start: calc(0.4rem + var(--st)); }
 /* VIS-07: on a short screen (a phone on its side) the taller player scrolls with the page, so it never covers what it leads to */
@@ -339,16 +338,15 @@ details[open].panel > summary::after { content: "－"; }
 .track .knob { position: absolute; top: calc(50% - 0.75rem); right: calc(var(--p, 0%) - 0.75rem); inline-size: 1.5rem; block-size: 1.5rem; background: var(--leaf); mask: var(--star) center / contain no-repeat; will-change: transform; }
 .track[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 .times { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.speeds { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; padding-block-start: 0.5rem; }
-.speeds .chip { min-block-size: 2.25rem; padding-inline: 0.65rem; }
-/* «نص المدى» (MAT-05): the chosen range as text; each row is a button that goes to it */
+/* RNG-46: the lists of the speed and of «الترديد» lie over the player above their chips — nothing moves, the pinned player keeps its height */
+.mn { position: relative; container-type: inline-size; }
+.speeds { position: absolute; z-index: 2; inset-inline: 0; inset-block-end: calc(100% + 0.35rem); display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; justify-content: center; background: var(--surface); border: 1px solid var(--leaf); border-radius: 1rem; padding: 0.5rem; box-shadow: 0 0.4rem 1.2rem rgb(15 63 55 / 0.2); overflow-y: auto; overscroll-behavior: contain; }
+.speeds .chip { padding-inline: 0.65rem; }
+.speeds small { flex-basis: 100%; text-align: center; color: var(--muted); }
+/* MAT-06: the text of a material that cannot be heard in this build */
 .txs { display: flex; flex-direction: column; }
-.txs .tx { display: flex; gap: 0.6rem; align-items: baseline; inline-size: 100%; min-block-size: 2.75rem; padding: 0.5rem 0.25rem; border: 0; border-block-start: var(--ls); border-radius: 0.35rem; background: none; color: inherit; font: inherit; text-align: start; }
-#text:has(.tx) { background: var(--pa); border: 1px solid var(--leaf); outline: 0.18rem solid var(--accent); outline-color: light-dark(var(--accent), #2f7468); outline-offset: 0.18rem; margin: 0.4rem; padding: 0 0.6rem 0.4rem; }
-.txs .tx.on { background: color-mix(in srgb, var(--leaf) 30%, #0000); color: var(--accent); }
-.txs .tx.on .n { color: inherit; } /* the gold number on the tint was 4.11:1 (light); the accent 5.8 / 4.6 */
+.txs .tx { display: flex; gap: 0.6rem; align-items: baseline; min-block-size: 2.75rem; padding: 0.5rem 0.25rem; border-block-start: var(--ls); }
 .txs .tx .n { flex: none; font-family: var(--f-display); color: var(--gold); min-inline-size: 1.6rem; }
-.txs .tx .qt { flex: 1 1 auto; min-inline-size: 0; font-family: var(--f-quran); font-size: 1.35rem; line-height: var(--lh-q); }
 .txs .tx .bayt { flex: 1 1 auto; min-inline-size: 0; }
 .tx-h { display: flex; justify-content: center; align-items: center; gap: 0.6rem; border: 1px solid var(--leaf); border-radius: 100rem; padding: 0.15rem 1rem; margin: 0.6rem 0; font: 700 1.1rem/1.6 var(--f-title); color: var(--accent); background: var(--gold-soft); }
 
@@ -542,4 +540,4 @@ button.ord-i { min-block-size: 3rem; }
 /* NFR-PERF-01: the footer is not drawn under a round still to come and then pushed down (CLS on a wide screen) */
 #qs:empty,#qs:has(>[role=status]:only-child){min-block-size:100vh}
 .mt-imm .go{display:none}
-#speedBtn{inline-size:4.5rem;padding-inline:.25rem;white-space:nowrap;justify-content:center}
+#speedBtn,#echoBtn{inline-size:4.5rem;padding-inline:.25rem;white-space:nowrap;justify-content:center}#echoBtn{inline-size:7.25rem}@container (max-width:18.25em){#speedBtn{inline-size:4rem}#echoBtn{inline-size:2.75rem}#echoBtn span,.speeds small{display:none}.speeds .chip,#loop{padding-inline:.45rem}}

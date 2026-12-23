@@ -1,6 +1,7 @@
-// «الاستماع والتكرار» «/range/» (MAT-01…05, RNG-01…22): the material comes from the hub (RNG-44), then a range in its own units, and hear it
-// continuously, with «وضع العرض» (STG-*). The page is generic: what a material is (verses, abyat, their text and
-// labels) lives in its adapter (core/materials.js); adding a material changes data, not this page.
+// «الاستماع والتكرار» «/range/» (MAT-01…04, RNG-01…22): the material comes from the hub (RNG-44), then a range in its
+// own units, and hear it continuously, with «وضع العرض» (STG-*) and «تابِع في المصحف» (MSH-13), where its text is read
+// (RNG-46). The page is generic: what a material is (verses, abyat, their text and labels) lives in its adapter
+// (core/materials.js); adding a material changes data, not this page.
 import { S } from '../core/strings.ar.js';
 import { SR } from '../core/strings.range.ar.js';
 import { esc, n, clock, rate as fmtRate, mb, dec } from '../core/fmt.js';
@@ -37,7 +38,7 @@ function rebuild() {
   clips = M.build(prefs.tune);
   items = clips.map((c, i) => ({ key: 'range:' + i, it: c.part.it, start: c.start, end: c.end, title: M.label(c.first), artist: M.artist, album: M.album }));
   flat = R.flatEntries(clips); total = R.totalDur(clips); stopsAt.clear();
-  M.prepare(flat, () => { sync(audio.state()); textUi(); });
+  M.prepare(flat, () => sync(audio.state()));
 }
 
 // ---------- playback ----------
@@ -84,7 +85,7 @@ function apply(p = 0) {
   const s = audio.state(); const was = mine(s), playing = was && s.playing;
   rebuild(); resume = typeof p === 'function' ? p() : p; p = resume; prefs.pos = null;
   if (playing) { play(p); rememberSoon(); } else if (was) audio.stop();
-  summary(); tuneUi(); dlState(); textUi(); sync(audio.state());
+  summary(); tuneUi(); dlState(); sync(audio.state());
 }
 function openStage(opener, opts) {
   stage.open({ opener, onToggle: toggle, onPrev: () => step(-1), onNext: () => step(1), onLoop: () => setLoop(!prefs.loop) }, opts);
@@ -176,7 +177,7 @@ function useRecent(i) {
 /** RNG-20: once the range is chosen («إلى», or a recent range), the player comes into view by itself. */
 function toPlayer() {
   const el = ui.$('#pp')?.closest('.now'); if (!el) return; const r = el.getBoundingClientRect();
-  if (r.top >= 0 && r.bottom <= innerHeight) return; anchor = null;
+  if (r.top >= 0 && r.bottom <= innerHeight) return;
   el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: r.height > innerHeight ? 'start' : 'center' });
 }
 /** «المدى السابق / التالي»: the same number of items, just before or after, inside the same run. */
@@ -190,26 +191,9 @@ function testLink() { const a = ui.$('#toTest'), u = M.test?.(); if (a) { a.hidd
 function shiftUi() { const p = ui.$('#shPrev'), q = ui.$('#shNext'); if (!p) return; p.disabled = !shifted(-1); q.disabled = !shifted(1); }
 function shift(dir, b) { const x = shifted(dir); if (!x) return; const y = stay(b); M.setPicked(x[0], x[1]); fill(); apply(0); savePrefs(); y(); }
 
-// ---------- «نص المدى» (MAT-05): what was chosen, as text; the one being heard is marked, a tap goes to it ----------
-let textKey = '';
-/** Rows of text under the name of their group (sura, chapter), printed where it changes. */
-const rowsHtml = (rows, open, tag) => rows.map((t, i) => `${t.head && t.head !== rows[i - 1]?.head ? `<h3 class="tx-h">${esc(t.head)}</h3>` : ''}<${open(i)} class="tx"><span class="n">${esc(t.n)}</span>${t.html}</${tag}>`).join('');
-/** MAT-06: the text of every material whose recitation is not in this build. */
-const readHtml = () => mats.filter(x => x.read).map(x => `<details class="panel" data-read="${esc(x.id)}"${x.id === WANT ? ' open' : ''}><summary>${esc(L.readT(x.title))}</summary><div class="txs">${rowsHtml(x.read(), () => 'div', 'div')}</div></details>`).join('');
-function textUi(force) {
-  const box = ui.$('#text'); if (!box) return;
-  if (!ui.$('#textBox').open) { box.innerHTML = ''; textKey = ''; return; }
-  const rows = flat.map((x, k) => ({ k, t: M.text(x.e) })).filter(x => x.t);
-  const key = rangeKey() + '/' + rows.length; if (!force && key === textKey) return; textKey = key;
-  box.innerHTML = rows.length ? rowsHtml(rows.map(x => x.t), i => `button type="button" data-go="${rows[i].k}"`, 'button') : `<p class="muted small">${esc(L.textWait)}</p>`;
-  markText(current(audio.state())); anchor?.();
-}
-function markText(c) {
-  const box = ui.$('#text'); if (!box || !box.firstChild || !c) return;
-  const k = flat.findIndex(x => x.i === c.i && x.e === c.e);
-  const on = box.querySelector('.tx.on'); if (on && +on.dataset.go === k) return;
-  on?.classList.remove('on'); box.querySelector(`.tx[data-go="${k}"]`)?.classList.add('on');
-}
+// MAT-06: the text of every material whose recitation is not in this build (RNG-46: the range itself is read in
+// «وضع العرض» and «المصحف»)
+const readHtml = () => mats.filter(x => x.read).map(x => `<details class="panel" data-read="${esc(x.id)}"${x.id === WANT ? ' open' : ''}><summary>${esc(L.readT(x.title))}</summary><div class="txs">${x.read().map((t, i, r) => `${t.head !== r[i - 1]?.head ? `<h3 class="tx-h">${esc(t.head)}</h3>` : ''}<div class="tx"><span class="n">${esc(t.n)}</span>${t.html}</div>`).join('')}</div></details>`).join('');
 
 function render() {
   // RNG-12: no audio in this build — say so, and offer the next step (NFR-FEEL-04)
@@ -220,11 +204,10 @@ function render() {
     return;
   }
   const soon = mats.filter(x => !x.m);
-  // VIS-07 (owner 2026-12-23, «زي الصور بالظبط» / «اعملهم»): the range in one line with «غيّر المدى», its text on paper,
-  // then the player — the play button between the verse before and after it, then its options and where to go on
+  // VIS-07 (owner 2026-12-23, «زي الصور بالظبط» / «اعملهم»): the range in one line with «غيّر المدى», then the player —
+  // the play button between the verse before and after it, then its options and where to go on
   main.innerHTML = `
   <div class="panel pick"><span class="t"><b id="pickT"></b><span class="muted small" id="pickS"></span></span><button type="button" class="btn" id="pickBtn" aria-controls="rangeP">${esc(L.change)}</button></div>
-  <details class="panel" id="textBox"><summary>${esc(L.text)}</summary><div id="text" class="txs"></div></details>
   <div class="nowbar"><div class="now">
     <div class="t"><b id="nowT">${esc(L.idleT)}</b><span class="sub" id="nowS"></span></div>
     <div class="seekrow"><button type="button" class="skip" id="back5" aria-label="${esc(S.listen.back5)}">${esc(S.listen.back5t)}</button>
@@ -233,8 +216,9 @@ function render() {
     <div class="times"><span id="tCur">${clock(0)}</span><span id="tDur">${clock(0)}</span></div>
     <div class="ctls"><button type="button" class="rb" id="prevV">${ui.icon('i-prev')}</button><button class="ctl" type="button" id="pp" aria-label="${esc(L.play)}">${ui.icon('i-play')}</button><button type="button" class="rb" id="nextV">${ui.icon('i-next')}</button></div>
     <div class="row echo-turn" id="turn" hidden role="status"><span class="grow" id="turnT"></span><div class="meter"><span id="turnL"></span></div><button type="button" class="btn" id="turnGo">${esc(L.turnGo)}</button></div>
-    <div class="chips"><button class="chip" type="button" id="loop" aria-pressed="${!!prefs.loop}">${ui.icon('i-repeat')}${esc(S.listen.loop)}</button><button class="chip" type="button" id="speedBtn" aria-expanded="false" aria-controls="speeds" aria-label="${esc(S.listen.speedBtn + ' ' + fmtRate(prefs.rate))}">${esc(fmtRate(prefs.rate))}</button></div>
-    <div class="speeds" id="speeds" hidden><span>${esc(S.listen.speed)}</span>${SPEEDS.map(r => `<button type="button" class="chip" data-rate="${r}" aria-pressed="${r === prefs.rate}">${esc(fmtRate(r))}</button>`).join('')}</div>
+    <div class="chips mn"><button class="chip" type="button" id="loop" aria-pressed="${!!prefs.loop}">${ui.icon('i-repeat')}${esc(S.listen.loop)}</button><button class="chip" type="button" id="speedBtn" aria-expanded="false" aria-controls="speeds" aria-label="${esc(S.listen.speedBtn + ' ' + fmtRate(prefs.rate))}">${esc(fmtRate(prefs.rate))}</button><button class="chip" type="button" id="echoBtn" aria-expanded="false" aria-controls="echoes">${ui.icon('i-echo')}<span></span></button>
+    <div class="speeds" id="speeds" role="group" aria-labelledby="spL" hidden><span id="spL">${esc(S.listen.speed)}</span>${SPEEDS.map(r => `<button type="button" class="chip" data-rate="${r}" aria-pressed="${r === prefs.rate}">${esc(fmtRate(r))}</button>`).join('')}</div>
+    <div class="speeds" id="echoes" role="group" aria-labelledby="echoL" hidden><span id="echoL">${esc(L.echo)}:</span>${L.echoOpts.map(([v, t]) => `<button type="button" class="chip" data-echo="${v}" aria-pressed="false">${esc(t)}</button>`).join('')}<small>${esc(L.echoHint)}</small></div></div>
   </div></div>
   <div class="now opts"><div class="row tools"><a class="btn" id="toMushaf" href="${href('mushaf/')}" hidden>${ui.icon('i-mushaf')}${esc(L.toMushaf)}</a><a class="btn" id="toTest" hidden>${ui.icon('i-test')}${esc(S.go.test)}</a></div></div>
   <div class="row"><button type="button" class="btn primary grow" id="stageBtn">${esc(L.stage)}</button></div>
@@ -251,14 +235,12 @@ function render() {
     <div class="row"><button type="button" class="btn grow" id="shPrev">${esc(L.shPrev)}</button><button type="button" class="btn grow" id="shNext">${esc(L.shNext)}</button></div>
     <span class="muted small" id="sum"></span>
   </section>
-  <section class="panel" aria-labelledby="echoL"><span class="muted small" id="echoL">${esc(L.echo)} – ${esc(L.echoHint)}</span><div class="chips" role="group" aria-labelledby="echoL">${L.echoOpts.map(([v, t]) => `<button type="button" class="chip" data-echo="${v}" aria-pressed="${String(prefs.echo ?? '0') === v}">${esc(t)}</button>`).join('')}</div></section>
   <details class="panel" id="tune"><summary>${esc(L.tune)}</summary><p class="muted small">${esc(L.tuneHint)}</p>
     ${[['s', L.tuneStart], ['e', L.tuneEnd]].map(([k, t]) => `<div class="kv"><span>${esc(t)}: <b id="tv-${k}"></b></span><span class="row"><button type="button" class="btn small" data-tune="${k}" data-d="-1" aria-label="${esc(L.earlier(t))}">${esc(L.minus)}</button><button type="button" class="btn small" data-tune="${k}" data-d="1" aria-label="${esc(L.later(t))}">${esc(L.plus)}</button></span></div>`).join('')}
     <div class="row"><button type="button" class="btn small" id="tuneReset">${esc(L.tuneReset)}</button></div></details>
   <div id="dl" class="small"></div>
   <p class="muted small" id="cover"></p>${readHtml()}`;
-  ui.$('#textBox').open = !!prefs.text;
-  fill(); summary(); tuneUi(); dlState(); textUi(); armEcho();
+  fill(); summary(); tuneUi(); dlState(); echoUi(); armEcho();
   bar = seekbar(ui.$('#seek'), {
     now: () => ({ active: clips.length > 0, time: pos(audio.state()), dur: total }),
     seek: seekTo, skip: d => seekTo(pos(audio.state()) + d), text: (t, d) => S.listen.timeOf(clock(t), clock(d)),
@@ -299,7 +281,7 @@ async function download() {
   dlState();
 }
 
-/** Now-playing bar, «وضع العرض», «نص المدى» and the lock-screen title follow the audio (RNG-08). */
+/** Now-playing bar, «وضع العرض» and the lock-screen title follow the audio (RNG-08). */
 function sync(s) {
   mushafLink();
   if (!M || !ui.$('#pp')) return;
@@ -316,7 +298,6 @@ function sync(s) {
   const md = c && M.media?.(c.e); const mt = md ? md.title : text, ma = md ? md.place : M.artist;
   if (on && c && (s.item.title !== mt || s.item.artist !== ma)) { s.item.title = mt; s.item.artist = ma; audio.refreshMeta(); }
   if (c?.e.bayt) ui.setTuhfaContext(c.e.bayt);
-  markText(c);
   if (stage.isOpen() && c) { const v = M.view(c.e); stage.show(v); stage.tick({ playing, loop: prefs.loop, frac: total ? p / total : 0, phrase: R.phraseAt(v.times, c.t), t: c.t }); }
   if (on) { resume = p; if (!s.playing || Date.now() - lastSave > 5000) keep(); }
 }
@@ -330,16 +311,11 @@ function mushafLink() {
 }
 function keep() { const v = { k: rangeKey(), p: Math.round(resume * 10) / 10 }; if (prefs.pos?.k === v.k && prefs.pos.p === v.p) return; lastSave = Date.now(); prefs.pos = v; savePrefs(); }
 
-// NFR-FEEL-03: the text above the fine-tune grows or shrinks by a verse when an edge moves; the button pressed stays
-// under the finger (the page is moved by what changed above it)
-let anchor = null;
+// NFR-FEEL-03: what a control draws again above it (the material's chips, its units) may change in height; the button
+// pressed stays under the finger (the page is moved by what changed above it)
 function stay(q) {
-  const el = () => (typeof q === 'string' ? ui.$(q) : q), y0 = el().getBoundingClientRect().top, at = Date.now(), off = () => { anchor = null; };
-  // the text is drawn again when its verses come (textUi): corrected in the same task, before anything is painted.
-  // Only for this press: a new touch, key or wheel, or a second, ends it (the reader may have moved on)
-  for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(ev, off, { once: true, capture: true, passive: true });
-  anchor = () => { const b = el(); if (Date.now() - at > 1000 || !b?.isConnected) { anchor = null; return; } const dy = b.getBoundingClientRect().top - y0; if (Math.abs(dy) > 0.5) scrollBy({ top: dy, behavior: 'instant' }); };
-  return anchor;
+  const el = () => (typeof q === 'string' ? ui.$(q) : q), y0 = el().getBoundingClientRect().top;
+  return () => { const dy = el().getBoundingClientRect().top - y0; if (Math.abs(dy) > 0.5) scrollBy({ top: dy, behavior: 'instant' }); };
 }
 // ---------- RNG-40 «الترديد»: stop where the reciter stopped; the reader repeats; then on ----------
 let mic = null, micAsk = null, micNo = false, turnOn = null, entered = null;
@@ -355,9 +331,20 @@ function armEcho() {
   stopsAt.clear();
   audio.setHold(prefs.echo && prefs.echo !== '0' ? { next: (i, t) => (mine(audio.state()) ? E.nextStop(stopsOf(i), t)?.at ?? null : null), end: true } : null);
 }
-function setEcho(v) {
-  prefs.echo = v; savePrefs();
+// RNG-46 (owner 2026-12-23: «الترديد ممكن يتحط في المشغل ايكون واحدة زي السرعة»): one chip in the player, its mode
+// named short beside its icon and in full to a screen reader; its list opens over the player, as the speeds'
+function echoUi() {
+  const v = String(prefs.echo ?? '0'), b = ui.$('#echoBtn'), on = v !== '0', t = L.echoOpts.find(x => x[0] === v)?.[1] || L.echoOpts[0][1];
+  b.lastChild.textContent = on ? L.echoShort[v] : L.echo; b.toggleAttribute('data-on', on); b.setAttribute('aria-label', L.echo + ': ' + t);
   for (const c of ui.$$('[data-echo]')) c.setAttribute('aria-pressed', String(c.dataset.echo === v));
+}
+/** Open the list of `id` (and close the other), or close both (no id). A list opened from the keyboard takes the focus.
+ *  RNG-46: it is never taller than the room above its chip; in large text it scrolls inside itself. */
+function menu(id, key) {
+  for (const [c, l] of [['speedBtn', 'speeds'], ['echoBtn', 'echoes']]) { const el = ui.$('#' + l), on = l === id && el.hidden; el.hidden = !on; ui.$('#' + c).setAttribute('aria-expanded', String(on)); if (on) el.style.maxBlockSize = Math.max(96, el.parentNode.getBoundingClientRect().top - 16) + 'px'; if (on && key) el.querySelector('[aria-pressed=true]')?.focus(); }
+}
+function setEcho(v) {
+  prefs.echo = v; savePrefs(); echoUi();
   if (v === 'v') { micNo = micLost; hearOn(); } else if (turnOn && mic) { goOn(); hearOff(true); keepOn(true); } else hearOff();
   if (v === '0') goOn(); armEcho();
 }
@@ -418,14 +405,15 @@ document.addEventListener('visibilitychange', () => { turnOn?.vis?.(); if (!docu
 
 function bind() {
   main.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    const b = e.target.closest('button'), mn = e.target.closest('#speeds, #echoes');
+    // RNG-46: a list of the player's chips lies over the player — it closes on a choice, and on a tap elsewhere
+    if ((b || !mn) && b?.id !== 'speedBtn' && b?.id !== 'echoBtn') { menu(); if (mn && !e.detail) ui.$(mn.id === 'speeds' ? '#speedBtn' : '#echoBtn').focus(); }
+    if (!b) return; const d = b.dataset;
     if (b.id === 'pp') return toggle();
     if (d.echo) return setEcho(d.echo);
     if (b.id === 'turnGo') return goOn();
     if (d.recent) return useRecent(+d.recent);
     if (d.mat) { if (d.mat === M.id) return; const y = stay(b); if (isQuran(M.id) && isQuran(d.mat) && prefs.sel[M.id]) prefs.sel[d.mat] = structuredClone(prefs.sel[M.id]); useMaterial(d.mat); fill(); apply(); savePrefs(); if (isQuran(d.mat)) { reciter = d.mat; store.set(RECITER_KEY, d.mat).catch(() => {}); } y(); return; }
-    // MAT-05
-    if (d.go) { const k = +d.go; jump = null; seekTo(posOf(k)); if (!mine(audio.state())) { remember(); play(resume); } return; }
     if (b.id === 'pickBtn') { ui.$('#rangeP').scrollIntoView({ behavior: ui.glide() }); return ui.$('#units [aria-pressed=true]')?.focus({ preventScroll: true }); }
     if (b.id === 'shPrev' || b.id === 'shNext') return shift(b.id === 'shPrev' ? -1 : 1, b);
     if (b.id === 'back5') return seekTo(pos(audio.state()) - 5);
@@ -434,7 +422,7 @@ function bind() {
     if (b.id === 'nextV') return step(1);
     if (b.id === 'loop') return setLoop(!prefs.loop);
     if (b.id === 'stageBtn') return openStage(b);
-    if (b.id === 'speedBtn') { const sp = ui.$('#speeds'); sp.hidden = !sp.hidden; b.setAttribute('aria-expanded', String(!sp.hidden)); return; }
+    if (b.id === 'speedBtn' || b.id === 'echoBtn') return menu(b.getAttribute('aria-controls'), !e.detail);
     if (d.rate) { prefs.rate = +d.rate; audio.setRate(prefs.rate); ui.$('#speedBtn').textContent = fmtRate(prefs.rate); ui.$('#speedBtn').setAttribute('aria-label', S.listen.speedBtn + ' ' + fmtRate(prefs.rate)); ui.$$('[data-rate]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.rate === prefs.rate))); savePrefs(); return; }
     if (d.unit) { if (d.unit === M.unit) return; const y = stay(`[data-unit="${d.unit}"]`); M.setUnit(d.unit); fill(); apply(); savePrefs(); y(); return; }
     // RNG-09: ±1 s on the start or the end of the range; hear the result at once
@@ -454,7 +442,7 @@ function bind() {
   main.addEventListener('change', e => {
     const t = e.target;
     if (t.id !== 'rGroup' && t.id !== 'rFrom' && t.id !== 'rTo') return;
-    // NFR-FEEL-03: «نص المدى» above is drawn again — the select changed stays where it was (Safari has no scroll anchoring)
+    // NFR-FEEL-03: the select changed stays where it was (Safari has no scroll anchoring)
     const y = stay(t); if (t.id === 'rGroup') { M.setGroup(t.value); fill(); apply(); savePrefs(); return y(); }
     // RNG-04: the end the reader did not touch moves so that the range stays ordered and without a gap
     // (owner 2026-12-05: «لما أختار من، خلّي إلى تبقى زي من»): a new «من» starts a new range — «إلى» becomes the same
@@ -463,7 +451,13 @@ function bind() {
     ui.$('#rFrom').value = String(a); ui.$('#rTo').value = String(b);
     M.setPicked(a, b); apply(); savePrefs(); y(); if (t.id === 'rTo') toPlayer();
   });
-  main.addEventListener('toggle', e => { if (e.target.id !== 'textBox') return; prefs.text = e.target.open; savePrefs(); textUi(true); }, true);
+  // RNG-46: an open list closes on Escape wherever the focus is (the focus back on its chip), on a press anywhere but on
+  // it and its chip (header, footer, margins too), and when the focus leaves them both
+  const CH = { speeds: '#speedBtn', echoes: '#echoBtn' }, opened = () => Object.keys(CH).find(l => !ui.$('#' + l).hidden);
+  const off = (t, l = opened()) => l && t instanceof Element && !t.closest(`#${l}, ${CH[l]}`) && (menu(), true);
+  document.addEventListener('keydown', e => { const l = e.key === 'Escape' && opened(); if (l) { menu(); ui.$(CH[l]).focus(); } });
+  document.addEventListener('pointerdown', e => off(e.target));
+  main.addEventListener('focusout', e => off(e.relatedTarget));
 }
 
 /** Preferences written before materials existed (v2.5 and earlier): one Quran choice at the top level. */
@@ -478,7 +472,8 @@ function migrate(saved) {
   await ui.initPage({ notes: [] });
   try {
     mats = await loadMaterials();
-    prefs = Object.assign({ m: null, sel: {}, recent: [], loop: true, rate: 1, tune: {}, pos: null, text: false }, migrate(await store.get('range:prefs')));
+    prefs = Object.assign({ m: null, sel: {}, recent: [], loop: true, rate: 1, tune: {}, pos: null }, migrate(await store.get('range:prefs')));
+    delete prefs.text;   // RNG-46: «نص المدى» is gone; its open/closed state is dropped with the next save
     if (!Array.isArray(prefs.recent)) prefs.recent = [];
     head();
     const toRead = () => ui.$('details[data-read][open]')?.scrollIntoView();

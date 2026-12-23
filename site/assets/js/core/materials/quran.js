@@ -2,7 +2,7 @@
 // rub', sura or verse. See ../materials.js for the contract.
 import { S } from '../strings.ar.js';
 import { SR } from '../strings.range.ar.js';
-import { esc, n } from '../fmt.js';
+import { n } from '../fmt.js';
 import { loadMeta, loadQuran, loadTafsir, loadWordParts, loadWords } from '../content.js';
 import { pageOf } from '../pages.js';
 import { href } from '../base.js';
@@ -128,10 +128,6 @@ export async function create(info, col, reciter) {
       }
     },
     view,
-    text(e) {
-      if (e.extra || e.pre) return null; const q = texts.get(e.sura || e.bas); if (!q) return null;
-      return { n: e.bas ? '' : n(e.aya), head: L.optS(suraName(e.sura || e.bas)), html: `<span class="qt" lang="ar">${esc(e.bas ? q.basmala : q.ayat[e.aya - 1])}</span>` };
-    },
     coverage() {
       return L.covered(lists.A.map(su => {
         if (su.ayas.length === meta.suras[su.sura - 1].ayas) return su.name;

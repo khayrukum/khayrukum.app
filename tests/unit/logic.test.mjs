@@ -1,6 +1,7 @@
 // TST-15: grading rules (DATA-41), history aggregates, plan arithmetic, random pool, merge rules (DATA-44).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { planGrade } from '../../site/assets/js/core/grading.js';
 import { tiles, strengths, needsReview, byType, attemptTally } from '../../site/assets/js/core/stats.js';
 import * as P from '../../site/assets/js/core/plan-logic.js';
@@ -117,6 +118,15 @@ test('SET-04 (review 2026-12-23): the settings kept as bare values go out in a b
   assert.deepEqual(planImport(kv, [], r.data).kv, {}, 'imported twice: nothing changes (DATA-61)');
   // a damaged value is still refused
   for (const [k, v] of [['ui:hold', 'loud'], ['ui:tail', 5], ['ui:swipeHint', 'x'], ['ui:reciter', { id: 1 }], ['ui:mushaf', 1], ['range:prefs', { t: 5 }]]) assert.equal(parseBackup(JSON.stringify({ ...JSON.parse(text), kv: { [k]: v } })).ok, false, k);
+});
+
+test('SET-04, RNG-46: a backup from before «نص المدى» was removed (range:prefs.text) still comes in; the page drops the key when it loads', () => {
+  const kv = { 'range:prefs': { m: 'minshawi', sel: {}, recent: [], loop: true, rate: 1, tune: {}, pos: null, text: true, echo: '1.5' } };
+  const r = parseBackup(JSON.stringify({ format: 'khayrukum-backup', schema: 1, exportedAt: 1, appVersion: '', device: null, kv, events: [] }));
+  assert.deepEqual(r.errors, []); assert.equal(r.ok, true); assert.deepEqual(planImport({}, [], r.data).kv, kv);
+  assert.equal(parseBackup(JSON.stringify({ format: 'khayrukum-backup', schema: 1, exportedAt: 1, kv: { 'range:prefs': { text: 'yes' } }, events: [] })).ok, false, 'a damaged one is still refused');
+  const page = fs.readFileSync(new URL('../../site/assets/js/pages/range.js', import.meta.url), 'utf8');
+  assert.match(page, /delete prefs\.text;/);
 });
 
 test('random exam: every source gets an equal share', () => {

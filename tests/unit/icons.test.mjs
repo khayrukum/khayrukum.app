@@ -13,7 +13,7 @@ const ui = rd('site/assets/icons/ui.svg');
 const js = fs.readdirSync(path.join(ROOT, 'site/assets/js/pages')).map(f => rd('site/assets/js/pages/' + f)).join('\n') + rd('site/assets/js/core/ui.js');
 
 test('VIS-03: ui.svg holds the symbols drawn for the app, as in docs/design/icons.svg', () => {
-  const want = ['i-mushaf', 'i-listen', 'i-test', 'i-plan', 'i-review', 'i-random', 'i-matn', 'i-history', 'i-continue', 'i-settings', 'i-chev', 'i-play', 'i-pause', 'i-next', 'i-prev', 'i-repeat', 'i-star'];
+  const want = ['i-mushaf', 'i-listen', 'i-test', 'i-plan', 'i-review', 'i-random', 'i-matn', 'i-history', 'i-continue', 'i-settings', 'i-chev', 'i-play', 'i-pause', 'i-next', 'i-prev', 'i-repeat', 'i-echo', 'i-star'];
   assert.deepEqual(ids(ui).sort(), want.sort());
   const design = rd('docs/design/icons.svg');
   for (const id of want) {

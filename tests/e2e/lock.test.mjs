@@ -22,6 +22,8 @@ before(async () => {
 afterEach(async () => { for (const c of open) await c.close().catch(() => {}); open.clear(); });
 after(async () => { await browser?.close(); srv?.close(); site?.cleanup(); });
 
+// RNG-46: «الترديد» is a chip in the player; its modes are in the list it opens
+const pickEcho = async (p, v) => { if (await p.isHidden('#echoes')) await p.click('#echoBtn'); await p.click(`#echoes [data-echo="${v}"]`); };
 async function page(extra) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'], serviceWorkers: 'block' }); open.add(ctx);
   await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.admin = { hash: HASH }; r.fulfill({ json: x }); });
@@ -60,7 +62,7 @@ async function chooseHold(p, k, was) {
 }
 async function echoRange(p, echo) {
   await p.goto(BASE + 'range/'); await settle(p);
-  await p.click('[data-unit="S"]'); await p.click(`[data-echo="${echo}"]`);
+  await p.click('[data-unit="S"]'); await pickEcho(p, echo);
   await p.click('#pp'); await playing(p);
 }
 
@@ -92,7 +94,7 @@ test('AUD-53: during a turn a second, silent element loops and the lock screen s
   await p.evaluate(async () => (await import('/assets/js/core/audio.js')).resume()); await playing(p);
   assert.equal(await p.locator('#turn').isHidden(), true);
   // «بلا توقف»: no second element, ever
-  await p.click('[data-echo="0"]'); await playing(p);
+  await pickEcho(p, '0'); await playing(p);
   await p.evaluate(() => { window.__most = document.querySelectorAll('audio').length; });
   await p.waitForTimeout(5000);
   assert.equal(await p.evaluate(() => window.__most), 1, 'one element only');
@@ -237,7 +239,7 @@ test('AUD-53 «timer»: nothing sounds during a turn, so the lock screen says «
   const p = await page();
   await p.goto(BASE + 'range/'); await settle(p);
   await p.evaluate(async () => (await import('/assets/js/core/store.js')).set('ui:hold', 'timer')); await p.reload(); await settle(p);
-  await p.click('[data-unit="S"]'); await p.click('[data-echo="1"]'); await p.click('#pp'); await playing(p);
+  await p.click('[data-unit="S"]'); await pickEcho(p, '1'); await p.click('#pp'); await playing(p);
   await turnShown(p); await p.waitForTimeout(300);
   assert.equal(await ms(p), 'paused');
   assert.equal(await p.evaluate(() => document.querySelectorAll('audio').length), 1);
