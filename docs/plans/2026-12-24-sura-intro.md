@@ -11,8 +11,10 @@ open (QZ-20 k); the date of the last update is written out in Arabic digits; the
 (`pages/quiz.js`, not `core/content.js`); the outline files no longer carry `aim`, and `checkAims` lives in
 `tools/lib/sura-info.mjs`. Budgets after it (scratch build): JS quiz 148,387 / exam 136,608 / mushaf 149,573 /
 range 153,055 of 153,600 B; CSS 45,033 of 45,056 B; precache 1,573 of 2,048 KB.
-**The owner's answers with pictures (2026-12-24) are in section 5; the page «عن السورة» he asked for is step 5, not
-built — the planner's next piece. Production (section 5, question 4), answered the same day: «اه اللي عالتجربة هنزله عالموقع الرسمي لما نجهز» — the lines go
+**Step 5 built, 2026-12-24 (app-developer; on `v1`, not committed): 5a, 5b and 5c — the page «عن السورة», its links and
+the facts line — on the owner's answers to the six questions of 5.5 (recorded there, with what was built and measured
+in 5.6). Step 5d (close: usability review, reviewer, `docs/SYNC-QUEUE.md`, one push) is the lead's.**
+**The owner's answers with pictures (2026-12-24) are in section 5; the page «عن السورة» he asked for is step 5. Production (section 5, question 4), answered the same day: «اه اللي عالتجربة هنزله عالموقع الرسمي لما نجهز» — the lines go
 to production with the rest, on QuranEnc's published terms, when the owner says «انشر»; no separate permission request.**
 
 Planner: app-planner. Nothing here was built when this was written. Branch `v1`, commit `2a00444`. Second version of this plan, the same
@@ -180,7 +182,7 @@ the permission requests as deferred, with the owner's words), `docs/SYNC-QUEUE.m
 | 4 — production on QuranEnc's terms alone | «اه اللي عالتجربة هنزله عالموقع الرسمي لما نجهز» | (a) what is on the trial address goes to production with the rest, on QuranEnc's published terms, **when the owner says «انشر»** (the release is his decision); no separate permission request |
 | 5 — getting the text | done by the lead (the 114 sura pages, cut by script) | `data/source/mokhtasar/aims.json` |
 
-### Step 5 — the page «عن السورة» (next, for the planner; nothing built)
+### Step 5 — the page «عن السورة» (planned by app-planner; built 2026-12-24, see 5.6)
 
 Owner, 2026-12-24, shown the rough mock of a page of its own: **«كمان صفحة «عن السورة»»** — a page besides the fold
 of «قبل أن تبدأ», opened from «المصحف» and from the player. Planned by app-planner the same day; nothing built.
@@ -315,6 +317,46 @@ with «عن السورة ←» at its end.
 5. **The hub** (H1, H0) — (a) no card: the page is reached from the mushaf, the player and the fold [default];
    (b) a fourth card «عن السورة» under «القرآن الكريم».
 6. **From the fold in «اختبار أي مدى»** (Q1) — (a) a link «عن السورة ←» at the end of each sura's fold; (b) none.
+
+**Answered by the owner with pictures, 2026-12-24** (pictures `Q1-mushaf-link.png` … `Q6-quiz-fold-link.png`, made by
+the lead; recorded by the developer as the lead passed them on):
+
+| Question | His answer | What was built |
+|---|---|---|
+| 1 — where the link is in «المصحف» | «C الاتنين» | both: the row under the page **and** the tapped verse's tafsir sheet (MSH-20) |
+| 2 — the player | «A أيوه، زرار تالت» | a third button «عن السورة» beside «تابِع في المصحف» and «اختبرني»; the row may wrap (he saw the card grow by about 60 px) (RNG-47). The lead's instruction on the 545 B: past the budget, make room by compaction in `range.js`, do not drop the button — not needed (153,355 of 153,600 B) |
+| 3 — the facts line | «A ومعاه ترتيب النزول» | «مكية – ٤٠ آية – ترتيبها في النزول ٨٠» on the page, from Tanzil's `data/source/quran-data.js` (DATA-66, SUR-06); «عن التطبيق» says it is Tanzil's list, one of the traditional ones |
+| 4 — the outlines on the page | «A مطوية» | a fold per section, all closed, `core/fold.js` (SUR-03) |
+| 5 — the hub | «A لأ» | no card (HUB-15) |
+| 6 — from the fold in «اختبار أي مدى» | «A أيوه» | «عن السورة ←» at the end of each sura's fold (QZ-21 amended) |
+
+#### 5.6 Built, 2026-12-24 — what differs from 5.2 / 5.3, and what was measured
+
+- **IDs:** SUR-01…06, OFF-34, DATA-66, MSH-20, RNG-47, HUB-15 as planned. **Tests are TST-118 (the page) and TST-119
+  (the links)**: TST-117 is kept for the collaborator's pull request #17 (lead, 2026-12-24). The link from the fold is
+  an amendment of QZ-21, not a new ID.
+- **Files:** as 5.3, and: the link tests are in `tests/e2e/sura.test.mjs`, not `map.test.mjs` (that file can only run on
+  `dist/`; this one takes `KH_DIST`, a scratch build); `core/backup.js` (`sura:view`); `pages/about.js` and
+  `strings.pages.ar.js` (where the facts come from); `tools/lib/sura-info.mjs` and the schema (`type`, `order`; file
+  version 1.1.0). `tools/build.mjs` and `sw.template.js` were not touched, as planned.
+- **The page does not import `core/go.js`**: its three links are for a sura (`u=S`, `by=sura`), not for pages, and the
+  page reads the config itself to leave out «▶ اسمع» (AUD-40). `go.js` gained `go.about` and `aboutLink` for «المصحف».
+- **The spoken name of the link is «عن السورة: <الاسم>»**, not «عن سورة <الاسم>» as 5.3 said: the visible words stay
+  inside the spoken ones (WCAG 2.5.3, label in name). The page's title is «عن سورة <الاسم>» as planned.
+- **The player's button has no `aria-label`** (the range's bytes): it reads «عن السورة».
+- **Measured (scratch build, after the reviewer's fixes):** JS sura 80,346 / quiz 149,039 / exam 137,190 / mushaf 150,294 / range **153,355** of
+  153,600 B (245 B free); CSS 45,033 of 45,056 B, **no rule added**; precache 213 files, 1,621,926 B of 2,097,152
+  (`sura-info.json` 54,261 B with the two new fields).
+- **After the reviewer, the same day:** the mushaf row's link counts the marked verse only while it is on a shown face
+  (the player's hand-over marks one with no sheet open), and with two faces shown it is the first sura of the right
+  face; the page saves its sura before awaiting the outline; an outline that fails while online says «تعذّر تحميل ملخص
+  السورة.» and both cases have «أعد المحاولة»; DATA-65 and QZ-21 point to DATA-66 and §3.2f; tests for each, for the
+  three-link row at 320 px and for the khatm du'a (no button).
+- **Found while testing, not changed:** the site's «offline» banner (OFF-24) stands above `#main` on every page; when
+  the connection comes back it goes and the page moves up by its height. Older than this step and the same on every
+  page; for the usability review.
+- **Not done here (step 5d, the lead):** `docs/SYNC-QUEUE.md`, the usability review at 390 and 1440 px, the reviewer,
+  the push. Risk 5 of 5.4 stands (البقرة's 20 folds at the owner's font size: his to try).
 
 The questions as they were asked:
 

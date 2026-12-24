@@ -17,7 +17,7 @@ import { start as planStart, today } from '../../site/assets/js/core/hifz-logic.
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const DIST = path.join(ROOT, 'dist');
+const DIST = process.env.KH_DIST || path.join(ROOT, 'dist'); // KH_DIST: a scratch build
 const CFG = JSON.parse(fs.readFileSync(path.join(DIST, 'config.json'), 'utf8'));
 let browser, srv, BASE, site, fsrv, FBASE; const open = new Set();
 

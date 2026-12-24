@@ -5,7 +5,7 @@
 import { S } from '../core/strings.ar.js';
 import { QZ } from '../core/strings.quiz.ar.js';
 import { esc, n } from '../core/fmt.js';
-import { getJson } from '../core/base.js';
+import { getJson, href } from '../core/base.js';
 import { loadMeta, loadQuran, loadIndex, loadExam, loadOutlineIndex, loadOutline, answerNumbers, answerRefs } from '../core/content.js';
 import { getType } from '../core/registry.js';
 import * as audio from '../core/audio.js';
@@ -25,7 +25,7 @@ import { SPAN, windows, shownOrder, openWords, opening } from '../types/order-ve
 import { KINDS, count, unit, span, verses, unitOf, surasOf, ord } from '../core/span-logic.js';
 import { lettersHtml } from '../types/first-letters.js';
 import { hideHtml, STAGES } from '../types/progressive-hide.js';
-import { fold, items, link, withAll, watch } from '../core/fold.js';
+import { fold, items, aims, withAll, watch } from '../core/fold.js';
 
 const KEY = 'quiz', GKEY = 'quiz:g', BATCH = { next: 8, letters: 5, hide: 5 };
 // markup the page repeats, written once (NFR-PERF-03: the page's bytes)
@@ -204,19 +204,21 @@ function tabs() {
 // the «ours» note says the quoted aims are not ours (CNT-04, CNT-05); a corrected point shows its source (CNT-02).
 // QZ-20: a fold per sura, its aims and its sections (folds of their own, unless the span shows only one) inside it.
 // QZ-21: first «من مقاصد السورة» of «المختصر», as it is, with its credit (LIC-33), then al-Biqa'i's sentence
+// (drawn by core/fold.js `aims`, as on the page «عن السورة»)
 function summaryHtml() {
   const F = st.fold ||= {}, c = cur(), G = [];
   for (const b of sums) { const g = G.at(-1); if (g?.s === b.sura) g.b.push(b); else G.push({ s: b.sura, b: [b] }); }
   const head = (s, x) => (x.rub ? QZ.sec(x.one ? '' : n(x.rub), name(s), n(x.from), n(x.to), x.title) : x.title || E.lookalikes);
   // (the «ours» note has its place while outline files are coming: the folds under it do not move when they come)
   return (pend || sums.some(b => b.ours) ? `<p ${MS} role="note">${esc(sums.some(b => b.aim) ? QZ.oursAim : E.oursSummary)}</p>` : '') + withAll(G.map(({ s, b }) => {
-    const m = b.find(x => x.aim)?.aim, a = m?.biqai, M = info?.mokhtasar, xs = b.filter(x => !x.aim), one = xs.length === 1 && xs[0].rub && xs[0];
+    const m = b.find(x => x.aim)?.aim, xs = b.filter(x => !x.aim), one = xs.length === 1 && xs[0].rub && xs[0];
     // one key per section in every view (tester 2026-12-23): a section of a long sura shown alone is the same fold as
     // inside its sura; a sura of one section is always shown so, and keeps its sura's key
     return fold(F, one && !one.one ? s + ':' + one.from : 's' + s, one ? head(s, one) : QZ.sec('', name(s), n(s === c.from[0] ? c.from[1] : 1), n(s === c.to[0] ? c.to[1] : meta.suras[s - 1].ayas), ''),
-      (m ? `<p class="muted small aim">${esc(QZ.aimM)} ${esc(m.aim)}<br>${esc(QZ.mokh)} – ${esc(M.publisher)} – ${link(M.url + s, M.source)} – ${esc(QZ.ver(M.version))}</p>` : '')
-      + (a ? `<p class="muted small aim">${esc(QZ.aim(name(s), QZ.books[a.book][0]))} «${inlineHtml(a.text, { ...corpus, verse: (s, v) => a.ayat?.[s + ':' + v] ?? corpus.verse(s, v) })}» – ${link(a.src, QZ.books[a.book][1])}</p>` : '')
-      + (one ? items(one.items, corpus) : xs.map(x => fold(F, x.rub ? s + ':' + x.from : 'l' + x.k, head(s, x), items(x.items, corpus), 4)).join('')));
+      aims(s, name(s), m, info?.mokhtasar, QZ, corpus)
+      + (one ? items(one.items, corpus) : xs.map(x => fold(F, x.rub ? s + ':' + x.from : 'l' + x.k, head(s, x), items(x.items, corpus), 4)).join(''))
+      // QZ-21 (owner 2026-12-24, with pictures: «أيوه»): the sura's page «عن السورة» from the end of its fold (SUR-01)
+      + `<p><a href="${href('sura/?s=' + s)}">${esc(QZ.about)}</a></p>`);
   }).join(''), pend > 1);
 }
 // the three grade buttons of a card (`a`: the data attribute that names the card)

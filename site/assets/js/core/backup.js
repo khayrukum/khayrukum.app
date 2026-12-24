@@ -23,7 +23,7 @@ export const BACKUP_SCHEMA = {
   }
 };
 // SET-04 (review 2026-12-23): «اختبار أي مدى» (quiz, quiz:g) and one rub' of an exam (exam:<id>:r<n>, EX-40) go too
-const KV_KEY = /^(device|exam:[a-z0-9-]+(:r[0-9]{1,2})?|quiz|quiz:g|stage:prefs|random:(prefs|current)|review:current|plan:[a-z0-9-]+|listen:prefs|range:prefs|ui:[a-zA-Z]+)$/;
+const KV_KEY = /^(device|exam:[a-z0-9-]+(:r[0-9]{1,2})?|quiz|quiz:g|sura:view|stage:prefs|random:(prefs|current)|review:current|plan:[a-z0-9-]+|listen:prefs|range:prefs|ui:[a-zA-Z]+)$/;
 
 
 // Shape of every stored value (NFR-PRV-05, DATA-61): a damaged or hand-edited backup is refused
@@ -42,6 +42,8 @@ const KV_SHAPE = {
   'review:current': v => KV_SHAPE['random:current'](v),
   // QZ-01…20: the span, its round and decks, the spans left lately, the folds; and the grade of each verse («s:a»)
   quiz: v => opt(v.kind, x => ['rub', 'page', 'sura', 'juz'].includes(x)) && opt(v.a, Number.isInteger) && opt(v.b, Number.isInteger) && opt(v.round, isStr) && opt(v.decks, isObj) && opt(v.recent, arrOf(isObj)) && opt(v.fold, FOLD) && opt(v.stage, isNum),
+  // SUR-01, SUR-03: the sura last shown on «عن السورة» and the folds left open there
+  'sura:view': v => opt(v.s, x => Number.isInteger(x) && x >= 1 && x <= 114) && opt(v.fold, FOLD),
   // STG-28, STG-30: «تسميع» and «التفسير» of «وضع العرض» (core/stage.js)
   'stage:prefs': v => opt(v.memo, x => typeof x === 'boolean') && opt(v.taf, x => typeof x === 'boolean'),
   'quiz:g': v => Object.entries(v).every(([k, g]) => /^\d{1,3}:\d{1,3}$/.test(k) && GRADE(g)),

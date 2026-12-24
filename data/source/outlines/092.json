@@ -1,0 +1,10 @@
+{
+ "schema": "outlines-source",
+ "version": "1.0.0",
+ "note": "Outlines of sura 92 for «قبل أن تبدأ» (CNT-03): the division and the wording are ours, written on 2026-12-24 from «التفسير الميسر» (site/data/tafsir/muyassar/092.json, read passage by passage, never copied: LIC-24) — wave 5, batch 21 of docs/plans/2026-12-23-outlines.md step 5. Ours, not reviewed (CNT-01). The file holds no aim (since 2026-12-24): the sura's aims ship in site/data/sura-info.json (tools/import-sura-info.mjs, DATA-65; al-Biqa'i's sentence from aims-biqai.json, CNT-04).",
+ "sura": 92,
+ "basis": "muyassar",
+ "sections": [
+  [1,21,"",[[1,4,"القسم بالليل حين يغطّي، وبالنهار حين ينكشف، وبخلق الذكور والإناث، على أن أعمال الناس مختلفة"],[5,7,"تيسير اليسرى للباذل المتقي المصدِّق بالحسنى"],[8,11,"تيسير العسرى للبخيل المستغني المكذِّب بالحسنى، وماله لا ينفعه إذا هلك"],[12,13,"على الله بيان الهدى، وله الآخرة والأولى"],[14,16,"الإنذار بنار تتلهب، يختص بدخولها الأشقى المكذِّب المعرض"],[17,21,"إبعاد الأتقى عن النار، وهو المنفق ماله متطهرًا، لا يكافئ به نعمة أحد، بل يطلب رضا ربه، ووعده بالرضا"]]]
+ ]
+}

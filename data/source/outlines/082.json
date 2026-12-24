@@ -1,0 +1,10 @@
+{
+ "schema": "outlines-source",
+ "version": "1.0.0",
+ "note": "Outlines of sura 82 for «قبل أن تبدأ» (CNT-03): the division and the wording are ours, written on 2026-12-24 from «التفسير الميسر» (site/data/tafsir/muyassar/082.json, read passage by passage, never copied: LIC-24) — wave 5, batch 20 of docs/plans/2026-12-23-outlines.md step 5. Ours, not reviewed (CNT-01). The file holds no aim (since 2026-12-24): the sura's aims ship in site/data/sura-info.json (tools/import-sura-info.mjs, DATA-65; al-Biqa'i's sentence from aims-biqai.json, CNT-04).",
+ "sura": 82,
+ "basis": "muyassar",
+ "sections": [
+  [1,19,"",[[1,5,"انشقاق السماء، وتساقط الكواكب، وتفجير البحار، وبعثرة القبور، وعلم كل نفس بما تقدّم من عملها وما تأخر"],[6,8,"عتاب الإنسان على اغتراره بربه الكريم، خالقه في خلقة سوية معتدلة، ومركّبه في الصورة التي شاءها"],[9,12,"تكذيب منكري البعث بيوم الجزاء، وعليهم ملائكة حفظة كرام يكتبون أعمالهم ويعلمونها"],[13,16,"نعيم الأبرار، وجحيم الفجار يدخلونها يوم الجزاء ولا يغيبون عنها"],[17,19,"تعظيم شأن يوم الجزاء: لا ينفع فيه أحد أحدًا، والأمر فيه لله وحده"]]]
+ ]
+}

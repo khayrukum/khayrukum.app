@@ -6,12 +6,15 @@
 //     aims: [{ sura, text, url, page_sha256 }] }
 // Shipped, site/data/sura-info.json (one file, precached, OFF-33):
 //   { schema: "sura-info", version, mokhtasar: { work, publisher, source, version, updated, url },
-//     suras: [{ sura, aim, biqai? }] }
+//     suras: [{ sura, type, order, aim, biqai? }] }
+//   `type` ("meccan" | "medinan") and `order` (the sura's place in the order of revelation): Tanzil's metadata,
+//   data/source/quran-data.js, columns 8 and 3 (DATA-66, SUR-06) — read from the file, never typed;
 //   `aim`: the source's `text`, byte for byte (QuranEnc's terms: no change, addition or deletion);
 //   `biqai`: al-Biqa'i's sentence as `checkAims` below gives it (CNT-04), for every sura. The outline files
 //   (site/data/outlines/NNN.json) carried it as `aim` until 2026-12-24; this file is now the only place it ships.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { parseRef, resolveRef } from '../../site/assets/js/core/refs.js';
 import { quranRuns, haystack, cleanText, plain, spellings, SHAMELA, BRACKET } from './outlines.mjs';
 
@@ -110,12 +113,22 @@ export const PAGE = 'https://quranenc.com/ar/browse/arabic_mokhtasar/';
 const TOP = ['work', 'publisher', 'source', 'version', 'updated', 'collected', 'how', 'terms', 'aims'], KEYS = ['sura', 'text', 'url', 'page_sha256'];
 export const sha256 = b => createHash('sha256').update(b).digest('hex');
 
+// DATA-66: Tanzil's metadata (data/source/quran-data.js, «Quran Metadata», Tanzil.info, CC BY 3.0), a row per sura:
+// [start, ayas, order, rukus, name, tname, ename, type]. The file is run as it is (as tools/import-tanzil.mjs does);
+// its table ends with a sentinel row that is not a sura.
+export const FACTS = 'data/source/quran-data.js';
+export function facts(src = readFileSync(new URL('../../' + FACTS, import.meta.url), 'utf8')) {
+  const ctx = { QuranData: {} }; vm.createContext(ctx); vm.runInContext(src + '\n;globalThis.__Q = QuranData;', ctx);
+  return ctx.__Q.Sura.slice(1, 115).map(r => ({ ayas: r[1], order: r[2], type: r[7] }));
+}
+const TYPES = { Meccan: 'meccan', Medinan: 'medinan' };
+
 /**
  * Check the stored source (`raw`: the file's bytes) and the book of al-Biqa'i's aims (`biqai`: the parsed
- * data/source/outlines/aims-biqai.json), and give the shipped file.
+ * data/source/outlines/aims-biqai.json), and give the shipped file. `F`: the rows of Tanzil's metadata (`facts()`).
  * @returns {{ errors: string[], out: object|null }} `out` is null on any error: nothing is written from a source that fails
  */
-export function build(raw, biqai, pin = PIN) {
+export function build(raw, biqai, pin = PIN, F = facts()) {
   const errors = [], E = m => errors.push(m);
   if (sha256(raw) !== pin.sha256) E(`mokhtasar: ${pin.file} is not the stored download (sha256 ${sha256(raw).slice(0, 12)}…, pinned ${pin.sha256.slice(0, 12)}…): a new version is read first, then pinned in tools/lib/sura-info.mjs`);
   let src; try { src = JSON.parse(Buffer.from(raw).toString('utf8')); } catch (e) { return { errors: [...errors, `mokhtasar: not JSON (${e.message})`], out: null }; }
@@ -128,6 +141,8 @@ export function build(raw, biqai, pin = PIN) {
   const list = Array.isArray(src?.aims) ? src.aims : [];
   if (list.length !== 114) E(`mokhtasar: ${list.length} aims, not 114`);
   const B = checkAims(biqai); B.errors.forEach(E);
+  // DATA-66: 114 rows, each Meccan or Medinan, the orders of revelation the numbers 1…114 once each
+  if (F.length !== 114 || F.some(f => !TYPES[f.type] || !Number.isInteger(f.ayas)) || F.map(f => f.order).sort((a, b) => a - b).some((o, i) => o !== i + 1)) E(`facts: ${FACTS} must give 114 suras, each Meccan or Medinan, their orders of revelation 1…114 once each`);
   const suras = [];
   list.forEach((x, k) => {
     const S = x?.sura, w = `mokhtasar sura ${S}`;
@@ -143,9 +158,9 @@ export function build(raw, biqai, pin = PIN) {
     if (BRACKET.test(t) || t.includes('[[')) E(`${w}: holds a Quran bracket or a reference — stop and ask the owner (the terms forbid changing it into a reference)`);
     const q = quranRuns(t);
     if (q.length) E(`${w}: «${q[0][0]}» is four Quran words in a row (${q[0][1].slice(0, 3).join(', ')}) — stop and ask the owner (rule 4; the terms forbid changing the line)`);
-    suras.push({ sura: S, aim: t, ...(B.aims[S] ? { biqai: B.aims[S] } : {}) });
+    suras.push({ sura: S, type: TYPES[F[k]?.type], order: F[k]?.order, aim: t, ...(B.aims[S] ? { biqai: B.aims[S] } : {}) });
   });
   if (errors.length) return { errors, out: null };
-  return { errors, out: { schema: 'sura-info', version: '1.0.0', mokhtasar: { work: src.work, publisher: src.publisher, source: src.source, version: src.version, updated: src.updated, url: PAGE }, suras } };
+  return { errors, out: { schema: 'sura-info', version: '1.1.0', mokhtasar: { work: src.work, publisher: src.publisher, source: src.source, version: src.version, updated: src.updated, url: PAGE }, suras } };
 }
 export const fmt = d => JSON.stringify(d, null, 1) + '\n';

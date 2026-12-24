@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "sura-info",
-  "description": "DATA-65: per sura, the line «من مقاصد السورة» of «المختصر في تفسير القرآن الكريم» as QuranEnc.com publishes it (CNT-05: byte for byte, never edited) and al-Biqa'i's sentence (CNT-04). Written by tools/import-sura-info.mjs; not ours.",
+  "description": "DATA-65: per sura, the line «من مقاصد السورة» of «المختصر في تفسير القرآن الكريم» as QuranEnc.com publishes it (CNT-05: byte for byte, never edited) and al-Biqa'i's sentence (CNT-04), with the sura's type and order of revelation from Tanzil's metadata (DATA-66). Written by tools/import-sura-info.mjs; not ours.",
   "type": "object",
   "required": ["schema", "version", "mokhtasar", "suras"],
   "additionalProperties": false,
@@ -28,10 +28,12 @@
       "maxItems": 114,
       "items": {
         "type": "object",
-        "required": ["sura", "aim"],
+        "required": ["sura", "type", "order", "aim"],
         "additionalProperties": false,
         "properties": {
           "sura": { "type": "integer", "minimum": 1, "maximum": 114 },
+          "type": { "description": "DATA-66: Meccan or Medinan, as Tanzil's metadata (data/source/quran-data.js) gives it.", "enum": ["meccan", "medinan"] },
+          "order": { "description": "DATA-66: the sura's place in the order of revelation, as Tanzil's metadata gives it (one of the traditional lists).", "type": "integer", "minimum": 1, "maximum": 114 },
           "aim": { "type": "string", "minLength": 1 },
           "biqai": {
             "type": "object",

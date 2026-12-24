@@ -26,8 +26,8 @@ before(async () => {
   await new Promise(r => setTimeout(r, 1100));   // build.json carries the build time
   build(DIRS.a2, '9.0.1');
   build(DIRS.b, '9.0.2');
-  // OFF-32: the outlines of a sura outside the precache (no such file exists yet: a fixture, the same in both builds)
-  for (const d of [DIRS.a, DIRS.b]) fs.writeFileSync(path.join(ROOT, d, 'data/outlines/003.json'), JSON.stringify({ schema: 'outline', version: '0.0.1-fixture', by: 'ours', sura: 3, sections: [] }));
+  // OFF-32: the outlines of a sura outside the precache — al-Imran's own file, in both builds (every sura has one since 2026-12-24)
+  for (const d of [DIRS.a, DIRS.b]) { assert.ok(fs.existsSync(path.join(ROOT, d, 'data/outlines/003.json'))); assert.ok(!fs.readFileSync(path.join(ROOT, d, 'sw.js'), 'utf8').includes('"data/outlines/003.json"'), 'not precached'); }
   server = http.createServer((req, res) => current(req, res));
   await new Promise(r => server.listen(0, r));
   BASE = `http://localhost:${server.address().port}/`;
@@ -125,7 +125,7 @@ test('TST-24b: a proxy serves one stale file from build A → B does not install
   assert.deepEqual(s.caches.filter(k => k !== 'khayr-data-v1'), [cacheA], 'only A\'s cache remains');
   assert.equal(await versionSeen(p), '9.0.1', 'A keeps serving online');
   await ctx.setOffline(true);
-  for (const u of ['', 'plan/', 'exam/?id=tuhfa', 'random/', 'history/', 'range/', 'matn/', 'quiz/', 'settings/', 'about/', 'privacy/']) {
+  for (const u of ['', 'plan/', 'exam/?id=tuhfa', 'random/', 'history/', 'range/', 'matn/', 'quiz/', 'sura/?s=36', 'settings/', 'about/', 'privacy/']) {
     await p.goto(BASE + u); await p.waitForSelector('#footer a');
     const okPage = await p.waitForFunction(() => document.querySelector('#main').innerText.length > 20 && !document.querySelector('#main .banner.warn'), null, { timeout: 8000 }).then(() => true, () => false);
     assert.ok(okPage, `${u} renders offline under A`);

@@ -15,6 +15,12 @@ export const fold = (m, k, head, body, l = 3) => `<details class="panel sum" dat
 // a list of points: the verses (or bayts) each one covers, its text, and the source of a corrected point (CNT-02)
 export const items = (xs, corpus) => `<ul>${xs.map(it => { const p = it.range && parseRef(it.range);
   return `<li><span class="ref">${p ? (p.aya === p.ayaTo ? n(p.aya) : n(p.aya) + '–' + n(p.ayaTo)) : it.refs.map(r => (r = parseRef(r), n(r.kind === 'q' ? r.aya : r.bayt))).join(' / ')}</span><span class="tx">${inlineHtml(it.text, corpus)}${it.src?.length ? ` <small class="muted">(${esc(S.source)}: ${it.src.map(([t, u]) => link(u, t)).join('، ')})</small>` : ''}</span></li>`; }).join('')}</ul>`;
+/** QZ-21 / SUR-02: the two aim lines of sura `s` (named `name`), drawn in one place for «قبل أن تبدأ» and the page
+ * «عن السورة»: «من مقاصد السورة» of «المختصر» as it is (`m.aim`), with its credit (`M`: the file's `mokhtasar`,
+ * LIC-33), then al-Biqa'i's sentence (CNT-04) with its book's link. `Z`: the strings (strings.quiz.ar.js). */
+export const aims = (s, name, m, M, Z, corpus) => { const a = m?.biqai;
+  return (m ? `<p class="muted small aim">${esc(Z.aimM)} ${esc(m.aim)}<br>${esc(Z.mokh)} – ${esc(M.publisher)} – ${link(M.url + s, M.source)} – ${esc(Z.ver(M.version))}</p>` : '')
+    + (a ? `<p class="muted small aim">${esc(Z.aim(name, Z.books[a.book][0]))} «${inlineHtml(a.text, { ...corpus, verse: (s, v) => a.ayat?.[s + ':' + v] ?? corpus.verse(s, v) })}» – ${link(a.src, Z.books[a.book][1])}</p>` : ''); };
 /** The folds `h`, with the open-all button above them when there are more than three (a closed fold: `data-fold="…">`),
  * or when `p`: files are still coming, and the row is kept for the button so that it does not push the list down. */
 export const withAll = (h, p) => ((h.match(/data-fold=/g) || []).length > 3 || p ? `<div class="row"><button type="button" class="btn" data-folds>${esc(/data-fold="[^"]*">/.test(h) || !h ? E.openAll : E.closeAll)}</button></div>` : '') + h;

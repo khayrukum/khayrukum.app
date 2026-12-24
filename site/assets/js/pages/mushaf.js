@@ -20,7 +20,7 @@ import { SREC } from '../core/strings.rec.ar.js';
 import { makeIndex, session as freeSession, verses as freeVerses } from '../core/free-logic.js';
 import { gradeOfPage } from '../core/recite-page.js';
 import { planGrade as planEvent, makeSnap, newSession } from '../core/grading.js';
-import { goRow } from '../core/go.js';
+import { goRow, aboutLink } from '../core/go.js';
 import { NP, chunkOf, juzOfPage, pageOfJuz, spreadOf, hizbOf, suraOfPage } from '../core/mushaf-logic.js';
 
 // read before the address is made canonical (IA-01)
@@ -113,8 +113,16 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
     const on = ui.$$('.w.on', sp).find(x => x.offsetParent); // on a face that is shown (a narrow screen shows one of the two)
     if (sel && !$taf.hidden && !on) pick(null); if ($taf.hidden) document.body.classList.remove('mu-open');
     ui.$('#muInfo').textContent = sel && on ? MU.verse(sname(sel.split(':')[0]), n(sel.split(':')[1]), n(on.closest('.mt-pg').dataset.p)) : info();
-    const w = wide(); ui.$('#muGo').outerHTML = goRow(w ? r : p, w ? l || r : p, 'mushaf').replace('<nav ', '<nav id="muGo" ');   // HUB-13: hear these pages, be tested on them
-    ui.$('#muPrev').disabled = (w ? r : p) <= 1; ui.$('#muNext').disabled = (w ? l || r : p) >= NP;
+    links();
+    const w = wide(); ui.$('#muPrev').disabled = (w ? r : p) <= 1; ui.$('#muNext').disabled = (w ? l || r : p) >= NP;
+  }
+  // HUB-13: hear these pages, be tested on them. MSH-20 (owner 2026-12-24, with pictures: «C الاتنين»): the row ends
+  // with «عن السورة» — the sura of the marked verse while it is on a face that is shown (a verse marked on a page
+  // since turned away from does not count: reviewer 2026-12-24), else the first sura of what is shown (of the right
+  // face when two are: the row's other links cover both) — and the tapped verse's sheet has it too
+  function links() {
+    const [r, l] = spreadOf(st.p), w = wide(), a = w ? r : st.p, on = ui.$$('.w.on', sp).find(x => x.offsetParent), s = on ? +on.dataset.v.split(':')[0] : lines[a] ? suraOfPage(lines[a]) : meta.pages[a - 1][0];
+    ui.$('#muGo').outerHTML = goRow(a, w ? l || r : st.p, 'mushaf', s, sname(s)).replace('<nav ', '<nav id="muGo" ');
   }
   const save = () => store.set(KEY, { p: st.p, imm: st.imm });
   const go = p => { ui.$('.swh')?.remove(); st.p = Math.max(1, Math.min(NP, p)); save(); return render(); };
@@ -134,11 +142,11 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)';
   function pick(v, w) {
     sel = v; for (const x of ui.$$('.w', sp)) x.classList.toggle('on', x.dataset.v === sel);
     const [s, a] = (sel || '').split(':');
-    ui.$('#muInfo').textContent = sel ? MU.verse(sname(s), n(a), n(w.closest('.mt-pg').dataset.p)) : info();
+    ui.$('#muInfo').textContent = sel ? MU.verse(sname(s), n(a), n(w.closest('.mt-pg').dataset.p)) : info(); links();
     // the room under the page goes with the sheet (owner 2026-12-12: no empty room left under the page)
     $taf.hidden = !sel; document.body.classList.toggle('mu-open', !!sel); if (!sel) return;
     $taf.style.insetBlockEnd = st.imm ? ui.$('.mt-nav').offsetHeight + 'px' : ''; // in «ملء الشاشة»: above the page buttons, whatever their height
-    const draw = (text, cls = '', again) => { if (sel !== v) return; $taf.innerHTML = `<div class="row"><b>${esc(MU.tafOf(sname(s), n(a)))}</b><button type="button" class="btn" id="muTafX" aria-label="${esc(MU.tafClose)}">${MU.x}</button></div><p class="${cls}" aria-live="polite">${esc(text)}</p>${again ? `<button type="button" class="btn" id="muTafR">${esc(MU.retry)}</button>` : ''}<p class="muted small">${esc(MU.tafBy)}</p>`; };
+    const draw = (text, cls = '', again) => { if (sel !== v) return; $taf.innerHTML = `<div class="row"><b>${esc(MU.tafOf(sname(s), n(a)))}</b><button type="button" class="btn" id="muTafX" aria-label="${esc(MU.tafClose)}">${MU.x}</button></div><p class="${cls}" aria-live="polite">${esc(text)}</p>${again ? `<button type="button" class="btn" id="muTafR">${esc(MU.retry)}</button>` : ''}<p class="muted small">${esc(MU.tafBy)}</p><div class="row">${aboutLink(s, sname(s))}</div>`; };
     draw(MU.tafLoading, 'muted');
     loadTafsir(+s).then(t => draw(t.ayat[a - 1] || MU.tafNone, t.ayat[a - 1] ? '' : 'muted'), () => draw(MU.tafFail, 'muted', true));
     $taf.scrollTop = 0; w.scrollIntoView({ block: 'nearest', behavior: ui.glide() });

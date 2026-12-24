@@ -8,7 +8,7 @@ export const CONTACT = 'info@khayrukum.app';
 export const S = {
   site: 'خيركم من تعلّمه',
   home: '→ خيركم من تعلّمه',
-  go: { label: 'انتقل إلى هذا الموضع', listen: '▶ اسمع', mushaf: 'في المصحف', test: 'اختبرني' },   // HUB-13 (core/go.js)
+  go: { label: 'انتقل إلى هذا الموضع', listen: '▶ اسمع', mushaf: 'في المصحف', test: 'اختبرني', about: 'عن السورة', aboutOf: s => `عن السورة: ${s}` },   // HUB-13 (core/go.js)
   credit: { audio: 'بصوت الشيخ أحمد مهدي', minshawi: 'تلاوة الشيخ محمد صديق المنشاوي – المصحف المرتل', husary: 'تلاوة الشيخ محمود خليل الحصري' },
   titles: {
     hub: 'خيركم من تعلّمه', plan: 'خطة الحفظ', exam: 'الاختبار', random: 'الاختبار العشوائي', due: 'مراجعة الأخطاء',

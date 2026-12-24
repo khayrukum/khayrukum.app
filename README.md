@@ -17,6 +17,7 @@
 - **تابِع**: آخر صفحة في المصحف، وآخر مدى استمعت إليه، ووِرد اليوم من الخطة.
 - **اليوم**: خطة الحفظ، ومراجعة الأخطاء، والاختبار العشوائي.
 - **القرآن الكريم**: المصحف، والاستماع والتكرار، واختبار أي مدى. وكل واحد منها يوصل إلى الآخرَين على الموضع نفسه.
+  ومن كل واحد منها تُفتح صفحة «عن السورة»: نوعها وعدد آياتها وترتيبها في النزول، ومقاصدها، وملخص موضوعاتها.
 - **تحفة الأطفال**: المتن والشرح، والاختبار، والاستماع.
 - **سجلّك**: سجلي. والإعدادات وعن التطبيق في أسفل كل صفحة.
 
@@ -43,11 +44,17 @@ links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= 
 offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page (and the outlines, OFF-32)
 outlines     «قبل أن تبدأ» of «اختبار أي مدى» is there for every span: a fold per sura (QZ-21), holding «من مقاصد السورة»
              from «المختصر في التفسير» with its credit (QuranEnc.com, the version; data/sura-info.json, precached, OFF-33),
-             then «مقصد سورة … عند البقاعي» with the book's link to its Shamela page (CNT-04), then the sura's outlines
-             when it has them (data/outlines/, QZ-19); folded (QZ-20):
+             then «مقصد سورة … عند البقاعي» with the book's link to its Shamela page (CNT-04), then the sura's outline
+             (data/outlines/, QZ-19: all 114 suras since 2026-12-24, ours and not reviewed, CNT-03); folded (QZ-20):
              a sura, its aim and its sections inside, all closed when the tab opens; the exam page's tab folds the same.
-             Both aim lines stay (owner 2026-12-24: «الاتنين»). A page of its own, «عن السورة», opened from «المصحف»
-             and the player, is wanted too (owner, same day) — planned, not built (docs/plans/2026-12-24-sura-intro.md)
+             Both aim lines stay (owner 2026-12-24: «الاتنين»). Each sura's fold ends with «عن السورة ←» (its page).
+sura         sura/?s=<1…114> «عن السورة» (SUR-01…06; owner 2026-12-24: «كمان صفحة «عن السورة»»): one sura — its facts
+             line «مكية – ٤٠ آية – ترتيبها في النزول ٨٠» (Tanzil's metadata, DATA-66), the same two aim lines as the fold
+             (core/fold.js `aims`), links to the same sura («▶ اسمع» · «في المصحف» · «اختبرني»), its outline folded per
+             section; a list at the top changes the sura in place. Offline for all 114 from the first visit (OFF-34).
+             No hub card: it is reached from the sura — the row under the mushaf page and the tapped verse's sheet
+             (MSH-20), the player's third button (RNG-47), the end of the sura's fold in «قبل أن تبدأ». One name
+             everywhere: «عن السورة» (HUB-15).
 ```
 Rules for any new feature: put it in the hub section of what it is for, one name everywhere, link it to the pages
 of the same stretch, at most two taps for common tasks, no dead ends. Before a release, a separate review agent
@@ -59,7 +66,7 @@ site/        the site, runs as-is (node tools/serve.mjs site 8080) — no servic
   assets/js/core/   refs, store (IndexedDB), grading, stats, registry, render, audio, platform, ui …
   assets/js/types/  one module per question type (ARCH-02)
   assets/js/pages/  one entry module per page
-  data/             quran/ (generated), tuhfa/, exams/, outlines/ (generated, DATA-64), sura-info.json (generated, DATA-65), plan/, audio/, round-types.json
+  data/             quran/ (generated), tuhfa/, exams/, outlines/ (generated, DATA-64), sura-info.json (generated, DATA-65, DATA-66), plan/, audio/, round-types.json
 schemas/     JSON Schemas for every data file
 tools/       build, validate-data, content-lint, check-audio, import-tanzil, import-tuhfa, release-check, port/
 tests/       unit/ (node:test), e2e/ (Playwright)
@@ -99,6 +106,9 @@ Background audio with the screen locked in an iOS home-screen web app was not ve
 ### Licenses
 Code: MIT (`LICENSE`). Quran text (`data/source/quran-*`, `site/data/quran/`): Tanzil terms — verbatim copies only,
 attribution with a link to tanzil.net, notice kept (it is in every Quran data file and on «عن التطبيق»).
+Tanzil's metadata (`data/source/quran-data.js`, CC BY 3.0) also gives the facts line of «عن السورة» — Meccan or Medinan and the
+order of revelation (`type`, `order` in `site/data/sura-info.json`, DATA-66): one of the traditional lists, shown as Tanzil
+gives it and said so on «عن التطبيق».
 Recitation of the Tuhfa: all rights reserved to the reciter, used with permission (not in this repository).
 Recitation of الشيخ محمد صديق المنشاوي: published on the owner's decision (LIC-23), files outside this repository,
 fetched at build time (`npm run build:site`, AUD-42).

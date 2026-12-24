@@ -1,0 +1,10 @@
+{
+ "schema": "outlines-source",
+ "version": "1.0.0",
+ "note": "Outlines of sura 90 for «قبل أن تبدأ» (CNT-03): the division and the wording are ours, written on 2026-12-24 from «التفسير الميسر» (site/data/tafsir/muyassar/090.json, read passage by passage, never copied: LIC-24) — wave 5, batch 21 of docs/plans/2026-12-23-outlines.md step 5. Ours, not reviewed (CNT-01). The file holds no aim (since 2026-12-24): the sura's aims ship in site/data/sura-info.json (tools/import-sura-info.mjs, DATA-65; al-Biqa'i's sentence from aims-biqai.json, CNT-04).",
+ "sura": 90,
+ "basis": "muyassar",
+ "sections": [
+  [1,20,"",[[1,4,"القسم بمكة، والنبي حلال له ما يصنع فيها، وبآدم أبي البشر وذريته، على أن الإنسان خُلق في مشقة"],[5,7,"ظن الإنسان أن لا قادر عليه، وتباهيه بما أنفق من مال كثير، وظنه أنه لا يراه أحد"],[8,10,"تذكير الإنسان بنعمة البصر والنطق، وببيان طريقي الخير والشر"],[11,13,"حث الإنسان على اجتياز العقبة، وهي مشقة الآخرة، وتعظيم شأنها، وأن مما تُجتاز به عتق الرقاب"],[14,16,"ومما تُجتاز به العقبة: الإطعام زمن المجاعة ليتيم قريب أو مسكين معدم"],[17,18,"ثم أن يكون فاعل ذلك من المؤمنين المتواصين بالصبر وبالرحمة، وهؤلاء هم أصحاب اليمين"],[19,20,"الكافرون بآيات الله أصحاب المشأمة، والنار مطبقة عليهم"]]]
+ ]
+}

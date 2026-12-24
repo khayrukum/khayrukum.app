@@ -381,9 +381,14 @@ test('QZ-11 i: no sideways scroll at 375 px on any written round and on the summ
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
-// ---------- QZ-19, CNT-04, CNT-02: the outlines of any sura (fixtures for the suras not written yet) ----------
-// Outline files of suras 78–80 and an index that also names sura 3, whose file cannot be read. The fixtures are Latin
-// placeholders: no Quran text and no outline wording is invented here. The worker is blocked so the routes answer.
+// ---------- QZ-19, CNT-04, CNT-02: the outlines of any sura (fixtures) ----------
+// Every sura has its outline since 2026-12-24, so what the page does without one is tested on fixture routes: an index
+// that does not name Ya-Sin (`NONE`; its file is never asked for), sura 3's file that cannot be read, and outline files
+// of suras 78–80 that are Latin placeholders: no Quran text and no outline wording is invented here. The worker is
+// blocked so the routes answer.
+const NONE = 36, OI_FX = OI.filter(s => s !== NONE);
+const noOutline = ctx => Promise.all([ctx.route('**/data/outlines/index.json', r => r.fulfill({ json: { schema: 'outline-index', version: '0', suras: OI_FX } })),
+  ctx.route(`**/data/outlines/${String(NONE).padStart(3, '0')}.json`, r => r.abort())]);
 const fx = s => {
   const last = meta.suras[s - 1].ayas, cuts = [1, ...meta.rubs.filter(r => r.sura === s && r.aya > 1).map(r => r.aya)], sections = [];
   cuts.forEach((c, i) => { const to = (cuts[i + 1] || last + 1) - 1, items = [];
@@ -399,14 +404,14 @@ const FX = { 78: fx(78), 79: fx(79), 80: fx(80) };
 const SI_FX = structuredClone(SI); SI_FX.suras[77].biqai = FXAIM[78]; SI_FX.suras[78].biqai = FXAIM[79]; delete SI_FX.suras[79].biqai;
 async function fxPage() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
-  await ctx.route('**/data/outlines/index.json', r => r.fulfill({ json: { schema: 'outline-index', version: '0', suras: [...new Set([...OI, 3, 78, 79, 80])].sort((a, b) => a - b) } }));
+  await noOutline(ctx);
   await ctx.route(/\/data\/outlines\/0(78|79|80)\.json$/, r => r.fulfill({ json: FX[+r.request().url().match(/(\d{3})\.json$/)[1]] }));
   await ctx.route('**/data/outlines/003.json', r => r.abort());
   await ctx.route('**/data/sura-info.json', r => r.fulfill({ json: SI_FX }));
   const p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
   return { ctx, p };
 }
-const OUTL_FX = { ...OUTL, ...FX };
+const OUTL_FX = { ...OUTL, ...FX }; delete OUTL_FX[NONE];
 const modelFx = (k, a, b) => model(k, a, b, OUTL_FX, SI_FX);
 // what #qs shows, in order: «aimM» for a line of «المختصر», «aim» for al-Biqa'i's, «<heading>|<items>» for a card
 // (a card's list, not the card: the aim lines of a sura of one card are inside it, above its list)
@@ -539,21 +544,27 @@ test('OFF-32: «احفظ المصحف كله» reads the outline files of the in
   assert.ok(Math.abs(pack.bytes - real) < real * 0.05 && outl > 0, `pack.bytes ${pack.bytes}, files ${real}`);
   const sw = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8');
   for (const f of ['data/outlines/index.json', 'data/outlines/002.json']) assert.ok(sw.includes(`"${f}"`), f + ' precached');
+  // all 114 are written (2026-12-24): the precached suras' outlines and the index are in the list, no other
+  const pre = json('data/quran/source.json').precache;
+  assert.deepEqual(OI, Array.from({ length: 114 }, (_, i) => i + 1), 'every sura has an outline');
+  assert.deepEqual(JSON.parse(/const PRECACHE = (\[.*?\]);/s.exec(sw)[1]).map(e => e.url).filter(u => u.startsWith('data/outlines/')).sort(),
+    ['index.json', ...pre.map(x => String(x).padStart(3, '0') + '.json')].map(f => 'data/outlines/' + f).sort());
+  assert.ok(pre.length < 114 && pre.length === 39);
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
 test('QZ-19: outlines that arrive late never show under the span chosen meanwhile', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await noOutline(ctx);   // Ya-Sin: a sura the index does not name
   await ctx.route('**/data/outlines/002.json', async r => { await new Promise(x => setTimeout(x, 2500)); await r.continue(); });
   const p = await ctx.newPage();
   await openQ(p, 'by=sura&from=1&to=1');
   await p.selectOption('#qzA', '2'); await p.waitForTimeout(700);
-  await p.selectOption('#qzA', '36'); await p.waitForTimeout(3500);   // Ya-Sin: no outlines yet (wave 1 writes 4–14)
+  await p.selectOption('#qzA', String(NONE)); await p.waitForTimeout(3500);
   if (await p.locator('#tab-summary').count()) await goTab(p, 'summary');
   const heads = await p.locator(HEAD).allTextContents();
   await ctx.close();
-  assert.ok(!OI.includes(36), 'the test needs a sura with no outlines yet');
-  assert.deepEqual(heads, [], 'Ya-Sin has no outlines');
+  assert.deepEqual(heads, [], 'Ya-Sin shows no outline, al-Baqarah\'s least of all');
 });
 
 test('QZ-19, QZ-18: no outline request holds the quiz: the tab is there at once with «جارٍ التحميل…», its content when the file arrives', async () => {
@@ -612,15 +623,14 @@ test('QZ-19, QZ-21: a round saved as «قبل أن تبدأ» opens on it while 
 
 test('QZ-21, QZ-18: when the aims file cannot be read the quiz works as before it: no tab for a sura without outlines, the outlines alone for one that has them, a saved «قبل أن تبدأ» falls back, no error', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
-  await ctx.route('**/data/sura-info.json', r => r.abort());
+  await ctx.route('**/data/sura-info.json', r => r.abort()); await noOutline(ctx);
   const p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
   await openSpan(p, ['sura', 78, 78]);
   assert.deepEqual(await tabIds(p), ['summary', 'next', ...GEN]);
   await goTab(p, 'summary'); await waitOutlines(p);
   assert.equal(await p.locator('#qs .aim').count(), 0, 'no aim line');
   assert.equal(await p.locator(CARD).count(), 1, 'the sura\'s outline');
-  assert.ok(!OI.includes(36));
-  await p.selectOption('#qzA', '36'); await p.waitForSelector('#qs article.q');
+  await p.selectOption('#qzA', String(NONE)); await p.waitForSelector('#qs article.q');
   assert.deepEqual(await tabIds(p), ['next', ...GEN], 'Ya-Sin: no outlines and no aims');
   assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true', 'the saved round falls back to «أكمل»');
   assert.ok(await cardCount(p) > 0);
@@ -825,7 +835,8 @@ test('QZ-20 g, OFF-32: the folds work offline after the first visit, and are as 
 // page scrolled by as much, and the focus stays on «افتح الكل»
 test('QZ-20 i: late outline files move nothing on the screen; «افتح الكل» keeps its row and the focus', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
-  await ctx.route(/\/data\/outlines\/(078|10[3-9]|11[0-2])\.json$/, async r => { await new Promise(x => setTimeout(x, 2500)); await r.continue(); });
+  // every file of the juz' comes late but the last two suras' (all 37 suras have one since 2026-12-24)
+  await ctx.route(/\/data\/outlines\/(0[789]\d|10\d|11[0-2])\.json$/, async r => { await new Promise(x => setTimeout(x, 2500)); await r.continue(); });
   const p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
   // where the fold on the screen is at every frame (the list is drawn anew at each arrival, so Chrome's layout-shift entries
   // see only what lies outside it — the footer, pushed down in the page while the scroll keeps it in place)
@@ -846,7 +857,8 @@ test('QZ-20 i: late outline files move nothing on the screen; «افتح الك�
   await p.evaluate(() => { window.__on = 1; });
   await waitOutlines(p); await p.waitForTimeout(200);
   assert.deepEqual((await folds(p)).filter(x => !x[2]).map(x => x[0]), all30, 'the same folds, in order');
-  assert.deepEqual(await p.$$eval('#qs details:has(> ul)', d => d.map(x => x.dataset.fold)), ['s78', ...Array.from({ length: 12 }, (_, i) => 's' + (103 + i))], 'every sura with outlines has its list');
+  // a sura of one section holds its list itself, one of several (العاديات) a fold per section
+  assert.deepEqual(await p.$$eval('#qs details:has(> ul)', d => d.map(x => x.dataset.fold)), Array.from({ length: 37 }, (_, i) => 78 + i).flatMap(s => (OUTL[s].sections.length === 1 ? ['s' + s] : OUTL[s].sections.map(x => s + ':' + x.from))), 'every sura has its list');
   assert.ok(Math.abs((await top()) - y0) <= 1, `the fold that was on the screen stayed (${y0} → ${await top()})`);
   const ys = await p.evaluate(() => window.__y);
   assert.ok(ys.length > 10 && ys.every(y => Math.abs(y - y0) <= 1), `at every frame (${ys.length}): ${Math.min(...ys)}–${Math.max(...ys)}, was ${y0}`);
@@ -941,7 +953,7 @@ test('QZ-21 a: النبأ — «من مقاصد السورة» first, as the sou
   const tops = () => p.evaluate(() => ['#rounds', '#qs [role="note"]', '#qs [data-fold="s78"] > summary'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().top + scrollY)));
   const t0 = await tops(); await p.click(sumOf('s78')); await p.waitForTimeout(200);
   assert.deepEqual(await tops(), t0);
-  assert.deepEqual(await p.$$eval('#qs [data-fold="s78"] > :not(summary)', e => e.map(x => (x.matches('.aim') ? 'aim' : x.tagName))), ['aim', 'aim', 'UL']);
+  assert.deepEqual(await p.$$eval('#qs [data-fold="s78"] > :not(summary)', e => e.map(x => (x.matches('.aim') ? 'aim' : x.tagName))), ['aim', 'aim', 'UL', 'P']);   // the last: «عن السورة ←» (QZ-21, TST-119)
   const M = p.locator(AIM_M), txt = (await M.textContent()).trim();
   assert.equal(txt, mokhLine(78));
   assert.ok(txt.includes(MOKH.aims[77].text), 'the line of the source, whole');
@@ -964,9 +976,9 @@ test('QZ-21 a: النبأ — «من مقاصد السورة» first, as the sou
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
-test('QZ-21 b: a sura with no outline file (يس) has its fold with the two lines and no list; the tab is there at once; state kept; 375 and 320 px', async () => {
-  assert.ok(!OI.includes(36), 'the test needs a sura with no outlines yet');
-  const { ctx, p } = await page();
+test('QZ-21 b: a sura the index does not name (يس, a fixture) has its fold with the two lines and no list; the tab is there at once; state kept; 375 and 320 px', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, serviceWorkers: 'block' }); await noOutline(ctx);
+  const p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
   await p.goto(BASE + 'quiz/?by=sura&from=36&to=36'); await p.waitForSelector('#rounds .rt');
   assert.deepEqual(await tabIds(p), ['summary', 'next', ...GEN], 'the tab is in the row when the rounds are first drawn');
   assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true', 'the quiz still opens on «أكمل»');
@@ -979,7 +991,7 @@ test('QZ-21 b: a sura with no outline file (يس) has its fold with the two line
   assert.equal(await p.locator('#qs [data-folds]').count(), 0, 'one fold: no open-all button');
   assert.equal(await p.locator('#qs [role="note"]').count(), 0, 'nothing of ours: no «ours» note');
   await p.focus(sumOf('s36')); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
-  assert.deepEqual(await p.$$eval('#qs [data-fold="s36"] > :not(summary)', e => e.map(x => (x.matches('.aim') ? 'aim' : x.tagName))), ['aim', 'aim']);
+  assert.deepEqual(await p.$$eval('#qs [data-fold="s36"] > :not(summary)', e => e.map(x => (x.matches('.aim') ? 'aim' : x.tagName))), ['aim', 'aim', 'P']);
   assert.equal((await p.locator(AIM_M).textContent()).trim(), mokhLine(36));
   assert.equal(await p.getAttribute(AIM_M + ' a', 'href'), 'https://quranenc.com/ar/browse/arabic_mokhtasar/36');
   assert.equal(await p.locator(AIM_B + ':visible').count(), 1);
@@ -992,7 +1004,7 @@ test('QZ-21 b: a sura with no outline file (يس) has its fold with the two line
   // «ابدأ الاختبار» leads on: no dead end
   await p.click('[data-go="next"]'); await p.waitForTimeout(200);
   assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true');
-  // a span over written and unwritten suras: a fold for each, in order (المائدة has outlines, the next two not yet)
+  // a span over suras with an outline and one without: a fold for each, in order
   await openSpan(p, ['sura', 35, 37]); await goTab(p, 'summary'); await waitOutlines(p);
   assert.deepEqual((await folds(p)).filter(x => !x[2]).map(x => x[0]), ['s35', 's36', 's37']);
   assert.deepEqual(p.errors, []); await ctx.close();
@@ -1014,8 +1026,8 @@ test('QZ-21 c, CNT-05: every sura of the Quran shows its line exactly as the sto
 test('OFF-33: the aims are precached — first visit, then offline, a sura never opened shows its aims', async () => {
   const sw = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8');
   assert.ok(sw.includes('"data/sura-info.json"'), 'data/sura-info.json is in the precache list');
-  const pre = json('data/quran/source.json').precache, s = pre.find(x => x > 2 && !OI.includes(x));
-  assert.ok(s, 'a precached sura with no outline file');
+  const pre = json('data/quran/source.json').precache, s = pre.find(x => x > 2 && OUTL[x].sections.length === 1);
+  assert.ok(s, 'a precached sura of one section');
   const { ctx, p } = await page(); await openQ(p);
   await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
   await p.waitForFunction(async () => (await caches.keys()).length > 0 && !!(await caches.match(new URL('../data/sura-info.json', location.href).href)), null, { timeout: 30000 });
@@ -1025,6 +1037,9 @@ test('OFF-33: the aims are precached — first visit, then offline, a sura never
   await goTab(p, 'summary'); await p.click(sumOf('s' + s)); await p.waitForTimeout(150);
   assert.equal((await p.locator(AIM_M).textContent()).trim(), mokhLine(s));
   assert.equal(await p.locator(AIM_B + ':visible').count(), 1);
+  // OFF-32: its outline is precached with it
+  await p.waitForSelector(`#qs details[data-fold="s${s}"] > ul`, { state: 'attached', timeout: 8000 });
+  assert.equal(await p.locator(`#qs details[data-fold="s${s}"] li:visible`).count(), OUTL[s].sections[0].items.length);
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 

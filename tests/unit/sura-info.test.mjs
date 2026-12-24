@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, fmt, sha256, checkAims, PIN, PAGE } from '../../tools/lib/sura-info.mjs';
+import { build, fmt, sha256, checkAims, facts, PIN, PAGE } from '../../tools/lib/sura-info.mjs';
 import { cleanText } from '../../tools/lib/outlines.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -112,4 +112,69 @@ test('TST-114 h: the introductions inside the «الميسر» source files are 
   // and nothing of an introduction ships in the tafsir files (tools/import-tafsir.mjs drops them)
   const taf = readFileSync(join(ROOT, 'site/data/tafsir/muyassar/080.json'), 'utf8');
   assert.ok(!taf.includes(intro.split('\n')[0]), 'the shipped tafsir of sura 80 has no introduction heading');
+});
+
+// ---------- TST-118 (unit): the facts line of «عن السورة» (DATA-66, SUR-06), the one drawing of the two aim lines
+// (SUR-02) and the page's saved state in the backup (SUR-01). TST-117 is kept for the collaborator's pull request #17.
+// Tanzil's metadata read here by the text of its rows, not by running the file as the importer does: two readings.
+const QD = readFileSync(join(ROOT, 'data/source/quran-data.js'), 'utf8');
+const ROWS = [...QD.split('QuranData.Sura')[1].split('];')[0].matchAll(/^\s*\[(\d+), (\d+), (\d+), (\d+), '[^']+', "[^"]+", '[^']+', '(Meccan|Medinan)'\]/gm)].map(m => ({ ayas: +m[2], order: +m[3], type: m[5] }));
+
+test('TST-118 a (DATA-66): the type and the order of revelation of all 114 suras are Tanzil\'s metadata, and a change in either fails', () => {
+  assert.match(QD, /Quran Metadata[\s\S]{0,80}Tanzil\.info/, 'the file is Tanzil\'s');
+  assert.equal(ROWS.length, 114); assert.equal(JSON.stringify(facts()), JSON.stringify(ROWS));
+  assert.deepEqual(ROWS.map(r => r.order).sort((a, b) => a - b), Array.from({ length: 114 }, (_, i) => i + 1), 'every place in the order once');
+  const META = JSON.parse(readFileSync(join(ROOT, 'site/data/quran/meta.json'), 'utf8'));
+  SHIPPED.suras.forEach((x, i) => {
+    assert.equal(x.type, ROWS[i].type.toLowerCase(), `sura ${i + 1}`); assert.equal(x.order, ROWS[i].order, `sura ${i + 1}`);
+    assert.equal(META.suras[i].ayas, ROWS[i].ayas, `sura ${i + 1}: the verse count the page shows`);
+  });
+  assert.deepEqual(Object.keys(SHIPPED.suras[0]), ['sura', 'type', 'order', 'aim', 'biqai']);
+  // the checker: a row missing, a type that is neither, an order given twice — nothing is written
+  const bad = (f, why) => { const F = structuredClone(ROWS); f(F); const r = build(RAW, BIQAI, PIN, F); assert.equal(r.out, null, why); assert.ok(r.errors.some(m => /facts: data\/source\/quran-data\.js/.test(m)), why); };
+  bad(F => { F.pop(); }, 'a row missing'); bad(F => { F[3].type = 'Makki'; }, 'an unknown type'); bad(F => { F[3].order = F[4].order; }, 'an order twice');
+  assert.deepEqual(build(RAW, BIQAI, PIN, structuredClone(ROWS)).errors, []);
+  // `--check`: a shipped file with one order or one type changed is not what the tool writes
+  const tool = join(ROOT, 'tools/import-sura-info.mjs'), dir = mkdtempSync(join(tmpdir(), 'sura-facts-'));
+  try {
+    for (const [a, b] of [[`"order": ${ROWS[77].order},`, `"order": ${ROWS[77].order + 1},`], ['"type": "medinan"', '"type": "meccan"']]) {
+      assert.ok(SHIPPED_TEXT.includes(a)); const f = join(dir, 'x.json'); writeFileSync(f, SHIPPED_TEXT.replace(a, b));
+      const r = spawnSync(process.execPath, [tool, '--check', '--out', f], { encoding: 'utf8' });
+      assert.equal(r.status, 1, a); assert.match(r.stdout + r.stderr, /is not what tools\/import-sura-info\.mjs writes/);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('TST-118 b (SUR-06): the facts line as the owner chose it — type, verses, place in the order of revelation, with dashes and the counted noun', async () => {
+  const { SU } = await import('../../site/assets/js/core/strings.sura.ar.js'), { n } = await import('../../site/assets/js/core/fmt.js');
+  const line = s => SU.facts(SU.type[SHIPPED.suras[s - 1].type], n(ROWS[s - 1].ayas), n(SHIPPED.suras[s - 1].order));
+  // the owner's example (2026-12-24, picture Q3 A), built here from its parts and Tanzil's numbers for sura 78
+  assert.deepEqual([ROWS[77].type, ROWS[77].ayas, ROWS[77].order], ['Meccan', 40, 80]);
+  assert.equal(line(78), `${SU.type.meccan} \u2013 ${n(40)} \u0622\u064A\u0629 \u2013 \u062A\u0631\u062A\u064A\u0628\u0647\u0627 \u0641\u064A \u0627\u0644\u0646\u0632\u0648\u0644 ${n(80)}`);
+  // three to ten verses take the plural (sura 108 has three)
+  assert.equal(ROWS[107].ayas, 3); assert.ok(line(108).includes(`${n(3)} \u0622\u064A\u0627\u062A`));
+  assert.ok(line(2).startsWith(SU.type.medinan + ' \u2013 '));
+  for (let s = 1; s <= 114; s++) assert.ok(!/[0-9]|undefined|NaN/.test(line(s)), `sura ${s}: ${line(s)}`);
+});
+
+test('TST-118 c (SUR-02, QZ-21): `aims` of core/fold.js draws the two lines exactly as «قبل أن تبدأ» drew them before the move (suras 1, 2, 78)', async () => {
+  const { aims, link } = await import('../../site/assets/js/core/fold.js'), { QZ } = await import('../../site/assets/js/core/strings.quiz.ar.js');
+  const { esc } = await import('../../site/assets/js/core/fmt.js'), { inlineHtml } = await import('../../site/assets/js/core/render.js');
+  const META = JSON.parse(readFileSync(join(ROOT, 'site/data/quran/meta.json'), 'utf8')), name = s => META.suras[s - 1].name;
+  const corpus = { verse: () => undefined, bayt: () => undefined, review: () => undefined, chapters: [] }, M = SHIPPED.mokhtasar;
+  // the expression of pages/quiz.js as it stood on 2026-12-24 (commit 549d2de), kept here as the snapshot
+  const before = (s, m, a = m?.biqai) => (m ? `<p class="muted small aim">${esc(QZ.aimM)} ${esc(m.aim)}<br>${esc(QZ.mokh)} – ${esc(M.publisher)} – ${link(M.url + s, M.source)} – ${esc(QZ.ver(M.version))}</p>` : '')
+    + (a ? `<p class="muted small aim">${esc(QZ.aim(name(s), QZ.books[a.book][0]))} «${inlineHtml(a.text, { ...corpus, verse: (s, v) => a.ayat?.[s + ':' + v] ?? corpus.verse(s, v) })}» – ${link(a.src, QZ.books[a.book][1])}</p>` : '');
+  for (const s of [1, 2, 78, 94]) { const m = SHIPPED.suras[s - 1], h = aims(s, name(s), m, M, QZ, corpus); assert.equal(h, before(s, m), `sura ${s}`); assert.equal((h.match(/class="muted small aim"/g) || []).length, 2); }
+  assert.equal(aims(5, name(5), undefined, M, QZ, corpus), '', 'no file: no line');
+  assert.equal(aims(5, name(5), { aim: SHIPPED.suras[4].aim }, M, QZ, corpus), before(5, { aim: SHIPPED.suras[4].aim }), 'without al-Biqa\'i\'s sentence: the line of «المختصر» alone');
+});
+
+test('TST-118 d (SUR-01, DATA-51): `sura:view` — the sura last shown and its folds — goes into a backup and comes back; a damaged one is refused', async () => {
+  const { parseBackup, checkKvValue, mergeKv } = await import('../../site/assets/js/core/backup.js');
+  const wrap = kv => JSON.stringify({ format: 'khayrukum-backup', schema: 1, exportedAt: Date.now(), kv, events: [] });
+  const v = { s: 78, fold: { s78: 1, '2:26': 1 }, updatedAt: Date.now() - 1000 };
+  assert.deepEqual(checkKvValue('sura:view', v), []); assert.equal(parseBackup(wrap({ 'sura:view': v })).ok, true);
+  assert.equal(mergeKv('sura:view', { s: 2, fold: {}, updatedAt: v.updatedAt - 5000 }, v), v, 'the newer one wins');
+  for (const bad of [{ s: 0 }, { s: 115 }, { s: '78' }, { s: 78, fold: { s78: true } }, { s: 78, fold: [] }, []]) assert.equal(parseBackup(wrap({ 'sura:view': bad })).ok, false, JSON.stringify(bad));
 });

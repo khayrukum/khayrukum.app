@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkSura, cleanText, haystack, LIMITS, quoted } from '../../tools/lib/outlines.mjs';
+import { checkSura, cleanText, haystack, LIMITS, quoted, quoted3, copied, forms, tafsirOf } from '../../tools/lib/outlines.mjs';
+import { inlineHtml } from '../../site/assets/js/core/render.js';
 // the aims' checker lives with the file that ships them since 2026-12-24 (g2–g4 below test it on al-Biqa'i's source)
 import { checkAims } from '../../tools/lib/sura-info.mjs';
 import { parseRef } from '../../site/assets/js/core/refs.js';
@@ -17,8 +18,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const json = p => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
 const meta = json('site/data/quran/meta.json');
 const pad = s => String(s).padStart(3, '0');
-const ayat = s => json(`site/data/quran/${pad(s)}.json`).ayat;
-const run = (src, s = src.sura) => checkSura(src, { meta, ayat: ayat(s) });
+const AYAT = {}, ayat = s => (AYAT[s] ||= json(`site/data/quran/${pad(s)}.json`).ayat);   // read once: no test changes it
+// a source built by `skeleton` with no basis named is checked as one written from «الميسر» (the three-word rule holds
+// for it; a source of basis "earlier" is exempt, lead 2026-12-24) against an empty «الميسر», so that Quran words placed
+// in it are judged by the Quran rules alone
+const NOTAF = new WeakSet();
+const run = (src, s = src.sura) => checkSura(src, { meta, ayat: ayat(s), ...(NOTAF.has(src) ? { tafsir: [] } : {}) });
 const errs = src => run(src).errors;
 const has = (src, re, why) => { const e = errs(src); assert.ok(e.some(m => re.test(m)), `${why}: expected ${re}, got ${JSON.stringify(e)}`); };
 
@@ -97,8 +102,11 @@ const scWords = (s, a, b) => SC[s].slice(a - 1, b).join(' ').split(' ').filter(w
 // what a writer may put between words: none of it is a letter
 const PUNCT = ['\u2026', '\u061F', '!', '-', '\u2013', '"', '[', ']'];
 
-test('TST-112 e (mutation): four words in a row of the item\'s verses, as the Simple-Clean text spells them, with any punctuation between, fail; three do not', () => {
+test('TST-112 e (mutation): four words in a row of the item\'s verses, as the Simple-Clean text spells them, with any punctuation between, fail; three do not in al-Baqarah\'s source (basis "earlier", lead 2026-12-24; «v» has them fail elsewhere); two do not', () => {
   const src = real2();
+  assert.equal(src.basis, 'earlier');
+  const base = new Set(errs(src));
+  assert.equal(base.size, 0, 'the source passes as it is');
   let caught = 0, tried = 0;
   for (const sec of src.sections) for (const it of sec[3]) {
     const vw = scWords(2, it[0], it[1]).filter(w => !w.startsWith('\u0628\u0633\u0645') || it[0] > 1);
@@ -109,7 +117,9 @@ test('TST-112 e (mutation): four words in a row of the item\'s verses, as the Si
       item[2] = 'x ' + said;
       tried++; if (errs(s).some(m => /quotes the verses by hand/.test(m))) caught++; else assert.fail(`missed: ${said} (2:${it[0]}–${it[1]})`);
       item[2] = 'x ' + vw.slice(i, i + 3).join(' ') + ' y';
-      assert.ok(!errs(s).some(m => /quotes the verses by hand/.test(m)), `three words are not a quotation: ${item[2]}`);
+      assert.ok(!errs(s).some(m => /three words in a row/.test(m)), `three words: the four-word rule only for basis "earlier": ${item[2]}`);
+      item[2] = 'x ' + vw.slice(i, i + 2).join(' ') + ' y';
+      assert.ok(!errs(s).some(m => !base.has(m) && /quotes the verses by hand/.test(m)), `two words are not a quotation: ${item[2]}`);
     }
   }
   assert.ok(tried > 150, tried + ' mutations');
@@ -147,8 +157,8 @@ test('TST-112 e3: a title that quotes four words of its section fails; the check
 
 test('TST-112 f: an item wider than 250 Quran words is warned about, not refused', () => {
   const s = real2(), sec = s.sections[0]; sec[3] = [[1, 25, 'wide']];
-  const r = run(s);
-  assert.deepEqual(r.errors, []);
+  const r = run(s), base = errs(real2());
+  assert.deepEqual(r.errors.filter(m => !base.includes(m)), []);
   assert.ok(r.warnings.some(m => /covers \d+ Quran words/.test(m)));
 });
 
@@ -223,8 +233,8 @@ test('TST-112 m (mutation): four words in a row of «الميسر» for the item
   assert.deepEqual(errs({ ...at('\u0627\u0644\u0645\u062A\u0641\u0631\u062F \u0628\u0627\u0644\u0623\u0644\u0648\u0647\u064A\u0629 \u0648\u0627\u0644\u0631\u0628\u0648\u0628\u064A\u0629 \u0648\u0627\u0644\u0623\u0633\u0645\u0627\u0621'), basis: 'earlier' }), []);
   // the pilot's items as the checker reworded them pass (3:104-105 copied six words before)
   const s3 = json('data/source/outlines/003.json'), it = s3.sections.flatMap(x => x[3]).find(x => x[0] === 104);
-  assert.deepEqual(run({ ...s3, sections: s3.sections.map(x => [x[0], x[1], x[2], x[3].map(y => (y[0] === 104 ? [104, 105, '\u062C\u0645\u0627\u0639\u0629 \u062A\u062F\u0639\u0648 \u0625\u0644\u0649 \u0627\u0644\u062E\u064A\u0631 \u0648\u062A\u0623\u0645\u0631 \u0628\u0627\u0644\u0645\u0639\u0631\u0648\u0641'] : y))]) }).errors.filter(m => /copies/.test(m)).length, 1, 'the old wording of 3:104-105 fails');
-  assert.ok(it && !run(s3).errors.length);
+  assert.deepEqual(run({ ...s3, sections: s3.sections.map(x => [x[0], x[1], x[2], x[3].map(y => (y[0] === 104 ? [104, 105, '\u062C\u0645\u0627\u0639\u0629 \u062A\u062F\u0639\u0648 \u0625\u0644\u0649 \u0627\u0644\u062E\u064A\u0631 \u0648\u062A\u0623\u0645\u0631 \u0628\u0627\u0644\u0645\u0639\u0631\u0648\u0641'] : y))]) }).errors.filter(m => /^outline 003 104–105: .*copies/.test(m)).length, 1, 'the old wording of 3:104-105 fails');
+  assert.ok(it && !run(s3).errors.some(m => /^outline 003 104–105:/.test(m)));
 });
 
 // CLAUDE.md rule 4, CNT-04 (reviewer 2026-12-23): the author's Quran quotations are shown from Tanzil, by reference
@@ -320,7 +330,7 @@ test('TST-112 k: ordinary spelling of a vocative or of «الصلاة والزك
 });
 
 // ---------- the pilot (plan step 4, 2026-12-23) ----------
-test('TST-112 l: the pilot — suras 1, 3, 78 and 103–114 are written from «الميسر», ours and unreviewed, no aim in them, no reference typed into them', () => {
+test('TST-112 l: the pilot — suras 1, 3, 78 and 103–114 are written from «الميسر», ours and unreviewed, no aim in them, no reference but the list of 3:33 (2026-12-24)', () => {
   const PILOT = [1, 3, 78, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114];
   const idx = json('site/data/outlines/index.json').suras;
   for (const s of PILOT) {
@@ -332,7 +342,8 @@ test('TST-112 l: the pilot — suras 1, 3, 78 and 103–114 are written from «�
     assert.deepEqual([...new Set(o.sections.map(x => x.review))], ['unreviewed'], `${s}: unreviewed (CNT-01)`);
     // the sections are the sura's pieces between rub' starts (al-Imran: 11, the others: one)
     assert.equal(o.sections.length, s === 3 ? 11 : 1, `${s}: sections`);
-    for (const sec of o.sections) for (const it of sec.items) assert.ok(!it.text.includes('[['), `${s} ${it.range}: no [[q:…]] in this pass (plan step 4, rule 2)`);
+    // plan step 4, rule 2: no [[q:…]] in the pilot; since the wide check (2026-12-24) the four names 3:33 lists in its own order are one
+    for (const sec of o.sections) for (const it of sec.items) assert.ok(!it.text.replace('[[q:3:33:4-9]]', '').includes('[['), `${s} ${it.range}: no other [[q:…]]`);
   }
 });
 
@@ -362,4 +373,190 @@ test('TST-112 o: wave 1 — suras 6, 7 and 8 are written from «الميسر», 
     assert.ok(last / n <= 3, `${s}: an item every two to three verses (${(last / n).toFixed(2)})`);
     for (const sec of o.sections) { assert.ok(sec.title && sec.title.length <= LIMITS.title, `${s} ${sec.from}: a title`); for (const it of sec.items) assert.ok(!it.text.includes('[[')); }
   }
+});
+
+// ---------- the wide check (lead 2026-12-24: what the content checkers kept finding by hand) ----------
+// A source of any sura that passes: its sections cut at the rub' starts, one filler item each; `put` places one item.
+const skeleton = (S, basis) => {
+  const last = meta.suras[S - 1].ayas, cuts = [1, ...meta.rubs.filter(r => r.sura === S && r.aya > 1).map(r => r.aya)];
+  const s = { schema: 'outlines-source', sura: S, basis: basis || 'muyassar', sections: cuts.map((f, i) => [f, (cuts[i + 1] ?? last + 1) - 1, '', [[f, (cuts[i + 1] ?? last + 1) - 1, 'filler ' + f]]]) };
+  if (!basis) NOTAF.add(s);
+  return s;
+};
+const put = (S, a, b, text, basis) => {
+  const s = skeleton(S, basis), sec = s.sections.find(x => x[0] <= a && x[1] >= b);
+  sec[3] = [...(a > sec[0] ? [[sec[0], a - 1, 'before']] : []), [a, b, text], ...(b < sec[1] ? [[b + 1, sec[1], 'after']] : [])];
+  return s;
+};
+const q3 = (S, a, b, text) => quoted3(text, ayat(S), S, a, b);
+const AL = /^\u0627\u0644/, TA = /\u062A$/, ALIF = /\u0627$/;
+// the words i..i+n-1 of verse a of sura S as the Simple-Clean text spells them, each changed by `f`
+const sc = (S, a, i, n, f = x => x) => scWords(S, a, a).slice(i, i + n).map(f).join(' ');
+const at = (S, a, re) => scWords(S, a, a).findIndex(w => re.test(w));
+
+test('TST-112 p: three words in a row of the item\'s own verses fail however they are attached: و / ف / ب / ل / ك / ال dropped or added on either side', () => {
+  for (const S of [1, 33, 112]) assert.deepEqual(errs(skeleton(S)), [], `the skeleton of sura ${S} passes`);
+  // 33:72 names three things in the verse's own order («…ات و… و…»): the article and the و dropped, or other letters attached
+  const i = at(33, 72, /^\u0627\u0644\u0633\u0645\u0627\u0648\u0627\u062A$/), bare = w => w.replace(/^\u0648/, '').replace(AL, '');
+  assert.ok(i > 0);
+  for (const [why, text] of [['as it is', sc(33, 72, i, 3)], ['bare', sc(33, 72, i, 3, bare)], ['و added to the bare words', sc(33, 72, i, 3, w => '\u0648' + bare(w))],
+    ['ب and ل attached', sc(33, 72, i, 3, (w, k) => (k ? '\u0648\u0644\u0644' : '\u0628\u0627\u0644') + bare(w))], ['ف and ك attached', sc(33, 72, i, 3, (w, k) => (k ? '\u0641\u0643\u0627\u0644' : '\u0643') + bare(w))]]) {
+    assert.ok(q3(33, 72, 72, text), `${why}: ${text}`);
+    has(put(33, 72, 72, 'x ' + text + ' y'), /33 72–72: .*quotes the verses by hand: .*three words in a row of its own verses/, why);
+    // the same words under other verses are no quotation of them
+    assert.deepEqual(errs(put(33, 70, 71, 'x ' + text + ' y')), [], why + ', under 70–71');
+  }
+  // two of the three, a word of ours between them: no run
+  assert.equal(q3(33, 72, 72, sc(33, 72, i, 2) + ' x ' + sc(33, 72, i + 2, 1)), null);
+  // a source of basis "earlier" (al-Baqarah) is exempt from the three-word rule, a title of it too; four words still fail in it
+  assert.deepEqual(errs(put(33, 72, 72, 'x ' + sc(33, 72, i, 3) + ' y', 'earlier')), [], 'three words, basis "earlier"');
+  { const e = skeleton(33, 'earlier'); e.sections.find(x => x[0] <= 72 && x[1] >= 72)[2] = sc(33, 72, i, 3); assert.deepEqual(errs(e), [], 'a title of three words, basis "earlier"'); }
+  has(put(33, 72, 72, 'x ' + sc(33, 72, i - 1, 4) + ' y', 'earlier'), /33 72–72: .*quotes the verses by hand: .*\(rule 4\)$/, 'four words, basis "earlier"');
+  // the stripped and the whole form are both kept: a letter that belongs to the word is not taken for an attached one
+  const f = w => [...forms(w)];
+  assert.deepEqual(f('\u0648\u0644\u064A'), ['\u0648\u0644\u064A', '\u0644\u064A'], '«ولي»: whole, and without its و; never «ي»');
+  assert.deepEqual(f('\u0643\u0627\u0646'), ['\u0643\u0627\u0646'], '«كان» stays whole');
+  assert.deepEqual(f('\u0628\u0647'), ['\u0628\u0647'], '«به» stays whole');
+  assert.deepEqual(f('\u0625\u0630\u0627'), ['\u0627\u0630\u0627'], '«إذا» is not «إذ»');
+  assert.ok(f('\u0628\u0627\u0644\u0639\u0644\u0645').includes('\u0639\u0644\u0645') && !f('\u0641\u0627\u0639\u0644\u0645').includes('\u0639\u0644\u0645'), '«بالعلم» has «علم», «فاعلم» has not');
+});
+
+test('TST-112 q: three words in a row fail in the mushaf\'s spelling and in the ordinary one: open ta, alif maqsura, the alif of tanwin, dagger alifs', () => {
+  // final ت / ة: «نعمت» of 14:34 and «امرأت» of 66:10 typed with a ta marbuta
+  let i = at(14, 34, /^\u0646\u0639\u0645\u062A$/);
+  assert.ok(i > 0 && q3(14, 34, 34, sc(14, 34, i, 3, w => w.replace(TA, '\u0629'))), 'نعمت / نعمة');
+  i = at(66, 10, /^\u0627\u0645\u0631\u0623\u062A$/);
+  assert.ok(i > 0 && q3(66, 10, 10, sc(66, 10, i, 3, w => w.replace(TA, '\u0629'))), 'امرأت / امرأة');
+  // …but a verb's ta is no ta marbuta: «كسبت» of 30:41 is not «كسبه»
+  i = at(30, 41, /^\u0643\u0633\u0628\u062A$/);
+  assert.ok(i > 1 && q3(30, 41, 41, sc(30, 41, i - 2, 3)), 'the verse\'s own three words');
+  assert.equal(q3(30, 41, 41, sc(30, 41, i - 2, 3, w => w.replace(TA, '\u0647'))), null, 'كسبت / كسبه');
+  // ى / ي: 2:2
+  i = at(2, 2, /^\u0647\u062F\u0649$/);
+  assert.ok(i > 0 && q3(2, 2, 3, sc(2, 2, i, 2, w => w.replace(/\u0649/g, '\u064A')) + ' ' + sc(2, 3, 0, 1)), 'هدى / هدي, across two verses of the item');
+  // the alif of tanwin dropped: the end of 33:65
+  const end = scWords(33, 65, 65).slice(-3), bare = end.map(w => (w.length > 3 ? w.replace(ALIF, '') : w));
+  assert.equal(bare.filter((w, k) => w !== end[k]).length, 2, 'two of the three end with the alif of tanwin');
+  assert.ok(q3(33, 64, 66, bare.join(' ')), 'tanwin alif dropped');
+  has(put(33, 64, 66, 'x ' + bare.join(' ')), /three words in a row of its own verses/, 'tanwin alif dropped, in a source');
+  // dagger alifs: «السموات» (one typed), «السموت» (the mushaf's letters, its marks dropped), «السماوات»
+  i = at(33, 72, /^\u0627\u0644\u0633\u0645\u0627\u0648\u0627\u062A$/);
+  const rest = sc(33, 72, i + 1, 2);
+  for (const sky of ['\u0627\u0644\u0633\u0645\u0648\u0627\u062A', '\u0627\u0644\u0633\u0645\u0627\u0648\u062A', '\u0627\u0644\u0633\u0645\u0648\u062A', '\u0627\u0644\u0633\u0645\u0627\u0648\u0627\u062A', '\u0633\u0645\u0648\u0627\u062A'])
+    assert.ok(q3(33, 72, 72, sky + ' ' + rest), sky);
+  // every verse of the Quran: three words of it in the mushaf's letters, the marks dropped, are caught (sampled: one run a verse)
+  let n = 0;
+  for (let S = 1; S <= 114; S++) { const A = ayat(S); A.forEach((v, k) => {
+    const w = v.split(' ').filter(x => !MARK.test(x)).map(typed); if (w.length < 3) return;
+    const j = (k * 5) % (w.length - 2); n++;
+    assert.ok(quoted3(w.slice(j, j + 3).join(' '), A, S, k + 1, k + 1), `${S}:${k + 1} ${w.slice(j, j + 3).join(' ')}`);
+  }); }
+  assert.ok(n > 5800, n + ' verses');
+});
+
+test('TST-112 r: a title that holds three words in a row of its section fails; the same words in another section\'s title do not', () => {
+  const i = at(33, 72, /^\u0627\u0644\u0633\u0645\u0627\u0648\u0627\u062A$/), text = sc(33, 72, i, 3, w => w.replace(/^\u0648/, '').replace(AL, ''));
+  const s = skeleton(33), k = s.sections.findIndex(x => x[0] <= 72 && x[1] >= 72);
+  s.sections[k][2] = text;
+  has(s, /the title «.*» quotes the verses by hand: .*three words in a row of its section/, 'a title');
+  const o = skeleton(33); o.sections[0][2] = text;
+  assert.deepEqual(errs(o), [], 'another section');
+});
+
+// our own words that a looser comparison took for the verses' (the checkers' false alarms): none of them is a run
+test('TST-112 s: different words are not one word — the known false alarms pass', () => {
+  // 38:65–66: «مالك» is not «مُلك» (38:10 has «ملك السماوات والأرض»), though the mushaf writes «مالك» of 1:4 with the same letters
+  assert.equal(q3(38, 1, 88, 'مالك السماوات والأرض القوي'), null);
+  assert.ok(q3(38, 10, 10, sc(38, 10, at(38, 10, /^\u0645\u0644\u0643$/), 3)), 'the verse\'s own «ملك …» is one');
+  assert.ok(q3(1, 4, 4, '\u0645\u0627\u0644\u0643 ' + sc(1, 4, 1, 2)) && q3(1, 4, 4, '\u0645\u0644\u0643 ' + sc(1, 4, 1, 2)), '1:4 in both spellings');
+  for (const [S, a, b, text] of [
+    [38, 65, 66, 'أمر الرسول أن يعلن أنه منذر، وأن المعبود الحق هو الله المتفرد القاهر، مالك السماوات والأرض القوي الكثير المغفرة'],
+    [29, 24, 25, 'همّ قوم إبراهيم بقتله أو تحريقه وإنجاء الله له من النار، وقوله إن أوثانهم مودة دنيوية تنقلب يوم القيامة تبرؤًا ولعنًا'],
+    [47, 19, 19, 'أمر النبي بالعلم بأنه لا معبود بحق غير الله، وبالاستغفار لذنبه وللمؤمنين والمؤمنات، وعلم الله بتصرّف الناس ومستقرّهم'],
+    [33, 64, 66, 'لعن الكافرين وخلودهم في السعير بلا وليّ أو نصير، وتمنّيهم حين تُقلَّب الوجوه في النار لو أطاعوا الله والرسول'],
+    [33, 64, 66, 'لا وليّ لهم ولا نصير'],
+    [35, 15, 17, 'افتقار الناس إلى الله وغناه عنهم، وقدرته على إذهابهم والإتيان بخلق جديد بلا عسر'],
+  ]) { assert.equal(q3(S, a, b, text), null, `${S}:${a} ${text}`); assert.deepEqual(errs(put(S, a, b, text)), [], `${S}:${a} in a source`); }
+  // the title «الفقر إلى الله» over 35:15: «الفقراء», which ends with a hamza, is another word
+  const s = skeleton(35), k = s.sections.findIndex(x => x[0] <= 15 && x[1] >= 15);
+  s.sections[k][2] = 'الفقر إلى الله، وورثة الكتاب، وأهل النار';
+  assert.deepEqual(errs(s), []);
+  assert.ok(q3(35, 15, 15, sc(35, 15, at(35, 15, /^\u0627\u0644\u0641\u0642\u0631\u0627\u0621$/), 3)), 'the verse\'s own words are one');
+});
+
+test('TST-112 t: a run that cannot be avoided is given as a [[q:…]] reference: it passes, ships as written and is drawn from Tanzil', () => {
+  const text = 'عرض الأمانة على «[[q:33:72:5-7]]» فأبت حملها وخافت منها، وحمل الإنسان لها وهو ظلوم جهول';
+  const A = ayat(33), r = run(put(33, 72, 72, text, 'muyassar'));
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.out.sections.flatMap(x => x.items).find(x => x.range === '33:72').text, text);
+  const words = A[71].split(' ').filter(w => !MARK.test(w)).slice(4, 7).join(' ');
+  const html = inlineHtml(text, { verse: (s, a) => (s === 33 ? A[a - 1] : undefined) });
+  assert.ok(html.includes(`<span class="frag qf" lang="ar">${words}</span>`) && !html.includes('[['), html);
+  // the same words typed in the reference's place fail
+  has(put(33, 72, 72, text.replace(/\[\[[^\]]+\]\]/, words.split(' ').map(typed).join(' ')), 'muyassar'), /quotes the verses by hand/, 'typed instead');
+  has(put(33, 72, 72, text.replace('72:5-7', '71:1-2'), 'muyassar'), /outside the item's verses/, 'a reference to another verse');
+});
+
+test('TST-112 u: «الميسر» — four words in a row fail though «السموات» is typed «السماوات» or the alif of tanwin is dropped; «مالك» is not «مُلك»', () => {
+  // 33:72: «الميسر» writes «على السموات والأرض والجبال»
+  const SKY = '\u0627\u0644\u0633\u0645\u0648\u0627\u062A', t72 = tafsirOf(33)[71].split(/\s+/), i = t72.indexOf(SKY);
+  assert.ok(i > 0);
+  const four = [t72[i - 1], '\u0627\u0644\u0633\u0645\u0627\u0648\u0627\u062A', t72[i + 1], t72[i + 2]].join(' ');
+  assert.equal(quoted(four, haystack([''], 33, 1, 1, [tafsirOf(33)[71]])), null, 'the plain comparison misses it');
+  assert.ok(copied(four, 33, 72, 72));
+  has(put(33, 72, 72, 'x ' + four, 'muyassar'), /copies «التفسير الميسر»/, 'in a source written from it');
+  assert.ok(!errs(put(33, 72, 72, 'x ' + four, 'earlier')).some(m => /copies/.test(m)), 'a source of basis "earlier" is not held to it');
+  assert.equal(copied([t72[i - 1], '\u0627\u0644\u0633\u0645\u0627\u0648\u0627\u062A', t72[i + 1]].join(' '), 33, 72, 72), null, 'three words');
+  assert.equal(copied(four, 33, 70, 71), null, 'other verses');
+  // the alif of tanwin: a word «الميسر» writes with it, typed without
+  const T = tafsirOf(3); let done = 0;
+  for (let a = 0; a < T.length && !done; a++) { const w = T[a].split(/\s+/), k = w.findIndex((x, j) => j > 0 && j + 2 < w.length && /\u064B\u0627$/.test(x) && x.length > 5 && w.slice(j - 1, j + 3).every(y => /^[\u0621-\u0652]+$/.test(y)));
+    if (k < 0) continue; done++;
+    const said = [w[k - 1], w[k].replace(/\u064B\u0627$/, ''), w[k + 1], w[k + 2]].join(' ');
+    assert.ok(copied(said, 3, a + 1, a + 1), said); }
+  assert.equal(done, 1);
+  // «مُلك السموات والأرض وما» in «الميسر»: «مالك السماوات والأرض وما» is another sentence, «ملك السماوات والأرض وما» is it
+  const a = T.findIndex(x => x.replace(/[\u064B-\u0652]/g, '').includes('\u0645\u0644\u0643 ' + SKY)) + 1;
+  assert.ok(a > 0);
+  const w = T[a - 1].split(/\s+/), j = w.findIndex((x, n) => x.replace(/[\u064B-\u0652]/g, '') === '\u0645\u0644\u0643' && w[n + 1] === SKY), tail = '\u0627\u0644\u0633\u0645\u0627\u0648\u0627\u062A ' + w[j + 2] + ' ' + w[j + 3];
+  assert.ok(copied('\u0645\u0644\u0643 ' + tail, 3, a, a));
+  assert.equal(copied('\u0645\u0627\u0644\u0643 ' + tail, 3, a, a), null);
+});
+
+test('TST-112 v (mutation): over a whole sura, three words in a row of each item\'s verses fail as they are, with a letter attached and with the article dropped; two never do', () => {
+  for (const S of [2, 36]) {
+    const src = skeleton(S), cuts = src.sections.map(x => [x[0], x[1]]);
+    let tried = 0;
+    for (const [f, t] of cuts) for (let a = f; a <= t; a += 3) {
+      const vw = scWords(S, a, a).filter(w => !MARK.test(w)).slice(a === 1 && S !== 1 ? 4 : 0);
+      if (vw.length < 5) continue;
+      const i = (a * 7) % (vw.length - 3), three = vw.slice(i, i + 3);
+      const muts = [three, ['\u0648' + three[0].replace(/^[\u0648\u0641](?=..)/, ''), three[1], three[2]], three.map(w => (w.replace(AL, '').length >= 3 ? w.replace(AL, '') : w)), [three[0], three[1], '\u0641' + three[2]]];
+      for (const m of muts) {
+        tried++;
+        const e = errs(put(S, a, a, 'x ' + m.join(' ') + ' y'));
+        assert.ok(e.some(x => /three words in a row of its own verses/.test(x)), `missed ${S}:${a} ${m.join(' ')}`);
+      }
+      assert.deepEqual(errs(put(S, a, a, 'x ' + three.slice(0, 2).join(' ') + ' y ' + three[2])), [], `two words and one apart ${S}:${a}`);
+    }
+    assert.ok(tried > (S === 2 ? 300 : 80), tried + ' mutations');
+  }
+});
+
+// ---------- all 114 (plan step 5 closed, 2026-12-24) ----------
+test('TST-112 w: every sura has its outline — 114 sources and shipped files, al-Baqarah alone of basis "earlier", all unreviewed, a section for every piece between rub\' starts, no item of three verses\' words', () => {
+  assert.deepEqual(json('site/data/outlines/index.json').suras, Array.from({ length: 114 }, (_, i) => i + 1));
+  let sections = 0, items = 0;
+  for (let s = 1; s <= 114; s++) {
+    const src = json(`data/source/outlines/${pad(s)}.json`), o = json(`site/data/outlines/${pad(s)}.json`);
+    assert.equal(src.basis, s === 2 ? 'earlier' : 'muyassar', `${s}: basis`);
+    assert.equal(o.sections.length, 1 + meta.rubs.filter(r => r.sura === s && r.aya > 1).length, `${s}: sections`);
+    assert.deepEqual([...new Set(o.sections.map(x => x.review))], ['unreviewed'], `${s}: unreviewed (CNT-01)`);
+    if (o.sections.length > 1 && s !== 2) for (const sec of o.sections) assert.ok(sec.title, `${s} ${sec.from}: a title`);
+    sections += o.sections.length; items += o.sections.reduce((a, x) => a + x.items.length, 0);
+    // the wide rule over the shipped text, al-Baqarah left to its review
+    if (s !== 2) for (const sec of o.sections) for (const it of sec.items) { const [, a, b] = it.range.match(/:(\d+)(?:-(\d+))?$/); assert.equal(quoted3(it.text, ayat(s), s, +a, +(b || a)), null, `${s} ${it.range}`); }
+  }
+  assert.equal(sections, 313);
+  assert.ok(items > 2700, items + ' items');
 });

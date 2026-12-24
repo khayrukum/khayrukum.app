@@ -29,6 +29,7 @@ export const QZ = {
   aim: (name, who) => `مقصد سورة ${name} عند ${who}:`, books: { masaid: ['البقاعي', 'مصاعد النظر'], basair: ['الفيروزآبادي', 'بصائر ذوي التمييز'] },
   // QZ-21, CNT-05, LIC-33: «المختصر في تفسير القرآن الكريم» as QuranEnc.com publishes it — its line, then the credit
   // (the publisher, the site's name and the version number come from the data file)
+  about: 'عن السورة ←',   // the link to the sura's page at the end of its fold (SUR-01; one name, HUB-15)
   aimM: 'من مقاصد السورة:', mokh: 'المختصر في التفسير', ver: v => `الإصدار ${v}`,
   oursAim: 'الملخص والتنبيهات من إعداد الموقع، ولم تُراجَع بعد؛ أما «من مقاصد السورة» فبنصّه من «المختصر في التفسير» دون تغيير، و«مقصد السورة» عند البقاعي بلفظه من كتابه، دون عبارته التمهيدية، وعلامة «…» تدلّ على اختصاره.'
 };
