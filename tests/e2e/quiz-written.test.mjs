@@ -1,5 +1,6 @@
 // QZ-11: the written questions and look-alike notes of the exams inside «اختبار أي مدى» (quiz/); QZ-19: the outlines of
-// every sura that has them (data/outlines/). Needs dist/ (npm run build), or KH_DIST=<a build>.
+// every sura that has them (data/outlines/); QZ-21 (TST-115): the aims of every sura (data/sura-info.json), outlines or
+// not. Needs dist/ (npm run build), or KH_DIST=<a build>.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +9,7 @@ import { createRequire } from 'node:module';
 import { createServer } from '../../tools/serve.mjs';
 import { S } from '../../site/assets/js/core/strings.ar.js';
 import { QZ } from '../../site/assets/js/core/strings.quiz.ar.js';
-import { n } from '../../site/assets/js/core/fmt.js';
+import { n, fullDate } from '../../site/assets/js/core/fmt.js';
 import { span, verses, ord, unitOf, surasOf } from '../../site/assets/js/core/span-logic.js';
 import { answerNumbers, normalizeExam } from '../../site/assets/js/core/content.js';
 import { parseRef } from '../../site/assets/js/core/refs.js';
@@ -28,6 +29,8 @@ after(async () => { await browser?.close(); srv?.close(); });
 
 const json = p => JSON.parse(fs.readFileSync(path.join(ROOT, 'site', p), 'utf8'));
 const OI = json('data/outlines/index.json').suras, OUTL = Object.fromEntries(OI.map(s => [s, json(`data/outlines/${String(s).padStart(3, '0')}.json`)]));
+// QZ-21, DATA-65: «من مقاصد السورة» of «المختصر» and al-Biqa'i's sentence, for all 114 suras
+const SI = json('data/sura-info.json'), MOKH = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/source/mokhtasar/aims.json'), 'utf8'));
 const meta = json('data/quran/meta.json'), K = json('data/quran/next-prompts.json').k, rt = json('data/round-types.json'), index = json('data/exams/index.json');
 const WRITTEN = ['pages', 'topic-end', 'repeated-word', 'lookalikes', 'mid-verse', 'chain'];
 // after the written rounds: the generated ones (QZ-12 added the drills; every span used here has four verses or more)
@@ -41,7 +44,7 @@ const eligible = list => list.filter(v => K[v[0]][v[1] - 1] > 0 && nextOf(v));
 const gradableExam = t => !!rt.types.find(x => x.id === t)?.gradable?.exam;
 
 // the expected content of a span, computed in Node from the exam files (QZ-11 a, b) and the outline files (QZ-19)
-function model(kind, a, b, outl = OUTL) {
+function model(kind, a, b, outl = OUTL, si = SI) {
   const sp = span(meta, kind, a, b), A = ord(meta, ...sp.from), Z = ord(meta, ...sp.to);
   const by = Object.fromEntries(WRITTEN.map(t => [t, []])), sums = [];
   for (const { e, ex } of EX) {
@@ -59,14 +62,13 @@ function model(kind, a, b, outl = OUTL) {
     }
   }
   for (const s of surasOf(meta, sp.from, sp.to)) {
+    // QZ-21: every sura of the span has its aims, whatever part of it the span holds and outlines or not
+    if (si) sums.push({ kind: 'aim', sura: s, aim: si.suras[s - 1], k: ord(meta, s, 1) - 0.5 });
     const o = outl[s]; if (!o) continue;
-    const n0 = sums.length;
     for (const x of o.sections) {
       const items = x.items.filter(it => { const v = ord(meta, s, parseRef(it.range).aya); return v >= A && v <= Z; });
       if (items.length) sums.push({ kind: 'outline', sura: s, sec: x, items, ours: x.review === 'unreviewed', k: ord(meta, s, x.from) });
     }
-    // the aim only above sections that are shown (QZ-19)
-    if (o.aim && sums.length > n0) sums.push({ kind: 'aim', sura: s, aim: o.aim, k: ord(meta, s, 1) - 0.5 });
   }
   sums.sort((x, y) => x.k - y.k);
   const tabs = [sums.length ? 'summary' : '', 'next', ...WRITTEN.filter(t => by[t].length), ...GEN].filter(Boolean);
@@ -98,6 +100,11 @@ const noSideways = p => p.evaluate(() => document.documentElement.scrollWidth <=
 // QZ-20: «قبل أن تبدأ» is folds (a sura, its sections inside); a card is a fold that holds its list itself, headed by
 // its summary. All are closed until opened: what must be seen or tapped is opened first.
 const CARD = '#qs details:has(> ul)', HEAD = CARD + ' > summary';
+// QZ-21: a sura's two aim lines — «من مقاصد السورة» of «المختصر» (its credit links to QuranEnc.com), then al-Biqa'i's
+// (its book links to Shamela); how many of each a span's model has
+const AIM_M = '#qs .aim:has(a[href^="https://quranenc.com/"])', AIM_B = '#qs .aim:has(a[href^="https://shamela.ws/"])';
+const aimsOf = m => m.sums.filter(b => b.kind === 'aim'), biqaiOf = m => aimsOf(m).filter(b => b.aim.biqai);
+const mokhLine = s => `${QZ.aimM} ${MOKH.aims[s - 1].text}${QZ.mokh} – ${MOKH.publisher} – QuranEnc.com – ${QZ.ver(MOKH.version)}`;
 const openAll = async p => { await p.$$eval('#qs details', ds => ds.forEach(d => { d.open = true; })); await p.waitForTimeout(100); };
 const examGrade = async (p, id, qid, type, v) => {
   await p.goto(BASE + 'exam/?id=' + id); await settle(p);
@@ -313,19 +320,19 @@ test('QZ-11 f: summary round for rub 2 holds only items of the span; «start» g
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
-test('QZ-11 g: spans outside the exams show only the generated tabs', async () => {
+test('QZ-11 g: spans outside the exams show only «قبل أن تبدأ» (QZ-21) and the generated tabs', async () => {
   const { ctx, p } = await page(); await openSpan(p, ['rub', 1, 1]); await goTab(p, 'pages');
   await openSpan(p, ['sura', 36, 36]);
-  assert.deepEqual(await tabIds(p), ['next', ...GEN]);
+  assert.deepEqual(await tabIds(p), ['summary', 'next', ...GEN]);
   assert.equal(await p.locator('#rounds .c').count(), 0);
   assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true', 'a saved written round falls back to «next»');
   assert.ok(await cardCount(p) > 0);
   for (const t of ['letters', 'hide']) { await goTab(p, t); assert.ok(await cardCount(p) > 0, t); }
-  // no written question and no look-alike outside the exams; «قبل أن تبدأ» comes from the outline files alone (QZ-19:
-  // the pilot of 2026-12-23 wrote suras 1, 3, 78 and 103–114), so it is there exactly when the span's sura has one
-  for (const [sp, outl] of [[['sura', 3, 3], OI.includes(3)], [['sura', 114, 114], OI.includes(114)], [['rub', 21, 21], OI.includes(3)], [['juz', 30, 30], OI.some(s => s >= 78)], [['sura', 4, 4], OI.includes(4)]]) {
+  // no written question and no look-alike outside the exams; «قبل أن تبدأ» is there for every span since QZ-21 (owner
+  // 2026-12-24: every sura has its aim), whether the span's suras have outline files or not
+  for (const sp of [['sura', 3, 3], ['sura', 114, 114], ['rub', 21, 21], ['juz', 30, 30], ['sura', 4, 4], ['sura', 36, 36], ['page', 440, 441], ['juz', 23, 23]]) {
     await openSpan(p, sp);
-    assert.deepEqual(await tabIds(p), [...(outl ? ['summary'] : []), 'next', ...GEN], sp.join('/'));
+    assert.deepEqual(await tabIds(p), ['summary', 'next', ...GEN], sp.join('/'));
   }
   assert.deepEqual(p.errors, []); await ctx.close();
 });
@@ -377,44 +384,51 @@ test('QZ-11 i: no sideways scroll at 375 px on any written round and on the summ
 // ---------- QZ-19, CNT-04, CNT-02: the outlines of any sura (fixtures for the suras not written yet) ----------
 // Outline files of suras 78–80 and an index that also names sura 3, whose file cannot be read. The fixtures are Latin
 // placeholders: no Quran text and no outline wording is invented here. The worker is blocked so the routes answer.
-const fx = (s, aim) => {
+const fx = s => {
   const last = meta.suras[s - 1].ayas, cuts = [1, ...meta.rubs.filter(r => r.sura === s && r.aya > 1).map(r => r.aya)], sections = [];
   cuts.forEach((c, i) => { const to = (cuts[i + 1] || last + 1) - 1, items = [];
     for (let a = c; a <= to; a += 5) items.push({ range: `${s}:${a}-${Math.min(to, a + 4)}`, text: `fixture ${s}:${a}` });
     sections.push({ from: c, to, rub: meta.rubs.filter(r => r.sura < s || (r.sura === s && r.aya <= c)).at(-1).n, title: '', review: 'unreviewed', items }); });
-  return { schema: 'outline', version: '0.0.1-fixture', by: 'ours', sura: s, ...(aim ? { aim } : {}), sections };
+  return { schema: 'outline', version: '0.0.1-fixture', by: 'ours', sura: s, sections };
 };
-const FX = { 78: fx(78, { text: 'fixture aim of sura 78', book: 'masaid', src: 'https://shamela.ws/book/1404/900' }),
-  79: fx(79, { text: 'fixture aim of sura 79 [[q:94:1:1-2]]', book: 'basair', src: 'https://shamela.ws/book/9856/600', ayat: { '94:1': json('data/quran/094.json').ayat[0] } }), 80: fx(80) };
+// Since QZ-21 the aims come from data/sura-info.json: the fixture is the real file with al-Biqa'i's sentence of sura 78
+// and 79 replaced (79's from the fallback book, quoting a verse by reference) and sura 80's taken out.
+const FXAIM = { 78: { text: 'fixture aim of sura 78', book: 'masaid', src: 'https://shamela.ws/book/1404/900' },
+  79: { text: 'fixture aim of sura 79 [[q:94:1:1-2]]', book: 'basair', src: 'https://shamela.ws/book/9856/600', ayat: { '94:1': json('data/quran/094.json').ayat[0] } } };
+const FX = { 78: fx(78), 79: fx(79), 80: fx(80) };
+const SI_FX = structuredClone(SI); SI_FX.suras[77].biqai = FXAIM[78]; SI_FX.suras[78].biqai = FXAIM[79]; delete SI_FX.suras[79].biqai;
 async function fxPage() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   await ctx.route('**/data/outlines/index.json', r => r.fulfill({ json: { schema: 'outline-index', version: '0', suras: [...new Set([...OI, 3, 78, 79, 80])].sort((a, b) => a - b) } }));
   await ctx.route(/\/data\/outlines\/0(78|79|80)\.json$/, r => r.fulfill({ json: FX[+r.request().url().match(/(\d{3})\.json$/)[1]] }));
   await ctx.route('**/data/outlines/003.json', r => r.abort());
+  await ctx.route('**/data/sura-info.json', r => r.fulfill({ json: SI_FX }));
   const p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
   return { ctx, p };
 }
 const OUTL_FX = { ...OUTL, ...FX };
-// what #qs shows, in order: «aim:<sura>» for an aim line, «<heading>|<items>» for a card
-// (a card's list, not the card: the aim line of a sura of one card is inside it, above its list)
-const shown = p => p.$$eval('#qs .aim, #qs details > ul', els => els.map(e => e.matches('.aim') ? 'aim' : e.parentElement.querySelector(':scope > summary').textContent + '|' + e.children.length));
-const want = m => m.sums.map(b => (b.kind === 'aim' ? 'aim' : b.kind === 'outline' ? QZ.sec(OUTL_FX[b.sura].sections.length === 1 ? '' : n(b.sec.rub), meta.suras[b.sura - 1].name, n(b.sec.from), n(b.sec.to), b.sec.title) + '|' + b.items.length : (b.title || S.exam.lookalikes) + '|' + b.items.length));
+const modelFx = (k, a, b) => model(k, a, b, OUTL_FX, SI_FX);
+// what #qs shows, in order: «aimM» for a line of «المختصر», «aim» for al-Biqa'i's, «<heading>|<items>» for a card
+// (a card's list, not the card: the aim lines of a sura of one card are inside it, above its list)
+const shown = p => p.$$eval('#qs .aim, #qs details > ul', els => els.map(e => e.matches('.aim') ? (e.querySelector('a[href^="https://quranenc.com/"]') ? 'aimM' : 'aim') : e.parentElement.querySelector(':scope > summary').textContent + '|' + e.children.length));
+const want = m => m.sums.flatMap(b => (b.kind === 'aim' ? ['aimM', ...(b.aim.biqai ? ['aim'] : [])] : b.kind === 'outline' ? QZ.sec(OUTL_FX[b.sura].sections.length === 1 ? '' : n(b.sec.rub), meta.suras[b.sura - 1].name, n(b.sec.from), n(b.sec.to), b.sec.title) + '|' + b.items.length : (b.title || S.exam.lookalikes) + '|' + b.items.length));
 
 test('QZ-19, CNT-04: a sura with an aim shows it once, its book linking to the Shamela page, also on a span that holds only the middle of the sura', async () => {
   const { ctx, p } = await fxPage();
   const pg = meta.pages.findIndex(([s, a]) => s === 78 && a > 1) + 1; // a page that starts inside sura 78
   await openSpan(p, ['page', pg, pg]);
-  const m = model('page', pg, pg, OUTL_FX);
+  const m = modelFx('page', pg, pg);
   assert.equal((await tabIds(p))[0], 'summary', 'the tab exists outside al-Baqarah');
   assert.equal((await tabText(p, 'summary')).trim(), QZ.rounds.summary, 'and keeps its one name (NFR-FEEL-09) with no exam in the span');
   await goTab(p, 'summary'); await openAll(p);
   // the page holds the end of sura 78 and the start of 79: one aim line for each, 78's first
-  assert.equal(await p.locator('#qs .aim').count(), m.sums.filter(b => b.kind === 'aim').length);
-  assert.equal((await p.locator('#qs .aim').first().textContent()).trim(), `${QZ.aim(meta.suras[77].name, QZ.books.masaid[0])} «fixture aim of sura 78» – ${QZ.books.masaid[1]}`);
+  assert.equal(await p.locator(AIM_B).count(), biqaiOf(m).length); assert.equal(biqaiOf(m).length, 2);
+  assert.equal(await p.locator(AIM_M).count(), 2, 'and one line of «المختصر» for each (QZ-21)');
+  assert.equal((await p.locator(AIM_B).first().textContent()).trim(), `${QZ.aim(meta.suras[77].name, QZ.books.masaid[0])} «fixture aim of sura 78» – ${QZ.books.masaid[1]}`);
   // the link is a tap target of 24 px at least (NFR-A11Y-02)
-  assert.ok((await p.locator('#qs .aim a').first().boundingBox()).height >= 24);
-  assert.equal(await p.locator('#qs .aim a').first().getAttribute('href'), FX[78].aim.src);
-  assert.equal(await p.locator('#qs .aim a').first().getAttribute('rel'), 'noopener');
+  assert.ok((await p.locator(AIM_B + ' a').first().boundingBox()).height >= 24);
+  assert.equal(await p.locator(AIM_B + ' a').first().getAttribute('href'), FXAIM[78].src);
+  assert.equal(await p.locator(AIM_B + ' a').first().getAttribute('rel'), 'noopener');
   assert.deepEqual(await shown(p), want(m));
   // only the items that start in the page; a sura of one section is headed by its name
   const lo = m.sp.from[0] === 78 ? m.sp.from[1] : 1, hi = m.sp.to[0] === 78 ? m.sp.to[1] : 40;
@@ -429,14 +443,16 @@ test('QZ-19, CNT-04: a sura with an aim shows it once, its book linking to the S
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
-test('QZ-19: a span of three suras shows each aim above its own sections, and nothing for a sura without one', async () => {
+test('QZ-19, QZ-21: a span of three suras shows each sura\'s aims above its own sections; a sura without al-Biqa\'i\'s sentence shows the line of «المختصر» alone', async () => {
   const { ctx, p } = await fxPage();
   await openSpan(p, ['sura', 78, 80]); await goTab(p, 'summary');
-  const m = model('sura', 78, 80, OUTL_FX), got = await shown(p);
+  const m = modelFx('sura', 78, 80), got = await shown(p);
   assert.deepEqual(got, want(m));
-  assert.equal(got.filter(x => x === 'aim').length, 2, 'two aims');
-  assert.equal(got[0], 'aim'); assert.ok(got.indexOf('aim', 1) === 1 + FX[78].sections.length, 'the second aim right after the first sura\'s sections');
-  assert.deepEqual(await p.$$eval('#qs .aim a', a => a.map(x => [x.textContent, x.getAttribute('href')])), [[QZ.books.masaid[1], FX[78].aim.src], [QZ.books.basair[1], FX[79].aim.src]]);
+  assert.equal(got.filter(x => x === 'aim').length, 2, 'two of al-Biqa\'i'); assert.equal(got.filter(x => x === 'aimM').length, 3, 'three of «المختصر»');
+  assert.deepEqual(got.slice(0, 2), ['aimM', 'aim'], '«المختصر» first, then al-Biqa\'i');
+  assert.equal(got.indexOf('aimM', 1), 2 + FX[78].sections.length, 'the second sura\'s aims right after the first sura\'s sections');
+  assert.equal(got[got.lastIndexOf('aimM') + 1].includes('|'), true, 'sura 80: its sections come right after the line of «المختصر»');
+  assert.deepEqual(await p.$$eval(AIM_B + ' a', a => a.map(x => [x.textContent, x.getAttribute('href')])), [[QZ.books.masaid[1], FXAIM[78].src], [QZ.books.basair[1], FXAIM[79].src]]);
   // CNT-04, rule 4: an author's quotation is a reference, resolved from the verses the aim carries (sura 94 is not loaded)
   assert.equal(await p.textContent('#qs .aim .qf'), json('data/quran/094.json').ayat[0].split(' ').slice(0, 2).join(' '));
   assert.equal(await p.locator('#qs .aim .muted').count(), 0, 'no unresolved reference');
@@ -448,17 +464,26 @@ test('QZ-19: a span of three suras shows each aim above its own sections, and no
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
-test('QZ-19, QZ-18: a sura whose outline file cannot be read, or that has none, opens without the tab and without an error', async () => {
+test('QZ-21, QZ-19, QZ-18: a sura whose outline file cannot be read, or that has none, still has its fold with its aims; nothing blocks and no error', async () => {
   const { ctx, p } = await fxPage();
   for (const sp of [['sura', 3, 3], ['sura', 36, 36]]) {
     await openSpan(p, sp);
-    assert.deepEqual(await tabIds(p), ['next', ...GEN], sp.join('/'));
+    assert.deepEqual(await tabIds(p), ['summary', 'next', ...GEN], sp.join('/'));
+    await goTab(p, 'next');
     assert.ok(await cardCount(p) > 0, sp.join('/') + ': the quiz opens');
+    await goTab(p, 'summary'); await waitOutlines(p);
+    assert.deepEqual(await folds(p), [['s' + sp[1], false, '']], sp.join('/') + ': one fold, closed');
+    assert.equal(await p.locator(CARD).count(), 0, sp.join('/') + ': no list');
+    assert.equal(await p.locator('#qs [role="note"]').count(), 0, sp.join('/') + ': nothing of ours is shown, so no «ours» note');
+    await p.click(sumOf('s' + sp[1])); await p.waitForTimeout(150);
+    assert.equal((await p.locator(AIM_M).textContent()).trim(), mokhLine(sp[1]), sp.join('/'));
+    assert.equal(await p.locator(AIM_B + ':visible').count(), 1, sp.join('/'));
   }
-  // a span of many suras reads each file on its own: 78 and 79 (fixtures) show their aims, 80 (a fixture without one)
-  // nothing, and every written sura of the juz' after them its own aim; the rest show nothing and block nothing
-  await openSpan(p, ['juz', 30, 30]); await goTab(p, 'summary');
-  assert.equal(await p.locator('#qs .aim').count(), 2 + OI.filter(s => s > 80 && OUTL[s].aim).length);
+  // a span of many suras reads each file on its own: every sura has its line of «المختصر»; 78 and 79 (fixtures) and
+  // every other sura of the juz' al-Biqa'i's sentence, 80 (taken out of the fixture) none; nothing blocks
+  await openSpan(p, ['juz', 30, 30]); await goTab(p, 'summary'); await waitOutlines(p);
+  assert.equal(await p.locator(AIM_M).count(), 37);
+  assert.equal(await p.locator(AIM_B).count(), 36);
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
@@ -523,12 +548,12 @@ test('QZ-19: outlines that arrive late never show under the span chosen meanwhil
   const p = await ctx.newPage();
   await openQ(p, 'by=sura&from=1&to=1');
   await p.selectOption('#qzA', '2'); await p.waitForTimeout(700);
-  await p.selectOption('#qzA', '4'); await p.waitForTimeout(3500);
+  await p.selectOption('#qzA', '36'); await p.waitForTimeout(3500);   // Ya-Sin: no outlines yet (wave 1 writes 4–14)
   if (await p.locator('#tab-summary').count()) await goTab(p, 'summary');
   const heads = await p.locator(HEAD).allTextContents();
   await ctx.close();
-  assert.ok(!OI.includes(4), 'the test needs a sura with no outlines yet');
-  assert.deepEqual(heads, [], 'An-Nisa has no outlines');
+  assert.ok(!OI.includes(36), 'the test needs a sura with no outlines yet');
+  assert.deepEqual(heads, [], 'Ya-Sin has no outlines');
 });
 
 test('QZ-19, QZ-18: no outline request holds the quiz: the tab is there at once with «جارٍ التحميل…», its content when the file arrives', async () => {
@@ -545,10 +570,15 @@ test('QZ-19, QZ-18: no outline request holds the quiz: the tab is there at once 
   await p.selectOption('#qzA', '78');
   await p.waitForSelector('#qs [role="status"]', { timeout: 1500 });
   assert.equal(await p.getAttribute('#tab-summary', 'aria-selected'), 'true', 'the round the reader is on stays');
-  assert.equal(await p.locator('#qs .aim').count(), 0, 'not yet');
+  assert.equal(await p.locator(CARD).count(), 0, 'not yet');
+  // QZ-21: the sura's fold and its aims do not wait for the outline file
+  assert.deepEqual(await folds(p), [['s78', false, '']]); assert.equal(await p.locator(AIM_M).count(), 1);
   const x0 = (await p.locator('#tab-next').boundingBox()).x;
-  await p.focus('[data-go="next"]');
-  await p.waitForSelector('#qs .aim', { state: 'attached', timeout: 6000 });
+  await p.focus('[data-go="next"]'); await p.waitForTimeout(100);
+  const y0 = (await p.locator(sumOf('s78')).boundingBox()).y;
+  await p.waitForSelector(CARD, { state: 'attached', timeout: 6000 });
+  const y1 = (await p.locator(sumOf('s78')).boundingBox()).y;
+  assert.ok(Math.abs(y1 - y0) <= 1, `the fold that was there did not move (${y0} → ${y1})`);
   assert.ok(Date.now() - t0 >= 3500, 'the content came with the file');
   assert.equal(await p.locator('#qs [role="status"]').count(), 0, 'and the loading line went');
   assert.equal((await p.locator('#tab-next').boundingBox()).x, x0, 'the row of tabs did not move');
@@ -557,24 +587,43 @@ test('QZ-19, QZ-18: no outline request holds the quiz: the tab is there at once 
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
-test('QZ-19: a round saved as «قبل أن تبدأ» opens on it while the file loads; the tab goes only when nothing belongs to the span', async () => {
+test('QZ-19, QZ-21: a round saved as «قبل أن تبدأ» opens on it while the file loads; the tab stays when the outline file cannot be read (the aims are there)', async () => {
   const { ctx, p } = await fxPage();
   await openSpan(p, ['sura', 78, 78]); await goTab(p, 'summary');
   await ctx.route('**/data/outlines/078.json', async r => { await new Promise(x => setTimeout(x, 2500)); await r.fulfill({ json: FX[78] }); });
   await p.reload(); await p.waitForSelector('#rounds .rt', { timeout: 2000 });
   assert.equal(await p.getAttribute('#tab-summary', 'aria-selected'), 'true', 'still on the saved round');
   assert.equal((await p.textContent('#qs [role="status"]')).trim(), QZ.loading);
-  await p.waitForSelector('#qs .aim', { state: 'attached', timeout: 5000 });
+  await p.waitForSelector(CARD, { state: 'attached', timeout: 5000 });
   assert.equal(await p.getAttribute('#tab-summary', 'aria-selected'), 'true');
-  // sura 3 is in the index, its file cannot be read: the tab is there, then goes, the focus moved to the round shown
+  // sura 3 is in the index, its file cannot be read: the tab and the sura's fold stay (QZ-21), the loading line goes,
+  // the focus stays where it was
   await ctx.route('**/data/outlines/003.json', async r => { await new Promise(x => setTimeout(x, 1000)); await r.abort(); });
   await p.selectOption('#qzA', '3');
   await p.waitForSelector('#tab-summary[aria-selected="true"]', { timeout: 1500 });
   await p.focus('#tab-summary');
-  await p.waitForSelector('#tab-summary', { state: 'detached', timeout: 4000 });
-  assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true');
-  assert.equal(await p.evaluate(() => document.activeElement?.id), 'tab-next', 'the focus is kept on the row of tabs');
-  assert.ok(await cardCount(p) > 0, 'the round shown is drawn');
+  assert.equal(await p.locator('#qs [role="status"]').count(), 1, 'the file is still awaited');
+  await waitOutlines(p); await p.waitForTimeout(200);
+  assert.equal(await p.getAttribute('#tab-summary', 'aria-selected'), 'true', 'the tab stays');
+  assert.equal(await p.evaluate(() => document.activeElement?.id), 'tab-summary', 'the focus is kept');
+  assert.deepEqual(await folds(p), [['s3', false, '']]); assert.equal(await p.locator(CARD).count(), 0);
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+test('QZ-21, QZ-18: when the aims file cannot be read the quiz works as before it: no tab for a sura without outlines, the outlines alone for one that has them, a saved «قبل أن تبدأ» falls back, no error', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await ctx.route('**/data/sura-info.json', r => r.abort());
+  const p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
+  await openSpan(p, ['sura', 78, 78]);
+  assert.deepEqual(await tabIds(p), ['summary', 'next', ...GEN]);
+  await goTab(p, 'summary'); await waitOutlines(p);
+  assert.equal(await p.locator('#qs .aim').count(), 0, 'no aim line');
+  assert.equal(await p.locator(CARD).count(), 1, 'the sura\'s outline');
+  assert.ok(!OI.includes(36));
+  await p.selectOption('#qzA', '36'); await p.waitForSelector('#qs article.q');
+  assert.deepEqual(await tabIds(p), ['next', ...GEN], 'Ya-Sin: no outlines and no aims');
+  assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true', 'the saved round falls back to «أكمل»');
+  assert.ok(await cardCount(p) > 0);
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
@@ -595,13 +644,15 @@ test('QZ-18, QZ-11: a failed text load of a span already left neither clears the
 });
 
 test('CNT-04: al-Baqarah\'s aim is al-Biqa\'i\'s sentence without the book\'s lead words, cut with «…», under «مقصد سورة البقرة عند البقاعي»', async () => {
-  const aim = OUTL[2].aim, src = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/source/outlines/aims-biqai.json'), 'utf8')).aims[1];
+  // the sentence ships in data/sura-info.json only: the outline file no longer carries it (2026-12-24)
+  assert.equal(OUTL[2].aim, undefined, 'no aim in the outline file');
+  const aim = SI.suras[1].biqai, src = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/source/outlines/aims-biqai.json'), 'utf8')).aims[1];
   assert.equal(aim.src, src.url);
   assert.ok(src.text.endsWith(aim.text.slice(0, -1)) && aim.text.endsWith('\u2026') && !/^\u0648?\u0627?\u0644?\u0645\u0642\u0635\u0648\u062F/.test(aim.text), aim.text);
   const { ctx, p } = await page();
   await openSpan(p, ['rub', 9, 9]); await goTab(p, 'summary'); await openAll(p);
-  assert.equal((await p.locator('#qs .aim').textContent()).trim(), `${QZ.aim(meta.suras[1].name, QZ.books.masaid[0])} «${aim.text}» – ${QZ.books.masaid[1]}`);
-  assert.equal(await p.getAttribute('#qs .aim a', 'href'), src.url);
+  assert.equal((await p.locator(AIM_B).textContent()).trim(), `${QZ.aim(meta.suras[1].name, QZ.books.masaid[0])} «${aim.text}» – ${QZ.books.masaid[1]}`);
+  assert.equal(await p.getAttribute(AIM_B + ' a', 'href'), src.url);
   const src15 = p.locator('#qs .sum li a');
   if (await src15.count()) assert.ok((await src15.first().boundingBox()).height >= 24, '«المصدر» link: 24 px');
   assert.deepEqual(p.errors, []); await ctx.close();
@@ -616,10 +667,11 @@ test('QZ-20 a: all closed when the tab opens, a list of suras like a table of co
   const { ctx, p } = await page(); await openSpan(p, ['juz', 30, 30]); await goTab(p, 'summary'); await waitOutlines(p);
   const m = model('juz', 30, 30), suras = [...new Set(m.sums.map(b => b.sura))];
   const f = await folds(p);
-  assert.deepEqual(f.filter(x => !x[2]).map(x => x[0]), suras.map(s => 's' + s), 'one fold per sura with outlines, in order');
+  assert.equal(suras.length, 37, 'every sura of the juz\' (QZ-21)');
+  assert.deepEqual(f.filter(x => !x[2]).map(x => x[0]), suras.map(s => 's' + s), 'one fold per sura, outlines or not, in order');
   assert.equal(f.filter(x => x[1]).length, 0, 'every fold closed');
   assert.equal(await p.locator('#qs .aim:visible, #qs li:visible').count(), 0, 'no aim line and no item shows');
-  assert.equal(await p.locator('#qs .aim').count(), m.sums.filter(b => b.kind === 'aim').length, 'the aims are there, inside their folds');
+  assert.equal(await p.locator('#qs .aim').count(), aimsOf(m).length + biqaiOf(m).length, 'the aims are there, inside their folds');
   // each closed fold is one row, its summary a touch target (2.75 rem)
   const hs = await p.$$eval('#qs > details', ds => ds.map(d => [d.getBoundingClientRect().height, d.querySelector('summary').getBoundingClientRect().height]));
   assert.ok(hs.every(([d, s]) => s >= 44 && d <= s + 16), JSON.stringify(hs));
@@ -643,7 +695,7 @@ test('QZ-20 b: two levels — the sura, its aim and its sections inside; each fo
   assert.deepEqual(f.filter(x => x[2] === 's2').map(x => x[0]), m.cards.map(b => (b.kind === 'outline' ? '2:' + b.sec.from : 'l' + b.k)), 'its sections inside it');
   assert.ok(secs.length > 3);
   await p.click(sumOf('s2')); await p.waitForTimeout(150);
-  assert.equal(await p.locator('#qs .aim:visible').count(), 1, 'the aim shows when the sura opens');
+  assert.equal(await p.locator('#qs .aim:visible').count(), 2, 'the two aim lines show when the sura opens');
   assert.equal(await p.locator('#qs details[data-fold^="2:"][open]').count(), 0, 'its sections stay closed');
   const k = '2:' + secs[1].sec.from;
   await p.click(sumOf(k)); await p.waitForTimeout(400);
@@ -682,6 +734,8 @@ test('QZ-20 c: the keyboard — Enter and Space fold and unfold, the focus stays
   // a section opens in place: the tabs, the note, the sura's heading and the sections before it do not move
   const ks = (await folds(p)).filter(x => x[2] === 's2').map(x => x[0]);
   const tops = () => p.evaluate(ks => [document.querySelector('#rounds'), document.querySelector('#qs [role="note"]'), document.querySelector('[data-fold="s2"] > summary'), ...ks.slice(0, 3).map(k => document.querySelector(`[data-fold="${k}"]`))].map(e => Math.round(e.getBoundingClientRect().top + scrollY)), ks);
+  // (the row of tabs is sticky: the section is brought onto the screen first, so that the click does not scroll)
+  await p.locator(sumOf(ks[2])).scrollIntoViewIfNeeded(); await p.waitForTimeout(100);
   const t0 = await tops(); await p.click(sumOf(ks[2])); await p.waitForTimeout(150);
   assert.deepEqual(await tops(), t0);
   assert.ok(await noSideways(p), 'no sideways scroll at 375 px with a section open');
@@ -779,15 +833,21 @@ test('QZ-20 i: late outline files move nothing on the screen; «افتح الك�
   await p.goto(BASE + 'quiz/?by=juz&from=30&to=30'); await p.waitForSelector('#rounds .rt');
   await goTab(p, 'summary'); await p.waitForSelector(sumOf('s113'));
   assert.equal(await p.locator('#qs [role="status"]').count(), 1, 'files still pending');
-  assert.deepEqual((await folds(p)).map(x => x[0]), ['s113', 's114'], 'two folds so far');
+  // QZ-21: every sura's fold is there from the start (its aims are in one precached file); the lists come with the files
+  const all30 = Array.from({ length: 37 }, (_, i) => 's' + (78 + i));
+  assert.deepEqual((await folds(p)).map(x => x[0]), all30, 'every sura of the juz\' has its fold already');
+  assert.deepEqual(await p.$$eval('#qs details:has(> ul)', d => d.map(x => x.dataset.fold)), ['s113', 's114'], 'two lists so far');
   assert.equal(await p.locator('#qs [data-folds]').count(), 1, 'the row of «افتح الكل» is kept while files are pending');
   await p.click(sumOf('s114')); await p.waitForTimeout(400);   // the reader opened one meanwhile (and the page has room to scroll)
+  // (the list is long now: the focus is given without scrolling to the button, so that the fold stays on the screen)
+  await p.evaluate(() => document.querySelector('#qs [data-folds]').focus({ preventScroll: true }));
   const top = () => p.$eval(sumOf('s113'), e => e.getBoundingClientRect().top), y0 = await top();
-  await p.focus('#qs [data-folds]'); await p.evaluate(() => { window.__on = 1; });
+  assert.ok(y0 > 0 && y0 < 844, 'the fold is on the screen');
+  await p.evaluate(() => { window.__on = 1; });
   await waitOutlines(p); await p.waitForTimeout(200);
-  assert.deepEqual((await folds(p)).filter(x => !x[2]).map(x => x[0]), ['s78', ...Array.from({ length: 12 }, (_, i) => 's' + (103 + i))], 'every sura with outlines, in order');
+  assert.deepEqual((await folds(p)).filter(x => !x[2]).map(x => x[0]), all30, 'the same folds, in order');
+  assert.deepEqual(await p.$$eval('#qs details:has(> ul)', d => d.map(x => x.dataset.fold)), ['s78', ...Array.from({ length: 12 }, (_, i) => 's' + (103 + i))], 'every sura with outlines has its list');
   assert.ok(Math.abs((await top()) - y0) <= 1, `the fold that was on the screen stayed (${y0} → ${await top()})`);
-  assert.ok(await p.evaluate(() => scrollY) > 0, 'the page scrolled by what came above it');
   const ys = await p.evaluate(() => window.__y);
   assert.ok(ys.length > 10 && ys.every(y => Math.abs(y - y0) <= 1), `at every frame (${ys.length}): ${Math.min(...ys)}–${Math.max(...ys)}, was ${y0}`);
   assert.equal(await p.evaluate(() => document.activeElement?.hasAttribute('data-folds')), true, 'the focus stayed on «افتح الكل»');
@@ -797,6 +857,34 @@ test('QZ-20 i: late outline files move nothing on the screen; «افتح الك�
 
 // reviewer 2026-12-23: the row of «افتح الكل» is kept only while more than one outline file is coming (one rub' has no
 // flash of it); and on the exam page the height a fold closed at the bottom left goes with a change of round
+test('QZ-20 k (reviewer 2026-12-24): a fold opened while its file is coming stays open, and focused, when the file shows the span is one section of a long sura', async () => {
+  // the second rub' of al-Nisa' is one section of a long sura with nothing else in «قبل أن تبدأ»: before the file the
+  // fold is the sura's (`s4`), after it the section's (`4:<from>`)
+  const sec = OUTL[4].sections[1], k = '4:' + sec.from, R = sec.rub;
+  for (const open of [true, false]) {
+    const { ctx, p } = await page();
+    await ctx.route('**/data/outlines/004.json', async r => { await new Promise(x => setTimeout(x, 3000)); await r.continue(); });
+    await p.goto(BASE + `quiz/?by=rub&from=${R}&to=${R}`); await p.waitForSelector('#tab-summary', { timeout: 2500 }); await goTab(p, 'summary');
+    assert.deepEqual(await folds(p), [['s4', false, '']], 'the sura\'s fold is there before its file');
+    assert.equal(await p.locator('#qs [role="status"]').count(), 1, 'the file is still awaited');
+    if (open) { await p.focus(sumOf('s4')); await p.keyboard.press('Enter'); await p.waitForTimeout(100); assert.equal(await p.locator(AIM_M + ':visible').count(), 1, 'opened: its aims show'); }
+    const y0 = (await p.locator(sumOf('s4')).boundingBox()).y;
+    await p.waitForSelector(CARD, { state: 'attached', timeout: 6000 });
+    assert.deepEqual(await folds(p), [[k, open, '']], open ? 'the same fold under its section\'s key, still open' : 'left closed, it stays closed');
+    assert.ok(Math.abs((await p.locator(sumOf(k)).boundingBox()).y - y0) <= 1, 'its summary did not move');
+    if (open) {
+      assert.equal(await p.evaluate(() => document.activeElement?.parentElement?.dataset.fold), k, 'the focus stays on its summary');
+      assert.equal(await p.locator(`#qs details[data-fold="${k}"] li:visible`).count(), sec.items.length, 'and its points show');
+      // saved under the section's key: the same after a reload, and closing it is kept too
+      await p.unroute('**/data/outlines/004.json'); await p.reload(); await p.waitForSelector(CARD, { state: 'attached' });
+      assert.deepEqual(await folds(p), [[k, true, '']]);
+      await p.click(sumOf(k)); await p.waitForTimeout(150); await p.reload(); await p.waitForSelector(CARD, { state: 'attached' });
+      assert.deepEqual(await folds(p), [[k, false, '']], 'closed by the reader, it stays closed');
+    }
+    assert.deepEqual(p.errors, []); await ctx.close();
+  }
+});
+
 test('QZ-20 j: one file pending, no row of «افتح الكل»; the exam page drops the kept height when the round changes', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   await ctx.route('**/data/outlines/078.json', async r => { await new Promise(x => setTimeout(x, 1500)); await r.continue(); });
@@ -841,4 +929,117 @@ test('QZ-20 h: on an iPhone 13 in Safari (390 × 664) «ابدأ الاختبا�
   }
   assert.ok(ends.tuhfa <= 664, 'the Tuhfa exam: on the first screen');
   await ctx.close();
+});
+
+// ---------- QZ-21, OFF-33, LIC-33 (TST-115): «من مقاصد السورة» of «المختصر في التفسير» in every sura's fold ----------
+// owner 2026-12-24: «المختصر في التفسير» (مركز تفسير), QuranEnc's edition — «تمام خدها و زودها عندك يلا»
+test('QZ-21 a: النبأ — «من مقاصد السورة» first, as the source has it, with its credit (the work, مركز تفسير, QuranEnc.com as a link to the sura\'s page, the version), then al-Biqa\'i\'s sentence, then the list', async () => {
+  const { ctx, p } = await page(); await openSpan(p, ['sura', 78, 78]); await goTab(p, 'summary'); await waitOutlines(p);
+  assert.deepEqual(await folds(p), [['s78', false, '']]);
+  assert.equal(await p.locator('#qs .aim:visible').count(), 0, 'closed: no aim line shows');
+  // the fold opens in place: nothing above it moves
+  const tops = () => p.evaluate(() => ['#rounds', '#qs [role="note"]', '#qs [data-fold="s78"] > summary'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().top + scrollY)));
+  const t0 = await tops(); await p.click(sumOf('s78')); await p.waitForTimeout(200);
+  assert.deepEqual(await tops(), t0);
+  assert.deepEqual(await p.$$eval('#qs [data-fold="s78"] > :not(summary)', e => e.map(x => (x.matches('.aim') ? 'aim' : x.tagName))), ['aim', 'aim', 'UL']);
+  const M = p.locator(AIM_M), txt = (await M.textContent()).trim();
+  assert.equal(txt, mokhLine(78));
+  assert.ok(txt.includes(MOKH.aims[77].text), 'the line of the source, whole');
+  for (const w of ['مركز تفسير للدراسات القرآنية', 'QuranEnc.com', 'V1.0.0']) assert.ok(txt.includes(w), w);
+  assert.equal(SI.mokhtasar.publisher, 'مركز تفسير للدراسات القرآنية');
+  const a = M.locator('a');
+  assert.equal(await a.textContent(), 'QuranEnc.com');
+  assert.equal(await a.getAttribute('href'), 'https://quranenc.com/ar/browse/arabic_mokhtasar/78');
+  assert.equal(await a.getAttribute('rel'), 'noopener'); assert.equal(await a.getAttribute('target'), '_blank');
+  const bb = await a.boundingBox(); assert.ok(bb.height >= 24 && bb.width >= 24, 'a tap target (NFR-A11Y-02)');
+  // then al-Biqa'i's, as before
+  assert.equal((await p.locator(AIM_B).textContent()).trim(), `${QZ.aim(meta.suras[77].name, QZ.books.masaid[0])} «${SI.suras[77].biqai.text}» – ${QZ.books.masaid[1]}`);
+  assert.equal((await p.textContent('#qs [role="note"]')).trim(), QZ.oursAim, 'the note says which lines are quoted');
+  assert.ok(await noSideways(p), 'no sideways scroll at 375 px');
+  // its state survives a reload (QZ-20)
+  assert.deepEqual((await kv(p, 'quiz')).fold, { s78: 1 });
+  await p.reload(); await settle(p); await waitOutlines(p);
+  assert.deepEqual(await folds(p), [['s78', true, '']]);
+  assert.equal(await p.locator(AIM_M + ':visible').count(), 1);
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+test('QZ-21 b: a sura with no outline file (يس) has its fold with the two lines and no list; the tab is there at once; state kept; 375 and 320 px', async () => {
+  assert.ok(!OI.includes(36), 'the test needs a sura with no outlines yet');
+  const { ctx, p } = await page();
+  await p.goto(BASE + 'quiz/?by=sura&from=36&to=36'); await p.waitForSelector('#rounds .rt');
+  assert.deepEqual(await tabIds(p), ['summary', 'next', ...GEN], 'the tab is in the row when the rounds are first drawn');
+  assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true', 'the quiz still opens on «أكمل»');
+  const x0 = (await p.locator('#tab-next').boundingBox()).x; await settle(p);
+  assert.equal((await p.locator('#tab-next').boundingBox()).x, x0, 'the row of tabs did not shift');
+  await goTab(p, 'summary');
+  assert.equal(await p.locator('#qs [role="status"]').count(), 0, 'nothing is awaited: no loading line');
+  assert.deepEqual(await folds(p), [['s36', false, '']]);
+  assert.equal(await p.textContent(sumOf('s36')), QZ.sec('', meta.suras[35].name, n(1), n(83), ''));
+  assert.equal(await p.locator('#qs [data-folds]').count(), 0, 'one fold: no open-all button');
+  assert.equal(await p.locator('#qs [role="note"]').count(), 0, 'nothing of ours: no «ours» note');
+  await p.focus(sumOf('s36')); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+  assert.deepEqual(await p.$$eval('#qs [data-fold="s36"] > :not(summary)', e => e.map(x => (x.matches('.aim') ? 'aim' : x.tagName))), ['aim', 'aim']);
+  assert.equal((await p.locator(AIM_M).textContent()).trim(), mokhLine(36));
+  assert.equal(await p.getAttribute(AIM_M + ' a', 'href'), 'https://quranenc.com/ar/browse/arabic_mokhtasar/36');
+  assert.equal(await p.locator(AIM_B + ':visible').count(), 1);
+  assert.ok(await noSideways(p));
+  await p.setViewportSize({ width: 320, height: 568 }); await p.waitForTimeout(150);
+  assert.equal(await offEdge(p), 0); assert.ok(await noSideways(p), '320 px');
+  await p.setViewportSize({ width: 375, height: 800 });
+  await p.reload(); await settle(p);
+  assert.deepEqual(await folds(p), [['s36', true, '']], 'open after a reload');
+  // «ابدأ الاختبار» leads on: no dead end
+  await p.click('[data-go="next"]'); await p.waitForTimeout(200);
+  assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true');
+  // a span over written and unwritten suras: a fold for each, in order (المائدة has outlines, the next two not yet)
+  await openSpan(p, ['sura', 35, 37]); await goTab(p, 'summary'); await waitOutlines(p);
+  assert.deepEqual((await folds(p)).filter(x => !x[2]).map(x => x[0]), ['s35', 's36', 's37']);
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+test('QZ-21 c, CNT-05: every sura of the Quran shows its line exactly as the stored source has it (the page\'s text against data/source/mokhtasar/aims.json)', async () => {
+  const { ctx, p } = await page();
+  const got = {};
+  for (const j of [1, 30]) {
+    await openSpan(p, ['juz', j, j]); await goTab(p, 'summary'); await waitOutlines(p); await openAll(p);
+    for (const [k, t] of await p.$$eval('#qs > details[data-fold]', ds => ds.map(d => [d.dataset.fold, d.querySelector(':scope > .aim')?.firstChild?.textContent ?? '']))) got[k.slice(1)] = t;
+  }
+  // the page reads every line from the same file: the shipped file against the source is TST-114; here two juz's
+  for (const s of [1, 2, ...Array.from({ length: 37 }, (_, i) => 78 + i)]) assert.equal(got[s], `${QZ.aimM} ${MOKH.aims[s - 1].text}`, `sura ${s}`);
+  assert.equal(Object.keys(got).length, 39);
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+test('OFF-33: the aims are precached — first visit, then offline, a sura never opened shows its aims', async () => {
+  const sw = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8');
+  assert.ok(sw.includes('"data/sura-info.json"'), 'data/sura-info.json is in the precache list');
+  const pre = json('data/quran/source.json').precache, s = pre.find(x => x > 2 && !OI.includes(x));
+  assert.ok(s, 'a precached sura with no outline file');
+  const { ctx, p } = await page(); await openQ(p);
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
+  await p.waitForFunction(async () => (await caches.keys()).length > 0 && !!(await caches.match(new URL('../data/sura-info.json', location.href).href)), null, { timeout: 30000 });
+  await ctx.setOffline(true);
+  await openSpan(p, ['sura', s, s]);
+  assert.deepEqual(await tabIds(p), ['summary', 'next', ...GEN]);
+  await goTab(p, 'summary'); await p.click(sumOf('s' + s)); await p.waitForTimeout(150);
+  assert.equal((await p.locator(AIM_M).textContent()).trim(), mokhLine(s));
+  assert.equal(await p.locator(AIM_B + ':visible').count(), 1);
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+test('LIC-33: «عن التطبيق» credits «المختصر» — the work, its publisher, QuranEnc.com with a link, the version, and that only the line «من مقاصد السورة» is shown, unchanged', async () => {
+  const { ctx, p } = await page(); await p.goto(BASE + 'about/'); await settle(p);
+  const a = p.locator('a[href="https://quranenc.com/ar/browse/arabic_mokhtasar"]');
+  assert.equal(await a.count(), 1);
+  const t = await a.locator('xpath=ancestor::div[contains(@class,"src")][1]').textContent();
+  // GEN-03 (reviewer 2026-12-24): the date of the last update is written out with Arabic digits, not as the source's
+  // «15/02/2017»; the version number stays as the source writes it (LIC-33: «ذكر رقم الإصدار»)
+  const [d, mo, y] = MOKH.updated.split('/').map(Number), when = fullDate(new Date(y, mo - 1, d));
+  assert.match(MOKH.updated, /^\d\d\/\d\d\/\d{4}$/); assert.ok(!/[0-9]/.test(when), when);
+  for (const w of [MOKH.work, MOKH.publisher, 'QuranEnc.com', MOKH.version, when, 'من مقاصد السورة', 'دون تعديل أو إضافة أو حذف']) assert.ok(t.includes(w), w);
+  assert.ok(!t.includes(MOKH.updated), 'no date in Latin digits');
+  assert.deepEqual(t.match(/[0-9]+/g), ['1', '0', '0'], 'the only Latin digits are the version\'s');
+  assert.ok(await noSideways(p));
+  assert.deepEqual(p.errors, []); await ctx.close();
 });

@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkSura, checkAims, cleanText, haystack, LIMITS, quoted } from '../../tools/lib/outlines.mjs';
+import { checkSura, cleanText, haystack, LIMITS, quoted } from '../../tools/lib/outlines.mjs';
+// the aims' checker lives with the file that ships them since 2026-12-24 (g2–g4 below test it on al-Biqa'i's source)
+import { checkAims } from '../../tools/lib/sura-info.mjs';
 import { parseRef } from '../../site/assets/js/core/refs.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -26,15 +28,13 @@ const small = (over = {}) => ({ schema: 'outlines-source', sura: 112, basis: 'mu
 const real2 = () => json('data/source/outlines/002.json');
 const AIM = { text: 'fixture aim sentence', book: 'masaid', src: 'https://shamela.ws/book/1404/887' };
 
-const AIMS = checkAims(json('data/source/outlines/aims-biqai.json'));
 test('TST-112 a: the fixture and every real source pass; the shipped files are what the sources give', () => {
   assert.deepEqual(errs(small()), []);
-  assert.deepEqual(errs(small({ aim: AIM })), []);
   const srcs = readdirSync(join(ROOT, 'data/source/outlines')).filter(f => /^\d{3}\.json$/.test(f));
   assert.deepEqual(readdirSync(join(ROOT, 'data/source/outlines')).filter(f => !srcs.includes(f)), ['aims-biqai.json'], 'besides the suras, only the aims source');
   assert.ok(srcs.includes('002.json'));
   for (const f of srcs) {
-    const src = json('data/source/outlines/' + f), r = checkSura(src, { meta, ayat: ayat(src.sura), aim: AIMS.aims[src.sura] });
+    const src = json('data/source/outlines/' + f), r = checkSura(src, { meta, ayat: ayat(src.sura) });
     assert.deepEqual(r.errors, [], f);
     assert.equal(readFileSync(join(ROOT, 'site/data/outlines', f), 'utf8'), JSON.stringify(r.out, null, 1) + '\n', f + ' shipped as written');
   }
@@ -152,25 +152,17 @@ test('TST-112 f: an item wider than 250 Quran words is warned about, not refused
   assert.ok(r.warnings.some(m => /covers \d+ Quran words/.test(m)));
 });
 
-test('TST-112 g: an aim of ours (the fallback) — a book of the table, a page of that book, a sentence of 300 characters at most with no Quran in it', () => {
-  has(small({ aim: { ...AIM, book: 'other' } }), /book must be one of masaid, basair/, 'an unknown book');
-  has(small({ aim: { ...AIM, src: 'https://shamela.ws/book/9856/541' } }), /src must be a page of shamela\.ws\/book\/1404/, 'a page of the other book');
-  assert.deepEqual(errs(small({ aim: { ...AIM, book: 'basair', src: 'https://shamela.ws/book/9856/541' } })), []);
-  has(small({ aim: { ...AIM, src: 'https://shamela.ws/book/1404' } }), /src must be a page/, 'no page');
-  has(small({ aim: { ...AIM, text: '' } }), /aim: empty text/, 'empty');
-  has(small({ aim: { ...AIM, text: 'x'.repeat(LIMITS.aim + 1) } }), /more than 300/, 'too long');
-  assert.deepEqual(errs(small({ aim: { ...AIM, text: 'x'.repeat(LIMITS.aim) } })), []);
-  has(small({ aim: { ...AIM, text: 'a \uFD3E b' } }), /Quran bracket or reference/, 'a bracket');
-  has(small({ aim: { ...AIM, text: 'a [[q:112:1]]' } }), /Quran bracket or reference/, 'a reference');
-  has(small({ aim: { ...AIM, by: 'x' } }), /aim: unexpected by/, 'an unknown key');
-  // four words of the sura anywhere in it, not only of one item's verses
-  const w = ayat(112)[3].split(' ').filter(x => !MARK.test(x)).slice(0, 4).map(typed).join(' ');
-  has(small({ aim: { ...AIM, text: 'x ' + w } }), /aim: quotes the sura/, 'a quotation of the sura');
-  // a sura whose aim comes from the book's file holds none of its own
-  const B = { text: 'b', book: 'masaid', src: 'https://shamela.ws/book/1404/1' };
-  assert.deepEqual(run(small()).errors, []);
-  assert.deepEqual(checkSura(small(), { meta, ayat: ayat(112), aim: B }).out.aim, B, 'the book\'s aim is shipped');
-  assert.ok(checkSura(small({ aim: AIM }), { meta, ayat: ayat(112), aim: B }).errors.some(m => /comes from data\/source\/outlines\/aims-biqai\.json/.test(m)));
+test('TST-112 g: an outline holds no aim (2026-12-24) — a source that names one is refused, the checker ships none, the schema allows none, no shipped file has one', () => {
+  has(small({ aim: AIM }), /unknown keys aim/, 'an aim in a sura\'s source');
+  assert.ok(!('aim' in run(small()).out), 'nothing shipped as `aim`');
+  // an aim handed to the checker, as tools/write-outlines.mjs once did, goes nowhere
+  assert.ok(!('aim' in checkSura(small(), { meta, ayat: ayat(112), aim: AIM }).out));
+  const schema = json('schemas/outline.schema.json');
+  assert.equal(schema.additionalProperties, false); assert.ok(!('aim' in schema.properties), 'the schema has no `aim`');
+  for (const s of json('site/data/outlines/index.json').suras) assert.ok(!('aim' in json(`site/data/outlines/${pad(s)}.json`)), `sura ${s}`);
+  // the sentences are where the quiz reads them: one file, all 114 suras (DATA-65)
+  assert.equal(json('site/data/sura-info.json').suras.filter(x => x.biqai?.text).length, 114);
+  assert.ok(!readFileSync(join(ROOT, 'tools/write-outlines.mjs'), 'utf8').includes('checkAims'), 'the writer of the outlines no longer reads the aims');
   has(small({ extra: 1 }), /unknown keys extra/, 'an unknown top-level key');
 });
 
@@ -328,7 +320,7 @@ test('TST-112 k: ordinary spelling of a vocative or of «الصلاة والزك
 });
 
 // ---------- the pilot (plan step 4, 2026-12-23) ----------
-test('TST-112 l: the pilot — suras 1, 3, 78 and 103–114 are written from «الميسر», ours and unreviewed, each with its aim, no reference typed into them', () => {
+test('TST-112 l: the pilot — suras 1, 3, 78 and 103–114 are written from «الميسر», ours and unreviewed, no aim in them, no reference typed into them', () => {
   const PILOT = [1, 3, 78, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114];
   const idx = json('site/data/outlines/index.json').suras;
   for (const s of PILOT) {
@@ -336,10 +328,25 @@ test('TST-112 l: the pilot — suras 1, 3, 78 and 103–114 are written from «�
     const src = json(`data/source/outlines/${pad(s)}.json`), o = json(`site/data/outlines/${pad(s)}.json`);
     assert.equal(src.basis, 'muyassar', `${s}: basis`);
     assert.equal(src.aim, undefined, `${s}: the aim comes from aims-biqai.json, not the writer (plan step 4, rule 6)`);
-    assert.equal(o.aim?.src, AIMS.aims[s].src, `${s}: its aim is al-Biqa'i's`);
+    assert.equal(o.aim, undefined, `${s}: the shipped outline carries no aim (data/sura-info.json has it)`);
     assert.deepEqual([...new Set(o.sections.map(x => x.review))], ['unreviewed'], `${s}: unreviewed (CNT-01)`);
     // the sections are the sura's pieces between rub' starts (al-Imran: 11, the others: one)
     assert.equal(o.sections.length, s === 3 ? 11 : 1, `${s}: sections`);
     for (const sec of o.sections) for (const it of sec.items) assert.ok(!it.text.includes('[['), `${s} ${it.range}: no [[q:…]] in this pass (plan step 4, rule 2)`);
   }
+});
+
+// ---------- wave 1, batch 2 (plan step 5, 2026-12-24) ----------
+test('TST-112 n: wave 1 — suras 4 and 5 are written from «الميسر», ours and unreviewed, after their content check: 4:157–159 is one item, 160–161 the next', () => {
+  for (const [s, secs, items] of [[4, 12, 83], [5, 9, 60]]) {
+    const src = json(`data/source/outlines/${pad(s)}.json`), o = json(`site/data/outlines/${pad(s)}.json`);
+    assert.equal(src.basis, 'muyassar'); assert.ok(json('site/data/outlines/index.json').suras.includes(s));
+    assert.equal(o.sections.length, secs, `${s}: sections`);
+    assert.equal(o.sections.reduce((a, x) => a + x.items.length, 0), items, `${s}: items`);
+    assert.deepEqual([...new Set(o.sections.map(x => x.review))], ['unreviewed'], `${s}: unreviewed (CNT-01)`);
+    for (const sec of o.sections) { assert.ok(sec.title && sec.title.length <= LIMITS.title, `${s} ${sec.from}: a title`); for (const it of sec.items) assert.ok(!it.text.includes('[[')); }
+  }
+  // the checker's boundary move: verse 159 goes with 157–158 (one subject), not with 160–161
+  const r = json('site/data/outlines/004.json').sections.flatMap(x => x.items.map(it => it.range));
+  assert.ok(r.includes('4:157-159') && r.includes('4:160-161') && !r.includes('4:157-158') && !r.includes('4:159-161'));
 });

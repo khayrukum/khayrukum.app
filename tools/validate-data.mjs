@@ -170,15 +170,23 @@ for (const m of quranCollections) {
       if (p.sura !== s || p.aya < sec.from || p.ayaTo > sec.to || (last && sec.to > last)) E(`${w}: outside its section ${sec.from}–${sec.to} of sura ${s}`);
       if (ayat) for (const part of splitInline(it.text)) (part.refs || []).forEach(r => { try { resolveRef(r, oc); } catch (err) { E(`${w}: inline ${r} does not resolve (${err.message})`); } });
     }
-    // CNT-04: the aim's references (the author's quotations) resolve from the verses it carries, which are Tanzil's
-    if (o.aim) {
-      const ac = { verse: (x, a) => o.aim.ayat?.[x + ':' + a] }, qs = Object.keys(o.aim.ayat || {}).map(k => k.split(':').map(Number));
-      for (const part of splitInline(o.aim.text)) (part.refs || []).forEach(r => { try { resolveRef(r, ac); } catch (err) { E(`data/outlines/${pad}.json aim: inline ${r} does not resolve (${err.message})`); } });
-      for (const [x, a] of qs) { const t = tryJson(path.join(SITE, `data/quran/${String(x).padStart(3, '0')}.json`))?.ayat?.[a - 1]; if (t !== o.aim.ayat[x + ':' + a]) E(`data/outlines/${pad}.json aim: ${x}:${a} is not the Tanzil text`); }
-    }
     ns++;
   }
   ok(`outlines: ${ns} suras valid`);
+}
+
+// ---------- the aims of the suras (DATA-65; tools/import-sura-info.mjs checks the sources and the bytes) ----------
+{
+  const si = check('data/sura-info.json', 'sura-info');
+  (si?.suras || []).forEach((x, i) => {
+    if (x.sura !== i + 1) E(`data/sura-info.json: entry ${i + 1} is sura ${x.sura}`);
+    // CNT-04: al-Biqa'i's quotations are references, resolved from the verses the entry carries, which are Tanzil's
+    const b = x.biqai; if (!b) return;
+    const ac = { verse: (s, a) => b.ayat?.[s + ':' + a] };
+    for (const part of splitInline(b.text)) (part.refs || []).forEach(r => { try { resolveRef(r, ac); } catch (err) { E(`data/sura-info.json sura ${x.sura}: inline ${r} does not resolve (${err.message})`); } });
+    for (const k of Object.keys(b.ayat || {})) { const [s, a] = k.split(':').map(Number); if (tryJson(path.join(SITE, `data/quran/${String(s).padStart(3, '0')}.json`))?.ayat?.[a - 1] !== b.ayat[k]) E(`data/sura-info.json sura ${x.sura}: ${k} is not the Tanzil text`); }
+  });
+  if (si) ok(`sura-info: ${si.suras.length} suras valid`);
 }
 
 // ---------- exams (DATA-20…24, LIC-04) ----------

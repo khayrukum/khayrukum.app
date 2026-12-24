@@ -99,6 +99,7 @@ test('TST-24: build A → build B: toast in both tabs, «حدّث الآن», ea
   assert.match(await t2.textContent('#score'), /✓ ١ – متردد ١/);
   assert.equal(await t2.evaluate(async () => { try { return (await fetch('/data/tafsir/muyassar/002.json')).ok; } catch { return false; } }), true, 'OFF-05a: the tafsir read before the update is there offline');
   assert.equal(await t2.evaluate(async () => { try { return (await (await fetch('/data/outlines/003.json')).json()).sura; } catch { return 0; } }), 3, 'OFF-32: the outline read before the update is there offline');
+  assert.equal(await t2.evaluate(async () => { try { return (await (await fetch('/data/sura-info.json')).json()).suras.length; } catch { return 0; } }), 114, 'OFF-33: the aims of the suras are there offline after the update');
   assert.deepEqual(t1.errors.concat(t2.errors), []);
   await ctx.close();
 });

@@ -118,7 +118,10 @@ ${DV}field"><label for="qzB">${esc(QZ.to)}</label><select id="qzB">${opts(st.b)}
 // their grades stay in the exam's own saved state (`exam:<id>`), so what was answered there is here and the reverse.
 // What arrives for a span no longer chosen is dropped (`g`, the span's load number).
 const loaded = {}, states = {}, wopen = {};
-let gen = 0, pend = 0;
+let gen = 0, pend = 0, info, siP;
+// DATA-65 / QZ-21: the aims of every sura, one precached file, asked for once; a request that failed is asked again
+// (here, not in core/content.js: only this page reads it, and «مشغّل المدى» has no room for it — reviewer 2026-12-24)
+const loadSuraInfo = () => (siP ||= getJson('data/sura-info.json').catch(e => { siP = 0; throw e; }));
 async function loadWritten(c, g) {
   const W = [], U = [], a = ord(meta, ...c.from), z = ord(meta, ...c.to); let moved = false;
   for (const e of exams) {
@@ -144,18 +147,26 @@ async function loadWritten(c, g) {
   }
   written = W; sums = U; if (moved) store.set(GKEY, grades);
   // QZ-19 (owner 2026-12-23: «نكمله ل باقي السور»): the outlines of the span's suras (data/outlines/, DATA-64): their
-  // sections that hold an item starting in the span, then the sura's aim (CNT-04), in Quran order. The index is
-  // precached: the tab is there at once, «loading» in it until the files come, and goes only if nothing belongs.
-  const oi = await loadOutlineIndex().catch(() => null), ss = surasOf(meta, c.from, c.to).filter(s => oi?.suras.includes(s));
+  // sections that hold an item starting in the span, in Quran order. QZ-21 (owner 2026-12-24): every sura of the span
+  // has its fold, with its aims (data/sura-info.json, DATA-65), outlines or not. That file and the index are precached:
+  // the tab is there at once, «loading» in it until the outline files come.
+  const [oi, si] = await Promise.all([loadOutlineIndex().catch(() => null), loadSuraInfo().catch(() => null)]), all = surasOf(meta, c.from, c.to), ss = all.filter(s => oi?.suras.includes(s));
   if (g !== gen) return false;
-  const add = o => {
-    if (g !== gen || !o) return; const s = o.sura, n0 = U.length;
+  if ((info = si)) { for (const s of all) U.push({ aim: si.suras[s - 1], sura: s, k: ord(meta, s, 1) - 0.5 }); U.sort((x, y) => x.k - y.k); }
+  const F0 = { ...st.fold }, add = o => {
+    if (g !== gen || !o) return; const s = o.sura;
     for (const x of o.sections) {
       const items = x.items.filter(it => { const p = ord(meta, s, parseRef(it.range).aya); return p >= a && p <= z; });
       if (items.length) U.push({ ...x, sura: s, one: o.sections.length === 1, items, ours: x.review === 'unreviewed', k: ord(meta, s, x.from) });
     }
-    if (o.aim && U.length > n0) U.push({ aim: o.aim, sura: s, k: ord(meta, s, 1) - 0.5 });
-    U.sort((x, y) => x.k - y.k); if (st.round === 'summary') held(paint, s);
+    U.sort((x, y) => x.k - y.k); if (st.round !== 'summary') return;
+    // a long sura of which the span shows one section: its fold is known by the section once the file is here
+    // (`<sura>:<from>`, not `s<sura>`). Opened by the reader while the file was coming (`F0`: not open before the
+    // wait), it stays open under its own key — the sura's key was only standing in for it — and the focus stays on
+    // its summary (reviewer 2026-12-24, NFR-FEEL: nothing the reader did is lost)
+    const xs = U.filter(x => x.sura === s && !x.aim), k = xs.length === 1 && xs[0].rub && !xs[0].one && s + ':' + xs[0].from, d = k && $(`#qs>[data-fold="s${s}"]`), f = d && d.contains(document.activeElement);
+    if (d?.open && !F0['s' + s]) { st.fold[k] = 1; delete st.fold['s' + s]; save(); }
+    held(paint, s); if (f) $(`[data-fold="${k}"]>summary`)?.focus(PS);
   };
   // `pend`: the files still coming; the row of «افتح الكل» is kept while more than one is (one rub' has no flash of it)
   const left = () => { if (g === gen) pend--; };
@@ -165,12 +176,17 @@ async function loadWritten(c, g) {
 }
 // QZ-20 (tester 2026-12-23): what arrives late is drawn without moving what is under it on the screen — the first fold
 // on the screen after the place of sura `s` (which came) stays where it was, the page scrolling by what came above it
-// (the place is kept to the fraction of a pixel across arrivals: the page scrolls by whole pixels)
+// (the place is kept to the fraction of a pixel across arrivals: the page scrolls by whole pixels). QZ-21: every sura
+// has its fold before its file comes, so when none follows it on the screen it is the sura's own fold that stays (a
+// fold is known by its sura: the key of a long sura shown as one section changes when its file comes)
 let hy;
 function held(f, s = 0) {
-  const k = [...document.querySelectorAll('#qs>[data-fold]')].find(d => d.getBoundingClientRect().bottom > 0 && parseInt(d.dataset.fold.replace('s', '')) > s)?.dataset.fold, t = () => $(`#qs>[data-fold="${k}"]`)?.getBoundingClientRect().top;
-  let y = k && t(); if (k && hy?.[0] === k && Math.abs(y - hy[1]) < 1) y = hy[1]; hy = [k, y];
-  keep(f); if (k) scrollBy(0, t() - y);
+  const su = d => parseInt(d.dataset.fold.replace('s', '')), all = () => [...document.querySelectorAll('#qs>[data-fold]')], on = all().filter(d => d.getBoundingClientRect().bottom > 0),
+    d0 = on.find(d => su(d) > s) || on[0], k = d0 && su(d0), t = () => all().find(d => su(d) === k)?.getBoundingClientRect().top;
+  let y = d0 && t(); if (d0 && hy?.[0] === k && Math.abs(y - hy[1]) < 1) y = hy[1]; hy = [k, y];
+  // (at the bottom of a page that got shorter — the loading line gone — the page keeps its height until the next tap, as in core/fold.js)
+  const H = main.offsetHeight, go = () => scrollBy(0, t() - y);
+  keep(f); if (d0 && t() != null) { go(); if (Math.abs(t() - y) > 0.5) { main.style.minHeight = H + 'px'; go(); } }
 }
 // a redraw keeps the focus (NFR-FEEL): the same control (a fold's summary too, QZ-20), or the round's tab
 function keep(f) {
@@ -185,18 +201,21 @@ function tabs() {
   $('#rounds').innerHTML = ROUNDS.map(r => { const qs = ofType(r), done = qs.filter(q => states[q.src].grades[q.id]).length;
     return `<button type="button" role="tab" class="rt" id="tab-${r}" aria-controls="qs" aria-selected="${st.round === r}" tabindex="${st.round === r ? 0 : -1}">${esc(title(r))}${qs.length ? `${SP}c">${n(done)}/${n(qs.length)}</span>` : ''}${BE}`; }).join('');
 }
-// the «ours» note says the quoted aims are not ours (CNT-04); a corrected point shows its source (CNT-02).
-// QZ-20: a fold per sura, its aim and its sections (folds of their own, unless the span shows only one) inside it
+// the «ours» note says the quoted aims are not ours (CNT-04, CNT-05); a corrected point shows its source (CNT-02).
+// QZ-20: a fold per sura, its aims and its sections (folds of their own, unless the span shows only one) inside it.
+// QZ-21: first «من مقاصد السورة» of «المختصر», as it is, with its credit (LIC-33), then al-Biqa'i's sentence
 function summaryHtml() {
   const F = st.fold ||= {}, c = cur(), G = [];
   for (const b of sums) { const g = G.at(-1); if (g?.s === b.sura) g.b.push(b); else G.push({ s: b.sura, b: [b] }); }
   const head = (s, x) => (x.rub ? QZ.sec(x.one ? '' : n(x.rub), name(s), n(x.from), n(x.to), x.title) : x.title || E.lookalikes);
-  return (sums.some(b => b.ours) ? `<p ${MS} role="note">${esc(sums.some(b => b.aim) ? QZ.oursAim : E.oursSummary)}</p>` : '') + withAll(G.map(({ s, b }) => {
-    const a = b.find(x => x.aim)?.aim, xs = b.filter(x => !x.aim), one = xs.length === 1 && xs[0].rub && xs[0];
+  // (the «ours» note has its place while outline files are coming: the folds under it do not move when they come)
+  return (pend || sums.some(b => b.ours) ? `<p ${MS} role="note">${esc(sums.some(b => b.aim) ? QZ.oursAim : E.oursSummary)}</p>` : '') + withAll(G.map(({ s, b }) => {
+    const m = b.find(x => x.aim)?.aim, a = m?.biqai, M = info?.mokhtasar, xs = b.filter(x => !x.aim), one = xs.length === 1 && xs[0].rub && xs[0];
     // one key per section in every view (tester 2026-12-23): a section of a long sura shown alone is the same fold as
     // inside its sura; a sura of one section is always shown so, and keeps its sura's key
     return fold(F, one && !one.one ? s + ':' + one.from : 's' + s, one ? head(s, one) : QZ.sec('', name(s), n(s === c.from[0] ? c.from[1] : 1), n(s === c.to[0] ? c.to[1] : meta.suras[s - 1].ayas), ''),
-      (a ? `<p class="muted small aim">${esc(QZ.aim(name(s), QZ.books[a.book][0]))} «${inlineHtml(a.text, { ...corpus, verse: (s, v) => a.ayat?.[s + ':' + v] ?? corpus.verse(s, v) })}» – ${link(a.src, QZ.books[a.book][1])}</p>` : '')
+      (m ? `<p class="muted small aim">${esc(QZ.aimM)} ${esc(m.aim)}<br>${esc(QZ.mokh)} – ${esc(M.publisher)} – ${link(M.url + s, M.source)} – ${esc(QZ.ver(M.version))}</p>` : '')
+      + (a ? `<p class="muted small aim">${esc(QZ.aim(name(s), QZ.books[a.book][0]))} «${inlineHtml(a.text, { ...corpus, verse: (s, v) => a.ayat?.[s + ':' + v] ?? corpus.verse(s, v) })}» – ${link(a.src, QZ.books[a.book][1])}</p>` : '')
       + (one ? items(one.items, corpus) : xs.map(x => fold(F, x.rub ? s + ':' + x.from : 'l' + x.k, head(s, x), items(x.items, corpus), 4)).join('')));
   }).join(''), pend > 1);
 }

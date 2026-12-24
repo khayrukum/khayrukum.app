@@ -41,9 +41,13 @@ links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= 
              (plan cards, quiz span, mushaf page, history items, the player's «تابِع في المصحف» / «اختبرني»);
              the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa
 offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page (and the outlines, OFF-32)
-outlines     «قبل أن تبدأ» of «اختبار أي مدى» covers every sura that has outlines (data/outlines/, QZ-19); above a sura's
-             sections, «مقصد سورة … عند البقاعي» with the book's link to its Shamela page (CNT-04); folded (QZ-20):
-             a sura, its aim and its sections inside, all closed when the tab opens; the exam page's tab folds the same
+outlines     «قبل أن تبدأ» of «اختبار أي مدى» is there for every span: a fold per sura (QZ-21), holding «من مقاصد السورة»
+             from «المختصر في التفسير» with its credit (QuranEnc.com, the version; data/sura-info.json, precached, OFF-33),
+             then «مقصد سورة … عند البقاعي» with the book's link to its Shamela page (CNT-04), then the sura's outlines
+             when it has them (data/outlines/, QZ-19); folded (QZ-20):
+             a sura, its aim and its sections inside, all closed when the tab opens; the exam page's tab folds the same.
+             Both aim lines stay (owner 2026-12-24: «الاتنين»). A page of its own, «عن السورة», opened from «المصحف»
+             and the player, is wanted too (owner, same day) — planned, not built (docs/plans/2026-12-24-sura-intro.md)
 ```
 Rules for any new feature: put it in the hub section of what it is for, one name everywhere, link it to the pages
 of the same stretch, at most two taps for common tasks, no dead ends. Before a release, a separate review agent
@@ -55,7 +59,7 @@ site/        the site, runs as-is (node tools/serve.mjs site 8080) — no servic
   assets/js/core/   refs, store (IndexedDB), grading, stats, registry, render, audio, platform, ui …
   assets/js/types/  one module per question type (ARCH-02)
   assets/js/pages/  one entry module per page
-  data/             quran/ (generated), tuhfa/, exams/, outlines/ (generated, DATA-64), plan/, audio/, round-types.json
+  data/             quran/ (generated), tuhfa/, exams/, outlines/ (generated, DATA-64), sura-info.json (generated, DATA-65), plan/, audio/, round-types.json
 schemas/     JSON Schemas for every data file
 tools/       build, validate-data, content-lint, check-audio, import-tanzil, import-tuhfa, release-check, port/
 tests/       unit/ (node:test), e2e/ (Playwright)
@@ -103,4 +107,9 @@ The aim of a sura in «قبل أن تبدأ»: البقاعي، «مصاعد ا�
 collected in `data/source/outlines/aims-biqai.json` and checked page by page against Shamela; shown in his words without
 the lead word «ومقصودها», 11 cut at their first clause and ending with «…», with the page's link (CNT-04, LIC-32); the
 outlines themselves are ours, not reviewed (CNT-03).
+«من مقاصد السورة» in «قبل أن تبدأ»: «المختصر في تفسير القرآن الكريم», مركز تفسير للدراسات القرآنية, as published on
+QuranEnc.com (https://quranenc.com/ar/browse/arabic_mokhtasar), version V1.0.0 (updated 15/02/2017), under QuranEnc's
+terms (kept in `data/source/mokhtasar/aims.json`): no change, addition or deletion; credit to the publisher and to
+QuranEnc.com; the version number shown; new versions followed. Only the one line «من مقاصد السورة» of each sura is
+shown, byte for byte (`tools/import-sura-info.mjs`, CNT-05, LIC-33); check QuranEnc for a new version before a release.
 Fonts: SIL OFL. Other content: © the project, all rights reserved.

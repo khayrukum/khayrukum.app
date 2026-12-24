@@ -90,10 +90,35 @@ Exam 3 (rub' 5–6, 2:75–105) is listed as «soon» in `site/data/exams/index.
   show «من إعداد الموقع، ولم تُراجَع بعد»). A reviewed section gets `true` as its fifth element in
   `data/source/outlines/002.json`; then `node tools/write-outlines.mjs`.
 - The aims of all 114 suras (al-Biqa'i, «مصاعد النظر», `data/source/outlines/aims-biqai.json`) are collected and checked
-  against Shamela; none needs the fallback book. They show for a sura once its outlines are written (plan
-  `docs/plans/2026-12-23-outlines.md`, steps 4–5).
+  against Shamela; none needs the fallback book. Since 2026-12-24 they show for every sura, outlines or not: they ship
+  in `data/sura-info.json` (§9), not in the outline files.
+- Wave 1, batch 2 — suras 4 and 5 — is written and its content check applied (2026-12-24: 5 wrong and 34 doubtful
+  items, 2 titles, 7 optional rewordings; 4:157–159 and 160–161 re-cut). Ours, not reviewed; the wave's review sample
+  and the aim comparison are still to come (plan `docs/plans/2026-12-23-outlines.md`, step 5).
 - Al-Baqarah 2:204–207 (rub' 13, in `002.json` and the exam `baqarah-7`) copies four words of «الميسر» («نفسه طلبًا لرضا
   الله», LIC-24). The tool does not hold `basis: "earlier"` to that check; reword at its review.
 - Since the owner's answer of 2026-12-23 (Q6 with pictures) an aim is carried on to where its meaning completes. The lead
   read 15, 50, 53, 57, 59, 69, 73, 74, 77, 84, 86, 101 and 114 from Shamela (78 is from the verify report); the others were
   judged by a skim only and are read again when each wave's aims are compared.
+
+## 9. «من مقاصد السورة» of «المختصر في التفسير» (CNT-05, LIC-33) — follow new versions
+
+- **Before each release: check QuranEnc for a new version** of «المختصر في تفسير القرآن الكريم»
+  (`https://quranenc.com/ar/browse/arabic_mokhtasar`; ours is V1.0.0, updated 15/02/2017, collected 2026-12-24). Its terms
+  ask that new versions be followed. A new version: download the 114 pages again into `data/source/mokhtasar/aims.json`
+  (cut by script, never typed), read what changed, set `PIN` in `tools/lib/sura-info.mjs` (version, sha256) and the
+  sha256 in `tests/unit/sura-info.test.mjs`, then `node tools/import-sura-info.mjs`. The tool fails until the pin moves.
+- A remark on a line goes to QuranEnc (their terms), never into our copy.
+- Deferred by the owner, 2026-12-24: reasons of revelation («بلاش أسباب النزول دلوقتي» — the research is in the appendix
+  of `docs/plans/2026-12-24-sura-intro.md`), and any permission request, to مركز تفسير or others («لأ، مش دلوقتي»).
+- Answered by the owner with pictures, 2026-12-24: «الاتنين» (both lines stay, «المختصر» then al-Biqa'i) and «كمان صفحة
+  «عن السورة»» (a page of its own too, from «المصحف» and the player — to be planned, not built). Production, the same day:
+  «اه اللي عالتجربة هنزله عالموقع الرسمي لما نجهز» — the lines go to production with the rest, on QuranEnc's published terms, when he
+  says «انشر»; no separate permission request. Still his to answer: the facts line.
+- Done 2026-12-24: the outline files no longer carry `aim`; al-Biqa'i's sentence ships in `data/sura-info.json` only,
+  and its checker (`checkAims`) is in `tools/lib/sura-info.mjs`. A correction to a sentence goes into
+  `data/source/outlines/aims-biqai.json`, then `node tools/import-sura-info.mjs`.
+- «التفسير الميسر» (LIC-24): the stray «110» at the end of 4:86 was removed from the stored source at the owner's word
+  (2026-12-24, «شيل الرقم مش فارقة») — the one hand correction of an import artefact. A new download of the source
+  would bring it back: the importer then fails on it (a commentary ending in digits) until it is removed again.
+
