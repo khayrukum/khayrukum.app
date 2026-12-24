@@ -350,3 +350,16 @@ test('TST-112 n: wave 1 — suras 4 and 5 are written from «الميسر», our
   const r = json('site/data/outlines/004.json').sections.flatMap(x => x.items.map(it => it.range));
   assert.ok(r.includes('4:157-159') && r.includes('4:160-161') && !r.includes('4:157-158') && !r.includes('4:159-161'));
 });
+
+// wave 1, batches 3 and 4 (2026-12-24). The item counts are not pinned: the content check may re-cut an item.
+test('TST-112 o: wave 1 — suras 6, 7 and 8 are written from «الميسر», ours and unreviewed, titled, at the fine grain (Q4), no reference typed into them', () => {
+  for (const [s, secs] of [[6, 10], [7, 10], [8, 4]]) {
+    const src = json(`data/source/outlines/${pad(s)}.json`), o = json(`site/data/outlines/${pad(s)}.json`);
+    assert.equal(src.basis, 'muyassar'); assert.ok(json('site/data/outlines/index.json').suras.includes(s));
+    assert.equal(o.sections.length, secs, `${s}: one section per piece between rub' starts`);
+    assert.deepEqual([...new Set(o.sections.map(x => x.review))], ['unreviewed'], `${s}: unreviewed (CNT-01)`);
+    const n = o.sections.reduce((a, x) => a + x.items.length, 0), last = meta.suras[s - 1].ayas;
+    assert.ok(last / n <= 3, `${s}: an item every two to three verses (${(last / n).toFixed(2)})`);
+    for (const sec of o.sections) { assert.ok(sec.title && sec.title.length <= LIMITS.title, `${s} ${sec.from}: a title`); for (const it of sec.items) assert.ok(!it.text.includes('[[')); }
+  }
+});

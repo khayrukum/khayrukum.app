@@ -182,13 +182,139 @@ the permission requests as deferred, with the owner's words), `docs/SYNC-QUEUE.m
 
 ### Step 5 — the page «عن السورة» (next, for the planner; nothing built)
 
-Owner, 2026-12-24: «كمان صفحة «عن السورة»». To plan before any code: its requirement IDs and acceptance tests; its
-place in the site's map (NFR-FEEL-09: one name, «عن السورة», everywhere; README's map) and the links to it from
-«المصحف» and from the player — with the budgets in mind (mushaf 4,027 B free, range 545 B free, CSS 23 B free: a link
-may be all those pages can take, and the page must bring its own strings file); what it shows from what is already
-stored (`data/sura-info.json`: the two lines and their credits; the sura's outlines when it has them) and what waits
-(question 3's facts line; reasons of revelation stay deferred); offline (the file is precached); the questions for
-the owner, with pictures at phone width.
+Owner, 2026-12-24, shown the rough mock of a page of its own: **«كمان صفحة «عن السورة»»** — a page besides the fold
+of «قبل أن تبدأ», opened from «المصحف» and from the player. Planned by app-planner the same day; nothing built.
+
+#### 5.1 What was measured and read (built `dist/` of 2026-12-24 13:35, the build's own import walk)
+
+- **Free room:** CSS 45,033 of 45,056 B (**23 B**); JS range 153,055 (**545 B**), mushaf 149,573 (4,027 B), quiz
+  148,439 (5,161 B), exam 16,992 B free, plan 20,023 B free; precache 1,610,739 of 2,097,152 B (**486 KB**, 210 files).
+- **A small page's graph** («عن التطبيق»): 74,192 B, of which its own module 3,005 B and `strings.pages.ar.js`
+  16,499 B. What the new page would add to the shared shell: `core/fold.js` 2,321, `render.js` 4,157, `refs.js` 4,510,
+  `content.js` 4,296, `go.js` 934, `strings.quiz.ar.js` 3,988 B.
+- **The player** (`pages/range.js:223`) has one row, `.row.tools`: «تابِع في المصحف» and «اختبرني», each an `<a>` whose
+  address `testLink()` (line 190) sets from the material's adapter (`core/materials/quran.js:107`, `test()`). The page
+  does not import `core/go.js`; its labels come from `S.go` in `strings.ar.js`.
+- **«المصحف»** (`pages/mushaf.js:116`) draws `goRow(…, 'mushaf')` under the page — today two links, «▶ اسمع» and
+  «اختبرني» — and knows the sura: the verse tapped (`sel`, MSH-08 / MSH-15), else the page's first (`$su.value`, line 111).
+  It takes `?p=` only; a sura's first page is `idx.sura[s-1]` there, and can be computed from `meta.pages` elsewhere.
+- **Addresses that already open one sura:** `range/?m=quran&u=S&a=<s>&b=<s>` (HUB-14), `quiz/?by=sura&from=<s>&to=<s>`
+  (`span-logic.js` `KINDS`), `mushaf/?p=<first page>`.
+- **Content on the device:** `data/sura-info.json` (56,183 B, 114 suras, precached: `aim` + `biqai{text,book,src}`;
+  **no** type / order / verse count); `data/outlines/` — 18 suras today (1–5, 78, 103–114), precached for the suras of
+  `data/quran/source.json` `precache`, kept once read for the others (OFF-32), all of them by «احفظ المصحف كله»;
+  `meta.json` — name and verse count only. Meccan / Medinan and the order of revelation are in
+  `data/source/quran-data.js` (columns 8 and 3) and ship nowhere.
+- **The two aim lines are drawn in one place**, `pages/quiz.js:217–218`, with strings of `strings.quiz.ar.js`
+  (`aimM`, `mokh`, `ver`, `aim`, `books`, `oursAim`). The exam page does not draw them.
+- Free IDs (grep today): family **SUR** unused; MSH-20, RNG-47, HUB-15, OFF-34, DATA-66, TST-117; IA ends at IA-07.
+
+#### 5.2 Decided here, with the evidence
+
+| Choice | Decision | Why |
+|---|---|---|
+| A page, or a dialog / sheet inside «المصحف» and the player | **A page of its own, `/sura/?s=<1…114>`**, title «عن السورة» | A dialog must be drawn by both pages: the player has 545 B and a dialog needs rules the stylesheet has no room for (23 B). A page starts a fresh graph (about 76 KB estimated of 150), needs **no new CSS** (`.panel`, `details.sum`, `.muted.small.aim`, `.go.row`, `.btn`, `select` exist), is one address the fold, the mushaf and the player can all link to (IA-01), and is what the owner was shown |
+| Link from the player | One more `<a class="btn" hidden>` in `.row.tools`, its address from a new `about()` of the Quran adapter (the range's first sura), set by `testLink()`; label `S.go.about` | Estimated **+255 B of 545** (markup 62, loop in `testLink` 70, adapter 95, string 28). No icon (a sprite symbol costs more). The poem's adapter has no `about()`: the link stays hidden for the Tuhfa. **If the measured build passes 153,600 B the step stops and the lead asks** — nothing else is cut from the player to make room |
+| Link from «المصحف» | A third link in the row under the page: `goRow(a, b, 'mushaf', sura)` → `go.about(sura)`; the sura of the verse tapped, else the page's first | About +130 B in `go.js` (in the graphs of mushaf, quiz, plan, history: all have room) and +60 B in `mushaf.js`, of 4,027 |
+| The sura's own links | Built on the page itself from `meta`: «▶ اسمع» (`u=S`), «في المصحف» (first page), «اختبرني» (`by=sura`), in `nav.go.row` with `data-k` so `go.js` removes «▶ اسمع» in a build without audio (AUD-40) | Keeps `go.js` small for the other pages |
+| Changing the sura on the page | The mushaf's sura `<select>` (same markup), at the top; choosing redraws in place and rewrites `?s=` (`replaceState`) | A range or a mushaf page can hold several suras (page 604 holds three); the link can name only one. No new CSS |
+| One drawing of the two aim lines | Moved from `quiz.js` into `core/fold.js` as `aims(…)` (strings passed in), used by the quiz and the new page | One wording and one credit everywhere (CNT-04, CNT-05, LIC-33); the quiz's bytes stay about the same |
+| Reading the file | The page reads `data/sura-info.json` itself | `core/content.js` is in the player's graph (reviewer, 2026-12-24) |
+| Hub | **No card by default** (question 5): the page is about one sura and is reached from that sura | README's rule «at most two taps» holds through «المصحف» |
+
+#### 5.3 Steps
+
+**Step 5a — The page, offline (SUR-01 … SUR-05, OFF-34, IA-01 row, DATA-51 row; TST-117).** After questions 3–5.
+Files: `site/sura/index.html` (copy of `about/index.html`), `pages/sura.js`, `core/strings.sura.ar.js`, `core/fold.js`
+(`aims`), `pages/quiz.js` (calls it), `docs/REQUIREMENTS.md` (§2.1 row `/sura/` «عن السورة»; new §3.2f), README map,
+`TRACEABILITY.md`. `tools/build.mjs` and `sw.template.js` are **not** touched: the precache list and the JS budget walk
+find a new page by themselves (`PRE`, `walk(pages)`), and the worker's keep-once rule already covers `data/outlines/`.
+- **SUR-01** `/sura/?s=<n>`: `<h1>` «عن السورة», the sura `<select>` (label «السورة»), `<h2>` «سورة <الاسم>»; the page's
+  title is «عن سورة <الاسم>». A missing or wrong `s` opens the sura last shown there (`sura:view` = `{ s, fold }`, new
+  DATA-51 row, in the backup), else الفاتحة, and the address is rewritten.
+- **SUR-02** the two lines as in the fold, same order, wording and credits (`aims`): «من مقاصد السورة: …» with «المختصر
+  في التفسير – مركز تفسير للدراسات القرآنية – QuranEnc.com – الإصدار V1.0.0», then «مقصد سورة … عند البقاعي: «…» – مصاعد
+  النظر». Both for all 114.
+- **SUR-03** the sura's outlines when it has a file, as question 4 decides (default: one fold per section, all closed,
+  «افتح الكل» above more than three, state kept in `sura:view.fold`), under the note «عناوين الموضوعات والملخص من إعداد
+  الموقع، ولم تُراجَع بعد.»; a sura without a file shows no heading and no empty box. Quotes inside items are Tanzil
+  references drawn from the sura's text (rule 4), never typed.
+- **SUR-04** the row «▶ اسمع · في المصحف · اختبرني» for that sura; the home link (IA-04) above. No dead end.
+- **SUR-05** the page is drawn from `meta.json` and `sura-info.json` at once; the outline comes after and is added
+  **below** everything already drawn (nothing moves); choosing another sura keeps the select under the finger.
+- **OFF-34** offline from the first visit: the page, the two lines and the links for all 114 (precached; about +7 KB
+  of 486 KB). An outline or sura text not on the device: «ملخص السورة غير محفوظ على جهازك، وسيظهر عند عودة الاتصال.»
+  in its place, loaded by itself on `online` (as QZ-18); the rest of the page works.
+- Tests (**TST-117**, Playwright 390 × 844, `tests/e2e/sura.test.mjs`): النبأ (outline) and يس (none) show both lines
+  and the three names of the credit; `?s=0`, `?s=115`, no `s` → a real sura and a canonical address; the select
+  changes the sura without a reload and the scroll position of the select does not move; each of the three links opens
+  its page on that sura; a build without audio has no «▶ اسمع»; first visit → offline → `?s=36` shows both lines;
+  offline with the outline of a non-precached sura missing shows the sentence and no error, then fills when back
+  online; fold state survives a reload; no layout shift when the outline arrives (bounding boxes above it equal before
+  and after); axe clean, one `<h1>`, the select labelled; no sideways scroll at 375 px; TST-24 (present after an
+  update). Unit: `aims()` gives the quiz the same HTML as before the move (snapshot of 1, 2, 78).
+- Budgets: CSS **0 bytes** (the tester fails the step on any new rule); new graph measured and written here; quiz and
+  exam re-measured after `aims` moves.
+
+**Step 5b — The links (MSH-20, RNG-47, HUB-15; TST-118).** Needs questions 1, 2 and 6. Files: `core/go.js`,
+`pages/mushaf.js`, `pages/range.js`, `core/materials/quran.js`, `core/strings.ar.js` (`S.go.about: 'عن السورة'`),
+(`pages/quiz.js` if question 6 says yes), REQUIREMENTS, `tests/e2e/map.test.mjs`.
+- **MSH-20** the row under the mushaf page ends with «عن السورة» (`aria-label` «عن سورة <الاسم>»): the sura of the
+  verse tapped, else the first on the page; it follows a page turn; hidden with the other buttons in «ملء الشاشة».
+- **RNG-47** the player's row shows «عن السورة» for a Quran range (its first sura), never for the Tuhfa; a tap leaves
+  the player as «اختبرني» does (the range and position are already kept, RNG-18).
+- **HUB-15** the map: «عن السورة» is one name everywhere (page title, both links, the fold's link if any); README's
+  map and §2.1 name it; HUB-13's sentence gains the fourth page.
+- Tests (**TST-118**): mushaf page 582 → «عن السورة» opens `sura/?s=78`; page 604 with a verse of الفلق tapped →
+  `?s=113`, with none → `?s=112`; player on pages 582–583 → `?s=78`; on the Tuhfa no such link; the row of three does
+  not overflow at 375 px; back from the page returns to the same mushaf page / the same range.
+- Budgets: **range measured before and after; the step fails over 153,600 B** (estimate 153,310); mushaf and go.js
+  graphs re-measured.
+
+**Step 5c — only if question 3 is «yes»: the facts line (DATA-66, SUR-06; in TST-117).** `tools/import-sura-info.mjs`
+adds `type` and `order` per sura from `quran-data.js` (`--check` compares all 114 with the source; precache +3 KB);
+the page shows under the name «مكية – ٤٠ آية – ترتيبها في النزول ٨٠» in `.muted.small` (dash per GEN-03a, Arabic
+digits). «عن التطبيق» says these come from Tanzil's data. The fold in the quiz is not changed.
+
+**Step 5d — Close.** REQUIREMENTS, TRACEABILITY, README (map: `sura` line; the «planned, not built» sentence goes),
+`docs/SYNC-QUEUE.md`; usability review at 390 and 1440 px (NFR-FEEL-10: is the page found from the mushaf in one tap,
+does the name mean one thing); reviewer; one push with the rest of this piece of work (rule 7). The page is not on
+the Claude pages, so the owner tries it on the trial address (rule 8 cannot apply).
+
+#### 5.4 Risks, and what cannot be tested here
+
+1. **The player's 545 B.** The estimate leaves about 290 B. If the real build does not fit, the player's link waits
+   for the owner (drop it for now, or make room by a decision of his) — the page and the mushaf link do not depend on it.
+2. **A thin page for 96 suras.** Without an outline the page is two sentences and three buttons (the mock). The
+   pictures of question 4 must show يس as well as النبأ and البقرة.
+3. **The same content twice** (fold and page): one `aims()` keeps them from drifting; the outlines are the same files.
+4. **The order of revelation** in Tanzil's data is one traditional list among several, and Meccan / Medinan is disputed
+   for some suras: if shown, it is shown as Tanzil gives it and credited — the owner should know before he says yes.
+5. **البقرة**: about 20 section folds on one page; long but folded. Not measured at his font size.
+- **For the owner on his iPhone:** the row of three under the mushaf page and in the player at his font size (does it
+  wrap); the page in the home-screen app offline for a sura never opened; «رجوع» from the page back to the same mushaf
+  page and to the player still holding its range.
+
+#### 5.5 Owner questions for step 5 — each with pictures at 390 px, made by the lead before asking
+
+Pictures (real text, the site's CSS; النبأ, البقرة and يس — a sura without outlines): **M1** the mushaf page 582 with
+the row «▶ اسمع · اختبرني · عن السورة»; **M2** the same link inside the tafsir sheet of a tapped verse; **M3** page
+604 (three suras) with a verse tapped. **R1** the player's row with three buttons; **R2** the player as today.
+**F1 / F0** the page with and without the facts line. **O-fold / O-open / O-none** the page for النبأ and البقرة.
+**Y** the page for يس. **H1 / H0** the hub's «القرآن الكريم» with and without a fourth card. **Q1** the quiz fold
+with «عن السورة ←» at its end.
+
+1. **Where is the link in «المصحف»?** (M1, M2, M3) — (a) in the row under the page [planned default]; (b) in the
+   sheet of the tapped verse, beside its tafsir; (c) both.
+2. **The player** (R1, R2) — (a) a third button «عن السورة» beside «تابِع في المصحف» and «اختبرني», for the first
+   sura of the range [default]; (b) not in the player for now.
+3. **The facts line «مكية – ٤٠ آية – ترتيبها في النزول ٨٠»** (F1, F0; open since the first round) — (a) show it on
+   the page; (b) only «مكية – ٤٠ آية», no order; (c) no.
+4. **The outlines on the page** (O-fold, O-open, O-none, Y) — (a) folded per section, as in «قبل أن تبدأ» [default];
+   (b) open; (c) not there: the two lines only.
+5. **The hub** (H1, H0) — (a) no card: the page is reached from the mushaf, the player and the fold [default];
+   (b) a fourth card «عن السورة» under «القرآن الكريم».
+6. **From the fold in «اختبار أي مدى»** (Q1) — (a) a link «عن السورة ←» at the end of each sura's fold; (b) none.
 
 The questions as they were asked:
 

@@ -95,6 +95,9 @@ Exam 3 (rub' 5–6, 2:75–105) is listed as «soon» in `site/data/exams/index.
 - Wave 1, batch 2 — suras 4 and 5 — is written and its content check applied (2026-12-24: 5 wrong and 34 doubtful
   items, 2 titles, 7 optional rewordings; 4:157–159 and 160–161 re-cut). Ours, not reviewed; the wave's review sample
   and the aim comparison are still to come (plan `docs/plans/2026-12-23-outlines.md`, step 5).
+- Wave 1, batches 3 and 4 — suras 6, 7 and 8 — are written and their content check applied (2026-12-24: 1 wrong and 15
+  doubtful items, no title, 5 optional rewordings; nothing re-cut). Ours, not reviewed; the wave's review sample is
+  still to come. Outlines now exist for suras 1–8, 78 and 103–114.
 - Al-Baqarah 2:204–207 (rub' 13, in `002.json` and the exam `baqarah-7`) copies four words of «الميسر» («نفسه طلبًا لرضا
   الله», LIC-24). The tool does not hold `basis: "earlier"` to that check; reword at its review.
 - Since the owner's answer of 2026-12-23 (Q6 with pictures) an aim is carried on to where its meaning completes. The lead
