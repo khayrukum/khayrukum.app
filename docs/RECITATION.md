@@ -85,6 +85,111 @@ training data) — `ayata-quran-ctc-v2` (Transformers.js as it is) and `mohammed
 its export works) as fallbacks. Each is measured in the JS
 job on the four cases, its delay per word (ms from the end of a word to its mark) and its speed on one and two threads.
 
+## Tajweed, a lighter word model, and real mistakes (REC-18, 2026-12-22/23)
+
+**The bench** (job `tajweed`, `.github/asr-bench-tajweed`; [run 51395047293](https://github.com/khayrukum/khayrukum.app/actions/runs/51395047293), 2026-12-23):
+al-Minshawi's 62 verses and the 61 abyat, the same clips as REC-19; khatma and tajweed-v2 in the page's own onnxruntime-web
+(1.22-dev, WebAssembly, one thread). «A + B»: a word is marked only when both mark it; tajweed-v2 counts with its clear
+mistakes only (letter, vowel, a sound or word left out or added), at its authors' thresholds; nothing was tuned here.
+
+| the Tuhfa | correct, no false mark | over a phone | cut word caught | replaced word caught | words wrongly marked, all clips |
+|---|---|---|---|---|---|
+| whisper-base, comparison alone | 31 % | 16 % | 95 % | 95 % | 20.2 % |
+| khatma (= tilawi) | 72 % | 46 % | 98 % | 93 % | 8.1 % |
+| tajweed-v2 | 20 % | 8 % | 93 % | 92 % | 20.2 % |
+| whisper-base + khatma | 84 % | 66 % | 93 % | 90 % | 4.7 % |
+| **khatma + tajweed-v2** | **93 %** | **69 %** | **92 %** | **87 %** | **2.8 %** |
+
+| the Quran | correct, no false mark | over a phone | cut word caught | replaced word caught | words wrongly marked, all clips |
+|---|---|---|---|---|---|
+| whisper-base, comparison alone | 100 % | 98 % | 97 % | 95 % | 0.7 % |
+| khatma (= tilawi) | 94 % | 100 % | 92 % | 84 % | 1.1 % |
+| tajweed-v2 | 89 % | 77 % | 97 % | 85 % | 3.0 % |
+| whisper-base + khatma | 100 % | 100 % | 90 % | 82 % | 0.2 % |
+| khatma + tajweed-v2 | 100 % | 100 % | 89 % | 71 % | 0.2 % |
+
+- **For the Tuhfa, khatma + tajweed-v2 is the best so far that could fit a phone** (the page today, with its second opinion:
+  43 % / 26 % / 93 % / 93 %, REC-15). The two err on different words. It costs both downloads, 89 + 26 MB, a little over the
+  100 MB asked for, and about 0.17 × real time on one thread of the runner; tajweed-v2's judge would have to be written in JS.
+- **For the Quran the page's model stays ahead**: requiring two to agree loses replaced words.
+- **Tajweed remarks on the Tuhfa are not usable yet**: of the correct reference recitation, 26 % of the words get one (ikhfāʾ,
+  ghunna, idghām first), none of the 61 abyat is without. A poem is not held to every rule, and its rules here come from a
+  converted text. On al-Minshawi's correct verses it is 0.6 % of the words.
+- Cautions: one reciter each; cut and replaced words are made, not real mistakes (real ones below); the pair was picked
+  from this table and not confirmed on another voice; the `whisper` rows of the run's last table are without the second opinion (a
+  fault of `agree.mjs`, fixed after the run), and are named so here.
+
+On a laptop, same runtime:
+
+- **HisnLabs/tajweed-v2** (Apache-2.0). Its 8-bit file does not load in the page's runtime (no `ConvInteger` before
+  1.24); with its two convolutions in float (`tajweed-model.py`, 23 → 26 MB) it does. About 0.1 × real time on the
+  laptop; not tried on a phone. Its judge (`imam.py`) is Python: a page would need it, and the phonetizer behind it, in JS.
+- **The Tuhfa's text**: the phonetizer reads the mushaf's spelling only. `tajweed_text.py` turns ordinary spelling into
+  it: all 122 hemistichs are read; on 280 Quran verses in ordinary spelling, 0.4 % of the symbols differ from the
+  mushaf's own.
+- **adnanfet/khatma-model** (CC BY 4.0, 89 MB to download, 133 MB in memory once unpacked): it loads in the page's
+  runtime as it is, though its card asks for 1.24.2. About 0.15 × real time. **It is tilawi**: both were made from the
+  same file (`fastconformer_full_mixed.onnx`, sha256 `4767182c…`, which is tilawi's own file and Tilawa v0.2.0's); khatma
+  stores its 4-bit matrices in 8 bits. So the REC-19 numbers of tilawi stand for it, and tilawi has a form that runs in
+  the page's present runtime.
+
+**Tajweed mistakes really made** — [obadx/qdat_bench](https://huggingface.co/datasets/obadx/qdat_bench) (Apache-2.0), 159
+learners, the end of 5:109, labelled by hand (`tajweed-qdat.py`). The model's author measured the model on this set and
+set its long-madd timing with it, so these are on the flattering side:
+
+| rule | tajweed-v2: caught | wrongly remarked | Tilawa «Pronunciation Mode»: caught | wrongly remarked |
+|---|---|---|---|---|
+| ghunna ([[q:5:109:12]]) | 31 of 41 (76 %) | 1 of 118 | 10 of 41 (24 %) | 12 of 118 |
+| qalqala ([[q:5:109:15]]) | 44 of 58 (76 %) | 0 of 101 | 26 of 58 (45 %) | 9 of 101 |
+| ikhfāʾ ([[q:5:109:13]]) | 22 of 94 (23 %) | 0 of 64 | 17 of 94 (18 %) | 1 of 64 |
+| natural madd ([[q:5:109:9]], [[q:5:109:14]]) | no such mistake in the set | 22 of 313 | — | 0 of 313 |
+| separated madd ([[q:5:109:11-12]]) | no such mistake in the set | 7 of 136 | — | 0 of 136 |
+
+Tilawa: `@tilawa/core` 2.5.1, `lite` and its word verifier, offline; it has no class for ikhfāʾ, its ghunna note is counted.
+
+In at least 38 of the 94 clips with a clear nun the model itself wrote a hidden one: no threshold recovers these.
+
+**Ordinary people on their phones** — [sobolev210/quran-recitation-errors-test](https://huggingface.co/datasets/sobolev210/quran-recitation-errors-test)
+(MIT as published there; its card does not say how the voices were collected, so it is used for measuring only): the
+161 clips in Hafs that a reviewer marked and whose words match the verse, from 31 recordings; 43 words marked:
+
+| judge | correct clips with no mark | unmarked words marked | marked words caught |
+|---|---|---|---|
+| whisper-base, as the page | 87 of 123 (71 %) | 10.6 % | 5 of 43 |
+| khatma | 89 of 123 (72 %) | 12.5 % | 3 of 43 |
+| tajweed-v2, letters and vowels only | 55 of 122 (45 %) | 25.0 % | 18 of 43 |
+| whisper-base and tajweed-v2 agree | 100 of 122 (82 %) | 7.3 % | 3 of 43 |
+| Tilawa v3 `lite` | 121 of 122 (99 %) | 0.2 % | 0 of 43 |
+
+The labels are one reviewer's, mostly; a clip all three judges mark may be badly cut. So far: tajweed-v2 is a candidate for
+remarks on ghunna and qalqala beside the word check, not for the word check itself; khatma is as good as whisper-base
+here at a fraction of the work.
+
+**Does Tilawa miss changed words because our cut audio is unnatural?** (asked on PR #17). No: it misses them in real
+recitation too. [nurlingo/quran-recitation-events](https://huggingface.co/datasets/nurlingo/quran-recitation-events) (CC BY 4.0,
+two readers who consented), 75 passages, 67 minutes, 71 words or phrases changed, left out or added:
+
+| judge | passages with no mistake, left clean | words wrongly marked | caught | changed | left out | added |
+|---|---|---|---|---|---|---|
+| Tilawa v3 `lite` | 27 of 29 | 0.6 % | 7 of 71 (10 %) | 4 of 52 | 3 of 16 | 0 of 3 |
+| khatma (= tilawi), by the page's comparison | 17 of 29 | 7.1 % | 30 of 71 (42 %) | 11 of 52 | 16 of 16 | 3 of 3 |
+
+The mistakes were marked by reading a machine's transcript, not by ear, so some of the 52 «changed» may be the machine's
+own. khatma, which hears for itself, confirms 30 of the 71; an earlier run of Tilawa (2.4.0) caught 4 of those 30. 11 of the 16 left out
+are the end of a passage, where a reader may simply have stopped: a follower cannot call that a mistake.
+Tilawa is quiet rather than right: good for following the place, not for finding mistakes.
+
+Repeat: `real-sets.py` (the sets, from local copies), then `tilawa-check.mjs` / `khatma-check.mjs`, then `real-score.mjs`.
+
+Looked at and not used: IqraEval/QuranMB.v2 (CC BY-NC 4.0: sound only, no text or labels published);
+RetaSy/quranic_audio_dataset (no licence stated, and in tajweed-v2's training).
+
+**Quran Muaalem's licence is stated**: the Quran Muaalem License 1.0 (Apache-2.0 with conditions: a free path for those
+who cannot pay, no advertisements, a notice that it is an AI). It covers models distilled from it; tajweed-v2 was
+distilled and published (6 Nov 2026) while the teacher's card said MIT (changed 11 Dec 2026). **Not measured:** no version
+under 100 MB was found (2026-12-23): 120 MB (`jadl1/…-int8-inline`, TFLite), 133 MB (`tifa613/itqan-muaalem-mini-onnx`,
+AGPL-3.0, from CC BY-NC data), 156 MB (`Rdz21/muaalem-onnx`).
+
 ## Measuring recordings from outside (REC-14, REC-15)
 
 The group's recordings are private: they go to the bucket, never to Git or an artifact (`.gitignore` keeps every

@@ -6,6 +6,7 @@
 # public, so are this run's summary, log and artifacts: the recordings are never uploaded or printed; what the models
 # heard stays in the artifacts, kept 1 day, and out of the summary (score.mjs --no-examples). What becomes public and
 # the consent it needs: docs/RECITATION.md. Naming a members' set is the owner's decision.
+# REC-18: .github/asr-bench-tajweed switches on the job «tajweed» (its presence only).
 name: asr-bench
 on:
   push:
@@ -225,3 +226,52 @@ jobs:
       - if: always() && steps.on.outputs.list != ''
         uses: actions/upload-artifact@v4
         with: { name: asr-bench-engines, path: 'e-*.json', retention-days: 7 }
+  # REC-18: .github/asr-bench-tajweed — a tajweed-aware model (tajweed-v2) and a smaller word model (khatma) beside the
+  # page's Whisper, on the same clips: al-Minshawi's verses and the Tuhfa, side by side
+  tajweed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { source: [quran, tuhfa] }
+    steps:
+      - uses: actions/checkout@v4
+      - id: on
+        run: echo "on=$( [ -f .github/asr-bench-tajweed ] && echo 1 )" >> "$GITHUB_OUTPUT"
+      - if: steps.on.outputs.on != ''
+        uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - if: steps.on.outputs.on != ''
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.on.outputs.on != ''
+        run: |
+          command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          # quran-transcript: the version current when tajweed-v2 was published (its rule engine reads the text through it)
+          pip install -q numpy scipy onnx==1.24.0 onnxruntime quran-transcript==0.6.4 levenshtein==0.27.1
+          npm install --no-audit --no-fund && npm install --no-save --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.8.1
+          bash tools/asr/tajweed-models.sh new-models
+          python3 tools/asr/tajweed-judge.py --selftest
+          python3 tools/asr/tajweed_text.py new-models/tajweed 300
+      - if: steps.on.outputs.on != ''
+        name: Fetch the audio from R2 (never published) and the page's model
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_ENDPOINT_URL: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          # this job measures the reciters' own clips only, whatever the other jobs' switches say
+          rm -f .github/asr-bench-clips .github/asr-bench-tuhfa; if [ "${{ matrix.source }}" = tuhfa ]; then touch .github/asr-bench-tuhfa; fi
+          bash tools/asr/bench-source.sh fetch
+          aws s3 sync s3://khayrukum-audio/models/whisper-base-ar-quran models/whisper-base-ar-quran --only-show-errors
+          python3 tools/asr/bench.py $(bash tools/asr/bench-source.sh args) --models "" --out /dev/null --dump clips
+      - if: steps.on.outputs.on != ''
+        run: |
+          set -o pipefail   # a bench that fails must not show green behind tee
+          bash tools/asr/tajweed-bench.sh "${{ matrix.source }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.on.outputs.on != ''
+        uses: actions/upload-artifact@v4
+        with: { name: 'asr-bench-tajweed-${{ matrix.source }}', path: 'rows-*.json', retention-days: 7 }
