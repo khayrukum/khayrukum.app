@@ -1,4 +1,4 @@
-// TST-113 (REC-18): what a tajweed-aware CTC model wrote, read from its frames (tools/asr/tajweed-check.mjs)
+// TST-117 (REC-18): what a tajweed-aware CTC model wrote, read from its frames (tools/asr/tajweed-check.mjs)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bestPath, LEAD } from '../../tools/asr/tajweed-check.mjs';
@@ -10,13 +10,13 @@ const symbols = ['ب', 'ا', 'ن'];
 /** frames of log-probabilities whose best symbol is the given one (0 = blank) */
 const frames = ids => Float32Array.from(ids.flatMap(i => [0, 1, 2, 3].map(j => Math.log(j === i ? 0.7 : 0.1))));
 
-test('TST-113: a symbol held over frames is one symbol; the same symbol after a blank is a second one (a madd is its count)', () => {
+test('TST-117: a symbol held over frames is one symbol; the same symbol after a blank is a second one (a madd is its count)', () => {
   const r = bestPath(frames([0, 1, 1, 0, 2, 0, 2, 2, 0, 3, 0]), 11, 4, symbols, 1);
   assert.equal(r.heard, 'بااـن'.replace('ـ', ''));
   assert.deepEqual(r.probs, [0.7, 0.7, 0.7, 0.7]);
 });
 
-test('TST-113: times are of the clip, without the silence put before it, and end with the last sound', () => {
+test('TST-117: times are of the clip, without the silence put before it, and end with the last sound', () => {
   const secs = 1.2, n = 100, ids = Array(n).fill(0), step = (secs + 2 * LEAD) / n; // 20 ms a frame
   ids[20] = 1; ids[50] = 2; ids[51] = 2;
   const r = bestPath(frames(ids), n, 4, symbols, secs);
@@ -25,19 +25,19 @@ test('TST-113: times are of the clip, without the silence put before it, and end
   assert.ok(Math.abs(r.times[2] - (52 * step - LEAD)) < 1e-3, 'the end of the last sound, not of the clip');
 });
 
-test('TST-113: silence gives an empty script, not an error', () => {
+test('TST-117: silence gives an empty script, not an error', () => {
   assert.deepEqual(bestPath(frames([0, 0, 0]), 3, 4, symbols, 0.1), { heard: '', probs: [], times: [0] });
 });
 
-test('TST-113: word pieces are joined into words, each with the time it starts', () => {
-  const vocab = { 0: '▁قل', 1: '▁ه', 2: 'و', 3: '' };
-  assert.deepEqual(wordsOfFrames([3, 0, 0, 3, 1, 2, 2, 3], vocab, 3, 0.08), { heard: 'قل هو', times: [0.08, 0.32] });
+test('TST-117: word pieces are joined into words, each with the time it starts', () => {
+  const vocab = { 0: '▁باب', 1: '▁د', 2: 'ار', 3: '' };
+  assert.deepEqual(wordsOfFrames([3, 0, 0, 3, 1, 2, 2, 3], vocab, 3, 0.08), { heard: 'باب دار', times: [0.08, 0.32] });
 });
 
-test('TST-113: two judges that must agree — a word is marked only by both; a clip one could not read is left out of the pair', () => {
-  const expected = ['قل', 'هو', 'الله', 'أحد'], none = { clear: [], tajweed: [] }, bad = { clear: ['letter'], tajweed: [] };
+test('TST-117: two judges that must agree — a word is marked only by both; a clip one could not read is left out of the pair', () => {
+  const expected = ['باب', 'واسع', 'كرسي', 'نافذة'], none = { clear: [], tajweed: [] }, bad = { clear: ['letter'], tajweed: [] };
   const row = (wav, c, k, o) => ({ wav, case: c, k, expected, ...o });
-  const whisper = [row('0', 'ok', null, { heard: 'قل الله أحد' }), row('1', 'del', 1, { heard: 'قل الله أحد' }), row('2', 'ok', null, { heard: 'قل هو الله أحد' })];
+  const whisper = [row('0', 'ok', null, { heard: 'باب كرسي نافذة' }), row('1', 'del', 1, { heard: 'باب كرسي نافذة' }), row('2', 'ok', null, { heard: expected.join(' ') })];
   const taj = [row('0', 'ok', null, { marks: [none, none, bad, none] }), row('1', 'del', 1, { marks: [none, bad, none, { clear: [], tajweed: ['ikhfa'] }] }), row('2', 'ok', null, { marks: null })];
   assert.deepEqual([...marked(whisper[0])], [1]);
   assert.deepEqual([...marked({ ...whisper[0], known: { diac: [[-1, -0.1], [-6, -0.5], [-1, -0.1], [-1, -0.1]] } })], [], 'the page\'s second opinion (known.js: [lowest, mean] per word) lets it off by the mean');
@@ -51,7 +51,7 @@ test('TST-113: two judges that must agree — a word is marked only by both; a c
   assert.match(table(g), /\| w \+ t \| 2 \| 100 % \| 100 % \| 0\.0 % \|/);
 });
 
-test('TST-113: real recordings — a mistake over several words is caught by one of them; a repetition is neither; a clip not followed is left out', () => {
+test('TST-117: real recordings — a mistake over several words is caught by one of them; a repetition is neither; a clip not followed is left out', () => {
   const expected = ['a', 'b', 'c', 'd', 'e'], ev = (label, words) => ({ label, mistake: label.endsWith('mistake'), words });
   const g = realScore([
     { expected, marks: ['right', 'right', 'missing', 'right', 'wrong'], events: [ev('omission_mistake', [1, 2])] },

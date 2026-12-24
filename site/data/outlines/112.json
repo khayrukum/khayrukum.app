@@ -1,0 +1,25 @@
+{
+ "schema": "outline",
+ "version": "1.0.0",
+ "by": "ours",
+ "sura": 112,
+ "sections": [
+  {
+   "from": 1,
+   "to": 4,
+   "rub": 240,
+   "title": "",
+   "review": "unreviewed",
+   "items": [
+    {
+     "range": "112:1-2",
+     "text": "أحدية الله، وأنه المقصود في الحوائج"
+    },
+    {
+     "range": "112:3-4",
+     "text": "نفي الولد والوالد والمثيل"
+    }
+   ]
+  }
+ ]
+}

@@ -29,7 +29,7 @@ def wav(path, out, data=None):
 
 
 def mushaf_words(tokens):
-    """Ordinary spelling's words → the number of the mushaf's word each is in («يا أيها» is one word there); and how many."""
+    """Ordinary spelling's words → the number of the mushaf's word each is in (the vocative particle is joined to its noun there); and how many."""
     at, i = [], 0
     for t in tokens:
         at.append(i); i += t not in ('يا', 'ويا')

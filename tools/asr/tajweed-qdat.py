@@ -10,22 +10,29 @@ import argparse, collections, io, json, os, sys
 import numpy as np
 
 TILAWA = {'ghunnah': 'ghunna', 'ikhfa': 'ghunna', 'qalqalah': 'qalqalah', 'NormalMaddRule': 'vowel_length', 'MonfaselMaddRule': 'vowel_length'}  # its class for each of the engine's
-RULES = [  # label column, the word it is on (0-based), the engine's rules, label → 'right' | 'wrong' | None (in between: shown, not counted)
-    ('ghunna of the doubled nun (إنّ)', 'noon_moshaddadah_len', 4, {'ghunnah'}, {1: 'right', 0: 'wrong'}),
-    ('ikhfāʾ (أنت)', 'noon_mokhfah_len', 5, {'ikhfa'}, {2: 'right', 0: 'wrong'}),
-    ('qalqala (الغيوب)', 'qalqalah', 7, {'qalqalah'}, {1: 'right', 0: 'wrong'}),
-    ('natural madd (لا)', 'laa_alif_len', 1, {'NormalMaddRule'}, {2: 'right', 0: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong'}),
-    ('natural madd (علّام)', 'allam_alif_len', 6, {'NormalMaddRule'}, {2: 'right', 0: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong'}),
-    ('separated madd (لنآ إنك)', 'separate_madd', 3, {'MonfaselMaddRule'}, {2: 'right', 4: 'right', 5: 'right', 0: 'wrong', 1: 'wrong'}),
+SURA, AYA, FROM = 5, 109, 8  # the clips are [[q:5:109:8-15]]
+RULES = [  # label column, the word of 5:109 it is on (from 1; its text is read from Tanzil's file), the engine's rules, label → 'right' | 'wrong' | None (in between: shown, not counted)
+    ('ghunna of the doubled nun', 'noon_moshaddadah_len', 12, {'ghunnah'}, {1: 'right', 0: 'wrong'}),
+    ('ikhfāʾ', 'noon_mokhfah_len', 13, {'ikhfa'}, {2: 'right', 0: 'wrong'}),
+    ('qalqala', 'qalqalah', 15, {'qalqalah'}, {1: 'right', 0: 'wrong'}),
+    ('natural madd', 'laa_alif_len', 9, {'NormalMaddRule'}, {2: 'right', 0: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong'}),
+    ('natural madd', 'allam_alif_len', 14, {'NormalMaddRule'}, {2: 'right', 0: 'wrong', 4: 'wrong', 5: 'wrong', 6: 'wrong'}),
+    ('separated madd', 'separate_madd', 11, {'MonfaselMaddRule'}, {2: 'right', 4: 'right', 5: 'right', 0: 'wrong', 1: 'wrong'}),
 ]
+
+
+def tanzil_words(sura, aya):
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+    line = next(l for l in open(os.path.join(root, 'data/source/quran-uthmani.txt'), encoding='utf-8') if l.startswith(f'{sura}|{aya}|'))
+    return [w for w in line.strip().split('|')[2].split(' ') if not set(w) <= set('\u06d6\u06d7\u06d8\u06d9\u06da\u06db\u06dc\u06dd\u06de\u06e9')]
 
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('parquet'); ap.add_argument('--dump'); ap.add_argument('--engine'); ap.add_argument('--rows', nargs='+'); ap.add_argument('--pron', nargs='+'); a = ap.parse_args()
     import pyarrow.parquet as pq
     from quran_transcript import Aya
-    full = Aya(5, 109).get().uthmani.split(' '); words = full[next(i for i, w in enumerate(full) if w.startswith('قَالُوا')):]
-    assert len(words) == 8, words
+    full = Aya(SURA, AYA).get().uthmani.split(' '); words = full[FROM - 1:]  # the phonetizer's copy of the mushaf's text
+    tanzil = tanzil_words(SURA, AYA); assert len(full) == len(tanzil) == RULES[2][2], 'the words of the verse'
     t = pq.read_table(a.parquet)
     if a.dump:
         import subprocess, wave
@@ -44,14 +51,14 @@ def main():
         r = rows.get(i)
         if not r: continue
         notes = collections.defaultdict(set)
-        for p in r['pron'] if a.pron else []: notes[p['i'] - (len(full) - 8)].add(p['cls'])
+        for p in r['pron'] if a.pron else []: notes[p['i'] + 1].add(p['cls'])
         for w in [] if a.pron else imam.listen(imam.recited(words, r['heard']), r['heard'], heard_probs=r['probs'], heard_times=r['times'], min_prob=0.3, min_prob_jali=0.7, langs=('en',)):
-            for x in w['notes']: notes[w['index']].add(x['rule'])
+            for x in w['notes']: notes[w['index'] + FROM].add(x['rule'])
         for name, col, k, rules, _ in RULES:
-            got[name][(l[col], 'word' if 'word' in notes[k] else bool(notes[k] & ({TILAWA[x] for x in rules} if a.pron else rules)))] += 1
+            got[col][(l[col], 'word' if 'word' in notes[k] else bool(notes[k] & ({TILAWA[x] for x in rules} if a.pron else rules)))] += 1
     print('| rule | said right: clips | wrongly remarked | done wrong: clips | caught | every label: remarked / clips |'); print('|---|---|---|---|---|---|')
     for name, col, k, rules, kind in RULES:
-        c = got[name]; n = lambda v, x=None: sum(y for (a_, b_), y in c.items() if a_ == v and (x is None or b_ is x))
+        c = got[col]; name = f'{name} ({tanzil[k - 1]}, {SURA}:{AYA}:{k})'; n = lambda v, x=None: sum(y for (a_, b_), y in c.items() if a_ == v and (x is None or b_ is x))
         vals = sorted({v for v, _ in c}, key=lambda v: (v is None, v)); s = {q: [v for v in vals if kind.get(v) == q] for q in ('right', 'wrong')}
         f = lambda q: (sum(n(v) for v in s[q]), sum(n(v, True) for v in s[q])); (rn, rx), (wn, wx) = f('right'), f('wrong')
         print(f'| {name} | {rn} | {rx} ({100 * rx / max(1, rn):.0f} %) | {wn} | {wx} ({100 * wx / wn:.0f} %) | ' .replace(' (0 %) | |', ' | |') if wn else f'| {name} | {rn} | {rx} ({100 * rx / max(1, rn):.0f} %) | 0 | — | ', end='')

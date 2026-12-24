@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Writer of the outlines of «قبل أن تبدأ» (DATA-64, CNT-03, CNT-04, EX-41) from data/source/outlines/NNN.json, one
+// Writer of the outlines of «قبل أن تبدأ» (DATA-64, CNT-03, EX-41) from data/source/outlines/NNN.json, one
 // file per sura: checks each source (tools/lib/outlines.mjs: the sections tile the sura cut at its rub' starts, the
-// items tile their section, no Quran text typed, lengths, source links, the aim's shape) and writes
-// site/data/outlines/NNN.json and index.json (the suras that have a file). For al-Baqarah it also writes the exams
+// items tile their section, no Quran text typed, lengths, source links) and writes
+// site/data/outlines/NNN.json and index.json (the suras that have a file). The files hold no `aim` since 2026-12-24:
+// the aims of every sura ship in site/data/sura-info.json (tools/import-sura-info.mjs, DATA-65). For al-Baqarah it also writes the exams
 // after verse 141 (baqarah-5 … baqarah-10: the outlines and the page starts from meta.json; the questions are left as
 // tools/import-mutashabihat.mjs writes them — run this first), says what each one's entry in
 // site/data/exams/index.json must be, and checks that the outline blocks of baqarah-1 … baqarah-4 equal the source.
@@ -12,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, SITE, readJson, ok, fail, warn } from './lib/util.mjs';
-import { checkSura, checkAims } from './lib/outlines.mjs';
+import { checkSura } from './lib/outlines.mjs';
 
 const check = process.argv.includes('--check');
 const SRC = path.join(ROOT, 'data/source/outlines'), OUTD = path.join(SITE, 'data/outlines');
@@ -25,23 +26,20 @@ export const fmt = d => JSON.stringify(d, null, 1) + '\n';
 let bad = 0; const out = [], E = m => { fail(m); bad++; };
 const put = (file, text) => { if (check) { if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) E(`${path.relative(ROOT, file)} is not what tools/write-outlines.mjs writes`); } else out.push([file, text]); };
 
-// CNT-04: aims-biqai.json is the aims source (al-Biqa'i, «مصاعد النظر», all 114 suras); a sura's file gets its aim by number
+// aims-biqai.json (al-Biqa'i's aims, CNT-04) lies in the same folder; tools/import-sura-info.mjs reads and checks it
 const AIMS = 'aims-biqai.json';
 const files = fs.readdirSync(SRC).filter(f => /^\d{3}\.json$/.test(f)).sort();
 for (const f of fs.readdirSync(SRC)) if (!files.includes(f) && f !== AIMS) E(`data/source/outlines/${f}: a source is named NNN.json (the sura's number), or is ${AIMS}`);
-const A = fs.existsSync(path.join(SRC, AIMS)) ? checkAims(readJson(path.join(SRC, AIMS))) : { errors: [], aims: {}, quotes: [] };
-A.errors.forEach(E);
-if (Object.keys(A.aims).length) ok(`aims-biqai: ${Object.keys(A.aims).length} aims; the author's Quran quotations, listed: ${[...new Map(A.quotes.map(([s, , at]) => [s, `${s} (${at.join(', ')})`])).values()].join(', ') || 'none'}`);
 const suras = [], shipped = {};
-let nSec = 0, nItems = 0, nAims = 0;
+let nSec = 0, nItems = 0;
 for (const f of files) {
   const src = readJson(path.join(SRC, f));
   if (pad(src.sura) + '.json' !== f) { E(`data/source/outlines/${f}: its sura is ${src.sura}`); continue; }
-  const { errors, warnings, out: o } = checkSura(src, { meta, ayat: readJson(path.join(SITE, `data/quran/${f}`)).ayat, aim: A.aims[src.sura] });
+  const { errors, warnings, out: o } = checkSura(src, { meta, ayat: readJson(path.join(SITE, `data/quran/${f}`)).ayat });
   errors.forEach(E); warnings.forEach(m => warn(m));
   if (!o) continue;
   suras.push(src.sura); shipped[src.sura] = { src, o };
-  nSec += o.sections.length; nItems += o.sections.reduce((a, s) => a + s.items.length, 0); nAims += o.aim ? 1 : 0;
+  nSec += o.sections.length; nItems += o.sections.reduce((a, s) => a + s.items.length, 0);
   put(path.join(OUTD, f), fmt(o));
 }
 // a shipped file whose source is gone
@@ -86,4 +84,4 @@ if (B) {
 }
 if (bad) process.exit(1);
 if (!check) { fs.mkdirSync(OUTD, { recursive: true }); for (const [file, text] of out) fs.writeFileSync(file, text); } // nothing is written from a source that fails
-ok(`outlines: ${suras.length} suras, ${nSec} sections, ${nItems} items, ${nAims} aims ${check ? 'match the source' : 'written'} (ours, not reviewed); the exams of al-Baqarah agree`);
+ok(`outlines: ${suras.length} suras, ${nSec} sections, ${nItems} items ${check ? 'match the source' : 'written'} (ours, not reviewed); the exams of al-Baqarah agree`);

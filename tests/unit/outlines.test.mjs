@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkSura, checkAims, cleanText, haystack, LIMITS, quoted } from '../../tools/lib/outlines.mjs';
+import { checkSura, cleanText, haystack, LIMITS, quoted } from '../../tools/lib/outlines.mjs';
+// the aims' checker lives with the file that ships them since 2026-12-24 (g2–g4 below test it on al-Biqa'i's source)
+import { checkAims } from '../../tools/lib/sura-info.mjs';
 import { parseRef } from '../../site/assets/js/core/refs.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -26,15 +28,13 @@ const small = (over = {}) => ({ schema: 'outlines-source', sura: 112, basis: 'mu
 const real2 = () => json('data/source/outlines/002.json');
 const AIM = { text: 'fixture aim sentence', book: 'masaid', src: 'https://shamela.ws/book/1404/887' };
 
-const AIMS = checkAims(json('data/source/outlines/aims-biqai.json'));
 test('TST-112 a: the fixture and every real source pass; the shipped files are what the sources give', () => {
   assert.deepEqual(errs(small()), []);
-  assert.deepEqual(errs(small({ aim: AIM })), []);
   const srcs = readdirSync(join(ROOT, 'data/source/outlines')).filter(f => /^\d{3}\.json$/.test(f));
   assert.deepEqual(readdirSync(join(ROOT, 'data/source/outlines')).filter(f => !srcs.includes(f)), ['aims-biqai.json'], 'besides the suras, only the aims source');
   assert.ok(srcs.includes('002.json'));
   for (const f of srcs) {
-    const src = json('data/source/outlines/' + f), r = checkSura(src, { meta, ayat: ayat(src.sura), aim: AIMS.aims[src.sura] });
+    const src = json('data/source/outlines/' + f), r = checkSura(src, { meta, ayat: ayat(src.sura) });
     assert.deepEqual(r.errors, [], f);
     assert.equal(readFileSync(join(ROOT, 'site/data/outlines', f), 'utf8'), JSON.stringify(r.out, null, 1) + '\n', f + ' shipped as written');
   }
@@ -152,25 +152,17 @@ test('TST-112 f: an item wider than 250 Quran words is warned about, not refused
   assert.ok(r.warnings.some(m => /covers \d+ Quran words/.test(m)));
 });
 
-test('TST-112 g: an aim of ours (the fallback) — a book of the table, a page of that book, a sentence of 300 characters at most with no Quran in it', () => {
-  has(small({ aim: { ...AIM, book: 'other' } }), /book must be one of masaid, basair/, 'an unknown book');
-  has(small({ aim: { ...AIM, src: 'https://shamela.ws/book/9856/541' } }), /src must be a page of shamela\.ws\/book\/1404/, 'a page of the other book');
-  assert.deepEqual(errs(small({ aim: { ...AIM, book: 'basair', src: 'https://shamela.ws/book/9856/541' } })), []);
-  has(small({ aim: { ...AIM, src: 'https://shamela.ws/book/1404' } }), /src must be a page/, 'no page');
-  has(small({ aim: { ...AIM, text: '' } }), /aim: empty text/, 'empty');
-  has(small({ aim: { ...AIM, text: 'x'.repeat(LIMITS.aim + 1) } }), /more than 300/, 'too long');
-  assert.deepEqual(errs(small({ aim: { ...AIM, text: 'x'.repeat(LIMITS.aim) } })), []);
-  has(small({ aim: { ...AIM, text: 'a \uFD3E b' } }), /Quran bracket or reference/, 'a bracket');
-  has(small({ aim: { ...AIM, text: 'a [[q:112:1]]' } }), /Quran bracket or reference/, 'a reference');
-  has(small({ aim: { ...AIM, by: 'x' } }), /aim: unexpected by/, 'an unknown key');
-  // four words of the sura anywhere in it, not only of one item's verses
-  const w = ayat(112)[3].split(' ').filter(x => !MARK.test(x)).slice(0, 4).map(typed).join(' ');
-  has(small({ aim: { ...AIM, text: 'x ' + w } }), /aim: quotes the sura/, 'a quotation of the sura');
-  // a sura whose aim comes from the book's file holds none of its own
-  const B = { text: 'b', book: 'masaid', src: 'https://shamela.ws/book/1404/1' };
-  assert.deepEqual(run(small()).errors, []);
-  assert.deepEqual(checkSura(small(), { meta, ayat: ayat(112), aim: B }).out.aim, B, 'the book\'s aim is shipped');
-  assert.ok(checkSura(small({ aim: AIM }), { meta, ayat: ayat(112), aim: B }).errors.some(m => /comes from data\/source\/outlines\/aims-biqai\.json/.test(m)));
+test('TST-112 g: an outline holds no aim (2026-12-24) — a source that names one is refused, the checker ships none, the schema allows none, no shipped file has one', () => {
+  has(small({ aim: AIM }), /unknown keys aim/, 'an aim in a sura\'s source');
+  assert.ok(!('aim' in run(small()).out), 'nothing shipped as `aim`');
+  // an aim handed to the checker, as tools/write-outlines.mjs once did, goes nowhere
+  assert.ok(!('aim' in checkSura(small(), { meta, ayat: ayat(112), aim: AIM }).out));
+  const schema = json('schemas/outline.schema.json');
+  assert.equal(schema.additionalProperties, false); assert.ok(!('aim' in schema.properties), 'the schema has no `aim`');
+  for (const s of json('site/data/outlines/index.json').suras) assert.ok(!('aim' in json(`site/data/outlines/${pad(s)}.json`)), `sura ${s}`);
+  // the sentences are where the quiz reads them: one file, all 114 suras (DATA-65)
+  assert.equal(json('site/data/sura-info.json').suras.filter(x => x.biqai?.text).length, 114);
+  assert.ok(!readFileSync(join(ROOT, 'tools/write-outlines.mjs'), 'utf8').includes('checkAims'), 'the writer of the outlines no longer reads the aims');
   has(small({ extra: 1 }), /unknown keys extra/, 'an unknown top-level key');
 });
 
@@ -178,7 +170,9 @@ test('TST-112 g2: the aims of «مصاعد النظر» — 114, in order, from 
   const file = json('data/source/outlines/aims-biqai.json'), r = checkAims(file);
   assert.deepEqual(r.errors, []);
   assert.equal(Object.keys(r.aims).length, 114);
-  assert.equal(file.aims.filter(x => x.cut).length, 11);
+  // 11 cut at the end of their first clause, then 10 more carried on to where the meaning completes and cut there
+  // (owner 2026-12-23, Q6 «نكمّل لحد ما يتم»; 50: Q7)
+  assert.equal(file.aims.filter(x => x.cut).length, 21);
   for (const x of file.aims) {
     const t = r.aims[x.sura].text;
     assert.ok(!/^\u0648?(\u0627\u0644)?\u0645\u0642\u0635\u0648\u062F/.test(t), `${x.sura}: ${t}`);
@@ -193,6 +187,44 @@ test('TST-112 g2: the aims of «مصاعد النظر» — 114, in order, from 
   one(a => { a.pop(); }, /113 aims, not 114/, 'one missing');
   one(a => { [a[1], a[2]] = [a[2], a[1]]; }, /one per sura, in order/, 'out of order');
   one(a => { a[3].by = 'x'; }, /unknown keys by/, 'an unknown key');
+});
+
+// CNT-04 (owner 2026-12-23, with pictures): Q6 «نكمّل لحد ما يتم» — a sentence that stops before its meaning completes is
+// carried on to where it does, «…» after it; Q7 «اللي قال عليه أحسن» — suras 50 and 114 ship the wording al-Biqa'i
+// calls better («وأحسن من هذا…»), the first one kept as `first`. The words were read from Shamela by the lead.
+test('TST-112 g4: the aims carried on to their meaning (Q6) and the better wording of 50 and 114 (Q7)', () => {
+  const file = json('data/source/outlines/aims-biqai.json'), r = checkAims(file), A = s => file.aims[s - 1];
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.aims[78].text.endsWith('\u0628\u0648\u062C\u0647\u2026') && A(78).text.startsWith(A(78).text.split('.')[0]), '78 to «…بوجه…»');
+  for (const s of [53, 57, 59, 69, 73, 77, 78, 84, 86]) assert.equal(A(s).cut, true, `${s} cut`);
+  for (const s of [15, 74, 101]) assert.ok(!A(s).cut && /\.$/.test(A(s).text), `${s}: carried on to its full stop`);
+  for (const s of [50, 114]) {
+    assert.ok(/^\u0648\u0623\u062D\u0633\u0646 \u0645\u0646 \u0647\u0630\u0627/.test(A(s).text), `${s}: the better wording`);
+    assert.ok(/^\u0648\u0645\u0642\u0635\u0648\u062F\u0647\u0627/.test(A(s).first), `${s}: the first one kept`);
+    assert.ok(!/^\u0648?\u0623\u062D\u0633\u0646|\u0645\u0642\u0635\u0648\u062F\u0647\u0627/.test(r.aims[s].text), `${s}: shipped without the lead words: ${r.aims[s].text}`);
+  }
+  assert.ok(r.aims[50].text.startsWith('\u0627\u0644\u062F\u0644\u0627\u0644\u0629') && r.aims[50].text.endsWith('\u2026'));
+  assert.ok(r.aims[114].text.startsWith('\u0623\u0646\u0647\u0627') && !r.aims[114].text.endsWith('\u2026'));
+  const one = (f, re, why) => { const c = structuredClone(file); f(c.aims); assert.ok(checkAims(c).errors.some(m => re.test(m)), why); };
+  one(a => { a[0].first = a[0].text; }, /first is the page's first wording/, '`first` with no better wording');
+  one(a => { a[49].first = 'x'; }, /first is the page's first wording/, '`first` without the lead word');
+});
+
+// LIC-24 (owner 2026-12-23, checker's findings): «التفسير الميسر» is shown as it is, never copied into our text: four words
+// in a row of its text of the item's verses fail an outline written from it
+test('TST-112 m (mutation): four words in a row of «الميسر» for the item\'s verses fail; three do not; other verses\' text does not count', () => {
+  const at = t => small({ sections: [[1, 4, '', [[1, 1, t], [2, 4, 'item two']]]] });
+  has(at('\u0627\u0644\u0645\u062A\u0641\u0631\u062F \u0628\u0627\u0644\u0623\u0644\u0648\u0647\u064A\u0629 \u0648\u0627\u0644\u0631\u0628\u0648\u0628\u064A\u0629 \u0648\u0627\u0644\u0623\u0633\u0645\u0627\u0621'), /copies «التفسير الميسر»/, 'four words of 112:1 (its comma dropped)');
+  has(at('\u0627\u0644\u0645\u062A\u0641\u0631\u062F \u0628\u0627\u0644\u0627\u0644\u0648\u0647\u064A\u0647 \u0648\u0627\u0644\u0631\u0628\u0648\u0628\u064A\u0647 \u0648\u0627\u0644\u0627\u0633\u0645\u0627\u0621'), /copies «التفسير الميسر»/, 'the same with hamza and ta marbuta written plainly');
+  assert.deepEqual(errs(at('\u0627\u0644\u0645\u062A\u0641\u0631\u062F \u0628\u0627\u0644\u0623\u0644\u0648\u0647\u064A\u0629 \u0648\u0627\u0644\u0631\u0628\u0648\u0628\u064A\u0629')), [], 'three words');
+  // the same four words under verses 2–4, whose tafsir does not hold them
+  assert.deepEqual(errs(small({ sections: [[1, 4, '', [[1, 1, 'item one'], [2, 4, '\u0627\u0644\u0645\u062A\u0641\u0631\u062F \u0628\u0627\u0644\u0623\u0644\u0648\u0647\u064A\u0629 \u0648\u0627\u0644\u0631\u0628\u0648\u0628\u064A\u0629 \u0648\u0627\u0644\u0623\u0633\u0645\u0627\u0621']]]] })), [], 'another verse\'s tafsir');
+  // a source of basis "earlier" (al-Baqarah, written before this rule) is not held to it
+  assert.deepEqual(errs({ ...at('\u0627\u0644\u0645\u062A\u0641\u0631\u062F \u0628\u0627\u0644\u0623\u0644\u0648\u0647\u064A\u0629 \u0648\u0627\u0644\u0631\u0628\u0648\u0628\u064A\u0629 \u0648\u0627\u0644\u0623\u0633\u0645\u0627\u0621'), basis: 'earlier' }), []);
+  // the pilot's items as the checker reworded them pass (3:104-105 copied six words before)
+  const s3 = json('data/source/outlines/003.json'), it = s3.sections.flatMap(x => x[3]).find(x => x[0] === 104);
+  assert.deepEqual(run({ ...s3, sections: s3.sections.map(x => [x[0], x[1], x[2], x[3].map(y => (y[0] === 104 ? [104, 105, '\u062C\u0645\u0627\u0639\u0629 \u062A\u062F\u0639\u0648 \u0625\u0644\u0649 \u0627\u0644\u062E\u064A\u0631 \u0648\u062A\u0623\u0645\u0631 \u0628\u0627\u0644\u0645\u0639\u0631\u0648\u0641'] : y))]) }).errors.filter(m => /copies/.test(m)).length, 1, 'the old wording of 3:104-105 fails');
+  assert.ok(it && !run(s3).errors.length);
 });
 
 // CLAUDE.md rule 4, CNT-04 (reviewer 2026-12-23): the author's Quran quotations are shown from Tanzil, by reference
@@ -260,9 +292,11 @@ test('TST-112 i: the exams of al-Baqarah hold the source\'s outlines, rub\' by r
 test('TST-112 j: from a source that fails, the tool writes nothing and exits with an error', () => {
   const dir = mkdtempSync(join(tmpdir(), 'kh-outl-'));
   try {
-    for (const p of ['package.json', 'tools/write-outlines.mjs', 'tools/lib', 'site/assets/js/core', 'site/data/quran', 'site/data/exams', 'site/data/outlines']) cpSync(join(ROOT, p), join(dir, p), { recursive: true });
-    cpSync(join(ROOT, 'data/source/outlines/002.json'), join(dir, 'data/source/outlines/002.json'));
-    for (const f of ['data/source/outlines/aims-biqai.json', 'data/source/quran-simple-clean.txt']) cpSync(join(ROOT, f), join(dir, f));
+    for (const p of ['package.json', 'tools/write-outlines.mjs', 'tools/lib', 'site/assets/js/core', 'site/data/quran', 'site/data/exams', 'site/data/outlines', 'site/data/tafsir/muyassar']) cpSync(join(ROOT, p), join(dir, p), { recursive: true });
+    // every sura source (a shipped file whose source is missing fails the check), the aims and the Simple-Clean text
+    // (and «الميسر», which the outlines written from it are checked against, LIC-24)
+    cpSync(join(ROOT, 'data/source/outlines'), join(dir, 'data/source/outlines'), { recursive: true });
+    cpSync(join(ROOT, 'data/source/quran-simple-clean.txt'), join(dir, 'data/source/quran-simple-clean.txt'));
     const cli = (...a) => spawnSync(process.execPath, [join(dir, 'tools/write-outlines.mjs'), ...a], { encoding: 'utf8' });
     assert.equal(cli('--check').status, 0, 'the copy of the real sources passes');
     const shipped = () => ['site/data/outlines/002.json', 'site/data/exams/baqarah-5.json'].map(f => readFileSync(join(dir, f), 'utf8'));
@@ -282,5 +316,50 @@ test('TST-112 k: ordinary spelling of a vocative or of «الصلاة والزك
     const s = real2(), sec = s.sections.find(x => x[0] <= aya && x[1] >= aya), it = sec[3].find(x => x[0] <= aya && x[1] >= aya);
     it[2] = 'x ' + q;
     has(s, /quotes the verses by hand/, `2:${aya} ${q}`);
+  }
+});
+
+// ---------- the pilot (plan step 4, 2026-12-23) ----------
+test('TST-112 l: the pilot — suras 1, 3, 78 and 103–114 are written from «الميسر», ours and unreviewed, no aim in them, no reference typed into them', () => {
+  const PILOT = [1, 3, 78, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114];
+  const idx = json('site/data/outlines/index.json').suras;
+  for (const s of PILOT) {
+    assert.ok(idx.includes(s), `${s} in index.json`);
+    const src = json(`data/source/outlines/${pad(s)}.json`), o = json(`site/data/outlines/${pad(s)}.json`);
+    assert.equal(src.basis, 'muyassar', `${s}: basis`);
+    assert.equal(src.aim, undefined, `${s}: the aim comes from aims-biqai.json, not the writer (plan step 4, rule 6)`);
+    assert.equal(o.aim, undefined, `${s}: the shipped outline carries no aim (data/sura-info.json has it)`);
+    assert.deepEqual([...new Set(o.sections.map(x => x.review))], ['unreviewed'], `${s}: unreviewed (CNT-01)`);
+    // the sections are the sura's pieces between rub' starts (al-Imran: 11, the others: one)
+    assert.equal(o.sections.length, s === 3 ? 11 : 1, `${s}: sections`);
+    for (const sec of o.sections) for (const it of sec.items) assert.ok(!it.text.includes('[['), `${s} ${it.range}: no [[q:…]] in this pass (plan step 4, rule 2)`);
+  }
+});
+
+// ---------- wave 1, batch 2 (plan step 5, 2026-12-24) ----------
+test('TST-112 n: wave 1 — suras 4 and 5 are written from «الميسر», ours and unreviewed, after their content check: 4:157–159 is one item, 160–161 the next', () => {
+  for (const [s, secs, items] of [[4, 12, 83], [5, 9, 60]]) {
+    const src = json(`data/source/outlines/${pad(s)}.json`), o = json(`site/data/outlines/${pad(s)}.json`);
+    assert.equal(src.basis, 'muyassar'); assert.ok(json('site/data/outlines/index.json').suras.includes(s));
+    assert.equal(o.sections.length, secs, `${s}: sections`);
+    assert.equal(o.sections.reduce((a, x) => a + x.items.length, 0), items, `${s}: items`);
+    assert.deepEqual([...new Set(o.sections.map(x => x.review))], ['unreviewed'], `${s}: unreviewed (CNT-01)`);
+    for (const sec of o.sections) { assert.ok(sec.title && sec.title.length <= LIMITS.title, `${s} ${sec.from}: a title`); for (const it of sec.items) assert.ok(!it.text.includes('[[')); }
+  }
+  // the checker's boundary move: verse 159 goes with 157–158 (one subject), not with 160–161
+  const r = json('site/data/outlines/004.json').sections.flatMap(x => x.items.map(it => it.range));
+  assert.ok(r.includes('4:157-159') && r.includes('4:160-161') && !r.includes('4:157-158') && !r.includes('4:159-161'));
+});
+
+// wave 1, batches 3 and 4 (2026-12-24). The item counts are not pinned: the content check may re-cut an item.
+test('TST-112 o: wave 1 — suras 6, 7 and 8 are written from «الميسر», ours and unreviewed, titled, at the fine grain (Q4), no reference typed into them', () => {
+  for (const [s, secs] of [[6, 10], [7, 10], [8, 4]]) {
+    const src = json(`data/source/outlines/${pad(s)}.json`), o = json(`site/data/outlines/${pad(s)}.json`);
+    assert.equal(src.basis, 'muyassar'); assert.ok(json('site/data/outlines/index.json').suras.includes(s));
+    assert.equal(o.sections.length, secs, `${s}: one section per piece between rub' starts`);
+    assert.deepEqual([...new Set(o.sections.map(x => x.review))], ['unreviewed'], `${s}: unreviewed (CNT-01)`);
+    const n = o.sections.reduce((a, x) => a + x.items.length, 0), last = meta.suras[s - 1].ayas;
+    assert.ok(last / n <= 3, `${s}: an item every two to three verses (${(last / n).toFixed(2)})`);
+    for (const sec of o.sections) { assert.ok(sec.title && sec.title.length <= LIMITS.title, `${s} ${sec.from}: a title`); for (const it of sec.items) assert.ok(!it.text.includes('[[')); }
   }
 });

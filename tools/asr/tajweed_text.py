@@ -61,7 +61,7 @@ def convert(words, poem=False):
     for p, (i, j) in enumerate(flat):
         c = at(p); end = j == len(ws[i]) - 1
         q = p + 1
-        # a tanween's own alif (كتابًا، هدًى) is not the next sound
+        # a tanween's own alif (written after it) is not the next sound
         if c[1] & set(TAN) and q < len(flat) and flat[q][0] == i and at(q)[0] in 'اى' and not at(q)[1]: q += 1
         nxt = at(q) if q < len(flat) else None
         cross = nxt is not None and flat[q][0] != i
@@ -103,7 +103,7 @@ def check_quran(n=300, seed=7, show=3):
     for _ in range(n):
         s = rng.randrange(1, 115); x = Aya(s, 1).get(); a = rng.randrange(1, x.num_ayat_in_sura + 1); x = Aya(s, a).get()
         u, m = x.uthmani.split(' '), x.imlaey.split(' ')
-        if len(u) != len(m): continue  # يَا أَيُّهَا is two words in ordinary spelling
+        if len(u) != len(m): continue  # ordinary spelling parts the vocative particle from its noun
         counted += 1
         ref = imam.expected(u).phonemes
         try: got = imam.expected(convert(m)).phonemes

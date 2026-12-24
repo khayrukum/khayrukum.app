@@ -17,7 +17,7 @@ import { makeSite, ROOT } from '../lib/media-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const DIST = path.join(ROOT, 'dist');
+const DIST = process.env.KH_DIST || path.join(ROOT, 'dist'); // KH_DIST: a scratch build
 const stand = fs.readFileSync(path.join(ROOT, 'site/assets/fonts/amiri-400.woff2'));
 const PAINT = process.env.CI ? 300 : 200, SHIFT = 0.01; // NFR-FEEL-02: INP ≤ 200; a shared CI runner gets a margin
 let srvD, srvM, site, BASED, BASEM, browser; const open = new Set();
@@ -163,6 +163,36 @@ test('TST-101 c: «المدى» — choosing, playing, سابق/تالي, seek, 
   const keep = async () => JSON.stringify([await val(p, '#rFrom'), await val(p, '#rTo'), await p.$eval('[data-rate][aria-pressed=true]', x => x.dataset.rate), await p.$eval('#loop', x => x.getAttribute('aria-pressed'))]);
   const before = await keep();
   await act('reload', () => p.reload().then(() => p.waitForSelector('#rFrom option', { state: 'attached' })), { load: true, check: async () => (await keep()) === before });
+});
+
+test('TST-101 d, QZ-20: «قبل أن تبدأ» of «اختبار أي مدى» — a fold opens in place under the finger, fast at 4×, kept across reload', async () => {
+  const { p, act, log } = await walker(BASED);
+  const S_ = k => `#qs details[data-fold="${k}"] > summary`, isOpen = k => p.$eval(`#qs details[data-fold="${k}"]`, d => d.open);
+  const ready = () => p.waitForFunction(() => document.querySelector('#qs details[data-fold]') && !document.querySelector('#qs [role="status"]'));
+  // what is tapped is on the screen first (a click scrolls an element at the screen's edge into view, which `still` would count)
+  const tap = async q => { await p.$eval(q, e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(100); };
+  // the page's load too (tester 2026-12-23: it moved #qs by 0.054 at 390 × 844 — the lines under the picker and the row of
+  // tabs now have their room before the span's text comes)
+  await act('quiz page loaded', () => p.goto(BASED + 'quiz/?by=juz&from=30&to=30').then(() => p.waitForSelector('#tab-summary')), { load: true });
+  assert.ok(+log.at(-1).split('shift ')[1] <= SHIFT, log.at(-1));
+  await act('tab «قبل أن تبدأ»', () => p.click('#tab-summary').then(ready), { grows: true, check: async () => (await p.$$('#qs details[open]')).length === 0 });
+  await tap(S_('s78')); await act('open a sura', () => p.click(S_('s78')), { still: S_('s78'), check: () => isOpen('s78') });
+  await tap(S_('s78')); await act('close it', () => p.click(S_('s78')), { still: S_('s78'), check: async () => !(await isOpen('s78')) });
+  await tap('#qs [data-folds]'); await act('open all', () => p.click('#qs [data-folds]'), { still: '#qs [data-folds]', check: async () => (await p.$$('#qs details:not([open])')).length === 0 });
+  await tap('#qs [data-folds]'); await act('fold all', () => p.click('#qs [data-folds]'), { still: '#qs [data-folds]', check: async () => (await p.$$('#qs details[open]')).length === 0 });
+  // tester 2026-12-23: a fold closed at the bottom of the page (which then grows shorter) stays under the finger
+  await p.click('#qs [data-folds]'); await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(150);
+  await act('close the last fold, at the bottom', () => p.click(S_('s114')), { still: S_('s114'), check: async () => !(await isOpen('s114')) });
+  await act('open it again', () => p.click(S_('s114')), { still: S_('s114'), check: () => isOpen('s114') });
+  // two levels: al-Baqarah's juz' 2, a section inside the sura
+  await p.goto(BASED + 'quiz/?by=juz&from=2&to=2'); await ready(); await p.waitForTimeout(800);
+  await tap(S_('s2')); await act('open the sura', () => p.click(S_('s2')), { still: S_('s2'), check: () => isOpen('s2') });
+  await tap(S_('2:158')); await act('open a section', () => p.click(S_('2:158')), { still: S_('2:158'), check: () => isOpen('2:158') });
+  await p.reload(); await ready();
+  assert.ok((await isOpen('s2')) && (await isOpen('2:158')), 'kept across a reload');
+  // QZ-20 (plan, step 3): a tap on a fold answers within 100 ms at 4× (the CI runner gets the page's margin)
+  const ms = log.filter(l => /^(open a|close it|open the|open a section|open all|fold all)/.test(l)).map(l => +l.match(/: (\d+) ms/)[1]);
+  assert.ok(ms.length === 6 && ms.every(x => x <= (process.env.CI ? PAINT : 100)), log.join('\n'));
 });
 
 test('REC-16: every page is cross-origin isolated (several cores for the speech model), also when served offline by the worker', async () => {

@@ -112,7 +112,7 @@ mistakes only (letter, vowel, a sound or word left out or added), at its authors
   43 % / 26 % / 93 % / 93 %, REC-15). The two err on different words. It costs both downloads, 89 + 26 MB, a little over the
   100 MB asked for, and about 0.17 × real time on one thread of the runner; tajweed-v2's judge would have to be written in JS.
 - **For the Quran the page's model stays ahead**: requiring two to agree loses replaced words.
-- **Tajweed remarks on the Tuhfa are not usable yet**: on Ahmad Mahdi's own recitation 26 % of the words get one (ikhfāʾ,
+- **Tajweed remarks on the Tuhfa are not usable yet**: of the correct reference recitation, 26 % of the words get one (ikhfāʾ,
   ghunna, idghām first), none of the 61 abyat is without. A poem is not held to every rule, and its rules here come from a
   converted text. On al-Minshawi's correct verses it is 0.6 % of the words.
 - Cautions: one reciter each; cut and replaced words are made, not real mistakes (real ones below); the pair was picked
@@ -139,11 +139,11 @@ set its long-madd timing with it, so these are on the flattering side:
 
 | rule | tajweed-v2: caught | wrongly remarked | Tilawa «Pronunciation Mode»: caught | wrongly remarked |
 |---|---|---|---|---|
-| ghunna (إنّ) | 31 of 41 (76 %) | 1 of 118 | 10 of 41 (24 %) | 12 of 118 |
-| qalqala (الغيوب) | 44 of 58 (76 %) | 0 of 101 | 26 of 58 (45 %) | 9 of 101 |
-| ikhfāʾ (أنت) | 22 of 94 (23 %) | 0 of 64 | 17 of 94 (18 %) | 1 of 64 |
-| natural madd (لا، علّام) | no such mistake in the set | 22 of 313 | — | 0 of 313 |
-| separated madd (لنآ إنك) | no such mistake in the set | 7 of 136 | — | 0 of 136 |
+| ghunna ([[q:5:109:12]]) | 31 of 41 (76 %) | 1 of 118 | 10 of 41 (24 %) | 12 of 118 |
+| qalqala ([[q:5:109:15]]) | 44 of 58 (76 %) | 0 of 101 | 26 of 58 (45 %) | 9 of 101 |
+| ikhfāʾ ([[q:5:109:13]]) | 22 of 94 (23 %) | 0 of 64 | 17 of 94 (18 %) | 1 of 64 |
+| natural madd ([[q:5:109:9]], [[q:5:109:14]]) | no such mistake in the set | 22 of 313 | — | 0 of 313 |
+| separated madd ([[q:5:109:11-12]]) | no such mistake in the set | 7 of 136 | — | 0 of 136 |
 
 Tilawa: `@tilawa/core` 2.5.1, `lite` and its word verifier, offline; it has no class for ikhfāʾ, its ghunna note is counted.
 

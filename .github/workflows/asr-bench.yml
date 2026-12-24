@@ -269,7 +269,9 @@ jobs:
           aws s3 sync s3://khayrukum-audio/models/whisper-base-ar-quran models/whisper-base-ar-quran --only-show-errors
           python3 tools/asr/bench.py $(bash tools/asr/bench-source.sh args) --models "" --out /dev/null --dump clips
       - if: steps.on.outputs.on != ''
-        run: bash tools/asr/tajweed-bench.sh "${{ matrix.source }}" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -o pipefail   # a bench that fails must not show green behind tee
+          bash tools/asr/tajweed-bench.sh "${{ matrix.source }}" | tee -a "$GITHUB_STEP_SUMMARY"
       - if: steps.on.outputs.on != ''
         uses: actions/upload-artifact@v4
-        with: { name: 'asr-bench-tajweed-${{ matrix.source }}', path: 'rows-*.json' }
+        with: { name: 'asr-bench-tajweed-${{ matrix.source }}', path: 'rows-*.json', retention-days: 7 }
