@@ -57,7 +57,7 @@ links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= 
              kept from then on, OFF-05b) and its exam exam/?id=jazariyya (EX-43; a family of the random exam with its
              18 chapters, RND-12; «سجلي» under «المقدمة الجزرية»), no recitation (LIC-34)
 budget       every build prints and checks the precache the full build would have (every recitation + the speech model),
-             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 9.1 KB are free (2,038.9 KB
+             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 8.7 KB are free (2,039.3 KB
              used, with all 176 questions of the Jazariyya's exam); a data file that says "precache": false is kept
              once read instead (OFF-05d: the owner's review list), the first page ever keeps what it read once the
              worker has it — a read still on its way too (OFF-05e) — and such a file, like a kept sharh, is asked of

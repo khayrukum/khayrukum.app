@@ -91,7 +91,7 @@ async function newSet() {
     render(); return;
   }
   const p = pool();
-  const picked = orderSet(shuffle(pickBalanced(p.questions.concat(p.generated), prefs.n))); // equal share per source
+  const picked = orderSet(shuffle(pickBalanced(p.questions.concat(p.generated), prefs.n, Math.random, q => fam(exams.find(e => e.entry.id === q.src))))); // RND-13: equal share per family, then per source
   cur = { set: picked.map(q => q.id), idx: 0, grades: picked.map(() => null), session: newSession(), startedAt: Date.now(), done: false, updatedAt: Date.now() };
   revealed = false; resumedNote = false; ctlOpen = false;
   await store.set(CUR_KEY, cur);
@@ -116,7 +116,7 @@ function controls() {
   const active = !!(cur && cur.set.length);
   const sum = fams.map(f => `${f === 'quran2' ? R.famQuran : poemInfo(f).short} ${n(prefs.ranges[f][0])}–${n(prefs.ranges[f][1])}`).join(' – ');
   let h = active ? `<details class="panel" id="ctl"${ctlOpen ? ' open' : ''}><summary><span>${esc(R.settings)} <span class="muted small">${esc(sum)}</span></span></summary>` : `<section class="panel">`;
-  h += `<h2${active ? ' class="sr-only"' : ''}>${esc(R.sources)}</h2><div class="chips">${exams.map(e => `<button type="button" class="chip" data-src="${e.entry.id}" aria-pressed="${prefs.src.includes(e.entry.id)}">${esc(e.entry.short)} <span class="sub">${esc(e.entry.sub)}</span></button>`).join('')}</div>`;
+  h += `<h2${active ? ' class="sr-only"' : ''}>${esc(R.sources)}</h2><div class="chips">${exams.map(e => `<button type="button" class="chip" data-src="${e.entry.id}" aria-pressed="${prefs.src.includes(e.entry.id)}">${esc(e.entry.short)}${fam(e) === 'quran2' ? '' : ` <span class="sub">${esc(e.entry.sub)}</span>`}</button>`).join('')}</div>`;
   for (const f of fams) {
     const opts = c[f]; const [a, b] = prefs.ranges[f];
     const P = f !== 'quran2';

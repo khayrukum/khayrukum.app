@@ -107,7 +107,7 @@ For the lead (who has the Shamela connector), step 0: the ids of «الحواش�
 | | Used | Free |
 |---|---|---|
 | CSS (44 KB) | 45,033 B | **23 B** — no new rule; the work reuses `.mt-*`, `.sec`, `.list`, card classes |
-| JS `range.js` graph (holds `poem.js`, `content.js`, `strings.ar.js`) | 149.1 KB | **0.2 KB** — step 1 must leave this graph no larger |
+| JS `range.js` graph (holds `poem.js`, `content.js`, `strings.ar.js`) | 148.7 KB | **0.2 KB** — step 1 must leave this graph no larger |
 | JS `quiz.js` / `mushaf.js` (hold `content.js`, `refs.js`) | 145.5 / 146.8 KB | 4.5 / 3.2 KB |
 | JS `exam.js` / `random.js` / `hub.js` / `matn.js` | 134.0 / 131.1 / 116.8 / 81.4 KB | 16.0 / 18.9 / 33.2 / 68.6 KB |
 | Precache (2,048 KB) | 1,612 KB | 436 KB — the poem costs about 90–110 KB (abyat ≈ 21 KB, sharh ≈ 45 KB, exam ≈ 40 KB, by the Tuhfa's bytes per bayt) |
@@ -175,7 +175,7 @@ the poem's `title` / `short` from data, tools by id, schema `poem-abyat` (chapte
   `random-logic`; importer byte-equality: `site/data/tuhfa/*.json` come out **byte-identical** to today's. e2e at
   390 px — every existing Tuhfa test green untouched; `matn/` and `matn/?m=tuhfa` render the same DOM; an unknown `m`
   falls back to the Tuhfa with no error; a backup made before the change imports.
-- Budgets: `range.js` graph ≤ today's 149.1 KB (measure before and after; the duplicated sharh markup of `poem.js`
+- Budgets: `range.js` graph ≤ today's 148.7 KB (measure before and after; the duplicated sharh markup of `poem.js`
   and `matn.js` may be merged to pay for it); CSS 0 B. Offline: same precache list plus `poems.json` (< 1 KB).
 - NFR-FEEL: no visible change at all — the tester compares screenshots of hub, matn, exam, range before and after.
 
@@ -319,7 +319,7 @@ Step 5's frame is built (2026-12-25; EX-43, RND-12, TST-124, and step 4's leftov
 Step 5, fix round (2026-12-25, after its reviewer and tester; EX-43 amended, ADM-02, OFF-05e, OFF-05f, TST-124a):
 - **The written rounds:** the writers' four files (22, 36, 24, 21 — 176 questions with the generated 73) are in. The hardened importer first refused four tips (`bayt-topic` 09 and 26: three words in a row that also stand in the Quran, ordinary phrases of ours; `bayt-topic` 17: a word of the poem typed with a sign inside quotation marks; `quran-to-tuhfa` 06: three words in a row of bayt 37). The lead reworded the four tips the same day; nothing else of the checked files was changed, and the rules were not relaxed.
 - **Checked at 320 px** (scratch build with the two files less those four questions, 171 questions): the answer of two abyat apart (`quran-to-tuhfa/01`, 24 and 39) and of two following abyat (`codes/12`…): each bayt whole under its own number, nothing cut.
-- **Budgets:** full-audio precache with the 176 questions: 2,038.9 KB, 9.1 KB free of 2,048 KB. The listening page's graph has 1,311 B free; CSS 23 B.
+- **Budgets:** full-audio precache with the 176 questions: 2,039.3 KB, 8.7 KB free of 2,048 KB. The listening page's graph has 1,311 B free; CSS 23 B.
 - Also fixed: chain ids by first bayt (`chain/001`); `/admin/` lists the exam's tips; «قيد المراجعة» once per drill item and once per tip, after the closing mark; the chain's instruction («اذكر أول كل بيت بالترتيب: كلمة أو بضع كلمات من أوله.» — shared round text: the Tuhfa's exam shows it too, its file untouched); kept files network first (OFF-05f); a read in flight at the first takeover kept (OFF-05e); no pinned hash of the Tuhfa in tests.
 
 **For the owner's first review of the text** (Q2: «الأبيات المختلف فيها بس»; `/admin/` lists them under «نص المقدمة الجزرية: ما يُراجَع أولًا», each with a link to its bayt):

@@ -61,16 +61,19 @@ export function orderSet(list) {
 
 
 /**
- * Pick n questions with an equal share for every source, so a source with many questions
- * (the Tuhfa has far more than one Baqarah exam) does not crowd out the others.
- * A source that runs short gives its unused share to the rest.
+ * Pick n questions with an equal share for every family (`fam(q)`: the Quran, each poem — RND-13), and inside a family an
+ * equal share for every source, so that neither the ten exams of Al-Baqarah nor a poem with many questions crowds out the
+ * others. A family or a source that runs short gives its unused share to the rest. Without `fam`: one family.
  */
-export function pickBalanced(list, n, rnd = Math.random) {
-  const by = new Map();
-  for (const q of shuffle(list.slice(), rnd)) { if (!by.has(q.src)) by.set(q.src, []); by.get(q.src).push(q); }
-  const groups = shuffle([...by.values()], rnd); const out = [];
-  while (out.length < n && groups.some(g => g.length)) {
-    for (const g of groups) { if (out.length >= n) break; if (g.length) out.push(g.pop()); }
+export function pickBalanced(list, n, rnd = Math.random, fam = () => '') {
+  const fams = new Map();
+  for (const q of shuffle(list.slice(), rnd)) {
+    const f = fam(q); if (!fams.has(f)) fams.set(f, new Map());
+    const by = fams.get(f); if (!by.has(q.src)) by.set(q.src, []); by.get(q.src).push(q);
   }
+  // each family hands out its questions source by source, in turn
+  const turns = shuffle([...fams.values()].map(by => { const groups = shuffle([...by.values()], rnd), line = []; while (groups.some(g => g.length)) for (const g of groups) if (g.length) line.push(g.pop()); return line.reverse(); }), rnd);
+  const out = [];
+  while (out.length < n && turns.some(t => t.length)) for (const t of turns) { if (out.length >= n) break; if (t.length) out.push(t.pop()); }
   return out;
 }

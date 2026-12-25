@@ -177,3 +177,18 @@ test('order windows cover the range with four verses each; the shown order is ne
   assert.deepEqual(windows(75, 105), [75, 79, 83, 87, 91, 95, 99, 102]);
   for (const s of [1, 40, 75, 102]) for (const seed of ['a', 'b', 'c']) { const o = shownOrder(s, seed); assert.deepEqual([...o].sort((x, y) => x - y), [s, s + 1, s + 2, s + 3]); assert.notDeepEqual(o, [s, s + 1, s + 2, s + 3]); assert.deepEqual(o, shownOrder(s, seed)); }
 });
+
+test('RND-13: an equal share for every family first (the Quran, each poem), then for every source inside it', () => {
+  const mk = (src, k) => Array.from({ length: k }, (_, i) => ({ id: `${src}/${i}`, src }));
+  const fam = q => (q.src.startsWith('b') ? 'quran2' : q.src), famCount = l => l.reduce((m, q) => (m[fam(q)] = (m[fam(q)] || 0) + 1, m), {});
+  const ten = Array.from({ length: 10 }, (_, i) => mk('b' + i, 30)).flat();
+  for (let k = 0; k < 20; k++) {
+    const got = pickBalanced([...ten, ...mk('tuhfa', 90), ...mk('jazariyya', 170)], 15, Math.random, fam);
+    assert.deepEqual(famCount(got), { quran2: 5, tuhfa: 5, jazariyya: 5 });
+    const per = got.filter(q => fam(q) === 'quran2').reduce((m, q) => (m[q.src] = (m[q.src] || 0) + 1, m), {});
+    assert.ok(Object.values(per).every(v => v === 1), 'five different exams of Al-Baqarah');
+    assert.equal(new Set(got.map(q => q.id)).size, 15);
+  }
+  assert.deepEqual(famCount(pickBalanced([...ten, ...mk('tuhfa', 2)], 10, Math.random, fam)), { quran2: 8, tuhfa: 2 }, 'a short family gives its share away');
+  assert.deepEqual(famCount(pickBalanced([...ten, ...mk('tuhfa', 90), ...mk('jazariyya', 170)], 10, Math.random, fam)).jazariyya >= 3, true);
+});
