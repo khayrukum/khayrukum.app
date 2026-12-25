@@ -293,3 +293,51 @@ changes in the worker or the precache list (RND-17 cites PLN-20a, OFF-05a, OFF-3
   - C. Written rounds shuffled only; reading rounds stay as they are.
   - D. Leave everything as it is.
   - And: the same for the written rounds on the exam pages (the Tuhfa, the Jazariyya, `exam/?id=baqarah-N`)? yes / no.
+
+## 9. The owner's decisions (2026-12-25, Cairo time) — written before the build
+
+The lead told him in plain words that (1) the ten «الربعان» chips become a choice of «من أين إلى أين» in the mushaf with
+the same control as «اختبار أي مدى», the exam asking from that span and from the Tuhfa and the Jazariyya, (2) the
+questions of «اختبار أي مدى» become random with a button that puts them back in order, and (3) the proposed option is
+taken for every other choice and changed later if he dislikes it on the trial site. He answered at 21:22:
+**«اه ابدا دلوقتي»**. His words before it: 21:12 «فين باقي المصحف؟ ليه بقرة بس؟»; 20:58, on «اختبار أي مدى»: «الاسئلة
+بالترتيب ورا بعض في كذا باب .. المفروض تبقى عشوائية؟».
+
+| | Decision | |
+|---|---|---|
+| D1 | **A** — one chip «القرآن الكريم» and the picker of «اختبار أي مدى» | built (RND-16) |
+| D2 | **A** — a new reader starts with سورة البقرة | built (RND-16) |
+| D3 | **A** — equal per rub', then equal per kind of question | built (RND-15) |
+| D4 | **A** — «خريطة الصفحة» and «رتّب الآيات» not in the random exam now | — |
+| D5 | **A** — «نطاق الاختبار» stays; the Quran's block is «القرآن الكريم» | built |
+| D6 | **A** — the site only now; the Claude pages' item is in `docs/SYNC-QUEUE.md` (Pending 1c) | noted |
+| D7 | not needed: the precache fits (figures in REQUIREMENTS, the v3.2 note of this work). It is the next thing to run out | — |
+| D8 | **every round that went in order is random by default** — the written rounds, «أوائل الحروف» and «الإخفاء التدريجي» — with one choice «عشوائي / بالترتيب» that puts them back in mushaf / file order and is remembered (his word was «عشوائية», so random is the default; this is wider than the plan's option A, which kept the reading rounds in order) | built (QZ-22) |
+
+Two things the plan flagged, as the lead asked for them to be built:
+- **The six tips** written for «أكمل بعد الآية» are kept: the question made from the verse shows the tip its exam wrote
+  for that place (RND-14).
+- **The migration never widens.** A reader of the ten chips gets the rub's that are exactly his old range when there
+  are such (2:26–74 → «بالربع» ٢–٤); otherwise the units **inside** it, rub's or pages, whichever hold more of it —
+  exams 1–2 (2:1–74) become «بالصفحة» ٢–١٠, which is 2:1–69: the five verses 70–74 share page 11 with verses he had
+  not chosen and are left out, and the line under the picker says «٦٩ آية – من البقرة ١ إلى البقرة ٦٩». Only a range
+  smaller than one page (nobody could choose one with the chips; the two selects could) becomes the page that holds it.
+
+## 10. Fix round (2026-12-25, after the tester's and the reviewer's reports; nothing pushed before it)
+
+What changed against sections 3 and 9, and why:
+- **Migration (B1).** Section 9 said «the migration never widens»; with chips that were not in a row it did (the hull of
+  exams 1 and 10 is the whole sura). Now: runs of exams in a row, each cut to the saved range, the largest run (first on a
+  tie), and one line said once (RND-16). With the chip off a saved `ranges.quran2` is left alone. An older build that
+  wrote last decides the chip by its exam ids (`w`).
+- **No verse twice (B2).** A made question never shares a set with another question of its verse; a second written one
+  waits until no verse is left. A span with fewer verses than the set's size gives a shorter set (section 3 let the set
+  fill up with the other kinds of the same verses). A question passed over costs its material no turn (RND-13).
+- **Offline (RND-17).** Nothing replaces a set without a tap; a kept set shows each unreadable question with its place
+  and «السابق» / «التالي»; the messages are brought into view; a set without the Quran says so; a change of the settings
+  while the texts are read builds from the new ones; one round of reading on a weak connection.
+- **«اختبار أي مدى» (QZ-22).** The pressed chip does nothing; a written round half answered before the change keeps the
+  exams' order; QZ-22 says exactly what order is kept (while the span is the one open).
+- **Bytes.** 1.9 KB free became 5,447 B (figures in REQUIREMENTS, the v3.2 note). `data/plan/baqarah.json` (1.5 KB, no
+  page reads it) is the next to give back — it needs a word on DATA-30, which says it stays.
+

@@ -1,4 +1,5 @@
-// Pure plan arithmetic (PL-03, PL-05, PL-08, PL-09, PL-15). Unit-tested.
+// Pure plan arithmetic of the first plan page (PL-03, PL-05, PL-08, PL-09, PL-15). No page imports it any more, so it is
+// kept here, outside site/ (not shipped, not precached), with its unit test (tests/unit/logic.test.mjs).
 export const TARGETS = [3, 3, 3, 3, 3, 3, 2];
 export const freshWeek = () => ({ reps: [0, 0, 0, 0, 0, 0, 0], checks: {}, clean: null, satBannerDismissed: null });
 export const freshPlan = () => ({ pair: 1, week: freshWeek(), mistakes: [], done: [], history: [], updatedAt: 0 });

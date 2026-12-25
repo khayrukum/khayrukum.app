@@ -27,7 +27,8 @@ const unitOf = e => e.snap?.unit || (entries.find(x => x.id === e.src)?.unit) ||
 // Verse / bayt numbers of a list of refs (HIS-08): never a word index or a hemistich number.
 const refsText = refs => [...new Set((refs || []).map(r => { try { const p = parseRef(r); return p.kind === 't' ? p.bayt : p.aya; } catch { return null; } }).filter(x => x != null))].map(n).join('، ');
 
-// HIS-12: a question of «اختبار أي مدى» (q/<sura>:<aya>/<type>) is made from the verse, never «قديم»; it leads to its page there
+// HIS-12: a question of «اختبار أي مدى» (q/<sura>:<aya>/<type>) is made from the verse, never «قديم»; it leads to its page there.
+// RND-18: so is one of the random exam; its «رقم عشوائي» shows the answer kept with the event (the verse's sura may not be read here)
 const pageOf = (su, a) => { const P = meta?.pages; if (!P) return 0; let lo = 0, hi = P.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (P[m][0] < su || (P[m][0] === su && P[m][1] <= a)) lo = m; else hi = m - 1; } return lo + 1; };
 const verseOf = (qid, src) => { const m = src === 'quran' && /^q\/(\d+):(\d+)\//.exec(qid); return m ? [+m[1], +m[2]] : null; };
 
@@ -41,7 +42,7 @@ function reviewItem(r) {
     body = `${q.ask ? `<div class="ask">${inlineHtml(q.ask, corpus)}</div>` : ''}${t.render(q, { corpus })}<div class="ans">${t.answerView(q, { corpus })}</div>`;
   } else {
     const s = e.snap || {};
-    body = `${s.ask ? `<div class="ask">${esc(s.ask)}</div>` : ''}${s.prompt ? `<div>${esc(s.prompt)}</div>` : ''}${s.answer ? `<div class="ans"><div class="al"><span class="ref">${esc(refsText(s.answerRefs))}</span><span class="tx">${/random-number/.test(r.qid) && s.answerRefs?.[0] ? refHtml(s.answerRefs[0], corpus) : esc(s.answer)}</span></div></div>` : ''}`;
+    body = `${s.ask ? `<div class="ask">${esc(s.ask)}</div>` : ''}${s.prompt ? `<div>${esc(s.prompt)}</div>` : ''}${s.answer ? `<div class="ans"><div class="al"><span class="ref">${esc(refsText(s.answerRefs))}</span><span class="tx">${!v && /random-number/.test(r.qid) && s.answerRefs?.[0] ? refHtml(s.answerRefs[0], corpus) : esc(s.answer)}</span></div></div>` : ''}`;
   }
   const link = q && !old ? ` – <a href="${href(`exam/?id=${encodeURIComponent(e.src)}#q=${encodeURIComponent(r.qid)}`)}">${esc(H.open)}</a>` : vp ? ` – <a href="${go.test(vp)}">${esc(H.practice(n(vp)))}</a>` : '';
   return `<div class="rv"><div class="qtags"><span class="qtag">${esc(srcName(e.src))}</span><span class="qtag alt">${esc(typeName(e.type, e.src))}</span>${old ? `<span class="qtag">${esc(H.old)}</span>` : ''}${getType(e.type)?.choice ? `<span class="qtag">${esc(H.auto)}</span>` : ''}</div>

@@ -444,7 +444,7 @@ test('STG-30/31, RNG-22, TAF-01/02: «التفسير الميسر» under the ve
   assert.equal(await p.locator('.st-big').isVisible(), false);
   assert.deepEqual(await p.evaluate(() => window.__csp), []); assert.deepEqual(p.errors, []);
   // TAF-02: not precached by the build
-  const pre = fs.readFileSync(path.join(ROOT, 'dist/sw.js'), 'utf8');
+  const pre = fs.readFileSync(path.join(process.env.KH_DIST || path.join(ROOT, 'dist'), 'sw.js'), 'utf8');   // KH_DIST: a scratch build
   assert.equal(/data\/tafsir\//.test(pre.slice(0, pre.indexOf('self.addEventListener'))), false, 'no tafsir file in the precache list');
 });
 

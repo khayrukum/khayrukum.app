@@ -23,7 +23,9 @@
 ### خريطة الموقع (من v3.0)
 الصفحة الرئيسية مرتّبة بحسب ما يفعله القارئ، وكل قسم اسمه يقول ما فيه:
 - **تابِع**: آخر صفحة في المصحف، وآخر مدى استمعت إليه، ووِرد اليوم من الخطة.
-- **اليوم**: خطة الحفظ، ومراجعة الأخطاء، والاختبار العشوائي.
+- **اليوم**: خطة الحفظ، ومراجعة الأخطاء، والاختبار العشوائي. والاختبار العشوائي يسأل من أي مدى في المصحف (بالربع أو
+  بالصفحة أو بالسورة أو بالجزء، بأداة الاختيار نفسها التي في «اختبار أي مدى») ومن المتون، بنصيب متساوٍ لكل مادة، ومنه
+  رابط إلى «اختبار أي مدى» على المدى نفسه.
 - **القرآن الكريم**: المصحف، والاستماع والتكرار، واختبار أي مدى. وكل واحد منها يوصل إلى الآخرَين على الموضع نفسه.
   ومن كل واحد منها تُفتح صفحة «عن السورة»: نوعها وعدد آياتها وترتيبها في النزول، ومقاصدها، وملخص موضوعاتها.
 - **متون التجويد**: «تحفة الأطفال» (المتن والشرح، والاختبار، والاستماع) ثم «المقدمة الجزرية» (المتن والشرح، والاختبار؛ بلا
@@ -56,9 +58,17 @@ links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= 
              matn/?m=jazariyya «متن المقدمة الجزرية» has its sharh (CNT-06; not precached: read when the page opens and
              kept from then on, OFF-05b) and its exam exam/?id=jazariyya (EX-43; a family of the random exam with its
              18 chapters, RND-12; «سجلي» under «المقدمة الجزرية»), no recitation (LIC-34)
+random       «الاختبار العشوائي» (2026-12-25, RND-14…18): the Quran is one material, «القرآن الكريم», asked over any span of
+             the mushaf — chosen with the picker of «اختبار أي مدى» (one module, core/span-pick.js: same kinds, same
+             words) — beside each poem with its own range; an equal share per material, and no verse twice in a set (a
+             span with fewer verses than the set's size gives a shorter set). Its questions made from a verse
+             carry the ids of «اختبار أي مدى» and of «مراجعة الأخطاء»: one question, one line in «سجلي». It links to
+             quiz/?by=&from=&to= on the same span (the link back from «اختبار أي مدى» is a later item)
+quiz order   «اختبار أي مدى»: every round comes shuffled; the chips «عشوائي / بالترتيب» on the written rounds, «أوائل
+             الحروف» and «الإخفاء التدريجي» put them back in the exams' / the mushaf's order (QZ-22)
 budget       every build prints and checks the precache the full build would have (every recitation + the speech model),
-             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 8.7 KB are free (2,039.3 KB
-             used, with all 176 questions of the Jazariyya's exam); a data file that says "precache": false is kept
+             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 4.9 KB are free (2,043.1 KB
+             used since the random exam over the whole mushaf, 2026-12-25; it was 8.7 KB free before); a data file that says "precache": false is kept
              once read instead (OFF-05d: the owner's review list), the first page ever keeps what it read once the
              worker has it — a read still on its way too (OFF-05e) — and such a file, like a kept sharh, is asked of
              the network first, the kept copy answering offline (OFF-05f)

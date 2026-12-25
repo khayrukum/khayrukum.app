@@ -14,7 +14,7 @@ import { KINDS, count, unit, span, verses, unitOf } from '../../site/assets/js/c
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const DIST = path.join(ROOT, 'dist');
+const DIST = process.env.KH_DIST || path.join(ROOT, 'dist');   // KH_DIST: a scratch build
 let browser, srv, BASE;
 
 before(async () => {
@@ -194,6 +194,7 @@ test('QZ-08 reading rounds: letters and progressive hiding', async () => {
   const first = QZ.verse(name(l[0][0]), n(l[0][1]));
   await p.click('#tab-letters'); await p.waitForTimeout(250);
   assert.equal(await p.getAttribute('#tab-letters', 'aria-selected'), 'true');
+  await p.click('[data-sort="1"]'); await p.waitForTimeout(200);   // QZ-22: «بالترتيب» — the span's verses in mushaf order
   assert.equal((await ids(p)).length, 5);
   assert.equal((await p.locator('#qs article.q .qn').first().textContent()).trim(), first);
   assert.deepEqual(await p.$$eval('#qs article.q .qn', e => e.length), 5);
@@ -286,4 +287,103 @@ test('NFR-FEEL (owner 2026-12-08): a page whose data never arrives says so after
   held = false; await p.click('#main > a.btn[role="alert"]'); await p.waitForSelector('#qs article.q');
   await p.clock.fastForward(15000); assert.equal(await p.locator('#main > a.btn[role="alert"]').count(), 0, 'a drawn page shows no such notice');
   await ctx.close();
+});
+
+// ---- TST-129 / QZ-22 (owner 2026-12-25: «الاسئلة بالترتيب ورا بعض في كذا باب .. المفروض تبقى عشوائية؟») ----
+const seedQuiz = async (p, st) => { await p.goto(BASE + 'about/'); await settle(p); await p.evaluate(async st => { const s = await import('/assets/js/core/store.js'); await s.set('quiz', st); }, st); };
+const sortOf = p => p.$$eval('[data-sort]', b => b.map(x => x.textContent.trim() + ':' + x.getAttribute('aria-pressed')));
+const cards = p => p.$$eval('#qs article.q', a => a.map(x => x.querySelector('.ask, .qn + *')?.textContent + '|' + (x.querySelector('.prompt, .pr')?.textContent || x.textContent).replace(/\s+/g, '').slice(0, 60)));
+
+test('TST-129 a / QZ-22: a written round comes shuffled — the same after a redraw, a grade and a reload; «بالترتيب» gives the exams\' own order, and the choice is remembered', async () => {
+  const seen = []; let inOrder;
+  for (let k = 0; k < 3; k++) {
+    const { ctx, p } = await page(); await open(p, 'by=rub&from=1&to=2'); await p.click('#tab-lookalikes'); await p.waitForTimeout(250);
+    assert.deepEqual(await sortOf(p), [QZ.sort[0] + ':true', QZ.sort[1] + ':false'], 'random by default'); assert.equal(await p.getAttribute('#qs .chips[role="group"]', 'aria-label'), QZ.order);
+    const a = await cards(p); assert.ok(a.length > 5); seen.push(a.join('\n'));
+    if (!k) {
+      // a grade and a reveal move nothing; the card graded keeps its place and its number
+      await p.click('#w-3 [data-wopen]'); await p.click('#w-3 [data-wg][data-v="mid"]'); await p.waitForTimeout(300);
+      assert.deepEqual(await cards(p), a); assert.match(await p.getAttribute('#w-3', 'class'), /r-mid/);
+      assert.equal(await p.evaluate(() => document.activeElement?.dataset.v), 'mid', 'the focus stays on the grade');
+      await p.click('#tab-next'); await p.click('#tab-lookalikes'); await p.waitForTimeout(200); assert.deepEqual(await cards(p), a, 'the same after another round');
+      await p.reload(); await settle(p); await p.waitForSelector('#qs article.q'); assert.deepEqual(await cards(p), a, 'the same after a reload'); assert.match(await p.getAttribute('#w-3', 'class'), /r-mid/);
+      const deck = (await kv(p, 'quiz')).decks.lookalikes; assert.equal(deck.ids.length, a.length); assert.ok(deck.ids.every(id => /^baqarah-[12]\/lookalikes\//.test(id)));
+      // «بالترتيب»: the exams' own order; the focus stays on the chip; remembered
+      await p.click('[data-sort="1"]'); await p.waitForTimeout(250);
+      assert.deepEqual(await sortOf(p), [QZ.sort[0] + ':false', QZ.sort[1] + ':true']); assert.equal(await p.evaluate(() => document.activeElement?.dataset.sort), '1');
+      inOrder = await cards(p); assert.deepEqual([...inOrder].sort(), [...a].sort(), 'the same questions'); assert.equal((await kv(p, 'quiz')).ord, 1);
+      const want = json('data/exams/baqarah-1.json').questions.filter(q => q.type === 'lookalikes');   // rub's 1–2 are exam 1
+      assert.equal(inOrder.length, want.length);
+      // the cards' order is the exam's own: each card is known by its place in the shuffled deck, whose ids were saved
+      assert.deepEqual([...deck.ids].sort(), want.map(q => q.id).sort()); assert.notDeepEqual(deck.ids, want.map(q => q.id), 'the shuffled deck was not in the exam\'s order');
+      assert.deepEqual(inOrder, want.map(q => a[deck.ids.indexOf(q.id)]), 'card for card, the order of the exam file');
+      // QZ-22 (fix round): a tap on the order already shown moves nothing
+      await p.click('[data-sort="1"]'); await p.waitForTimeout(200); assert.deepEqual(await cards(p), inOrder);
+      await p.click('#tab-pages'); await p.waitForTimeout(200); assert.deepEqual(await sortOf(p), [QZ.sort[0] + ':false', QZ.sort[1] + ':true'], 'one choice for every round');
+      await p.reload(); await settle(p); await p.waitForSelector('#qs article.q'); await p.click('#tab-lookalikes'); await p.waitForTimeout(200); assert.deepEqual(await cards(p), inOrder);
+      // back to «عشوائي»: dealt again, the question not answered yet first — the graded one is last
+      await p.click('[data-sort="0"]'); await p.waitForTimeout(250); const b = await cards(p); assert.deepEqual([...b].sort(), [...a].sort());
+      assert.match(await p.getAttribute('#w-' + (b.length - 1), 'class'), /r-mid/, 'the answered question goes last');
+      assert.ok(await noSideways(p));
+    }
+    assert.deepEqual(p.errors, []); await ctx.close();
+  }
+  assert.ok(seen.some(x => x !== inOrder.join('\n')) && new Set(seen).size > 1, 'three fresh readers do not get the same order, nor the exams\' own');
+});
+
+test('TST-129 b / QZ-22, QZ-08: «أوائل الحروف» and «الإخفاء التدريجي» come shuffled; «بالترتيب» reads the span in mushaf order; the deck is kept over a reload', async () => {
+  const { ctx, p } = await page(); await open(p, 'by=rub&from=2&to=2');
+  const { l } = spanText('rub', 2, 2), want = l.map(v => QZ.verse(name(v[0]), n(v[1]))), qn = () => p.$$eval('#qs article.q .qn', e => e.map(x => x.textContent.trim()));
+  for (const r of ['letters', 'hide']) {
+    await p.click('#tab-' + r); await p.waitForTimeout(250);
+    assert.deepEqual(await sortOf(p), [QZ.sort[0] + ':true', QZ.sort[1] + ':false'], r);
+    const a = await qn(); assert.equal(a.length, 5); assert.ok(a.every(x => want.includes(x))); assert.notDeepEqual(a, want.slice(0, 5), r + ': not the first five in order');
+    const d = (await kv(p, 'quiz')).decks[r]; assert.equal(d.r, 1); assert.deepEqual([...d.ids].sort((x, y) => x - y), l.map((_, i) => i), 'every verse of the span once');
+    await p.click('[data-act="more"]'); await p.waitForTimeout(200); const b = await qn(); assert.ok(b.every(x => !a.includes(x)));
+    await p.reload(); await settle(p); await p.waitForSelector('#qs article.q'); assert.deepEqual(await qn(), b, r + ': the same cards after a reload');
+  }
+  await p.click('[data-sort="1"]'); await p.waitForTimeout(200);
+  assert.deepEqual(await qn(), want.slice(0, 5)); assert.equal(await p.evaluate(() => document.activeElement?.dataset.sort), '1');
+  await p.click('#tab-letters'); await p.waitForTimeout(200);
+  // the deck of the other round was in the middle of a shuffled reading: it stays as it was dealt until the reader changes it there
+  assert.deepEqual(await sortOf(p), [QZ.sort[0] + ':true', QZ.sort[1] + ':false']);
+  await p.click('[data-sort="1"]'); await p.waitForTimeout(200); assert.deepEqual(await qn(), want.slice(0, 5));
+  await open(p, 'by=rub&from=3&to=3'); await p.click('#tab-letters'); await p.waitForTimeout(200);
+  assert.deepEqual(await sortOf(p), [QZ.sort[0] + ':false', QZ.sort[1] + ':true'], 'remembered for a new span'); assert.equal((await qn())[0], QZ.verse(name(2), n(44)));
+  assert.ok(await noSideways(p)); assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+test('TST-129 c / QZ-22: what was saved before today is not lost — a reading round left in the middle stays in order at its place; one not begun is dealt shuffled', async () => {
+  const { ctx, p } = await page(); const { l } = spanText('rub', 2, 2), ids0 = l.map((_, i) => i), want = l.map(v => QZ.verse(name(v[0]), n(v[1])));
+  await seedQuiz(p, { kind: 'rub', a: 2, b: 2, round: 'letters', stage: 1, all: false, decks: { letters: { of: 'rub2-2', ids: ids0, at: 5, open: {} }, hide: { of: 'rub2-2', ids: ids0, at: 0, open: {} } }, updatedAt: Date.now() });
+  await open(p); const qn = () => p.$$eval('#qs article.q .qn', e => e.map(x => x.textContent.trim()));
+  assert.equal(await p.getAttribute('#tab-letters', 'aria-selected'), 'true');
+  assert.deepEqual(await qn(), want.slice(5, 10), 'the same place, in order'); assert.deepEqual(await sortOf(p), [QZ.sort[0] + ':false', QZ.sort[1] + ':true'], 'and the chips say so');
+  await p.click('#tab-hide'); await p.waitForTimeout(200);
+  assert.deepEqual(await sortOf(p), [QZ.sort[0] + ':true', QZ.sort[1] + ':false']); assert.notDeepEqual(await qn(), want.slice(0, 5));
+  await p.click('#tab-letters'); await p.waitForTimeout(200); assert.deepEqual(await qn(), want.slice(5, 10));
+  await p.click('[data-sort="0"]'); await p.waitForTimeout(200); assert.notDeepEqual(await qn(), want.slice(0, 5), 'one tap deals it shuffled');
+  assert.deepEqual(p.errors, []); await ctx.close();
+});
+
+test('TST-129 d / QZ-22 (fix round): a written round half answered before the order was shuffled keeps the exams\' order until the reader taps «عشوائي» there; a round not begun is shuffled', async () => {
+  const { ctx, p } = await page(), want = json('data/exams/baqarah-1.json').questions.filter(q => q.type === 'lookalikes');
+  await p.goto(BASE + 'about/'); await settle(p);
+  await p.evaluate(async ([st, ex]) => { const s = await import('/assets/js/core/store.js'); await s.set('quiz', st); await s.set('exam:baqarah-1', ex); },
+    [{ kind: 'rub', a: 1, b: 2, round: 'lookalikes', stage: 1, decks: {}, updatedAt: Date.now() }, { grades: { [want[2].id]: 'mid' }, updatedAt: Date.now() }]);
+  await open(p); await p.waitForSelector('#qs article.q');
+  const at = () => p.$$eval('#qs article.q', a => a.findIndex(x => /r-mid/.test(x.className)));
+  assert.equal(await p.getAttribute('#tab-lookalikes', 'aria-selected'), 'true');
+  assert.deepEqual(await sortOf(p), [QZ.sort[0] + ':false', QZ.sort[1] + ':true'], 'the chips say «بالترتيب»'); assert.equal(await at(), 2, 'the third question of the exam is the third card');
+  const a = await cards(p); assert.equal(a.length, want.length);
+  await p.click('[data-sort="1"]'); await p.waitForTimeout(200); assert.deepEqual(await cards(p), a, 'the pressed chip moves nothing');
+  await p.reload(); await settle(p); await p.waitForSelector('#qs article.q'); assert.deepEqual(await cards(p), a, 'the same after a reload'); assert.equal(await at(), 2);
+  // a round nothing was answered in comes shuffled, as for everyone
+  await p.click('#tab-pages'); await p.waitForTimeout(200); assert.deepEqual(await sortOf(p), [QZ.sort[0] + ':true', QZ.sort[1] + ':false']);
+  // «عشوائي» there deals it: the answered question goes last
+  await p.click('#tab-lookalikes'); await p.waitForTimeout(200); assert.deepEqual(await cards(p), a);
+  await p.click('[data-sort="0"]'); await p.waitForTimeout(250);
+  assert.deepEqual(await sortOf(p), [QZ.sort[0] + ':true', QZ.sort[1] + ':false']); assert.equal(await at(), want.length - 1); assert.deepEqual([...await cards(p)].sort(), [...a].sort());
+  assert.equal((await kv(p, 'quiz')).decks.lookalikes.r, 1);
+  assert.deepEqual(p.errors, []); await ctx.close();
 });

@@ -371,7 +371,10 @@ test('CNT-06, MTN-09: tap bayt 1 and the first bayt of every chapter — our exp
     // with the box open, the lines under the abyat of that page still read: one row each, inside the page, under their bayt
     await p.goto(BASE + U + '&b=107'); await settle(p); await p.waitForSelector('#mtBox p:nth-of-type(3)');
     const ls = await p.$$eval('.mt-pg:not(.alt) [data-nb]', xs => xs.map(x => { const r = x.getBoundingClientRect(), pg = x.closest('.mt-pg').getBoundingClientRect(), b = x.previousElementSibling.getBoundingClientRect(), box = document.querySelector('#mtBox').getBoundingClientRect(); return { b: +x.dataset.nb, t: x.textContent, px: parseFloat(getComputedStyle(x).fontSize), rows: x.getClientRects().length, in: r.left >= pg.left && r.right <= pg.right && x.scrollWidth <= x.clientWidth, under: r.top >= b.bottom - 1, clear: r.bottom <= box.top }; }));
-    assert.deepEqual(ls.map(l => l.b), [104, 107, 108]); assert.equal(ls[1].t, M.added(ED));
+    // (which abyat share the page of 107 is `paginate`'s to say — MTN-11 moved the last page — and their lines are LINES')
+    const on107 = PAGES.find(pg => pg.some(x => x[0] === 'b' && x[1] === 107)).filter(x => x[0] === 'b').map(x => x[1]), want107 = LINES.filter(([b]) => on107.includes(b));
+    assert.ok(want107.length >= 2 && want107.some(([b]) => b === 107), 'the page of 107 has more than its own line');
+    assert.deepEqual(ls.map(l => [l.b, l.t]), want107); assert.equal(ls.find(l => l.b === 107).t, M.added(ED));
     for (const l of ls) assert.ok(l.px >= 11 && l.rows === 1 && l.in && l.under && l.clear, `${width}px: ${JSON.stringify(l)}`);
     assert.equal(await p.getAttribute('.mt-b[data-b="107"]', 'aria-pressed'), 'true');
     assert.deepEqual(p.errors, []);

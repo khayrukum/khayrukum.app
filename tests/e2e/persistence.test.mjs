@@ -35,8 +35,8 @@ const settle = p => p.waitForLoadState('networkidle').then(() => p.waitForTimeou
 const kv = (p, key) => p.evaluate(k => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get(k); g.onsuccess = () => { q.result.close(); res(g.result); }; }; }), key);
 const events = p => p.evaluate(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('events').objectStore('events').getAll(); g.onsuccess = () => { q.result.close(); res(g.result); }; }; }));
 
-// the random exam offers one source per published exam (al-Baqarah 142–286 added six on 2026-12-09, EX-41)
-const SOURCES = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/exams/index.json'), 'utf8')).exams.filter(e => e.status === 'published').length;
+// the random exam offers the Quran as one source (RND-16) and one per poem that has a published exam
+const SOURCES = 1 + JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/exams/index.json'), 'utf8')).exams.filter(e => e.status === 'published' && e.kind !== 'quran').length;
 test('exam, random exam, plan and history survive a reload and a browser restart; resume lands on the first ungraded question (EX-14/17, RND-08/10, PL-*, HIS-01, DATA-50)', async () => {
   const dir = profile();
   let { ctx, p } = await launch(dir);
@@ -50,7 +50,7 @@ test('exam, random exam, plan and history survive a reload and a browser restart
   await p.locator('.rt[data-round="random-number"]').click(); await p.click('[data-act="roll"]'); const rolled = await p.locator('.bignum').innerText(); await p.waitForTimeout(300);
   // random: preferences and progress
   await p.goto(BASE + 'random/'); await settle(p); if (await p.locator('#ctl:not([open]) > summary').count()) { await p.click('#ctl > summary'); await p.waitForTimeout(100); } /* the range settings are folded while a set is running */
-  await p.click('[data-size="25"]'); await p.click('[data-src="baqarah-1"]'); await p.click('[data-quick="tuhfa"][data-a="6"]'); await p.waitForTimeout(100);
+  await p.click('[data-size="25"]'); await p.click('[data-src="quran"]'); await p.click('[data-quick="tuhfa"][data-a="6"]'); await p.waitForTimeout(100);
   await p.click('#newSet'); await p.waitForTimeout(200);
   const rg = (async g => { if (await p.locator('#rq .choice').count()) await p.locator('#rq .choice').first().click(); else await p.click('#rq button.g.' + g); }); /* a multiple-choice question is answered by its first choice */ await rg('ok'); await p.waitForTimeout(100); await p.click('#next'); await p.waitForTimeout(100); await rg('bad'); await p.waitForTimeout(100); await p.click('#next'); await p.waitForTimeout(200);
   const setBefore = (await kv(p, 'random:current')).set;

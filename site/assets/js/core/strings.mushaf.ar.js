@@ -2,14 +2,14 @@
 export const MU = {
   pageTitle: 'المصحف',
   swipe: 'اسحب لتقليب الصفحة', sura: 'السورة', juzSel: 'الجزء', pageSel: 'الصفحة', suOpt: (k, name) => `${k} – ${name}`, juz: j => `الجزء ${j}`,
-  prev: 'الصفحة السابقة', next: 'الصفحة التالية', page: p => `صفحة ${p}`, suraOf: name => `سورة ${name}`,
+  prev: 'الصفحة السابقة', next: 'الصفحة التالية', page: p => `صفحة ${p}`,
   one: (p, side) => `ص ${p} – ${side}`, two: (a, b) => `ص ${a}–${b}`, right: 'الوجه الأيمن', left: 'الوجه الأيسر',
   verse: (name, a, p) => `${name} ${a} – ص ${p}`,
   full: 'ملء الشاشة', exit: 'صغّر العرض', fwd: '←', back: '→', sep: ' – ',
   ayas: k => `آياتها ${k}`, order: k => `ترتيبها ${k}`,
   // the sura-name font joins the name as the print writes it; four names differ from the spelling of the metadata
   names: { 14: 'إبراهيم', 34: 'سبأ', 76: 'الإنسان', 78: 'النبأ' },
-  rubLong: ['الحزب', 'ربع الحزب', 'نصف الحزب', 'ثلاثة أرباع الحزب'], rubShort: ['', 'ربع', 'نصف', 'ثلاثة أرباع'], hizb: 'الحزب', star: '۞',
+  rubShort: ['', 'ربع', 'نصف', 'ثلاثة أرباع'], hizb: 'الحزب', star: '۞',
   play: 'تلاوة', pause: 'إيقاف مؤقت', playT: '▶ تلاوة', pauseT: '⏸', resumeT: '▶ أكمل التلاوة', noRec: 'لا تلاوة لهذا الموضع في الموقع بعد.', nowT: label => `يُقرأ الآن: ${label}`,
   artist: 'الشيخ محمد صديق المنشاوي', album: 'المصحف المرتل',
   loading: 'يُحمَّل خط الصفحة…', noFont: 'تعذّر تحميل هذه الصفحة. تحقّق من الاتصال ثم', retry: 'أعد المحاولة',
