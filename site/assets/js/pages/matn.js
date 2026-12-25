@@ -31,7 +31,7 @@ const P = SR.poem || SR;
   const heard = !!(await config()).audio?.enabled && !!(await audioIndex().catch(() => null))?.collections.some(c => c.id === pm.id);
   document.title = PT; ui.$('#title').textContent = PT;
   const st = { p: 1, imm: false, ...((await store.get(KEY)) || {}) };
-  let sel = null, sh = null, ems = null, picked = 0; let wasFull = false;
+  let sel = null, sh = null, shFail = false, ems = null, picked = 0; let wasFull = false;
   const hb = +Q.get('b');
   if (T.abyat[hb]) { st.p = pageOfBayt(pages, hb); sel = hb; }
   if (!(st.p >= 1 && st.p <= NP)) st.p = 1;
@@ -67,7 +67,7 @@ const P = SR.poem || SR;
     if (!sel) { box.innerHTML = ''; return; }
     const x = sh?.abyat?.[sel], b = T.abyat[sel];
     const ex = (x?.ex || []).map(({ ref, w, note }) => { const [s, a] = ref.split(':').map(Number); return `<li><span class="qf">${esc(w)}</span><span class="muted small">${esc(P.exWhere(sh.meta.suras[s - 1].name, n(a)))}${M.sep}${esc(note)}</span></li>`; }).join('');
-    box.innerHTML = `<section class="panel" id="mtBox"><p class="frag center">${esc(b[0])}${M.star}${esc(b[1])}</p><p class="muted small">${esc(M.bayt(n(sel)))}${pending(sel) ? M.sep + esc(S.reviewNote) : ''}${x ? M.sep + esc(S.oursNote) : ''}</p>${x ? `<p>${esc(x.m)}</p>${x.src?.length ? `<p class="muted small">${esc(S.source)}: ${x.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(M.sep)}</p>` : ''}${ex ? `<p class="st-exh">${esc(P.examples)}</p><ul class="st-ex">${ex}</ul>` : ''}` : ''}</section>`;
+    box.innerHTML = `<section class="panel" id="mtBox"><p class="frag center">${esc(b[0])}${M.star}${esc(b[1])}</p><p class="muted small">${esc(M.bayt(n(sel)))}${pending(sel) ? M.sep + esc(S.reviewNote) : ''}${x ? M.sep + esc(S.oursNote) : ''}</p>${x ? `<p>${esc(x.m)}</p>${x.src?.length ? `<p class="muted small">${esc(S.source)}: ${x.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(M.sep)}</p>` : ''}${ex ? `<p class="st-exh">${esc(P.examples)}</p><ul class="st-ex">${ex}</ul>` : ''}` : shFail ? `<p class="muted" role="status" id="mtNoSh">${esc(M.sharhFail)}</p>` : ''}</section>`;
   }
 
   // MTN-04: one type size for the whole poem; the few longest hemistichs are set a little smaller, so that every
@@ -109,6 +109,7 @@ const P = SR.poem || SR;
     const b = e.target.closest('.mt-b'); if (!b) return;
     sel = sel === +b.dataset.b ? null : +b.dataset.b;
     for (const x of ui.$$('.mt-b', sp)) x.setAttribute('aria-pressed', +x.dataset.b === sel);
+    if (sel && shFail) getSharh();   // OFF-05b: asked for again on a tap, once the network may be back
     sharh(); ui.$('#mtBox')?.scrollIntoView({ behavior: ui.glide(), block: 'nearest' });
   });
   let x0 = null, y0 = 0;
@@ -125,5 +126,8 @@ const P = SR.poem || SR;
   if (st.imm) imm(true); else render();
   swipeHint(ui.$('.mt-nav'), M.swipe);
   const refit = () => { ems = null; fit(); }; document.fonts?.ready.then(refit); document.fonts?.addEventListener?.('loadingdone', refit);
-  if (pm.sharh) Promise.all([loadPoemSharh(pm.id), loadMeta()]).then(([x, meta]) => { sh = { ...x, meta }; sharh(); }).catch(() => {});
+  // OFF-05b: read as the page opens, not on the first tap — a sharh outside the precache is then on the device for the
+  // next visit offline. One that could not be read says so in the box of a tapped bayt, and is asked for again.
+  function getSharh() { return Promise.all([loadPoemSharh(pm.id), loadMeta()]).then(([x, meta]) => { sh = { ...x, meta }; shFail = false; sharh(); }, () => { shFail = true; sharh(); }); }
+  if (pm.sharh) { getSharh(); addEventListener('online', () => { if (shFail) getSharh(); }); }
 })();

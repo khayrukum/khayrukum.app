@@ -176,7 +176,7 @@ test('LIC-34, DATA-17: the review state is poem.json\'s — every bayt has one; 
   // the list of poems: after the Tuhfa, in the same hub section; its sharh (CNT-06), no exam yet
   const P = json('site/data/poems.json');
   assert.deepEqual(P.poems.map(p => p.id), ['tuhfa', 'jazariyya']);
-  assert.deepEqual(P.poems[1], { id: 'jazariyya', group: 'tajweed', title: meta.title, short: meta.short, by: meta.by, exam: false, sharh: true, audio: false });
+  assert.deepEqual(P.poems[1], { id: 'jazariyya', group: 'tajweed', title: meta.title, short: meta.short, by: meta.by, exam: false, sharh: true, sharhPrecache: false, audio: false });   // (OFF-05b: its sharh is kept once read)
   assert.equal(P.poems[0].group, 'tajweed'); assert.deepEqual(P.groups, [{ id: 'tajweed', title: 'متون التجويد' }]);
   // the release gate follows poem.json: an unverified text does not reach a release, whatever is accepted for «قيد
   // المراجعة»; pending abyat block it unless that is accepted

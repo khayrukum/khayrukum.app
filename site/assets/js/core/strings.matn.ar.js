@@ -8,6 +8,8 @@ export const M = {
   one: (p, side) => `ص ${p} – ${side}`, two: (a, b) => `ص ${a}–${b}`, right: 'الوجه الأيمن', left: 'الوجه الأيسر',
   full: 'ملء الشاشة', exit: 'صغّر العرض', fwd: '←', back: '→', goTest: s => `اختبار ${s}`, goListen: s => `▶ الاستماع إلى ${s}`,   // HUB-13
   bayt: k => `البيت ${k}`, sep: ' – ', star: ' ۞ ',
+  // OFF-05b: a sharh that is not precached and was never read on this device, asked for with no network (as the tafsir's words, MU.tafFail)
+  sharhFail: 'تعذّر تحميل الشرح. تحقّق من الاتصال، ثم المس البيت مرة أخرى.',
   // LIC-34: the line under a bayt — the other word of the second edition and the word of our text it stands for (`ed`: the edition's short name, from the data), or
   // that the bayt is not in the text of the edition followed, and where it is found (its words are from a sharh's page)
   // DATA-17: above the text, what of it is still under review

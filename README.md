@@ -50,7 +50,10 @@ links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= 
              (plan cards, quiz span, mushaf page, history items, the player's «تابِع في المصحف» / «اختبرني»);
              the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa; any other poem of data/poems.json the same way:
              matn/?m=<id> ↔ exam/?id=<id> ↔ range/?m=<id> (go.poem(id), MAT-08, MTN-10) — only the ones it has:
-             matn/?m=jazariyya «متن المقدمة الجزرية» has its sharh (CNT-06), no exam or recitation yet (LIC-34)
+             matn/?m=jazariyya «متن المقدمة الجزرية» has its sharh (CNT-06; not precached: read when the page opens and
+             kept from then on, OFF-05b), no exam or recitation yet (LIC-34)
+budget       every build prints and checks the precache the full build would have (every recitation + the speech model),
+             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, a few KB are free
 offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page (and the outlines, OFF-32)
 outlines     «قبل أن تبدأ» of «اختبار أي مدى» is there for every span: a fold per sura (QZ-21), holding «من مقاصد السورة»
              from «المختصر في التفسير» with its credit (QuranEnc.com, the version; data/sura-info.json, precached, OFF-33),

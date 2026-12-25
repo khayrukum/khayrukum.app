@@ -5,6 +5,9 @@ import { test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import http from 'node:http';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { createServer } from '../../tools/serve.mjs';
 import { M } from '../../site/assets/js/core/strings.matn.ar.js';
@@ -173,7 +176,7 @@ test('LIC-34, OFF-02a, MTN-08: after one visit the poem opens offline, a reload 
   await p.goto(BASE + 'matn/'); await p.waitForSelector('.mt-b'); assert.equal(await p.textContent('#mtInfo'), M.one('١', M.right)); assert.equal(await p.title(), M.pageTitle);
   await p.goto(BASE); await p.waitForSelector('#main a.card');
   assert.equal(await p.textContent('#main a.card[href$="matn/?m=jazariyya"] .t b'), NAME);
-  assert.deepEqual(p.errors, []);
+  assert.deepEqual(real(p.errors), [], 'nothing but the browser\'s own line for the sharh it could not fetch offline (OFF-05b: never read on this device)');
 });
 
 test('HUB-16, LIC-34: the hub — «متون التجويد» holds the Tuhfa and then the Jazariyya, each under its title; the Jazariyya has its matn card only', async () => {
@@ -374,20 +377,89 @@ test('CNT-06, MTN-09: tap bayt 1 and the first bayt of every chapter — our exp
   }
 });
 
-test('CNT-06, OFF-02a: the sharh is in the precache list and opens offline — a bayt tapped with no network shows its explanation and its examples; tapping it again closes the box', async () => {
-  const sw = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8'); assert.ok(sw.includes('"data/jazariyya/sharh.json"'));
+// OFF-05b: the Jazariyya's sharh is not precached (the full-audio precache had no room for it): it is read as the matn
+// page opens and kept from then on
+// (an async condition is polled inside the page: the answer of each try is awaited there)
+const until = async (p, fn, arg, ms = 30000) => assert.ok(await p.evaluate(async ([src, arg, ms]) => { const f = (0, eval)('(' + src + ')'), end = Date.now() + ms; for (;;) { if (await f(arg)) return true; if (Date.now() > end) return false; await new Promise(r => setTimeout(r, 200)); } }, [fn.toString(), arg, ms]), 'in time: ' + fn.toString().slice(0, 90));
+const inDataCache = p => until(p, async () => !!(await (await caches.open('khayr-data-v1')).match(new URL('../data/jazariyya/sharh.json', location.href).href)), null, 10000);
+const real = errs => errs.filter(e => !/Failed to load resource|net::ERR_/.test(e));   // (a fetch refused offline is logged by the browser)
+test('CNT-06, OFF-05b: the sharh is outside the precache and kept once read — open the matn online, go offline, tap a bayt: its explanation and examples; tapping it again closes the box', async () => {
+  const sw = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8'); assert.ok(!sw.includes('"data/jazariyya/sharh.json"'), 'not in the precache list'); assert.ok(sw.includes('"data/tuhfa/sharh.json"'), 'the Tuhfa\'s is, as before');
+  assert.ok(fs.existsSync(path.join(DIST, 'data/jazariyya/sharh.json')));
   const { ctx, p } = await page();
   await p.goto(BASE); await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
+  await p.goto(BASE + U); await p.waitForSelector('.mt-b'); await inDataCache(p);   // read as the page opens: no tap yet
+  assert.equal(await p.locator('#mtBox').count(), 0);
   await ctx.setOffline(true);
-  const b = T.chapters[8].from;   // the first bayt of «الظاءات»
+  const b = T.chapters[8].from;
   await p.goto(BASE + U + '&b=' + b); await p.waitForFunction(t => document.querySelector('#mtBox')?.textContent.includes(t), SHJ.abyat[b].m);
-  assert.equal(await p.locator('#mtBox .st-ex li').count(), (SHJ.abyat[b].ex || []).length); assert.ok((await p.textContent('#mtBox')).includes(S.oursNote));
+  assert.equal(await p.locator('#mtBox .st-ex li').count(), (SHJ.abyat[b].ex || []).length); assert.ok((await p.textContent('#mtBox')).includes(S.oursNote)); assert.equal(await p.locator('#mtNoSh').count(), 0);
   const o = +(await p.$$eval('.mt-pg:not(.alt) .mt-b', (xs, b) => xs.map(x => x.dataset.b).find(k => +k !== b), b));   // another bayt of the page shown
   await p.click(`.mt-pg:not(.alt) .mt-b[data-b="${o}"]`); await p.waitForFunction(t => document.querySelector('#mtBox')?.textContent.includes(t), SHJ.abyat[o].m);
   await p.evaluate(() => scrollTo(0, 0)); await p.click(`.mt-pg:not(.alt) .mt-b[data-b="${o}"]`); await p.waitForFunction(() => !document.querySelector('#mtBox'));
-  // the Tuhfa's sharh is where it was
+  // the Tuhfa's sharh is where it was: precached, offline without ever opening its page
   await p.goto(BASE + 'matn/?b=6'); await p.waitForSelector('#mtBox .st-ex li'); assert.ok((await p.textContent('#mtBox')).includes(S.oursNote));
-  assert.deepEqual(p.errors, []);
+  assert.deepEqual(real(p.errors), []);
+});
+
+test('CNT-06, OFF-05b: never opened and offline — a tapped bayt shows the bayt and says plainly that the sharh could not be loaded; no error, no dead end: with the network back, the next tap shows it', async () => {
+  for (const width of [390, 320]) {
+    const { ctx, p } = await page(width);
+    await p.goto(BASE); await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
+    await ctx.setOffline(true);
+    await p.goto(BASE + U); await p.waitForSelector('.mt-b');   // the text is precached
+    await p.click('.mt-pg:not(.alt) .mt-b[data-b="2"]'); await p.waitForSelector('#mtNoSh');
+    assert.equal(await p.textContent('#mtNoSh'), M.sharhFail); assert.equal(M.sharhFail, 'تعذّر تحميل الشرح. تحقّق من الاتصال، ثم المس البيت مرة أخرى.'); assert.equal(await p.getAttribute('#mtNoSh', 'role'), 'status');
+    const box = await p.textContent('#mtBox'); assert.ok(box.includes(T.abyat[2][0]) && box.includes(M.bayt(n(2))) && box.includes(S.reviewNote)); assert.ok(!box.includes(S.oursNote), 'no mark of an explanation that is not shown');
+    assert.equal(await p.locator('#main .banner.warn').count(), 0, 'the page itself is whole'); await noSideScroll(p, 'offline ' + width);
+    assert.ok(await p.evaluate(() => { const r = document.querySelector('#mtNoSh').getBoundingClientRect(), bx = document.querySelector('#mtBox').getBoundingClientRect(); return r.left >= bx.left && r.right <= bx.right; }));
+    // still offline: another tap asks again and says the same; the page turns as ever
+    await p.evaluate(() => scrollTo(0, 0)); await p.click('.mt-pg:not(.alt) .mt-b[data-b="3"]'); await p.waitForFunction(t => document.querySelector('#mtBox .frag')?.textContent.includes(t), T.abyat[3][0]); await p.waitForSelector('#mtNoSh');
+    await p.click('#mtNext'); await p.waitForFunction(t => document.querySelector('#mtInfo').textContent === t, M.one('٢', M.left));
+    // the network is back: the next tap brings the explanation (and it is kept: offline again, it is still there)
+    await ctx.setOffline(false);
+    const b = +(await p.getAttribute('.mt-pg:not(.alt) .mt-b', 'data-b'));
+    await p.evaluate(() => scrollTo(0, 0)); await p.click(`.mt-pg:not(.alt) .mt-b[data-b="${b}"]`); await p.waitForFunction(t => document.querySelector('#mtBox')?.textContent.includes(t), SHJ.abyat[b].m, { timeout: 10000 });
+    assert.equal(await p.locator('#mtNoSh').count(), 0); await inDataCache(p);
+    await ctx.setOffline(true); await p.reload(); await p.waitForSelector('.mt-pg:not(.alt) .mt-b');
+    await p.locator('.mt-pg:not(.alt) .mt-b').first().click(); await p.waitForSelector('#mtBox p:nth-of-type(3)'); assert.equal(await p.locator('#mtNoSh').count(), 0);
+    assert.deepEqual(real(p.errors), []);
+  }
+});
+
+test('OFF-05b, OFF-10: a reader who has the build of de21a76 (the text, no sharh) takes this build — the update installs, and the sharh opened once online is there offline', async t => {
+  const OLD = 'de21a76', git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'buffer', maxBuffer: 1 << 30 });
+  if (git('cat-file', '-e', OLD + '^{commit}').status !== 0) return t.skip('commit ' + OLD + ' is not in this clone');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'khayr-old-'));
+  let server, current;
+  try {
+    // that commit's tree, built by its own tools (nothing of the working tree is touched)
+    const tar = git('archive', OLD, 'site', 'tools', 'data', 'schemas', 'package.json'); assert.equal(tar.status, 0);
+    assert.equal(spawnSync('tar', ['-x', '-C', tmp], { input: tar.stdout }).status, 0);
+    const b0 = spawnSync(process.execPath, ['tools/build.mjs', '--out', 'dist-old', '--audio', 'off', '--version', '9.0.1'], { cwd: tmp, encoding: 'utf8' }); assert.equal(b0.status, 0, b0.stdout + b0.stderr);
+    const old = path.join(tmp, 'dist-old'); assert.ok(!fs.existsSync(path.join(old, 'data/jazariyya/sharh.json')), 'the old build has no sharh of the Jazariyya');
+    const use = dir => { current = createServer(dir, { cacheControl: 'max-age=600' }).listeners('request')[0]; };
+    server = http.createServer((req, res) => current(req, res)); await new Promise(r => server.listen(0, r)); const B = `http://localhost:${server.address().port}/`;
+    use(old);
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }); open.add(ctx); const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+    await p.goto(B); await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
+    await p.goto(B + U); await p.waitForSelector('.mt-b'); await p.click('.mt-b[data-b="1"]'); await p.waitForSelector('#mtBox');
+    assert.ok(!(await p.textContent('#mtBox')).includes(S.oursNote), 'the old build: the bayt, no explanation');
+    const oldHash = JSON.parse(fs.readFileSync(path.join(old, 'build.json'), 'utf8')).hash, newHash = JSON.parse(fs.readFileSync(path.join(DIST, 'build.json'), 'utf8')).hash; assert.notEqual(oldHash, newHash);
+    use(DIST);
+    await p.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); await reg.update(); });
+    await until(p, async () => { const r = await navigator.serviceWorker.getRegistration(); return !!r?.waiting && !r.installing; }, null, 60000);
+    // «حدّث الآن» in the page's words: the waiting worker is told to take over (the page may already have told it)
+    await p.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); reg.waiting?.postMessage({ type: 'SKIP_WAITING' }); }).catch(() => {});   // (the page reloads itself when the new worker takes over)
+    await p.waitForTimeout(1500); await p.goto(B + U); await p.waitForSelector('.mt-b');
+    await until(p, async want => { const ks = (await caches.keys()).filter(k => k.startsWith('khayr-app-')); return ks.length === 1 && ks[0] === want; }, 'khayr-app-' + newHash);   // one app cache: the new build's
+    await p.reload(); await p.waitForSelector('.mt-b');
+    await inDataCache(p);
+    await ctx.setOffline(true);
+    await p.reload(); await p.waitForSelector('.mt-pg:not(.alt) .mt-b'); await p.click('.mt-pg:not(.alt) .mt-b[data-b="1"]');
+    await p.waitForFunction(t => document.querySelector('#mtBox')?.textContent.includes(t), SHJ.abyat[1].m, ); assert.ok((await p.textContent('#mtBox')).includes(S.oursNote));
+    assert.deepEqual(errs, []);
+  } finally { server?.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 
 test('LIC-34: the chapters are the agreed headings — on the page, in the select and on the listening page\'s text; the longest name fits at 320 px', async () => {

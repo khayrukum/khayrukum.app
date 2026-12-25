@@ -79,6 +79,10 @@
           "sharh": {
             "type": "boolean"
           },
+          "sharhPrecache": {
+            "type": "boolean",
+            "description": "OFF-05b. false: the poem's sharh file (data/<id>/sharh.json) is not in the precache; it is read when the poem's matn page opens and kept from then on (the data cache). Absent or true: precached, as the Tuhfa's."
+          },
           "audio": {
             "type": "boolean",
             "description": "false: the poem has no recitation at all (no audio collection of its id may exist); absent or true: it has one, or will (MAT-06 then says «لم يُضَف صوتها إلى الموقع بعد» where its files are not in the build)."
