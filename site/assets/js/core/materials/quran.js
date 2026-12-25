@@ -3,7 +3,7 @@
 import { S } from '../strings.ar.js';
 import { SR } from '../strings.range.ar.js';
 import { n } from '../fmt.js';
-import { loadMeta, loadQuran, loadTafsir, loadWordParts, loadWords } from '../content.js';
+import { loadMeta, loadQuran, loadTafsir, loadWordParts, loadWords } from '../load.js';
 import { pageOf } from '../pages.js';
 import { href } from '../base.js';
 import { tokens, isMarkToken } from '../refs.js';

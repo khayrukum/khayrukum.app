@@ -7,7 +7,9 @@
 كل التقدّم يُحفَظ على جهاز المستخدم فقط.
 
 - نص القرآن الكريم من مشروع تنزيل (tanzil.net) برسم المصحف العثماني، منقول كما هو.
-- نص التحفة من `tuhfa-tashkeel.json` كما هو، والأبيات ٢٦ و٢٨ و٥٧ «قيد المراجعة».
+- نص التحفة من `tuhfa-tashkeel.json` كما هو (الأبيات ٢٦ و٢٨ و٥٧ راجعها المالك).
+- نص «المقدمة الجزرية» من طبعة القاسم (الشاملة ٥٨١) ومعه بيتان من طبعة دار المغني، منقول بالأداة لا بالكتابة، وكله
+  «قيد المراجعة» حتى يراجعه المالك؛ ولا يدخل إصدارًا قبل ذلك.
 - التلاوة بصوت الشيخ أحمد مهدي، وهي معطّلة حتى يُسجَّل إذن النشر.
 
 ما ينبغي لصاحب الموقع توفيره مذكور في `CONTENT-TODO.md`.
@@ -18,7 +20,8 @@
 - **اليوم**: خطة الحفظ، ومراجعة الأخطاء، والاختبار العشوائي.
 - **القرآن الكريم**: المصحف، والاستماع والتكرار، واختبار أي مدى. وكل واحد منها يوصل إلى الآخرَين على الموضع نفسه.
   ومن كل واحد منها تُفتح صفحة «عن السورة»: نوعها وعدد آياتها وترتيبها في النزول، ومقاصدها، وملخص موضوعاتها.
-- **تحفة الأطفال**: المتن والشرح، والاختبار، والاستماع.
+- **متون التجويد**: «تحفة الأطفال» (المتن والشرح، والاختبار، والاستماع) ثم «المقدمة الجزرية» (المتن الآن، وشرحه واختباره
+  لاحقًا)، كل متن تحت اسمه. ومتون علم آخر تأخذ قسمًا باسمها («متون النحو»).
 - **سجلّك**: سجلي. والإعدادات وعن التطبيق في أسفل كل صفحة.
 
 كل ميزة جديدة توضع في القسم الذي هي له، باسم واحد في كل مكان، وتُربط بما يتصل بها. وقبل كل إصدار يمرّ وكيل مراجعة
@@ -32,15 +35,19 @@ Requirements: `docs/REQUIREMENTS.md`; coverage: `TRACEABILITY.md`; standing rule
 ### Site map and usability (v3.0, NFR-FEEL-09/10)
 ```
 /            hub: «تابِع» (last mushaf page · last range · today's plan) → «اليوم» (plan · مراجعة الأخطاء · random)
-             → «القرآن الكريم» (mushaf · range player · quiz on any span) → «تحفة الأطفال» (matn+sharh · exam · listening)
+             → «القرآن الكريم» (mushaf · range player · quiz on any span)
+             → «متون التجويد» (HUB-16, from data/poems.json: «تحفة الأطفال» matn+sharh · exam · listening when recorded,
+               then «المقدمة الجزرية» matn; a group of poems = one section, a poem = its title and its cards)
              → «سجلّك» (history); footer: settings · about · privacy
 range        the hub's card chooses the material: range/?m=quran «الاستماع والتكرار» (reciters under «القارئ»),
-             range/?m=tuhfa «الاستماع إلى التحفة» (no material chips); «آخر ما استمعت إليه» lists that material only (RNG-43/44);
+             range/?m=<poem> «الاستماع إلى <its short name>», e.g. «الاستماع إلى التحفة» (no material chips); «آخر ما استمعت إليه» lists that material only (RNG-43/44);
              the player's chips: «كرّر» · speed · «الترديد» (RNG-46); the range is read in «وضع العرض» and, for the
              Quran, «تابِع في المصحف» (no «نص المدى» since 2026-12-23)
 links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= · mushaf/?p= · quiz/?by=page&from=&to=
              (plan cards, quiz span, mushaf page, history items, the player's «تابِع في المصحف» / «اختبرني»);
-             the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa
+             the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa; any other poem of data/poems.json the same way:
+             matn/?m=<id> ↔ exam/?id=<id> ↔ range/?m=<id> (go.poem(id), MAT-08, MTN-10) — only the ones it has:
+             matn/?m=jazariyya «متن المقدمة الجزرية» has no exam or recitation yet (LIC-34)
 offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page (and the outlines, OFF-32)
 outlines     «قبل أن تبدأ» of «اختبار أي مدى» is there for every span: a fold per sura (QZ-21), holding «من مقاصد السورة»
              from «المختصر في التفسير» with its credit (QuranEnc.com, the version; data/sura-info.json, precached, OFF-33),
@@ -66,11 +73,14 @@ site/        the site, runs as-is (node tools/serve.mjs site 8080) — no servic
   assets/js/core/   refs, store (IndexedDB), grading, stats, registry, render, audio, platform, ui …
   assets/js/types/  one module per question type (ARCH-02)
   assets/js/pages/  one entry module per page
-  data/             quran/ (generated), tuhfa/, exams/, outlines/ (generated, DATA-64), sura-info.json (generated, DATA-65, DATA-66), plan/, audio/, round-types.json
+  data/             quran/ (generated), poems.json (the poems, MAT-08), tuhfa/ (generated), exams/, outlines/ (generated, DATA-64), sura-info.json (generated, DATA-65, DATA-66), plan/, audio/, round-types.json
 schemas/     JSON Schemas for every data file
-tools/       build, validate-data, content-lint, check-audio, import-tanzil, import-tuhfa, release-check, port/
+tools/       build, validate-data, content-lint, check-audio, import-tanzil, import-poem and import-poem-sharh
+             (any poem by its id: `node tools/import-poem.mjs tuhfa`), build-jazariyya (the Jazariyya's three source
+             files from the edition's text and the comparison kept outside Git, LIC-34), release-check, port/
 tests/       unit/ (node:test), e2e/ (Playwright)
-data/source/ verbatim inputs: Tanzil Uthmani + Simple-Clean + metadata, tuhfa-tashkeel.json; our sources:
+data/source/ verbatim inputs: Tanzil Uthmani + Simple-Clean + metadata, tuhfa-tashkeel.json, poems/<id>/ (a poem's
+             names, chapters, review state and — for a poem after the Tuhfa — its text, variants and sharh, DATA-67); our sources:
              outlines/NNN.json (one per sura → tools/write-outlines.mjs) and outlines/aims-biqai.json
              (the 114 aims, CNT-04), mutashabihat/, tuhfa-sharh.json
 ```

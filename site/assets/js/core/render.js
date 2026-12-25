@@ -6,9 +6,10 @@ import { S } from './strings.ar.js';
 const vnum = a => `<span class="vnum">﴿${n(a)}﴾</span>`;
 const DOTS = '<span class="dots">…</span>';
 
-function reviewNote(corpus, b) {
-  const st = corpus.review(b);
-  return st && st !== 'verified' ? `<span class="review">${esc(S.reviewNote)}</span>` : '';
+function reviewNote(corpus, b, poem) {
+  const st = corpus.review(b, poem);
+  // (after a space: glued to the text, the mark made the poem's last letter take its joining form)
+  return st && st !== 'verified' ? ` <span class="review">${esc(S.reviewNote)}</span>` : '';
 }
 
 /** One ref → HTML fragment. opts.full: show full bayt layout / verse numbers. */
@@ -19,7 +20,7 @@ export function refHtml(ref, corpus, opts = {}) {
     const body = r.parts.map(p => esc(p.text) + (p.full && (opts.verseNums ?? true) ? ' ' + vnum(p.n) : '')).join(' ');
     return `<span class="frag qf" lang="ar">${body}</span>`;
   }
-  const rn = reviewNote(corpus, r.ref.bayt);
+  const rn = reviewNote(corpus, r.ref.bayt, r.ref.poem);
   if (r.parts.length === 2) return `<span class="bayt both"><span class="h">${esc(r.parts[0].text)}</span><span class="h">${esc(r.parts[1].text)}${rn}</span></span>`;
   return `<span class="frag t">${esc(r.parts[0].text)}</span>${rn}`;
 }
@@ -83,7 +84,7 @@ export function promptHtml(items, corpus) {
 export function answerLines(items, corpus) {
   return items.map(it => {
     if (it.chain) return `<div class="al"><span class="tx">${chainHtml(it, corpus)}</span></div>`;
-    const full = it.ref && /^(\d+:\d+|t:\d+)$/.test(it.ref);
+    const full = it.ref && /^(\d+:\d+|(t|m:[a-z0-9-]+):\d+)$/.test(it.ref);
     const body = full && !it.note && !it.label && !it.dots ? refHtml(it.ref, corpus, { verseNums: false }) : itemHtml(it, corpus);
     return `<div class="al"><span class="ref">${itemNumber(it)}</span><span class="tx">${body}</span></div>`;
   }).join('');

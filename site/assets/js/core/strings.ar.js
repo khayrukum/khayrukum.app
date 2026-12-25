@@ -20,7 +20,8 @@ export const S = {
     device: 'يُحفَظ تقدّمك على هذا الجهاز فقط.',
     mushaf: 'المصحف هو المرجع عند أي شك.',
     tuhfa: 'فإن وجدت فرقًا عن نسخة المتن التي معك فنسختك هي المرجع، وأرسل إلينا لنصحّحه',
-    mailSubject: 'ملاحظة على نص التحفة',
+    // GEN-08: the poem's short name comes from data/poems.json (MAT-08); `anyPoem` where a page holds several poems
+    mailSubject: s => `ملاحظة على نص ${s}`, anyPoem: 'المتن',
     mailBody: (page, ver, bayt) => `الصفحة: ${page}\nالإصدار: ${ver}${bayt ? `\nالبيت: ${bayt}` : ''}\n\n`
   },
   storageBlocked: 'هذا المتصفح لا يسمح بحفظ تقدّمك، فستبدأ من جديد في كل مرة. افتح الرابط في Safari أو Chrome العادي (لا التصفح الخفي) ليُحفَظ تقدّمك.',
@@ -38,7 +39,7 @@ export const S = {
   undo: 'تراجع',
   audioError: 'تعذّر تشغيل الصوت. تحقّق من الاتصال أو من تحميل الصوت.',
   slowNet: 'الاتصال بطيء… جارٍ تحميل الصوت',
-  loadError: 'تعذّر تحميل المحتوى. تحقّق من الاتصال ثم أعد المحاولة.',
+  loadError: 'تعذّر تحميل المحتوى. تحقّق من الاتصال ثم أعد المحاولة.', retry: 'أعد المحاولة',
   grades: { ok: 'صحيح', mid: 'متردد', bad: 'خطأ' },
   units: { quran: 'آية', tuhfa: 'بيت' },
 
@@ -102,7 +103,7 @@ export const S = {
     tBayt: (n, h) => `بيت ${n} – ${h}`, tChapter: (n, name) => `الباب ${n} – ${name}`,
     album: 'تحفة الأطفال', artist: 'الشيخ أحمد مهدي',
     timeOf: (a, b) => `${a} من ${b}`,
-    stageCtx: (n, name) => `تحفة الأطفال – الباب ${n} – ${name}`, stageNum: n => `البيت ${n}`
+    stageCtx: (t, n, name) => `${t} – الباب ${n} – ${name}`, stageNum: n => `البيت ${n}`
   },
 
   notFound: { text: 'لم نجد هذه الصفحة. ربما تغيّر الرابط.', back: 'العودة إلى الصفحة الرئيسية' }

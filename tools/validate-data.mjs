@@ -9,6 +9,7 @@ import { getType, isGradable } from '../site/assets/js/core/registry.js';
 import { BACKUP_SCHEMA } from '../site/assets/js/core/backup.js';
 import { wordCount } from '../site/assets/js/core/refs.js';
 import { convert, tanzilTexts } from './audio/recitation.mjs';
+import { poemFiles } from './lib/poems.mjs';
 
 let errors = 0;
 const E = m => { fail(m); errors++; };
@@ -32,7 +33,7 @@ const cfg = check('config.json', 'config');
 const rt = check('data/round-types.json', 'round-types');
 const idx = check('data/exams/index.json', 'exam-index');
 const plan = check('data/plan/baqarah.json', 'plan');
-const tuhfa = check('data/tuhfa/abyat.json', 'tuhfa-abyat');
+const poemList = check('data/poems.json', 'poems'); const poems = new Map(); // poem id → its abyat.json
 const audioIdx = check('data/audio/index.json', 'audio-index');
 const perm = check('data/audio/permission.json', 'audio-permission');
 const meta = check('data/quran/meta.json', 'quran-meta');
@@ -54,19 +55,55 @@ for (const t of rt?.types || []) {
   else for (const ctx of ['exam', 'random']) if (isGradable(t.id, ctx) !== t.gradable[ctx]) E(`round type ${t.id}: gradable.${ctx} differs between round-types.json and its module`);
 }
 
-// ---------- Tuhfa (DATA-15/16/17, LIC-10) ----------
-if (tuhfa) {
-  const src = path.join(ROOT, 'data/source', tuhfa.source.file);
+// ---------- the poems (MAT-08, DATA-67; DATA-15/16/17, LIC-10) ----------
+// what must never change without a decision: the Tuhfa is 61 abyat in 10 chapters, the Jazariyya 109 in 18
+const POEM_EXPECT = { tuhfa: { abyat: 61, chapters: 10 }, jazariyya: { abyat: 109, chapters: 18 } };   // LIC-34: Qasim's 107 and the two of دار المغني
+if (poemList && poemList.poems[0]?.id !== 'tuhfa') E('data/poems.json: the Tuhfa is the first poem (a ref `t:N` and the address matn/ are its own)');
+for (const p of poemList?.poems || []) {
+  let F; try { F = poemFiles(p.id); } catch (err) { E(`data/poems.json: ${err.message}`); continue; }
+  if (poemList.poems.filter(x => x.id === p.id).length > 1) E(`data/poems.json: poem ${p.id} is listed twice`);
+  const T = check(`data/${p.id}/abyat.json`, 'poem-abyat'); if (!T) continue;
+  poems.set(p.id, T);
+  if (T.schema !== (F.legacy ? 'tuhfa-abyat' : 'poem-abyat') || (!F.legacy && T.id !== p.id)) E(`${F.rel.abyat}: schema or id is not that of poem ${p.id}`);
+  const src = path.join(ROOT, 'data/source', T.source.file);
+  if (src !== F.matn) E(`${F.rel.abyat}: source.file is not ${F.rel.matn}`);
   if (fs.existsSync(src)) {
     const raw = fs.readFileSync(src); const s = JSON.parse(raw.toString('utf8'));
-    if (sha256(raw) !== tuhfa.source.sha256) E('abyat.json: source sha256 differs from data/source/tuhfa-tashkeel.json (run import-tuhfa)');
-    for (const k of Object.keys(s)) if (JSON.stringify(s[k]) !== JSON.stringify(tuhfa.abyat[k])) E(`abyat.json: bayt ${k} differs from the source (must be byte-exact)`);
-  }
+    if (sha256(raw) !== T.source.sha256) E(`${F.rel.abyat}: source sha256 differs from ${F.rel.matn} (run node tools/import-poem.mjs ${p.id})`);
+    for (const k of Object.keys(s)) if (JSON.stringify(s[k]) !== JSON.stringify(T.abyat[k])) E(`${F.rel.abyat}: bayt ${k} differs from the source (must be byte-exact)`);
+    if (Object.keys(s).length !== Object.keys(T.abyat).length) E(`${F.rel.abyat}: ${Object.keys(T.abyat).length} abyat, the source has ${Object.keys(s).length}`);
+  } else E(`${F.rel.matn} is missing`);
+  const N = Object.keys(T.abyat).length;
+  for (let b = 1; b <= N; b++) if (!T.abyat[b]) E(`${F.rel.abyat}: no bayt ${b} (the abyat are numbered 1…${N})`);
   let expect = 1;
-  for (const c of tuhfa.chapters) { if (c.from !== expect || c.to < c.from) E(`chapter ${c.n}: boundaries ${c.from}-${c.to} not contiguous`); expect = c.to + 1; }
-  if (expect !== 62) E('chapters do not end at bayt 61');
-  const pend = Object.entries(tuhfa.review).filter(([, v]) => v !== 'verified').map(([k]) => k);
-  if (pend.length) warn(`Tuhfa abyat under review: ${pend.join(', ')} (DATA-17)`);
+  T.chapters.forEach((c, i) => { if (c.n !== i + 1) E(`${p.id}: chapter ${i + 1} is numbered ${c.n}`); if (c.from !== expect || c.to < c.from) E(`${p.id} chapter ${c.n}: boundaries ${c.from}-${c.to} not contiguous`); expect = c.to + 1; });
+  if (expect !== N + 1) E(`${p.id}: chapters do not end at bayt ${N}`);
+  const want = POEM_EXPECT[p.id];
+  if (want && (N !== want.abyat || T.chapters.length !== want.chapters)) E(`${p.id}: ${N} abyat in ${T.chapters.length} chapters, expected ${want.abyat} in ${want.chapters}`);
+  // one name per thing (NFR-FEEL-09): the line of poems.json says what the poem's own file says
+  const meta = tryJson(F.meta);
+  if (!meta) E(`${F.rel.meta} is missing`);
+  else for (const k of ['title', 'short', 'by', 'group']) if (meta[k] !== p[k]) E(`data/poems.json: ${p.id}.${k} differs from ${F.rel.meta}`);
+  if (p.audio === false && audioIdx?.collections.some(c => c.id === p.id)) E(`data/poems.json: ${p.id}.audio is false, but data/audio/index.json has a collection of that id`);
+  // HUB-16: the hub section a poem stands in is data
+  if (!poemList.groups.some(g => g.id === p.group)) E(`data/poems.json: ${p.id}.group "${p.group}" is not one of groups`);
+  if (T.title !== p.title) E(`data/poems.json: ${p.id}.title differs from ${F.rel.abyat}`);
+  if (p.sharh !== fs.existsSync(F.sharhOut)) E(`data/poems.json: ${p.id}.sharh is ${p.sharh}, ${F.rel.sharhOut} ${p.sharh ? 'is missing' : 'exists'}`);
+  const ex = idx?.exams.find(e => e.id === p.id);
+  if (p.exam !== !!(ex && ex.status === 'published')) E(`data/poems.json: ${p.id}.exam is ${p.exam}, the exam index ${ex ? `has it as ${ex.status}` : 'has no exam of that id'}`);
+  const pend = Object.entries(T.review).filter(([, v]) => v !== 'verified').map(([k]) => k);
+  if (pend.length) warn(`${p.id}: abyat under review: ${pend.length === N ? 'every bayt' : pend.join(', ')} (DATA-17)`);
+  ok(`poem ${p.id}: ${N} abyat in ${T.chapters.length} chapters valid`);
+}
+// an exam of a poem names a poem of the list; `kind: "tuhfa"` is the Tuhfa's (DATA-67)
+const poemOf = e => (e.kind === 'poem' ? e.poem : e.kind === 'tuhfa' ? 'tuhfa' : null);
+for (const e of idx?.exams || []) {
+  const p = poemOf(e);
+  if (e.kind === 'poem' && !e.poem) E(`exam ${e.id}: kind "poem" needs "poem"`);
+  if (e.kind !== 'poem' && e.poem) E(`exam ${e.id}: "poem" only with kind "poem"`);
+  if (p && !poems.has(p)) E(`exam ${e.id}: poem ${p} is not in data/poems.json`);
+  if (p && e.id !== p) E(`exam ${e.id}: the exam of poem ${p} has the poem's id (exam/?id=${p})`);
+  if (p && poems.has(p) && e.range[1] > Object.keys(poems.get(p).abyat).length) E(`exam ${e.id}: range ${e.range.join('-')} is beyond the poem's last bayt`);
 }
 
 // ---------- Quran (TST-11) ----------
@@ -194,7 +231,7 @@ const qx = fs.existsSync(path.join(SITE, 'data/quran/extra.json')) ? readJson(pa
 const corpus = {
   // exams are about Al-Baqarah; the verses of other suras they compare with are in extra.json (EX-33)
   verse: (s, a) => (s === 2 && q2 ? q2.ayat[a - 1] : qx?.ayat[`${s}:${a}`]),
-  bayt: b => tuhfa?.abyat[b]
+  bayt: (b, p = 'tuhfa') => poems.get(p)?.abyat[b]
 };
 const EXPECT = { 'baqarah-1': { total: 65, pages: 8, next: 13, 'topic-end': 7, 'repeated-word': 9, lookalikes: 15, 'mid-verse': 8, chain: 5 }, 'baqarah-2': { total: 69 }, tuhfa: { total: 86 } }; // + EX-33 (porting-log)
 const pageStart = p => meta?.pages?.[p - 1];
@@ -211,6 +248,7 @@ for (const e of idx?.exams || []) {
     try { parseRef(ref); } catch (err) { E(`${where}: ${err.message}`); return null; }
     try { resolveRef(ref, corpus); } catch (err) { E(`${where}: ${ref} does not resolve (${err.message})`); return null; }
     const p = parseRef(ref);
+    if (p.kind === 't' && !isQ && p.poem !== poemOf(e)) E(`${where}: ${ref} is a bayt of ${p.poem}, the exam is about ${poemOf(e)}`);
     if ((p.kind === 'q') === isQ && !it.outOfRange) {
       const lo = p.kind === 'q' ? p.aya : p.bayt, hi = p.kind === 'q' ? p.ayaTo : p.bayt;
       if (lo < e.range[0] || hi > e.range[1]) E(`${where}: ${ref} is outside the exam range ${e.range.join('-')} and not marked outOfRange`);

@@ -8,7 +8,7 @@ import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as rc from '../core/rec-card.js';
 import { SREC } from '../core/strings.rec.ar.js';
-import { loadMeta, loadQuran } from '../core/content.js';
+import { loadMeta, loadQuran } from '../core/load.js';
 import { tokens, isMarkToken } from '../core/refs.js';
 import * as L from '../core/hifz-logic.js';
 import { gradeOfPage } from '../core/recite-page.js';

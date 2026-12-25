@@ -7,7 +7,9 @@ import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
 import * as audio from '../core/audio.js';
 import { collection } from '../core/audio-cache.js';
-import { loadIndex, loadExam, loadCorpus, loadMeta, answerNumbers, answerRefs, suraRubs } from '../core/content.js';
+import { loadIndex, loadMeta, loadPoems } from '../core/load.js';
+import { loadExam, loadCorpus, poemOf, answerNumbers, answerRefs, suraRubs } from '../core/content.js';
+import { baytRef } from '../core/refs.js';
 import { getType, isGradable } from '../core/registry.js';
 import { inlineHtml, inlineText, itemHtml, itemText, refHtml, refText, baytNumbers, promptHtml } from '../core/render.js';
 import { grade as writeGrade, newSession, makeSnap } from '../core/grading.js';
@@ -21,7 +23,7 @@ import * as rc from '../core/rec-card.js';
 import * as aa from '../core/answer-audio.js';
 import { fold, items, withAll, watch } from '../core/fold.js';
 // markup the page repeats, written once (NFR-PERF-03: the page's bytes)
-const BT = '<button type="button" class="', DV = '<div class="', RW = DV + 'row">', MS = 'class="muted small"', BE = '</button>', SP = '<span class="', BP = BT + 'btn primary" data-act="', TU = () => ex.kind === 'tuhfa';
+const BT = '<button type="button" class="', DV = '<div class="', RW = DV + 'row">', MS = 'class="muted small"', BE = '</button>', SP = '<span class="', BP = BT + 'btn primary" data-act="', TU = () => ex.kind === 'tuhfa', TR = num => baytRef(num, ex.poem);
 
 const main = ui.$('#main');
 const E = S.exam;
@@ -132,7 +134,7 @@ function randomRound() {
   const r = st.rand;
   if (r && r.n) {
     h += `${DV}bignum">${n(r.n)}</div>${SP}muted">${esc(tuhfa ? E.readBayt(n(r.n)) : E.readAya(n(r.n)))}</span>`;
-    if (r.open) h += `${DV}ans">${DV}al">${SP}ref">${n(r.n)}</span>${SP}tx">${refHtml(tuhfa ? `t:${r.n}` : `2:${r.n}`, corpus, { verseNums: false })}</span></div>${tuhfa ? playBtn('bayt:' + r.n, E.listenBayt) : ''}</div>`;
+    if (r.open) h += `${DV}ans">${DV}al">${SP}ref">${n(r.n)}</span>${SP}tx">${refHtml(tuhfa ? TR(r.n) : `2:${r.n}`, corpus, { verseNums: false })}</span></div>${tuhfa ? playBtn('bayt:' + r.n, E.listenBayt) : ''}</div>`;
     else h += `${BT}btn" data-act="randShow">${esc(E.show)}${BE}`;
   }
   return h + '</div></div>';
@@ -141,7 +143,7 @@ function randomRound() {
 // «ما رقمها؟» drill: every verse/bayt of the exam, ten per batch, a miss comes back in the same batch.
 // Not part of the exam score; the first answer per verse in a pass goes to the history (and so to «وِرد اليوم»).
 const BATCH = 10;
-const drillRef = num => (TU() ? `t:${num}` : `2:${num}`);
+const drillRef = num => (TU() ? TR(num) : `2:${num}`);
 // Drill rounds share the batching: «ما رقمها؟» (st.drill), «أوائل الحروف» (st.letters), «الإخفاء التدريجي» (st.hide).
 const DKEY = { 'which-number': 'drill', 'first-letters': 'letters', 'progressive-hide': 'hide', 'order-verses': 'order', 'page-map': 'pmap' };
 const SELF = { letters: { type: 'first-letters', size: BATCH, shuffled: true }, hide: { type: 'progressive-hide', size: 5, shuffled: false } };
@@ -226,7 +228,7 @@ async function orderTap(x) {
     d.tries[start] = (d.tries[start] || 0) + 1;
     if (!d.first[start]) {
       const g = d.picked.every((y, i) => y === start + i) ? 'ok' : 'bad'; d.first[start] = g;
-      const t = TU(); const refs = Array.from({ length: SPAN }, (_, i) => (t ? `t:${start + i}` : `2:${start + i}`));
+      const t = TU(); const refs = Array.from({ length: SPAN }, (_, i) => (t ? TR(start + i) : `2:${start + i}`));
       wg('order-verses', start, g, { ask: t ? E.orAskT : E.orAsk, prompt: refs.map(r => opening(corpus, ex.kind, +r.split(':').pop(), openWords(corpus, ex.kind, start))).join(' / '), answerRefs: refs, answer: E.orRange(n(start), n(start + SPAN - 1), unit()) });
     }
   }
@@ -253,7 +255,7 @@ async function selfGrade(k, g) {
   const d = drillState(k); const num = d.queue.shift(); if (num == null) return;
   if (!d.first[num]) {
     d.first[num] = g;
-    const t = TU(); const ref = t ? `t:${num}` : `2:${num}`; const ask = k === 'hide' ? (t ? E.hdAskBayt : E.hdAskAya) : (t ? E.flAskBayt : E.flAskAya);
+    const t = TU(); const ref = drillRef(num); const ask = k === 'hide' ? (t ? E.hdAskBayt : E.hdAskAya) : (t ? E.flAskBayt : E.flAskAya);
     wg(SELF[k].type, num, g, { ask, prompt: refText(ref, corpus), answerRefs: [ref], answer: refText(ref, corpus) });
   }
   // not yet mastered: again in this batch
@@ -443,10 +445,10 @@ function notFound(msg) {
   if (!entry) return notFound(E.notFound);
   if (entry.status !== 'published') return notFound(E.notPublished);
   try {
-    [ex, corpus] = await Promise.all([loadExam(entry), loadCorpus()]);
+    [ex, corpus] = await Promise.all([loadExam(entry), loadCorpus(['quran', poemOf(entry) || 'tuhfa'])]);   // the exam's poem is the corpus's (MAT-08)
     if (entry.kind === 'quran') meta = await loadMeta().catch(() => null);
   } catch (e) { console.error(e); return notFound(S.loadError); }
-  ui.setNotes(entry.kind === 'tuhfa' ? ['tuhfa'] : ['quran']);
+  ui.setNotes(TU() ? ['tuhfa'] : ['quran'], TU() ? (await loadPoems().catch(() => [])).find(x => x.id === ex.poem)?.short : '');   // GEN-08: the poem's name in the mail's subject, from data
   if (entry.audio) col = await collection(entry.audio);
   key = 'exam:' + entry.id;
   // EX-40 (owner 2026-12-08: «نقسمها بالربع»): …&rub=N is the exam within one of its rub's — the questions whose answer

@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { ROOT, read, loadTanzil, resolve, allDataRefs } from '../lib/tanzil.mjs';
+import { ROOT, read, loadTanzil, resolve, sourceOf, poemAbyat, allDataRefs } from '../lib/tanzil.mjs';
 
 
 const tz = loadTanzil();
@@ -39,17 +39,17 @@ test('every reference in site/data resolves; the app resolver returns an exact s
   const { resolveRef } = await import(join(ROOT, 'site/assets/js/core/refs.js'));
   // every sura the site carries (the Tuhfa's explanation quotes several, STG-35)
   const qs = new Map(); const sura = s => { if (!qs.has(s)) { try { qs.set(s, read(`site/data/quran/${String(s).padStart(3, '0')}.json`)); } catch { qs.set(s, null); } } return qs.get(s); };
-  const corpus = { verse: (s, a) => sura(s)?.ayat[a - 1] ?? tz.verses.get(s + ':' + a), bayt: b => abyat[b] };
+  const corpus = { verse: (s, a) => sura(s)?.ayat[a - 1] ?? tz.verses.get(s + ':' + a), bayt: (b, p) => (p && p !== 'tuhfa' ? poemAbyat(p) : abyat)?.[b] };
   const refs = allDataRefs();
   const problems = []; let nq = 0, nt = 0;
   for (const r of refs) {
     let mine, app;
     try { mine = resolve(r.ref, tz, abyat); } catch (e) { problems.push(`${r.file} ${r.path} ${r.ref}: ${e.message}`); continue; }
     try { app = resolveRef(r.ref, corpus).parts; } catch (e) { problems.push(`${r.file} ${r.path} ${r.ref}: app resolver threw ${e.message}`); continue; }
-    r.ref.startsWith('t:') ? nt++ : nq++;
+    /^[tm]:/.test(r.ref) ? nt++ : nq++;
     if (app.length !== mine.length) { problems.push(`${r.ref}: part count ${app.length} vs ${mine.length}`); continue; }
     app.forEach((p, i) => {
-      const src = mine[i].key.startsWith('t:') ? abyat[mine[i].key.split(':')[1]][mine[i].key.split(':')[2] - 1] : tz.verses.get(mine[i].key);
+      const src = sourceOf(mine[i].key, tz, abyat);
       if (!src.includes(p.text)) problems.push(`${r.file} ${r.path} ${r.ref}: app text is not a substring of ${mine[i].key}`);
       if (p.text !== mine[i].text) problems.push(`${r.file} ${r.path} ${r.ref}: app text differs from the independent resolver`);
       if (p.text !== p.text.trim() || p.text === '') problems.push(`${r.ref}: empty or padded`);

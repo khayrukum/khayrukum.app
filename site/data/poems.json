@@ -1,0 +1,11 @@
+{
+  "schema": "poems",
+  "version": "1.1.0",
+  "groups": [
+    {"id": "tajweed", "title": "متون التجويد"}
+  ],
+  "poems": [
+    {"id": "tuhfa", "group": "tajweed", "title": "تحفة الأطفال", "short": "التحفة", "by": "للشيخ سليمان الجمزوري", "exam": true, "sharh": true},
+    {"id": "jazariyya", "group": "tajweed", "title": "المقدمة الجزرية", "short": "الجزرية", "by": "للإمام ابن الجزري", "exam": false, "sharh": false, "audio": false}
+  ]
+}

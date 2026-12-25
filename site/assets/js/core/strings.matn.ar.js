@@ -1,10 +1,16 @@
-// UI strings of «متن تحفة الأطفال» (MTN). Modern Standard Arabic only (GEN-01). Functions receive formatted numbers.
+// UI strings of the page of a matn (MTN). Modern Standard Arabic only (GEN-01). Functions receive formatted numbers.
+// MTN-10: the poem's own words — its title, its short name, its author's line — come from data/poems.json.
 export const M = {
-  pageTitle: 'متن تحفة الأطفال',
-  title: 'تحفة الأطفال', by: 'للشيخ سليمان الجمزوري',
+  // `pageTitle` is what matn/index.html says before the data is read (the lint checks it); `titleOf` names any poem
+  pageTitle: 'متن تحفة الأطفال', titleOf: t => `متن ${t}`,
   swipe: 'اسحب لتقليب الصفحة', chapter: 'الباب', chOpt: (k, name) => `${k} – ${name}`,
   prev: 'الصفحة السابقة', next: 'الصفحة التالية', page: p => `صفحة ${p}`,
   one: (p, side) => `ص ${p} – ${side}`, two: (a, b) => `ص ${a}–${b}`, right: 'الوجه الأيمن', left: 'الوجه الأيسر',
-  full: 'ملء الشاشة', exit: 'صغّر العرض', fwd: '←', back: '→', goTest: 'اختبار التحفة', goListen: '▶ الاستماع إلى التحفة',   // HUB-13
-  bayt: k => `البيت ${k}`, sep: ' – ', star: ' ۞ '
+  full: 'ملء الشاشة', exit: 'صغّر العرض', fwd: '←', back: '→', goTest: s => `اختبار ${s}`, goListen: s => `▶ الاستماع إلى ${s}`,   // HUB-13
+  bayt: k => `البيت ${k}`, sep: ' – ', star: ' ۞ ',
+  // LIC-34: the line under a bayt — the other word of the second edition and the word of our text it stands for (`ed`: the edition's short name, from the data), or
+  // that the bayt itself is that edition's
+  // DATA-17: above the text, what of it is still under review
+  pendingAll: 'نص هذا المتن قيد المراجعة', pendingSome: list => `قيد المراجعة: الأبيات ${list}`, pendingCount: k => `قيد المراجعة: ${k} من أبيات هذا المتن`, listSep: '، ', dash: '–',
+  variant: (w, at, ed) => `في طبعة ${ed}: «${w}» بدل «${at}»`, added: ed => `من طبعة ${ed}، وليس في نص الطبعة المعتمدة`
 };

@@ -3,12 +3,12 @@ import { S } from '../core/strings.ar.js';
 import { P } from '../core/strings.pages.ar.js';
 import { esc, n, mb, isoDate, fullDate } from '../core/fmt.js';
 import { config, build, getJson } from '../core/base.js';
-import { loadQuran } from '../core/content.js';
+import { loadQuran } from '../core/load.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
 import * as swc from '../core/sw-client.js';
-import { collection, collectionsOfType, quranCollection, RECITER_KEY, cachedCount, totalBytes, downloadAll, deleteAll, AUDIO_CACHE } from '../core/audio-cache.js';
+import { collectionsOfType, quranCollection, RECITER_KEY, cachedCount, totalBytes, downloadAll, deleteAll, AUDIO_CACHE } from '../core/audio-cache.js';
 import * as rec from '../core/recite.js';
 import { makeBackup, parseBackup, applyImport } from '../core/backup.js';
 import { packFiles, packCount, packDownload } from '../core/offline-pack.js';
@@ -36,7 +36,8 @@ function skeleton(audioOn) {
 }
 
 let qcols = [], qcol = null;
-function setCol(tuhfa) { const cs = [tuhfa, qcol].filter(Boolean); col = cs.length ? { items: cs.flatMap(c => c.items) } : null; }
+let pcols = [];   // the recited poems of this build (MAT-08: whichever the audio index lists)
+function setCol() { const cs = [...pcols, qcol].filter(Boolean); col = cs.length ? { items: cs.flatMap(c => c.items) } : null; }
 async function audioBox(progress) {
   const box = ui.$('#audioBox'); if (!box || !col) return;
   const N = col.items.length, k = await cachedCount(col.items), size = mb(totalBytes(col.items));
@@ -129,15 +130,15 @@ function bind() {
 (async () => {
   await ui.initPage({ notes: [] });
   const cfg = await config();
-  // OFF-21 (owner request 2026-12-02): «للاستخدام دون إنترنت» takes every recitation at once (the Tuhfa and the Quran)
-  // AUD-51: the Tuhfa and the chosen reciter's Quran (not every reciter: each is half a gigabyte)
-  if (cfg.audio?.enabled) { qcols = await collectionsOfType('quran').catch(() => []); qcol = await quranCollection().catch(() => null); setCol(await collection('tuhfa')); }
+  // OFF-21 (owner request 2026-12-02): «للاستخدام دون إنترنت» takes every recitation at once (the poems and the Quran)
+  // AUD-51: the poems and the chosen reciter's Quran (not every reciter: each is half a gigabyte)
+  if (cfg.audio?.enabled) { qcols = await collectionsOfType('quran').catch(() => []); qcol = await quranCollection().catch(() => null); pcols = await collectionsOfType('poem').catch(() => []); setCol(); }
   skeleton(!!col); bind();
   ui.$('#audio')?.addEventListener('click', async e => {
     const b = e.target.closest('[data-reciter]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
     ui.$$('[data-reciter]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));    // the screen first (NFR-FEEL)
     ctrl?.abort();                                                                            // a download of the other reciter stops
-    qcol = qcols.find(c => c.meta.id === b.dataset.reciter) || qcol; setCol(await collection('tuhfa'));
+    qcol = qcols.find(c => c.meta.id === b.dataset.reciter) || qcol; setCol();
     await store.set(RECITER_KEY, qcol.meta.id); audioBox();
   });
   pack = await packFiles().catch(() => null);

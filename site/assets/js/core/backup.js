@@ -23,7 +23,7 @@ export const BACKUP_SCHEMA = {
   }
 };
 // SET-04 (review 2026-12-23): «اختبار أي مدى» (quiz, quiz:g) and one rub' of an exam (exam:<id>:r<n>, EX-40) go too
-const KV_KEY = /^(device|exam:[a-z0-9-]+(:r[0-9]{1,2})?|quiz|quiz:g|sura:view|stage:prefs|random:(prefs|current)|review:current|plan:[a-z0-9-]+|listen:prefs|range:prefs|ui:[a-zA-Z]+)$/;
+const KV_KEY = /^(device|exam:[a-z0-9-]+(:r[0-9]{1,2})?|quiz|quiz:g|sura:view|stage:prefs|random:(prefs|current)|review:current|plan:[a-z0-9-]+|listen:prefs|range:prefs|ui:[a-zA-Z]+|ui:matn:[a-z0-9-]+)$/;   // MTN-10: `ui:matn:<poem id>`, the place in a poem other than the Tuhfa
 
 
 // Shape of every stored value (NFR-PRV-05, DATA-61): a damaged or hand-edited backup is refused

@@ -250,9 +250,12 @@ if (cssBytes > 44 * 1024) { fail(`CSS ${(cssBytes / 1024).toFixed(1)} KB > 44 KB
 ok(`budgets: CSS ${(cssBytes / 1024).toFixed(1)} KB; JS per page checked`);
 
 // ---------- reminders ----------
-const ab = readJson(path.join(SITE, 'data/tuhfa/abyat.json'));
-const pending = Object.entries(ab.review || {}).filter(([, v]) => v !== 'verified').map(([k]) => k);
-if (pending.length) warn(`Tuhfa abyat under review (shown «قيد المراجعة», DATA-17/LIC-11): ${pending.join(', ')}`);
+// every poem of data/poems.json (MAT-08)
+for (const { id } of readJson(path.join(SITE, 'data/poems.json')).poems) {
+  const ab = readJson(path.join(SITE, `data/${id}/abyat.json`));
+  const pending = Object.entries(ab.review || {}).filter(([, v]) => v !== 'verified').map(([k]) => k);
+  if (pending.length) warn(`${id}: abyat under review (shown «قيد المراجعة», DATA-17/LIC-11): ${pending.length === Object.keys(ab.abyat).length ? 'every bayt' : pending.join(', ')}`);
+}
 if (!cfg.analytics?.cloudflareToken) warn('config.json analytics.cloudflareToken is empty: analytics stays off (DEP-07, token pending)');
 if (problems) process.exit(1);
 ok(`built ${path.relative(ROOT, OUT)}/ — version ${version}, hash ${BUILD_HASH}`);

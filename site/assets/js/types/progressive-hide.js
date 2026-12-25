@@ -2,7 +2,7 @@
 // while the reader recites it after each step. Generated in the exam's drill round; shown fully hidden in «وِرد اليوم».
 import { makeType } from './generic.js';
 import { answerLines } from '../core/render.js';
-import { letterTokens } from '../core/refs.js';
+import { letterTokens, baytRef } from '../core/refs.js';
 import { shuffle } from '../core/choices.js';
 import { esc } from '../core/fmt.js';
 
@@ -26,8 +26,8 @@ export function hideHtml(parts, kind, num, { stage = STAGES, peek = {}, tap = fa
 }
 export default makeType('progressive-hide', { exam: false, random: true }, {
   render(q, ctx) {
-    const p = q.kind === 'tuhfa' ? ctx.corpus.bayt(q.number) : [ctx.corpus.verse(2, q.number)];
+    const p = q.kind === 'tuhfa' ? ctx.corpus.bayt(q.number, q.poem) : [ctx.corpus.verse(2, q.number)];
     return `<div class="prompt fls">${hideHtml(p || [], q.kind, q.number)}</div>`;
   },
-  answerView(q, ctx) { return answerLines([{ ref: q.kind === 'tuhfa' ? `t:${q.number}` : `2:${q.number}` }], ctx.corpus); }
+  answerView(q, ctx) { return answerLines([{ ref: q.kind === 'tuhfa' ? baytRef(q.number, q.poem) : `2:${q.number}` }], ctx.corpus); }
 });
