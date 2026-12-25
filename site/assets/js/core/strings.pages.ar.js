@@ -93,14 +93,18 @@ export const P = {
     ],
     roadH: 'الطريق',
     quoted: t => `«${t}»`, and: ' و', listSep: '، ',
-    // `more`: the poems added after the first, quoted («…» و«…»), or '' — so the sentence stays true as poems come
-    road: (first, more) => `يبدأ المحتوى بسورة البقرة ومنظومة «${first}»${more ? `، ثم أُضيف نص ${more}` : ''}، ويُضاف إليه تباعًا: بقية السور،${more ? ' وشروح المتون واختباراتها،' : ''} ومتون أخرى في التجويد والقراءات، وتلاوات ودروس مسجّلة، والتسميع الصوتي.`,
+    // `more`: the poems added after the first, quoted («…» و«…»), or '' — so the sentence stays true as poems come;
+    // `has`: what all of them have by now — 0 the text, 1 the text and its sharh, 2 their exams too (CNT-06)
+    road: (first, more, has = 0) => `يبدأ المحتوى بسورة البقرة ومنظومة «${first}»${more ? `، ثم أُضيف نص ${more}${has ? ' مع الشرح' : ''}` : ''}، ويُضاف إليه تباعًا: بقية السور،${more && has < 2 ? (has ? ' واختبار ما أُضيف من المتون،' : ' وشروح المتون واختباراتها،') : ''} ومتون أخرى في التجويد والقراءات، وتلاوات ودروس مسجّلة، والتسميع الصوتي.`,
     sourcesH: 'المصادر والحقوق',
     audioH: 'التسجيلات الصوتية', audioPermission: 'تُستعمل التسجيلات الصوتية بإذن من صاحبها، وجميع حقوقها محفوظة له.', audioPending: 'الصوت غير متاح بعد، إلى أن يكتمل الإذن بنشره.',
     // MAT-08, LIC-34: a poem in its own words (title and author's line of data/poems.json), then the edition(s) of its text
     poemH: 'متون التجويد', poem: (title, by) => `منظومة «${title}» ${by} رحمه الله.`,
     edition: (editor, print, year) => `النص على الطبعة التي حقّقها ${editor} (${print}، ${year})، من نسختها في المكتبة الشاملة.`, editionLink: 'صفحة الكتاب في الشاملة', rights: r => `حقوق الطبعة: ${r}`,
-    edition2: (list, publisher, print, year) => `ما زِيد من الأبيات (${list}) وما ذُكر تحت بعض الأبيات من ألفاظ أخرى: من طبعة ${publisher} (${print}، ${year}).`,
+    // LIC-34: the added abyat are in the second print and in some sharhs, not in the text followed; their words as shown
+    // are a sharh's page's (`addedFrom`: its title, from the data)
+    edition2: (list, publisher, print, year) => `الأبيات ${list} ليست في نص الطبعة المعتمدة؛ وهي في طبعة ${publisher} (${print}، ${year}) وفي بعض الشروح. وما ذُكر تحت بعض الأبيات من ألفاظ أخرى فمن تلك الطبعة.`,
+    addedFrom: t => `وكُتبت الأبيات المزيدة هنا مشكولةً كما في «${t}».`, pageLink: 'الصفحة في الشاملة',
     reviewAll: 'المتن كله قيد المراجعة على نسخته المطبوعة، وعلى أبياته علامة «قيد المراجعة» حيث تظهر.',
     reviewPending: list => `الأبيات ${list} قيد المراجعة على نسخة مطبوعة معتمدة، وعليها علامة «قيد المراجعة» حيث تظهر.`, reviewDone: ed => `رُوجع المتن على: ${ed}.`,
     quranH: 'نص القرآن الكريم', quran: 'بالرسم العثماني مع التشكيل الكامل، من مشروع تنزيل، منقول كما هو دون أي تغيير. وترقيم الصفحات على مصحف المدينة.',

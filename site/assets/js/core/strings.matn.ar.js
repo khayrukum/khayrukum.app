@@ -9,8 +9,8 @@ export const M = {
   full: 'ملء الشاشة', exit: 'صغّر العرض', fwd: '←', back: '→', goTest: s => `اختبار ${s}`, goListen: s => `▶ الاستماع إلى ${s}`,   // HUB-13
   bayt: k => `البيت ${k}`, sep: ' – ', star: ' ۞ ',
   // LIC-34: the line under a bayt — the other word of the second edition and the word of our text it stands for (`ed`: the edition's short name, from the data), or
-  // that the bayt itself is that edition's
+  // that the bayt is not in the text of the edition followed, and where it is found (its words are from a sharh's page)
   // DATA-17: above the text, what of it is still under review
   pendingAll: 'نص هذا المتن قيد المراجعة', pendingSome: list => `قيد المراجعة: الأبيات ${list}`, pendingCount: k => `قيد المراجعة: ${k} من أبيات هذا المتن`, listSep: '، ', dash: '–',
-  variant: (w, at, ed) => `في طبعة ${ed}: «${w}» بدل «${at}»`, added: ed => `من طبعة ${ed}، وليس في نص الطبعة المعتمدة`
+  variant: (w, at, ed) => `في طبعة ${ed}: «${w}» بدل «${at}»`, added: ed => `ليس في نص الطبعة المعتمدة؛ وهو في طبعة ${ed} وبعض الشروح`
 };

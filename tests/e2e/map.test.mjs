@@ -324,7 +324,11 @@ test('HUB-16, MAT-08: «عن التطبيق» names every poem of the list in it
   const feat = await p.textContent('.feat'); for (const pm of POEMS.poems) assert.ok(feat.includes(`«${pm.title}»`), pm.id + ' among what the app offers');
   // «الطريق»: the first poem, then the ones added since, by name — so «متون أخرى» is still what is to come
   const more = POEMS.poems.slice(1).map(q => `«${q.title}»`).join(' و');
-  assert.ok((await p.textContent('#main')).includes(A.road(POEMS.poems[0].title, more)));
+  const rest = POEMS.poems.slice(1), has = rest.every(q => q.sharh) ? 1 + rest.every(q => q.exam) : 0;   // what the poems added since have by now (CNT-06)
+  assert.ok((await p.textContent('#main')).includes(A.road(POEMS.poems[0].title, more, has)));
+  assert.equal(A.road('أ', '«ب»'), 'يبدأ المحتوى بسورة البقرة ومنظومة «أ»، ثم أُضيف نص «ب»، ويُضاف إليه تباعًا: بقية السور، وشروح المتون واختباراتها، ومتون أخرى في التجويد والقراءات، وتلاوات ودروس مسجّلة، والتسميع الصوتي.');
+  assert.equal(A.road('أ', '«ب»', 1), 'يبدأ المحتوى بسورة البقرة ومنظومة «أ»، ثم أُضيف نص «ب» مع الشرح، ويُضاف إليه تباعًا: بقية السور، واختبار ما أُضيف من المتون، ومتون أخرى في التجويد والقراءات، وتلاوات ودروس مسجّلة، والتسميع الصوتي.');
+  assert.equal(A.road('أ', '«ب»', 2), 'يبدأ المحتوى بسورة البقرة ومنظومة «أ»، ثم أُضيف نص «ب» مع الشرح، ويُضاف إليه تباعًا: بقية السور، ومتون أخرى في التجويد والقراءات، وتلاوات ودروس مسجّلة، والتسميع الصوتي.');
   assert.equal(A.road('تحفة الأطفال', ''), 'يبدأ المحتوى بسورة البقرة ومنظومة «تحفة الأطفال»، ويُضاف إليه تباعًا: بقية السور، ومتون أخرى في التجويد والقراءات، وتلاوات ودروس مسجّلة، والتسميع الصوتي.', 'with one poem the sentence is what it was');
   if (more) assert.ok((await p.textContent('#main')).includes(`ثم أُضيف نص ${more}`));
   assert.deepEqual(p.errors, []);

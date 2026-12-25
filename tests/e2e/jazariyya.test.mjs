@@ -20,6 +20,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const DIST = process.env.KH_DIST || path.join(ROOT, 'dist');
 const json = f => JSON.parse(fs.readFileSync(f, 'utf8'));
+const SHJ = json(path.join(ROOT, 'site/data/jazariyya/sharh.json')), V = json(path.join(ROOT, 'data/source/poems/jazariyya/variants.json'));
 const T = json(path.join(ROOT, 'site/data/jazariyya/abyat.json')), TU = json(path.join(ROOT, 'site/data/tuhfa/abyat.json')), PAGES = paginate(T);
 const AR = '٠١٢٣٤٥٦٧٨٩', n = k => String(k).replace(/\d/g, d => AR[d]);
 const U = 'matn/?m=jazariyya', NAME = 'متن المقدمة الجزرية', ED = 'دار المغني';
@@ -51,7 +52,7 @@ test('LIC-34, MTN-10: the whole poem page by page — 109 abyat byte for byte, t
   await p.goto(BASE + U); await settle(p);
   assert.equal(await p.title(), NAME); assert.equal(await p.textContent('h1'), NAME); assert.ok(p.url().endsWith(U));
   assert.equal(await p.textContent('.mt-t b'), 'المقدمة الجزرية'); assert.equal(await p.textContent('.mt-t .muted'), 'للإمام ابن الجزري');
-  assert.deepEqual(await p.$$eval('#mtCh option', xs => xs.map(x => x.textContent)), T.chapters.map(c => M.chOpt(n(c.n), c.name)), 'all 18 chapters, as the edition heads them');
+  assert.deepEqual(await p.$$eval('#mtCh option', xs => xs.map(x => x.textContent)), T.chapters.map(c => M.chOpt(n(c.n), c.name)), 'all 18 chapters, by the names the other books agree on');
   assert.equal(await p.locator('#mtCh option').count(), 18);
   const all = [], heads = [];
   for (let k = 1; k <= PAGES.length; k++) {
@@ -80,19 +81,24 @@ test('LIC-34: under a bayt where دار المغني has another word, one line 
   assert.deepEqual(ls.find(l => l[0] === 27), [27, M.variant(T.variants[27][0].text, T.variants[27][0].at, ED), '27'], 'right under bayt 27');
   assert.equal(M.variant('x', 'y', ED), 'في طبعة دار المغني: «x» بدل «y»');
   assert.ok(T.abyat[27][1].includes(T.variants[27][0].at), 'the word it stands for is the word of the bayt above it, as written there');
-  // every line of the poem: 19 abyat with a word (two words on two of them), 2 added
+  // every line of the poem: the abyat whose other word the source review kept, and the 2 added
   const got = [];
   await p.goto(BASE + U + '&b=1'); await settle(p);
   for (let k = 1; k <= PAGES.length; k++) { got.push(...await lines(p)); if (k < PAGES.length) { const was = await p.textContent('#mtInfo'); await p.click('#mtNext'); await p.waitForFunction(t => document.querySelector('#mtInfo').textContent !== t, was); } }
-  assert.deepEqual(got, LINES.map(([b, t]) => [b, t, String(b)])); assert.equal(got.length, 23, '21 other words, each on its line, and the two added abyat');
+  assert.deepEqual(got, LINES.map(([b, t]) => [b, t, String(b)])); assert.equal(got.length, V.variants.length + 2, 'the other words that are shown, each on its line, and the two added abyat'); assert.equal(got.length, 14);
+  // a reading the source review dropped (verdict b) is on no page
+  for (const d of V.dropped) assert.ok(!got.some(l => l[0] === d.bayt && l[1].includes(`«${d.text}»`)), `bayt ${d.bayt}: «${d.text}» is not shown`);
+  assert.deepEqual(got.filter(l => [8, 58, 63, 68, 82, 92, 94].includes(l[0])), [], 'no line under the abyat whose other word was dropped');
   assert.deepEqual(got.filter(l => l[1] === M.added(ED)).map(l => l[0]), [107, 109]);
-  assert.deepEqual(got.filter(l => l[0] === 82).map(l => l[1]), T.variants[82].map(v => M.variant(v.text, v.at, ED)), 'two words on one bayt: two lines, each naming its word');
+  assert.deepEqual(got.filter(l => l[0] === 93).map(l => l[1]), [M.variant(T.variants[93][0].text, T.variants[93][0].at, ED)], 'bayt 93 keeps the line of its second hemistich only'); assert.equal(T.variants[93][0].h, 2);
+  assert.equal(M.added(ED), 'ليس في نص الطبعة المعتمدة؛ وهو في طبعة دار المغني وبعض الشروح');
   assert.ok(!got.some(l => l[1].includes('ووزنزهم')), 'the typing slip of bayt 93 is not shown as a reading');
-  // the last page holds both added abyat: the line is small, in one row, inside the page; the two abyat are set like any other
+  // the last two pages hold the two added abyat: the line is small, in one row, inside the page; the two abyat are set like any other
   ls = await p.$$eval('.mt-pg:not(.alt) [data-nb]', xs => xs.map(x => { const r = x.getBoundingClientRect(), pg = x.closest('.mt-pg').getBoundingClientRect(), b = x.previousElementSibling.getBoundingClientRect(); return { px: parseFloat(getComputedStyle(x).fontSize), rows: x.getClientRects().length, in: r.left >= pg.left && r.right <= pg.right && x.scrollWidth <= x.clientWidth, under: r.top >= b.bottom - 1, bayt: parseFloat(getComputedStyle(x.previousElementSibling).fontSize) }; }));
-  assert.ok(ls.length >= 3, 'the lines of 107, 108 and 109 at least');
+  assert.ok(ls.length >= 1, 'the line of 109 at least (the last page holds what is left after the page of 104–108)');
   for (const l of ls) { assert.ok(l.px >= 11, `the line is readable: ${l.px}px`); assert.ok(l.px < l.bayt, 'and smaller than the poem'); assert.ok(l.in && l.under, JSON.stringify(l)); }
-  assert.deepEqual((await shown(p)).filter(b => b[0] === 107 || b[0] === 109).map(b => b.slice(1)), [T.abyat[107], T.abyat[109]]);
+  const last2 = [...await shown(p)]; await p.click('#mtPrev'); await p.waitForTimeout(250); last2.unshift(...await shown(p));
+  assert.deepEqual(last2.filter(b => b[0] === 107 || b[0] === 109).map(b => b.slice(1)), [T.abyat[107], T.abyat[109]]);
   assert.deepEqual(p.errors, []);
 });
 
@@ -114,7 +120,7 @@ test('DATA-17, LIC-34: what the owner has not read yet says «قيد المرا�
     await p.click(`.mt-b[data-b="${b}"]`); await p.waitForFunction(b => document.querySelector('#mtBox')?.textContent.includes(b), M.bayt(n(b)));
     const box = await p.textContent('#mtBox');
     assert.ok(box.includes(S.reviewNote), `bayt ${b}: ${box}`); assert.equal(S.reviewNote, 'قيد المراجعة');
-    assert.ok(box.includes(T.abyat[b][0]) && box.includes(T.abyat[b][1])); assert.ok(!box.includes(S.oursNote), 'no sharh yet, so no mark of ours');
+    assert.ok(box.includes(T.abyat[b][0]) && box.includes(T.abyat[b][1])); assert.ok(box.includes(S.oursNote), 'its explanation is ours, and says so beside «قيد المراجعة» (CNT-06)');
   }
   // the Tuhfa has nothing pending: no line above its text, and its page is where it was
   await p.goto(BASE + 'matn/'); await settle(p);
@@ -178,7 +184,7 @@ test('HUB-16, LIC-34: the hub — «متون التجويد» holds the Tuhfa an
     const items = await sec.locator('h3, a.card').evaluateAll(xs => xs.map(x => (x.tagName === 'H3' ? x.textContent : new URL(x.href).pathname.replace(/^\/+/, '') + new URL(x.href).search + '|' + x.querySelector('.t b').textContent)));
     assert.equal(items[0], 'تحفة الأطفال'); assert.equal(items[1], 'matn/|متن تحفة الأطفال'); assert.equal(items[2], 'exam/?id=tuhfa|اختبار تحفة الأطفال');
     assert.deepEqual(items.slice(-2), ['المقدمة الجزرية', `${U}|${NAME}`], 'after the Tuhfa: its title, then its one card — ' + items.join(' / '));
-    assert.equal(await p.textContent(`#main a.card[href$="${U}"] .t .s`), SH.matnSubPlain, 'it has no sharh yet, and the card does not promise one');
+    assert.equal(await p.textContent(`#main a.card[href$="${U}"] .t .s`), SH.matnSub, 'it has its sharh (CNT-06), and the card says so as the Tuhfa\'s does');
     assert.equal(await p.locator('a[href*="id=jazariyya"], a[href*="range/?m=jazariyya"]').count(), 0);
     await noSideScroll(p, `hub ${width}px ${scheme}`);
     // one tap, and the same name
@@ -194,7 +200,12 @@ test('LIC-34: «عن التطبيق» names both editions of the Jazariyya, with
   assert.ok(text.includes(A.poem('المقدمة الجزرية', 'للإمام ابن الجزري'))); assert.ok(text.includes(ALL ? A.reviewAll : PENDING.length ? A.reviewPending(PENDING.map(n).join('، ')) : ''), 'its review status, as the data has it');
   assert.ok(text.includes(A.edition(E.editor, E.print, E.year))); assert.ok(text.includes(E.editor) && text.includes('الطبعة الثانية')); assert.ok(text.includes(A.rights(E.rights)));
   assert.ok(text.includes(A.edition2('١٠٧، ١٠٩', E.second.publisher, E.second.print, E.second.year))); assert.ok(text.includes('دار المغني للنشر والتوزيع') && text.includes('الطبعة الأولى') && text.includes('١٤٢٢ هـ'));
-  assert.deepEqual(await box.locator('a').evaluateAll(a => a.map(x => x.href)), ['https://shamela.ws/book/581', 'https://shamela.ws/book/12093']);
+  // the added abyat: where they are found, and the page their vocalised words are from — said as it is
+  assert.equal(A.edition2('١٠٧، ١٠٩', 'س', 'ط', 'ع'), 'الأبيات ١٠٧، ١٠٩ ليست في نص الطبعة المعتمدة؛ وهي في طبعة س (ط، ع) وفي بعض الشروح. وما ذُكر تحت بعض الأبيات من ألفاظ أخرى فمن تلك الطبعة.');
+  assert.ok(text.includes(A.addedFrom(E.addedFrom.title))); assert.equal(A.addedFrom('ك'), 'وكُتبت الأبيات المزيدة هنا مشكولةً كما في «ك».'); assert.ok(text.includes('فتح رب البرية'));
+  assert.deepEqual(await box.locator('a').evaluateAll(a => a.map(x => [x.href, x.textContent])), [['https://shamela.ws/book/581', A.editionLink], ['https://shamela.ws/book/12093', A.editionLink], ['https://shamela.ws/book/21580/85', A.pageLink]]);
+  // «الطريق»: the Jazariyya has its text and its sharh; its exam is still to come
+  assert.ok((await p.textContent('#main')).includes('ثم أُضيف نص «المقدمة الجزرية» مع الشرح، ويُضاف إليه تباعًا: بقية السور، واختبار ما أُضيف من المتون، ومتون أخرى'));
   assert.ok(text.includes('منظومة «تحفة الأطفال» للشيخ سليمان الجمزوري رحمه الله.') && !text.includes('null') && !text.includes('undefined'));
   await noSideScroll(p, 'about');
   // /admin/ (no password in this build's config: the page opens)
@@ -205,16 +216,25 @@ test('LIC-34: «عن التطبيق» names both editions of the Jazariyya, with
   assert.deepEqual(await sec.locator('[data-id]').evaluateAll(xs => xs.map(x => x.dataset.id)), first.map(b => `matn jazariyya ${b}`)); assert.equal(first.length, 21);
   const row = sec.locator('[data-id="matn jazariyya 27"]');
   assert.ok((await row.textContent()).includes(T.abyat[27][1]) && (await row.textContent()).includes(M.variant(T.variants[27][0].text, T.variants[27][0].at, ED)));
-  assert.ok((await sec.locator('[data-id="matn jazariyya 109"]').textContent()).includes(M.added(ED)));
-  // the notes for the owner, each beside its bayt and nowhere else
+  assert.ok((await sec.locator('[data-id="matn jazariyya 109"]').textContent()).includes(M.added(ED))); assert.ok((await sec.locator('[data-id="matn jazariyya 109"]').textContent()).includes(T.abyat[109][1]));
+  // a bayt whose other word was dropped is still listed (he confirms it against the print), with no line of another word
+  assert.equal(await sec.locator('[data-id="matn jazariyya 8"] p.muted').count(), 0); assert.ok(!(await sec.locator('[data-id="matn jazariyya 8"]').textContent()).includes(M.variant('', '', ED).slice(0, 14)));
+  assert.ok((await sec.locator('p.muted.small').first().textContent()).includes('لا بالمطبوع'), 'the section says what the notes are: a check against online copies, not the print'); assert.equal(await sec.locator('p.muted.small').first().textContent(), AD.secMsub);
+  // the notes for the owner — the source review's, one beside each of the 21 abyat and nowhere else
   const RN = json(path.join(ROOT, 'site/data/review.json')).poems[0].notes;
-  assert.deepEqual(Object.keys(RN).map(Number), [58, 93, 107, 109]);
+  assert.deepEqual(Object.keys(RN).map(Number), first);
   assert.deepEqual(await sec.locator('[data-id]:has([data-rn])').evaluateAll(xs => xs.map(x => [x.dataset.id, x.querySelector('[data-rn]').textContent])), Object.entries(RN).map(([b, t]) => [`matn jazariyya ${b}`, t]));
   assert.ok((await row.locator('a').getAttribute('href')).endsWith('matn/?m=jazariyya&b=27'));
   await row.locator('[data-v="ok"]').click(); assert.equal(await row.locator('[data-v="ok"]').getAttribute('aria-pressed'), 'true');
   await row.locator('a').click(); await p.waitForSelector('.mt-b[data-b="27"][aria-pressed="true"]');
   // the Tuhfa's sharh rows keep their ids (the owner's marks are kept under them)
-  await p.goto(BASE + 'admin/'); await p.waitForSelector('[data-id="sharh 3"]'); assert.equal(await p.locator('[data-id^="sharh "]').count(), 61);
+  await p.goto(BASE + 'admin/'); await p.waitForSelector('[data-id="sharh 3"]'); assert.equal(await p.locator('[data-id^="sharh "]:not([data-id^="sharh jazariyya "])').count(), 61);
+  // CNT-06, ADM: the Jazariyya's sharh is listed for his review as the Tuhfa's is — a section, a row per bayt, each opening its bayt
+  const ss = p.locator('section.stack', { has: p.locator('h2', { hasText: AD.secS('الجزرية') }) }); assert.equal(await ss.count(), 1); assert.equal(AD.secS('الجزرية'), 'شرح أبيات الجزرية');
+  assert.deepEqual(await ss.locator('[data-id]').evaluateAll(xs => xs.map(x => x.dataset.id)), Object.keys(T.abyat).map(b => `sharh jazariyya ${b}`));
+  assert.ok((await ss.locator('[data-id="sharh jazariyya 53"] a').getAttribute('href')).endsWith('matn/?m=jazariyya&b=53'));
+  await ss.locator('[data-id="sharh jazariyya 53"] [data-v="note"]').click(); assert.equal(await ss.locator('[data-id="sharh jazariyya 53"] [data-v="note"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await p.locator('[data-id="sharh 53"] [data-v="note"]').getAttribute('aria-pressed'), 'false', 'a mark on the Jazariyya\'s bayt 53 is not the Tuhfa\'s');
   assert.equal(await p.locator('[data-id="matn jazariyya 27"] [data-v="ok"]').getAttribute('aria-pressed'), 'true', 'the mark is kept');
   assert.deepEqual(p.errors, []);
 });
@@ -315,4 +335,82 @@ test('DATA-17: a partly verified poem at 320 px — the pending abyat as runs, a
     await noSideScroll(p, want);
     assert.deepEqual(p.errors, []);
   }
+});
+
+// ---------- TST-122 (e2e): the sharh of the Jazariyya (CNT-06) and what the source review changed ----------
+test('CNT-06, MTN-09: tap bayt 1 and the first bayt of every chapter — our explanation, its mark, its examples in the Quran font, its source links; the box comes into view; nothing is clipped at 390 and 320 px', async () => {
+  const picks = [...new Set([1, ...T.chapters.map(c => c.from), 53, 10, 107])];   // 53: the longest explanation; 10: three sources; 107: an added bayt
+  assert.equal(picks.length, 21);
+  for (const width of [390, 320]) {
+    const { p } = await page(width);
+    await p.goto(BASE + U); await settle(p); await p.evaluate(() => document.fonts.ready);
+    // the font of a Quran example in the Tuhfa's box: the Jazariyya's examples are set in the same one
+    await p.goto(BASE + 'matn/?b=6'); await p.waitForSelector('#mtBox .st-ex .qf'); const quranFont = await p.$eval('#mtBox .st-ex .qf', x => getComputedStyle(x).fontFamily); assert.match(quranFont, /Amiri Quran/);
+    await p.goto(BASE + U); await settle(p);
+    for (const b of picks) {
+      const e = SHJ.abyat[b];
+      if (!(await p.locator(`.mt-pg:not(.alt) .mt-b[data-b="${b}"]`).count())) { await p.selectOption('#mtCh', String(T.chapters.find(c => b >= c.from && b <= c.to).n)); await p.waitForTimeout(150); while (!(await p.locator(`.mt-pg:not(.alt) .mt-b[data-b="${b}"]`).count())) { const was = await p.textContent('#mtInfo'); await p.click('#mtNext'); await p.waitForFunction(t => document.querySelector('#mtInfo').textContent !== t, was); } }
+      await p.evaluate(() => scrollTo(0, 0));
+      await p.click(`.mt-pg:not(.alt) .mt-b[data-b="${b}"]`); await p.waitForFunction(t => document.querySelector('#mtBox')?.textContent.includes(t), e.m);
+      const box = p.locator('#mtBox');
+      assert.equal(await box.locator('.frag').textContent(), T.abyat[b][0] + M.star + T.abyat[b][1], `bayt ${b}: the bayt itself heads the box`);
+      assert.equal(await box.locator('p.muted.small').first().textContent(), M.bayt(n(b)) + M.sep + S.reviewNote + M.sep + S.oursNote, `bayt ${b}: the marks`);
+      assert.equal(await box.locator('p:nth-of-type(3)').textContent(), e.m, `bayt ${b}: the explanation, as the data has it`);
+      assert.deepEqual(await box.locator('a[target=_blank]').evaluateAll(xs => xs.map(x => [x.textContent, x.href, x.rel])), e.src.map(([t, u]) => [t, u, 'noopener']), `bayt ${b}: its source links`);
+      assert.deepEqual(await box.locator('.st-ex li').evaluateAll(xs => xs.map(x => [x.querySelector('.qf').textContent, getComputedStyle(x.querySelector('.qf')).fontFamily])), (e.ex || []).map(x => [x.w, quranFont]), `bayt ${b}: its examples, the Tanzil words in the Quran font`);
+      for (const x of e.ex || []) assert.ok((await box.textContent()).includes(x.note), `bayt ${b}: the note of ${x.ref}`);
+      // MTN-09: the box is brought into view — its top on the screen (it may be taller than the screen: the page scrolls, nothing scrolls inside)
+      await p.waitForFunction(() => { const r = document.querySelector('#mtBox').getBoundingClientRect(); return r.top >= -1 && r.top < innerHeight - 40; }, null, { timeout: 5000 });
+      const m = await p.evaluate(() => { const box = document.querySelector('#mtBox'), r = box.getBoundingClientRect(); return { side: document.documentElement.scrollWidth <= innerWidth, inside: r.left >= 0 && r.right <= innerWidth, clipped: [box, ...box.querySelectorAll('*')].filter(x => { const q = x.getBoundingClientRect(), o = getComputedStyle(x); return q.left < r.left - 0.5 || q.right > r.right + 0.5 || x.scrollWidth > x.clientWidth + 1 || (o.overflowY !== 'visible' && x.scrollHeight > x.clientHeight + 1); }).map(x => x.tagName), whole: document.documentElement.scrollHeight >= r.bottom + scrollY - 1 }; });
+      assert.deepEqual(m, { side: true, inside: true, clipped: [], whole: true }, `${width}px bayt ${b}`);
+    }
+    // with the box open, the lines under the abyat of that page still read: one row each, inside the page, under their bayt
+    await p.goto(BASE + U + '&b=107'); await settle(p); await p.waitForSelector('#mtBox p:nth-of-type(3)');
+    const ls = await p.$$eval('.mt-pg:not(.alt) [data-nb]', xs => xs.map(x => { const r = x.getBoundingClientRect(), pg = x.closest('.mt-pg').getBoundingClientRect(), b = x.previousElementSibling.getBoundingClientRect(), box = document.querySelector('#mtBox').getBoundingClientRect(); return { b: +x.dataset.nb, t: x.textContent, px: parseFloat(getComputedStyle(x).fontSize), rows: x.getClientRects().length, in: r.left >= pg.left && r.right <= pg.right && x.scrollWidth <= x.clientWidth, under: r.top >= b.bottom - 1, clear: r.bottom <= box.top }; }));
+    assert.deepEqual(ls.map(l => l.b), [104, 107, 108]); assert.equal(ls[1].t, M.added(ED));
+    for (const l of ls) assert.ok(l.px >= 11 && l.rows === 1 && l.in && l.under && l.clear, `${width}px: ${JSON.stringify(l)}`);
+    assert.equal(await p.getAttribute('.mt-b[data-b="107"]', 'aria-pressed'), 'true');
+    assert.deepEqual(p.errors, []);
+  }
+});
+
+test('CNT-06, OFF-02a: the sharh is in the precache list and opens offline — a bayt tapped with no network shows its explanation and its examples; tapping it again closes the box', async () => {
+  const sw = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8'); assert.ok(sw.includes('"data/jazariyya/sharh.json"'));
+  const { ctx, p } = await page();
+  await p.goto(BASE); await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
+  await ctx.setOffline(true);
+  const b = T.chapters[8].from;   // the first bayt of «الظاءات»
+  await p.goto(BASE + U + '&b=' + b); await p.waitForFunction(t => document.querySelector('#mtBox')?.textContent.includes(t), SHJ.abyat[b].m);
+  assert.equal(await p.locator('#mtBox .st-ex li').count(), (SHJ.abyat[b].ex || []).length); assert.ok((await p.textContent('#mtBox')).includes(S.oursNote));
+  const o = +(await p.$$eval('.mt-pg:not(.alt) .mt-b', (xs, b) => xs.map(x => x.dataset.b).find(k => +k !== b), b));   // another bayt of the page shown
+  await p.click(`.mt-pg:not(.alt) .mt-b[data-b="${o}"]`); await p.waitForFunction(t => document.querySelector('#mtBox')?.textContent.includes(t), SHJ.abyat[o].m);
+  await p.evaluate(() => scrollTo(0, 0)); await p.click(`.mt-pg:not(.alt) .mt-b[data-b="${o}"]`); await p.waitForFunction(() => !document.querySelector('#mtBox'));
+  // the Tuhfa's sharh is where it was
+  await p.goto(BASE + 'matn/?b=6'); await p.waitForSelector('#mtBox .st-ex li'); assert.ok((await p.textContent('#mtBox')).includes(S.oursNote));
+  assert.deepEqual(p.errors, []);
+});
+
+test('LIC-34: the chapters are the agreed headings — on the page, in the select and on the listening page\'s text; the longest name fits at 320 px', async () => {
+  const { p } = await page();
+  const names = T.chapters.map(c => c.name); assert.ok(!names.some(t => /[\[\]]/.test(t))); assert.equal(names.at(-1), 'خاتمة'); assert.equal(names[0], 'المقدمة'); assert.equal(names[9], 'باب النون والميم المشددتين والميم الساكنة'); assert.ok(!names.some(t => t.startsWith('فِي')), 'none of the edition\'s «في …» headings');
+  await p.goto(BASE + U + '&b=109'); await settle(p);
+  assert.ok(!(await p.textContent('#main')).includes('['), 'no bracket on the last page');
+  assert.ok(!(await p.$$eval('#mtCh option', xs => xs.map(x => x.textContent).join(''))).includes('['));
+  assert.deepEqual(await shown(p).then(x => x.at(-1)), [109, ...T.abyat[109]]);
+  // the longest name (chapter 10) at 320 and 390 px: as a heading it is one line inside the page, the page's rows still fit; as the page's
+  // running head (its short name, on the page whose first bayt is its own) it does not meet the poem's title; no sideways scroll
+  for (const width of [320, 390]) {
+    const { p: q } = await page(width); const c = T.chapters[9];
+    await q.goto(BASE + U); await settle(q); await q.selectOption('#mtCh', '10'); await q.waitForFunction(b => !!document.querySelector(`.mt-pg:not(.alt) .mt-b[data-b="${b}"]`), c.from);
+    assert.equal(await q.$eval('#mtCh', x => x.selectedOptions[0].textContent), M.chOpt(n(10), c.name));
+    const h = await q.$$eval('.mt-pg:not(.alt) .mt-h', (xs, name) => { const x = xs.find(y => y.textContent === name), r = x.getBoundingClientRect(), pg = x.closest('.mt-pg').getBoundingClientRect(), rows = x.closest('.rows'); return { lines: Math.round(r.height / parseFloat(getComputedStyle(x).lineHeight)), in: r.left >= pg.left - 0.5 && r.right <= pg.right + 0.5 && x.scrollWidth <= x.clientWidth + 1, fit: rows.scrollHeight <= rows.clientHeight + 1 }; }, c.name);
+    assert.deepEqual(h, { lines: 1, in: true, fit: true }, `${width}px: the heading of chapter 10`); await noSideScroll(q, `chapter 10 at ${width}px`);
+    await q.goto(BASE + U + '&b=' + (c.from + 1)); await settle(q);
+    const ph = await q.$eval('.mt-pg:not(.alt) .ph', x => { const [a, b] = [...x.children].map(y => y.getBoundingClientRect()); return { text: x.children[0].textContent, apart: a.right <= b.left || b.right <= a.left, lines: [...x.children].map(y => y.getClientRects().length) }; });
+    assert.deepEqual(ph, { text: c.short, apart: true, lines: [1, 1] }, `${width}px: the running head`); await noSideScroll(q, `running head at ${width}px`);
+    assert.deepEqual(q.errors, []);
+  }
+  await p.goto(BASE + 'range/?m=jazariyya'); await settle(p);
+  assert.deepEqual(await p.$$eval('details[data-read="jazariyya"] .tx-h', xs => xs.map(x => x.textContent)), names);
+  assert.deepEqual(p.errors, []);
 });

@@ -1,0 +1,39 @@
+{
+  "note": "Written by tools/build-jazariyya.mjs --review — not edited by hand. The abyat that are not in the text of the edition followed (Qasim, Shamela 581): `after` = the bayt of that edition each follows, `text` = [صدر, عجز], `from` = for each hemistich the page its words were copied from, byte for byte, `replaced` = what the Shamela page of the second print («in») has for a hemistich the source review corrected, `witnesses` = the other pages read that have the bayt. No footnote of any edition is here.",
+  "reviewed": "2026-12-25",
+  "abyat": [
+    {
+      "after": 106,
+      "in": "maghni",
+      "text": ["أَبْيَاتُهَا قَافٌ وَزَايٌ فِي الْعَدَدْ","مَنْ يُحْسِنِ التَّجْوِيدَ يَظْفَرْ بِالرَّشَدْ"],
+      "from": [
+        {"h":1,"title":"فتح رب البرية شرح المقدمة الجزرية","url":"https://shamela.ws/book/21580/85"},
+        {"h":2,"title":"المقدمة الجزرية - ط المغني","url":"https://shamela.ws/book/12093/25"}
+      ],
+      "replaced": [{"h":1,"was":"أبياتها قاف وزاي بالعدد"}],
+      "witnesses": [
+        ["الروضة الندية شرح متن الجزرية","https://shamela.ws/book/17065/136"],
+        ["الوافي في كيفية ترتيل القرآن الكريم","https://shamela.ws/book/37615/114"],
+        ["الدليل إلى المتون العلمية","https://shamela.ws/book/9816/129"],
+        ["فهارس علوم القرآن الكريم لمخطوطات دار الكتب الظاهرية","https://shamela.ws/book/38011/262"]
+      ]
+    },
+    {
+      "after": 107,
+      "in": "maghni",
+      "text": ["عَلَى النَّبِيِّ الْمُصْطَفَى وَآلِهِ","وَصَحْبِهِ وَتَابِعِي مِنْوَالِهِ"],
+      "from": [
+        {"h":1,"title":"فتح رب البرية شرح المقدمة الجزرية","url":"https://shamela.ws/book/21580/85"},
+        {"h":2,"title":"فتح رب البرية شرح المقدمة الجزرية","url":"https://shamela.ws/book/21580/85"}
+      ],
+      "replaced": [{"h":1,"was":"عَلَى النَّبِيِّ المصطفى واله"},{"h":2,"was":"وصحبه وتابعي منواله"}],
+      "witnesses": [
+        ["المقدمة الجزرية - ط المغني","https://shamela.ws/book/12093/25"],
+        ["الروضة الندية شرح متن الجزرية","https://shamela.ws/book/17065/136"],
+        ["الوافي في كيفية ترتيل القرآن الكريم","https://shamela.ws/book/37615/114"],
+        ["فهارس علوم القرآن الكريم لمخطوطات دار الكتب الظاهرية","https://shamela.ws/book/38011/262"],
+        ["فهارس علوم القرآن الكريم لمخطوطات دار الكتب الظاهرية","https://shamela.ws/book/38011/163"]
+      ]
+    }
+  ]
+}

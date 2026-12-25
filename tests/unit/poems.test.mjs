@@ -169,6 +169,32 @@ test('MAT-08: import-poem-sharh fails on typed Quran, typed matn, an example not
   r = run(a => { delete a[5]; }); assert.equal(r.status, 1); assert.match(r.stderr, /bayt 5: no explanation/);
 });
 
+test('CNT-06: a poem\'s word is quoted without the edition\'s punctuation — «بَرْقٍ،» is found as «برق», the comma is not part of what is quoted', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'khayr-punct-'));
+  try {
+    fs.cpSync(TMP, d, { recursive: true });
+    // the fixture's bayt 2 as an edition would print it: a comma after its second word, a colon after its last, a semicolon in the second hemistich
+    const mp = path.join(d, 'data/source/poems/fx/matn.json'), m = json(mp), w = m[2][0].split(' ');
+    m[2] = [[w[0], w[1] + '\u060C', ...w.slice(2, -1), w.at(-1) + ':'].join(' '), m[2][1].replace(' ', '\u061B ')]; fs.writeFileSync(mp, JSON.stringify(m));
+    assert.equal(tool('import-poem.mjs', 'fx', '--root', d).status, 0);
+    const sp = path.join(d, 'data/source/poems/fx/sharh.json'), x = json(sp), plain = t => t.replace(/[\u064B-\u0652]/g, '').replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627');
+    const [p0, p1, p2] = w.map(plain), last = plain(w.at(-1)), h2 = plain(json(mp)[2][1].split(' ')[0]).replace('\u061B', '');
+    x.abyat[2].m = `أ [[m:fx:2|${p1}]] ب [[m:fx:2|${p0} ${p1} ${p2}]] ج [[m:fx:2|${last}]] د [[m:fx:2|${h2}]] هـ [[q:1:2|الحمد لله]]`; fs.writeFileSync(sp, JSON.stringify(x));
+    const r = tool('import-poem-sharh.mjs', 'fx', '--root', d); assert.equal(r.status, 0, r.stderr);
+    const got = json(path.join(d, 'site/data/fx/sharh.json')).abyat[2].m, tz = loadTanzil().verses.get('1:2').split(' ').slice(0, 2).join(' ');
+    assert.equal(got, `أ ${w[1]} ب ${w[0]} ${w[1]}\u060C ${w[2]} ج ${w.at(-1)} د ${json(mp)[2][1].split(' ')[0].replace('\u061B', '')} هـ ${tz}`, 'one word: no comma; three words: the comma between them stays, as the poem has it; no mark at the end of what is quoted');
+    // the poem's own text is untouched by this: the site file still has the punctuation
+    assert.deepEqual(json(path.join(d, 'site/data/fx/abyat.json')).abyat[2], json(mp)[2]);
+    // a word that is not in the bayt is still not found
+    x.abyat[2].m = '[[m:fx:2|كلمة]]'; fs.writeFileSync(sp, JSON.stringify(x)); const r2 = tool('import-poem-sharh.mjs', 'fx', '--root', d); assert.equal(r2.status, 1); assert.match(r2.stderr, /not found/);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  // and in the real poem: a bayt of the Jazariyya whose words carry the edition's commas is quoted in its sharh without them
+  const J = json(path.join(ROOT, 'site/data/jazariyya/sharh.json')), src = json(path.join(ROOT, 'data/source/poems/jazariyya/sharh.json')), JT = json(path.join(ROOT, 'site/data/jazariyya/abyat.json'));
+  let quoted = 0;
+  for (const [b, e] of Object.entries(src.abyat)) for (const t of e.m.matchAll(/\[\[m:jazariyya:(\d+)\|([^\]]+)\]\]/g)) { quoted++; assert.ok(JT.abyat[t[1]], `bayt ${b} quotes bayt ${t[1]}`); }
+  assert.ok(quoted > 50, quoted + ' quotations of the poem in its sharh'); for (const e of Object.values(J.abyat)) assert.doesNotMatch(e.m, /[\u060C\u061B:]»/, 'no quotation ends with the edition\'s mark');
+});
+
 test('MTN-02 for any poem: the fixture in fixed pages', () => {
   const pages = paginate(T);
   assert.deepEqual(pages, [[['t'], ['h', 1], ['b', 1], ['b', 2], ['b', 3], ['h', 2], ['b', 4], ['b', 5]]]);

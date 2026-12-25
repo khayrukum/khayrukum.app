@@ -36,7 +36,10 @@ const verse = (s, a) => TZ.get(`${s}:${a}`);
 // the words `want` (plain spelling) in a text: → the exact words, or null (the first place they occur)
 function cut(v, kind, want) {
   const toks = tokens(v), idx = wordIndex(toks, kind), ws = idx.map(i => plain(toks[i])), w = want.split(' ').map(plain);
-  for (let i = 0; i + w.length <= ws.length; i++) if (w.every((x, k) => ws[i + k] === x)) return toks.slice(idx[i], idx[i + w.length - 1] + 1).join(' ');
+  // an edition's punctuation on a poem's word («بَرْقٍ،») is not part of the word quoted: matched without it, and
+  // dropped from the end of what is quoted
+  const P = /[\u060C\u061B:]/g, ws2 = kind === 'q' ? ws : ws.map(x => x.replace(P, ''));
+  for (let i = 0; i + w.length <= ws2.length; i++) if (w.every((x, k) => ws2[i + k] === x)) { const got = toks.slice(idx[i], idx[i + w.length - 1] + 1).join(' '); return kind === 'q' ? got : got.replace(/[\u060C\u061B:]+$/, ''); }
   return null;
 }
 // the abyat of a poem as the site has them (a token may quote another poem: «[[t:N|…]]» is the Tuhfa)
