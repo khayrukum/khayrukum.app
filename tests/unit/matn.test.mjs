@@ -26,3 +26,17 @@ test('MTN-04: one size from the ninth longest hemistich; longer ones are the onl
   const small = ems.filter(e => e * 1.02 > half).length; assert.ok(small > 0 && small <= 8, 'only the few longest: ' + small);
   assert.equal(typeSize(ems, 5000).size, 26, 'never larger than the cap');
 });
+
+test('MTN-11: the last page never holds one or two abyat alone; no page over its rows; a chapter is not cut from its title; the Tuhfa\'s pages are as they were', () => {
+  const rowsOfPage = (P, pg) => pg.reduce((s, r) => s + (r[0] === 't' ? 2 : r[0] === 'b' ? 1 + (P.added?.[r[1]] ? 1 : P.variants?.[r[1]]?.length || 0) : 1), 0);
+  for (const id of ['tuhfa', 'jazariyya']) {
+    const P = JSON.parse(fs.readFileSync(new URL(`../../site/data/${id}/abyat.json`, import.meta.url), 'utf8')), pp = paginate(P);
+    assert.deepEqual(pp.flat().filter(r => r[0] === 'b').map(r => r[1]), Object.keys(P.abyat).map(Number), id + ': every bayt once, in order');
+    assert.ok(pp.at(-1).filter(r => r[0] === 'b').length >= 3, id + ': the last page has three abyat or more');
+    for (const pg of pp) { assert.ok(rowsOfPage(P, pg) <= ROWS, id + ': a page over its rows'); assert.notEqual(pg.at(-1)[0], 'h', id + ': a title at the foot of a page'); }
+  }
+  assert.deepEqual(pages.map(pg => pg.filter(r => r[0] === 'b').length), [9, 11, 11, 11, 12, 7], 'the Tuhfa\'s pages');
+  // a poem made up for the test: thirteen rows and one bayt more
+  const F = { chapters: [{ n: 1, from: 1, to: 11 }], abyat: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [i + 1, ['', '']])) }, fp = paginate(F);
+  assert.deepEqual(fp.map(pg => pg.filter(r => r[0] === 'b').length), [8, 3]);
+});

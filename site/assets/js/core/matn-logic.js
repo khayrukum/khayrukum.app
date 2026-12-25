@@ -8,6 +8,14 @@ export const rowsOf = (T, b) => 1 + (T.added?.[b] ? 1 : T.variants?.[b]?.length 
 /** Rows are ['t'] (the title, two rows high), ['h', chapter] and ['b', bayt] (with a row for each line under it, `rowsOf`); a
  *  chapter title never ends a page. */
 export function paginate(T, rows = ROWS) {
+  // (MTN-11: the last page does not hold one or two abyat alone — it takes abyat from the end of the page before it until
+  // it has three, and with them the first bayt of their chapter and its title when those were next)
+  const pages = fill(T, rows), last = pages.at(-1), prev = pages.at(-2), n = () => last.filter(r => r[0] === 'b').length;
+  const head = r => r[0] === 'h' || (r[0] === 'b' && T.chapters.some(c => c.from === r[1]));
+  if (prev) while (prev.length > 1 && last.length < 6 && (n() < 3 || head(prev.at(-1)))) last.unshift(prev.pop());
+  return pages;
+}
+function fill(T, rows) {
   const all = [['t']];
   for (const c of T.chapters) { all.push(['h', c.n]); for (let b = c.from; b <= c.to; b++) all.push(['b', b]); }
   const pages = []; let cur = [], used = 0;

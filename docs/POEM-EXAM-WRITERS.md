@@ -73,7 +73,7 @@ stand in the Quran or the poem («على ما لم», «أن الله أنزل»
 `npm run validate` then resolves every reference of the built file again (`tools/validate-data.mjs`), and
 `tools/import-mutashabihat.mjs` puts the verses of other suras that the examples quote into
 `site/data/quran/extra.json` (the exam pages read Al-Baqarah and that file). **Each verse outside Al-Baqarah costs its
-own bytes in the precache** (9.5 KB free on 2026-12-25, with the Jazariyya's 176 questions): of the sharh's 187 examples, 177 are distinct, 169 stand
+own bytes in the precache** (9.1 KB free on 2026-12-25, with the Jazariyya's 176 questions): of the sharh's 187 examples, 177 are distinct, 169 stand
 under one bayt only, 28 are of Al-Baqarah. About twenty examples spread over the chapters are enough (the Tuhfa's
 round has 16).
 
