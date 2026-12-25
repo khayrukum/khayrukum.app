@@ -1389,6 +1389,7 @@ Not done yet (the spec's remaining text triangles): «▶ استمع» in the ex
     - The word numbering inside 107 and 109 changed (107's first hemistich has five words now); nothing depends on it: the poem has no exam, and its sharh quotes no word of the old spelling (TST-122).
   - *Measured (MTN-04):* at 390 px the type of the matn is 12.18 px against the Tuhfa's 13.48 px (9.6 % smaller: inside the plan's 10 %, so MTN-04's rule is unchanged); at 320 px 9.78 px against 10.83 px.
   - *AC (TST-121):* see §9.2.
+- **LIC-35** MUST (owner 2026-12-26, on the collaborator's pull request #18, which measures the Tuhfa's recognition on two public recordings by other reciters whose licence is unclear — one carries only its uploader's Public Domain Mark, one states none: «مفيش صوت عندنا فكله تمام»): a public recording whose rights are unclear may be **measured** in the bench job, and only there. Nothing of its sound is kept anywhere of ours — not in Git, R2, a workflow artifact, a cache or the site; what Git may hold is its source link, file names, checksums, timings and the numbers measured. Publishing or shipping any of its sound still needs its reciter's permission (rule 5).
 
 ---
 
