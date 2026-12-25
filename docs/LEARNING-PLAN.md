@@ -59,3 +59,18 @@ A daily reminder of the day's wird: new memorisation, consolidation (the plan's 
 Settings: on/off, time of day, which parts (new memorisation / consolidation / review). Off by default.
 
 Decision (owner, 2026-11-11): no calendar workaround. Reminders wait for real notifications (stage B, then C).
+
+## Next materials (owner, 2026-12-24)
+
+Order of work, in the owner's words:
+
+1. Outlines for the remaining suras, in batches of three written and checked in parallel («دفعات … ٣ دفعات مع بعض و خد رأيي بس
+   لو وقفت انت في حاجة»).
+2. «بعد كده ندخل في متن الجزرية إن شاء الله» — «المقدمة الجزرية» (ابن الجزري) as the next matn, on the materials
+   contract the Tuhfa uses (`docs/MATERIALS.md`): text checked by the owner, sharh from a named book or ours and marked
+   unreviewed, audio only with the reciter's written permission (CLAUDE.md rule 5).
+3. A grammar matn after it: «ممكن نظم الاجرومية» — a versified Ajurrumiyya. Open: which nazm (العمريطي «الدرة البهية» or
+   عبيد ربه الشنقيطي), the edition for the text, the sharh's source, and audio. Examples that are verses come from
+   Tanzil by reference (rule 4).
+
+Each starts with a plan by the planner agent in `docs/plans/` and the owner's answers (with pictures where visual).

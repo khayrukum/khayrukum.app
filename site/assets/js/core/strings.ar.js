@@ -8,7 +8,7 @@ export const CONTACT = 'info@khayrukum.app';
 export const S = {
   site: 'خيركم من تعلّمه',
   home: '→ خيركم من تعلّمه',
-  go: { label: 'انتقل إلى هذا الموضع', listen: '▶ اسمع', mushaf: 'في المصحف', test: 'اختبرني' },   // HUB-13 (core/go.js)
+  go: { label: 'انتقل إلى هذا الموضع', listen: '▶ اسمع', mushaf: 'في المصحف', test: 'اختبرني', about: 'عن السورة', aboutOf: s => `عن السورة: ${s}` },   // HUB-13 (core/go.js)
   credit: { audio: 'بصوت الشيخ أحمد مهدي', minshawi: 'تلاوة الشيخ محمد صديق المنشاوي – المصحف المرتل', husary: 'تلاوة الشيخ محمود خليل الحصري' },
   titles: {
     hub: 'خيركم من تعلّمه', plan: 'خطة الحفظ', exam: 'الاختبار', random: 'الاختبار العشوائي', due: 'مراجعة الأخطاء',
@@ -53,7 +53,7 @@ export const S = {
     reveal: 'اكشف الإجابة', hide: 'أخفِ', answerH: 'الإجابة',
     // REC: reciting the answer by voice
     gradeGroup: 'قيّم إجابتك',
-    start: 'ابدأ الاختبار ←',
+    start: 'ابدأ الاختبار ←', openAll: 'افتح الكل', closeAll: 'اطوِ الكل', // QZ-20
     listen: '▶ استمع', listenBayt: '▶ استمع إلى البيت', stop: '⏸ إيقاف',
     randAya: 'اختر آية عشوائية', randBayt: 'اختر بيتًا عشوائيًّا',
     flAskAya: 'سمّع الآية من أوائل حروفها', flAskBayt: 'سمّع البيت من أوائل حروفه', flReveal: 'اكشف الآية', flRevealT: 'اكشف البيت', flHide: 'أخفِ',

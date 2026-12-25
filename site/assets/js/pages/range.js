@@ -187,7 +187,8 @@ function shifted(dir) {
   if (dir < 0 ? a === lo : b === hi) return null;
   return dir < 0 ? [Math.max(lo, a - len), Math.max(lo, a - len) + len - 1] : [Math.min(hi, b + len) - len + 1, Math.min(hi, b + len)];
 }
-function testLink() { const a = ui.$('#toTest'), u = M.test?.(); if (a) { a.hidden = !u; if (u) a.href = u; } }
+// «اختبرني», and RNG-47 «عن السورة» (the range's first sura; a material without one has no such link)
+function testLink() { for (const k of ['Test', 'About']) { const a = ui.$('#to' + k), u = M[k.toLowerCase()]?.(); if (a) { a.hidden = !u; if (u) a.href = u; } } }
 function shiftUi() { const p = ui.$('#shPrev'), q = ui.$('#shNext'); if (!p) return; p.disabled = !shifted(-1); q.disabled = !shifted(1); }
 function shift(dir, b) { const x = shifted(dir); if (!x) return; const y = stay(b); M.setPicked(x[0], x[1]); fill(); apply(0); savePrefs(); y(); }
 
@@ -220,7 +221,7 @@ function render() {
     <div class="speeds" id="speeds" role="group" aria-labelledby="spL" hidden><span id="spL">${esc(S.listen.speed)}</span>${SPEEDS.map(r => `<button type="button" class="chip" data-rate="${r}" aria-pressed="${r === prefs.rate}">${esc(fmtRate(r))}</button>`).join('')}</div>
     <div class="speeds" id="echoes" role="group" aria-labelledby="echoL" hidden><span id="echoL">${esc(L.echo)}:</span>${L.echoOpts.map(([v, t]) => `<button type="button" class="chip" data-echo="${v}" aria-pressed="false">${esc(t)}</button>`).join('')}<small>${esc(L.echoHint)}</small></div></div>
   </div></div>
-  <div class="now opts"><div class="row tools"><a class="btn" id="toMushaf" href="${href('mushaf/')}" hidden>${ui.icon('i-mushaf')}${esc(L.toMushaf)}</a><a class="btn" id="toTest" hidden>${ui.icon('i-test')}${esc(S.go.test)}</a></div></div>
+  <div class="now opts"><div class="row tools"><a class="btn" id="toMushaf" href="${href('mushaf/')}" hidden>${ui.icon('i-mushaf')}${esc(L.toMushaf)}</a><a class="btn" id="toTest" hidden>${ui.icon('i-test')}${esc(S.go.test)}</a><a class="btn" id="toAbout" hidden>${esc(S.go.about)}</a></div></div>
   <div class="row"><button type="button" class="btn primary grow" id="stageBtn">${esc(L.stage)}</button></div>
   <section class="panel" id="recent" hidden aria-label="${esc(L.recent)}"><span class="muted small">${esc(L.recent)}</span><div class="chips scroll" id="recentChips"></div></section>
   <section class="panel" id="rangeP" aria-label="${esc(S.titles.range)}">

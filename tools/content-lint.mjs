@@ -41,7 +41,7 @@ for (const f of files.filter(f => f.startsWith('data/exams/') && f !== 'data/exa
   }
 }
 
-// DATA-64: the outlines of every sura (ours: titles and items; the aim is a book's own sentence, quoted as it is)
+// DATA-64: the outlines of every sura (ours: titles and items)
 for (const f of files.filter(f => /^data\/outlines\/\d{3}\.json$/.test(f))) {
   const plain = new Set(tryJson(path.join(ROOT, 'data/source/outlines', path.basename(f)))?.plainQuotes || []);
   for (const sec of readJson(path.join(SITE, f)).sections) for (const [w, s] of [[`${sec.from}.title`, sec.title], ...sec.items.map(it => [it.range, it.text])]) {

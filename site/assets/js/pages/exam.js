@@ -12,7 +12,6 @@ import { getType, isGradable } from '../core/registry.js';
 import { inlineHtml, inlineText, itemHtml, itemText, refHtml, refText, baytNumbers, promptHtml } from '../core/render.js';
 import { grade as writeGrade, newSession, makeSnap } from '../core/grading.js';
 import { attemptTally } from '../core/stats.js';
-import { parseRef } from '../core/refs.js';
 import { numberChoices, shuffle } from '../core/choices.js';
 import { lettersHtml } from '../types/first-letters.js';
 import { hideHtml, STAGES } from '../types/progressive-hide.js';
@@ -20,8 +19,9 @@ import { SPAN, windows, shownOrder, opening, openWords } from '../types/order-ve
 import { pageOf } from '../core/pages.js';
 import * as rc from '../core/rec-card.js';
 import * as aa from '../core/answer-audio.js';
+import { fold, items, withAll, watch } from '../core/fold.js';
 // markup the page repeats, written once (NFR-PERF-03: the page's bytes)
-const BT = '<button type="button" class="', DV = '<div class="', RW = DV + 'row">', MS = 'class="muted small"', BE = '</button>', SP = '<span class="', QS = DV + 'q sum"><h3>', BP = BT + 'btn primary" data-act="', TU = () => ex.kind === 'tuhfa';
+const BT = '<button type="button" class="', DV = '<div class="', RW = DV + 'row">', MS = 'class="muted small"', BE = '</button>', SP = '<span class="', BP = BT + 'btn primary" data-act="', TU = () => ex.kind === 'tuhfa';
 
 const main = ui.$('#main');
 const E = S.exam;
@@ -82,25 +82,17 @@ function tabs() {
 
 function summaryHtml() {
   // CLAUDE.md rule 4 (independent review 2026-12-05): titles, summaries and tips written by the project say so
-  let h = ex.review === 'unreviewed' ? `<p ${MS} role="note">${esc(E.oursSummary)}</p>` : '';
-  let chap = 0;
-  for (const b of ex.summary || []) {
-    if (b.kind === 'outline') {
-      h += `${QS}${esc(b.title)}</h3><ul>${b.items.map(it => { const p = parseRef(it.range); return `<li>${SP}ref">${p.aya === p.ayaTo ? n(p.aya) : n(p.aya) + '–' + n(p.ayaTo)}</span>${SP}tx">${inlineHtml(it.text, corpus)}${it.src?.length ? ` <small class="muted">(${esc(S.source)}: ${it.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('، ')})</small>` : ''}</span></li>`; }).join('')}</ul></div>`;
-    } else if (b.kind === 'chapters') {
-      h += `${QS}${esc(b.title || '')}</h3><ul>${b.items.map(it => { const c = corpus.chapters[it.chapter - 1]; chap++; return `<li>${SP}ref">${c.from === c.to ? n(c.from) : n(c.from) + '–' + n(c.to)}</span>${SP}tx">${inlineHtml(it.text, corpus)}</span>${b.playable ? playBtn('chapter:' + it.chapter, E.listen) : ''}</li>`; }).join('')}</ul></div>`;
-    } else if (b.kind === 'pageStarts') {
-      const items = b.items || (meta ? pageStartItems(b.pages) : []);
-      h += `${QS}${esc(b.title || E.pageStarts)}</h3>${DV}pg">${items.map(it => `<div><b>${esc(E.pageLabel(n(it.page)))}</b><span>${itemHtml(it, corpus)}</span></div>`).join('')}</div></div>`;
-    } else if (b.kind === 'lookalikes') {
-      h += `${QS}${esc(b.title || E.lookalikes)}</h3><ul>${b.items.map(it => `<li>${SP}ref">${it.refs.map(r => n(parseRef(r).kind === 'q' ? parseRef(r).aya : parseRef(r).bayt)).join(' / ')}</span>${SP}tx">${inlineHtml(it.text, corpus)}</span></li>`).join('')}</ul></div>`;
-    } else if (b.kind === 'codes') {
-      h += `${QS}${esc(b.title || E.codes)}</h3>${DV}pg">${b.items.map(it => `<div><b>${esc(it.label)}</b><span>${itemHtml({ ...it, label: undefined }, corpus)}</span></div>`).join('')}</div></div>`;
-    }
-  }
-  void chap;
+  let h = ex.review === 'unreviewed' ? `<p ${MS} role="note">${esc(E.oursSummary)}</p>` : '', f = '';
+  // QZ-20 (owner 2026-12-23, «B أيوه، مطوية»): each block is a fold, all closed until opened, as in «اختبار أي مدى»
+  (ex.summary || []).forEach((b, i) => {
+    const k = b.kind, pg = xs => `${DV}pg">${xs.map(it => `<div><b>${esc(k === 'codes' ? it.label : E.pageLabel(n(it.page)))}</b><span>${itemHtml(k === 'codes' ? { ...it, label: undefined } : it, corpus)}</span></div>`).join('')}</div>`;
+    const body = k === 'outline' || k === 'lookalikes' ? items(b.items, corpus)
+      : k === 'chapters' ? `<ul>${b.items.map(it => { const c = corpus.chapters[it.chapter - 1]; return `<li>${SP}ref">${c.from === c.to ? n(c.from) : n(c.from) + '–' + n(c.to)}</span>${SP}tx">${inlineHtml(it.text, corpus)}</span>${b.playable ? playBtn('chapter:' + it.chapter, E.listen) : ''}</li>`; }).join('')}</ul>`
+      : k === 'pageStarts' ? pg(b.items || (meta ? pageStartItems(b.pages) : [])) : k === 'codes' ? pg(b.items) : '';
+    if (body) f += fold(st.fold ||= {}, k + i, b.title || E[k] || '', body);
+  });
   const first = ex.rounds.find(r => r.id !== 'summary');
-  return h + (first ? `${RW}${BT}btn show" data-round="${first.id}">${esc(E.start)}${BE}</div>` : '');
+  return h + withAll(f) + (first ? `${RW}${BT}btn show" data-round="${first.id}">${esc(E.start)}${BE}</div>` : '');
 }
 function pageStartItems([a, b]) {
   const out = [];
@@ -303,6 +295,7 @@ function drillAct(act) {
 }
 
 function renderRound() {
+  ui.$('#qs').style.minHeight = ''; // the height a fold closed at the bottom left (core/fold.js), not kept into another round
   const r = ex.rounds.find(x => x.id === st.round) || ex.rounds[0];
   st.round = r.id;
   ui.$('#rintro').innerHTML = `<h2>${esc(r.title)}</h2>${SP}muted">${esc(r.intro)}</span>`;
@@ -486,6 +479,8 @@ function notFound(msg) {
   const hq = /^#q=(.+)$/.exec(location.hash); const target = hq && ex.byId.get(decodeURIComponent(hq[1]));
   if (target) st.round = target.type;
   render(); bind(); centerTab();
+  // QZ-20: a fold opened or closed is saved as it is, without a new updatedAt (it is not a grade; review 2026-12-23)
+  watch(ui.$('#qs'), () => (st.fold ||= {}), () => store.set(key, st));
   audio.on('change', () => { syncPlayButtons(); aa.sync(); });
   await save();
   requestAnimationFrame(() => {

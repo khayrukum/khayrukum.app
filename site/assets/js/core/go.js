@@ -8,6 +8,7 @@ export const go = {
   listen: (a, b = a) => href(`range/?m=quran&u=P&a=${a}&b=${b}`),
   mushaf: p => href(`mushaf/?p=${p}`),
   test: (a, b = a) => href(`quiz/?by=page&from=${a}&to=${b}`),
+  about: s => href(`sura/?s=${s}`),   // SUR-01: the page «عن السورة» of sura s
   tuhfa: { listen: () => href('range/?m=tuhfa'), matn: () => href('matn/'), test: () => href('exam/?id=tuhfa') }
 };
 
@@ -16,8 +17,11 @@ export const go = {
 let audio = true;
 config().then(c => { audio = !!c.audio?.enabled; if (!audio) document.querySelectorAll('.go [data-k="listen"]').forEach(x => x.remove()); });
 
-/** One row of small links for pages a…b; `skip` leaves out the page the row stands on ('listen' | 'mushaf' | 'test'). */
-export function goRow(a, b = a, skip = '') {
+/** One row of small links for pages a…b; `skip` leaves out the page the row stands on ('listen' | 'mushaf' | 'test').
+ *  MSH-20: with a sura `s` (and its `name`), the row ends with «عن السورة» of that sura. */
+export function goRow(a, b = a, skip = '', s = 0, name = '') {
   const L = S.go, l = [['listen', go.listen(a, b)], ['mushaf', go.mushaf(a)], ['test', go.test(a, b)]].filter(([k]) => k !== skip && (audio || k !== 'listen'));
-  return `<nav class="go row" aria-label="${esc(L.label)}">${l.map(([k, u]) => `<a class="btn small" href="${u}" data-k="${k}">${esc(L[k])}</a>`).join('')}</nav>`;
+  return `<nav class="go row" aria-label="${esc(L.label)}">${l.map(([k, u]) => `<a class="btn small" href="${u}" data-k="${k}">${esc(L[k])}</a>`).join('')}${s ? aboutLink(s, name, ' small') : ''}</nav>`;
 }
+/** MSH-20: the link «عن السورة» of sura `s`, named in full to a screen reader (the visible name stays inside it). */
+export const aboutLink = (s, name, c = '') => `<a class="btn${c}" href="${go.about(s)}" data-k="about" aria-label="${esc(S.go.aboutOf(name))}">${esc(S.go.about)}</a>`;

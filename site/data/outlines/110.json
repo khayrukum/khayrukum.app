@@ -1,0 +1,25 @@
+{
+ "schema": "outline",
+ "version": "1.0.0",
+ "by": "ours",
+ "sura": 110,
+ "sections": [
+  {
+   "from": 1,
+   "to": 3,
+   "rub": 240,
+   "title": "",
+   "review": "unreviewed",
+   "items": [
+    {
+     "range": "110:1-2",
+     "text": "النصر والفتح ودخول الناس في الإسلام جماعات"
+    },
+    {
+     "range": "110:3",
+     "text": "التسبيح بحمد الله والاستغفار"
+    }
+   ]
+  }
+ ]
+}

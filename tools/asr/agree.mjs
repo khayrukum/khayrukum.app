@@ -7,15 +7,15 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compare } from '../../site/assets/js/core/recite-check.js';
+import { KNOWN_TH } from '../../site/assets/js/core/recite.js';
 
-export const KNOWN_TH = -1; // core/recite.js
 
 /** The words a row marks as mistakes: a Set of their numbers, or null when the clip was not read. */
 export function marked(r) {
   if (r.unheard) return null; // never followed (tilawa-check.mjs)
   if ('marks' in r) return r.marks && new Set(r.marks.flatMap((m, i) => (typeof m === 'string' ? m === 'wrong' || m === 'missing' : m.clear.length) ? [i] : []));
   const sc = r.known?.diac;
-  return new Set(compare(r.expected, r.heard).words.flatMap((w, i) => (w.state === 'wrong' || w.state === 'missing') && !(sc?.[i] >= KNOWN_TH) ? [i] : []));
+  return new Set(compare(r.expected, r.heard).words.flatMap((w, i) => (w.state === 'wrong' || w.state === 'missing') && !(sc?.[i]?.[1] >= KNOWN_TH) ? [i] : []));
 }
 
 /** judges: Map name → rows. → [{ name, case, n, clean, alarms, words, caught }], every judge, then every pair. */

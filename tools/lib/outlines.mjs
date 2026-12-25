@@ -1,34 +1,37 @@
-// The outlines of «قبل أن تبدأ» (DATA-64, CNT-03, CNT-04): the check of one sura's source file and the file the site
+// The outlines of «قبل أن تبدأ» (DATA-64, CNT-03): the check of one sura's source file and the file the site
 // gets from it. Used by tools/write-outlines.mjs and tests/unit/outlines.test.mjs.
 //
 // Source, data/source/outlines/NNN.json:
-//   { schema: "outlines-source", sura, basis, aim?: { text, book, src }, sections: [[from, to, title, items, reviewed?]] }
+//   { schema: "outlines-source", sura, basis, sections: [[from, to, title, items, reviewed?]] }
 //   items: [[from, to, text, src?]], src: [[title, shamela page link]]
 // Shipped, site/data/outlines/NNN.json:
-//   { schema: "outline", version, by: "ours", sura, aim?, sections: [{ from, to, rub, title, review, items: [{ range, text, src? }] }] }
+//   { schema: "outline", version, by: "ours", sura, sections: [{ from, to, rub, title, review, items: [{ range, text, src? }] }] }
+// Quran words typed by hand (rule 4): four in a row of the item's verses in three spellings (`quoted`), and three in a
+// row however attached and spelt (`quoted3`, 2026-12-24); «الميسر» copied: four in a row (`quoted`, `copied`; LIC-24).
+// A sura's aims are not here: they ship in site/data/sura-info.json (DATA-65) and are checked by tools/lib/sura-info.mjs
+// (`checkAims`, moved there on 2026-12-24 when the outline files stopped carrying `aim`).
 import { readFileSync } from 'node:fs';
 import { parseRef, resolveRef } from '../../site/assets/js/core/refs.js';
 const readJson = u => JSON.parse(readFileSync(u, 'utf8'));
 
-// CNT-03: a title, an item's text; CNT-04: the aim's sentence; an item wider than `wide` Quran words is warned about.
-// `text` is 120, not the plan's 110: one item of rub' 3 of al-Baqarah, moved with no word changed, has 116. `aim` is 300,
-// not 220: al-Biqa'i's sentences were collected whole up to the longest (299, sura 29) and only 11 cut (CNT-04).
-export const LIMITS = { title: 40, text: 120, aim: 300, wide: 250 };
-// CNT-04 / LIC-32: the books an aim may be copied from (their Shamela card)
-export const BOOKS = { masaid: 1404, basair: 9856 };
+// CNT-03: a title, an item's text; an item wider than `wide` Quran words is warned about.
+// `text` is 120, not the plan's 110: one item of rub' 3 of al-Baqarah, moved with no word changed, has 116.
+export const LIMITS = { title: 40, text: 120, wide: 250 };
 export const BASIS = ['muyassar', 'earlier'];
 // the keys a sura's source may have (exams, handExams: al-Baqarah's exams, EX-41)
-const KEYS = ['schema', 'version', 'note', 'sura', 'basis', 'plainQuotes', 'exams', 'handExams', 'aim', 'sections'];
-const SHAMELA = /^https:\/\/shamela\.ws\/book\/(\d+)\/\d+$/;
-const BRACKET = /[\uFD3E\uFD3F]/;   // ﴾ ﴿ — a Quran quotation typed by hand
+const KEYS = ['schema', 'version', 'note', 'sura', 'basis', 'plainQuotes', 'exams', 'handExams', 'sections'];
+export const SHAMELA = /^https:\/\/shamela\.ws\/book\/(\d+)\/\d+$/;
+export const BRACKET = /[\uFD3E\uFD3F]/;   // ﴾ ﴿ — a Quran quotation typed by hand
 const MARK = /^[\u06D6-\u06ED]+$/;  // a pause mark standing alone in the Tanzil text
 // the mushaf's dagger alif as ordinary spelling writes it (السموت → السماوات)
 const spoken = w => w.replace(/\u0649\u0670/g, '\u0649').replace(/\u0670/g, '\u0627');
 // a word as a writer may type it: no marks, hamza seats, ta marbuta and alif maqsura folded, nothing but letters
 // (… ؟ ! - – " [ ] and the like are dropped)
-const plain = w => w.replace(/[\u064B-\u0670\u065F\u06D6-\u06ED\u0640]/g, '').replace(/[\u0671\u0623\u0625\u0622]/g, '\u0627')
+export const plain = w => w.replace(/[\u064B-\u0670\u065F\u06D6-\u06ED\u0640]/g, '').replace(/[\u0671\u0623\u0625\u0622]/g, '\u0627')
   .replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647').replace(/[\u0621\u0624\u0626]/g, '').replace(/[^\p{L}]/gu, '');
 const words = ayat => ayat.join(' ').split(' ').filter(w => w && !MARK.test(w));
+/** The spellings a verse is looked up in (Uthmani, Uthmani spoken, and Simple-Clean when `clean` is given), each as plain words. */
+export const spellings = (verse, clean) => [plains(words([verse])), plains(words([verse]), spoken), ...(clean === undefined ? [] : [plains(words([clean]))])];
 const plains = (vw, f = x => x) => vw.map(w => plain(f(w))).filter(Boolean).join(' ');
 // the Tanzil Simple-Clean text (data/source/quran-simple-clean.txt), a second spelling made independently of the
 // Uthmani one: «الصلاة», «يا أيها», «السماوات» as they are typed. Verse 1 of each sura loses the basmala it is given.
@@ -47,6 +50,12 @@ export const haystack = (ayat, S, a = 1, b = ayat.length, clean = cleanText()[S]
   const vw = words(ayat.slice(a - 1, b));
   return ' ' + plains(vw) + '  ' + plains(vw, spoken) + '  ' + plains(words(clean.slice(a - 1, b))) + ' ';
 };
+// LIC-24: «التفسير الميسر» is shown verbatim only, never reworded into our text. Its text of verses a..b of sura S
+// (site/data/tafsir/muyassar/NNN.json, one text per verse; a text shared by verses that go together counted once), as
+// one string to look up in like `haystack`.
+const TAF = {};
+export const tafsirOf = S => (TAF[S] ||= readJson(new URL(`../../site/data/tafsir/muyassar/${String(S).padStart(3, '0')}.json`, import.meta.url)).ayat);
+export const tafsirHay = (S, a, b, taf = tafsirOf(S)) => ' ' + [...new Set(taf.slice(a - 1, b))].map(t => t.split(/\s+/).map(plain).filter(Boolean).join(' ')).join(' ') + ' ';
 const runs = text => text.split(/\[\[[^\]]*\]\]/).map(t => t.split(/\s+/).map(plain).filter(Boolean));
 /** The first four words in a row of `text` that `hay` holds, or null. `[[…]]` references are not text and break a run. */
 export function quoted(text, hay) {
@@ -69,24 +78,121 @@ const grams = () => {
 /** Every run of four words of `text` found anywhere in the Quran: [[run, [verse keys]]]. */
 export const quranRuns = text => { const G = grams(), out = []; for (const said of runs(text)) for (let i = 0; i + 4 <= said.length; i++) { const r = said.slice(i, i + 4).join(' '); if (G.has(r)) out.push([r, G.get(r)]); } return out; };
 
+
+// ---------- the wide check (CNT-03, TST-112; lead 2026-12-24, from what the content checkers kept finding by hand) ----------
+// A word is compared in every form a writer may give it, so that a quotation re-spelt or re-attached is still a
+// quotation: a leading و / ف dropped (what is left: two letters or more); لل / بال / كال / ال or a leading ل / ب / ك
+// dropped (what is left: three letters or more, so «ولي», «به», «كان» stay whole); the alif of tanwin (the word, its
+// marks dropped, ends with a plain alif and three letters are left: «إذا», «لما» stay whole and «الفقراء», which ends
+// with a hamza, is not «الفقر»). Two words are one when they share a form: the stripped and the whole form are both
+// kept, so a letter that belongs to the word is not lost. A word of the verses has two more: its dagger alifs typed
+// or not, and its open ta as a ta marbuta (نعمت / نعمة, امرأت / امرأة) when the Quran writes that word with one
+// elsewhere — so a verb is never folded («كسبت» is not «كسبه»); «ابنت», «معصيت», «غيابت» have no such twin and are
+// caught as the Simple-Clean text spells them only.
+const DROP = /[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
+const WF = /^[\u0648\u0641]/, ART = /^(\u0644\u0644|\u0628\u0627\u0644|\u0643\u0627\u0644|\u0627\u0644)/, LBK = /^[\u0644\u0628\u0643]/, AL = /^\u0627\u0644/;
+/** The forms of one word as typed (`attached`: also without the letters attached before it). */
+export function forms(raw, attached = true) {
+  const w = plain(raw), s = new Set();
+  if (!w) return s;
+  s.add(w);
+  const add = (re, min, to = '') => { for (const x of [...s]) if (re.test(x)) { const y = x.replace(re, to); if (y.length >= min) s.add(y); } };
+  if (attached) { add(WF, 2); add(ART, 3); add(LBK, 3); add(AL, 3); }
+  if (/\u0627$/.test(raw.replace(DROP, '').replace(/[^\p{L}]/gu, ''))) add(/\u0627$/, 3);
+  return s;
+}
+// the forms of the Quran's words that end with a ta marbuta (Simple-Clean text)
+let MARBUTA;
+const marbuta = () => {
+  if (MARBUTA) return MARBUTA;
+  MARBUTA = new Set(); const C = cleanText();
+  for (const s of Object.keys(C)) for (const v of C[s]) for (const w of words([v])) if (w.endsWith('\u0629')) for (const f of forms(w)) MARBUTA.add(f);
+  return MARBUTA;
+};
+// the spellings of one word of the mushaf: each dagger alif typed as an alif or left out (السموت, السموات, السماوات)
+const daggers = w => {
+  const parts = w.replace(/\u0649\u0670/g, '\u0649').split('\u0670');
+  if (parts.length === 1 || parts.length > 5) return [w, spoken(w)];
+  const out = [];
+  for (let m = 0; m < 1 << (parts.length - 1); m++) out.push(parts.reduce((a, p, i) => a + (m >> (i - 1) & 1 ? '\u0627' : '') + p));
+  return out;
+};
+const VF = new Map();   // a word of the Quran → its forms (the same words come back in every item's check)
+const verseForms = w => {
+  let s = VF.get(w); if (s) return s;
+  s = new Set(); const M = marbuta(); for (const v of daggers(w)) for (const f of forms(v)) s.add(f);
+  for (const x of [...s]) if (x.endsWith('\u062A') && M.has(x.slice(0, -1) + '\u0647')) s.add(x.slice(0, -1) + '\u0647');
+  VF.set(w, s); return s;
+};
+// a spelling of the mushaf that is no word of ordinary spelling → the ordinary one («السموات» → «السماوات»), for a text
+// that has no marks to tell a dagger alif by («التفسير الميسر»). A spelling that is itself a word of the Simple-Clean
+// text («ملك», which is also «مالك» of 1:4) or that stands for two words is left alone: different words stay different.
+let FOLD;
+const foldMap = () => {
+  if (FOLD) return FOLD;
+  FOLD = new Map(); const C = cleanText(), real = new Set(), two = new Set();
+  for (const s of Object.keys(C)) for (const v of C[s]) for (const w of words([v])) real.add(plain(w));
+  for (const s of Object.keys(C)) for (const v of readJson(new URL(`../../site/data/quran/${String(s).padStart(3, '0')}.json`, import.meta.url)).ayat)
+    for (const w of words([v])) { if (!w.includes('\u0670')) continue; const c = plain(spoken(w));
+      for (const x of daggers(w).map(plain)) { if (x === c || real.has(x) || two.has(x)) continue; if (FOLD.has(x) && FOLD.get(x) !== c) { FOLD.delete(x); two.add(x); } else FOLD.set(x, c); } }
+  return FOLD;
+};
+const folded = raw => { const s = forms(raw, false), F = foldMap(); for (const x of [...s]) if (F.has(x)) s.add(F.get(x)); return s; };
+const VS = new Map();   // a verse → its words, each with its forms
+const verseSeq = v => { let q = VS.get(v); if (!q) VS.set(v, q = words([v]).map(w => [w, verseForms(w)])); return q; };
+const meet = (a, b) => { for (const x of a) if (b.has(x)) return true; return false; };
+// the words of `text` between its references, as typed
+const said = text => text.split(/\[\[[^\]]*\]\]/).map(t => t.split(/\s+/).filter(w => plain(w)));
+/** The first `n` words in a row of `text` that one of `seqs` (lists of [word, its forms]) holds: { said, found }, or null. */
+function looseRun(text, seqs, n, formsOf) {
+  for (const run of said(text)) {
+    const tf = run.map(formsOf);
+    for (let i = 0; i + n <= run.length; i++) for (const seq of seqs) for (let j = 0; j + n <= seq.length; j++) {
+      let k = 0; while (k < n && meet(tf[i + k], seq[j + k][1])) k++;
+      if (k === n) return { said: run.slice(i, i + n).map(plain).join(' '), found: seq.slice(j, j + n).map(x => x[0]).join(' ') };
+    }
+  }
+  return null;
+}
+/**
+ * Three words in a row of `text` that are three words in a row of the verses a..b of sura S, in any form of `forms`
+ * and in any spelling (the mushaf's, with its dagger alifs typed or not, and the Simple-Clean one): { said, found }
+ * (`found`: the verses' words, Simple-Clean or the mushaf's with their marks), or null. `[[…]]` references break a run.
+ */
+export function quoted3(text, ayat, S, a = 1, b = ayat.length, clean = cleanText()[S]) {
+  if (said(text).every(r => r.length < 3)) return null;
+  const seqs = [ayat, clean].map(t => t.slice(a - 1, b).flatMap(v => verseSeq(v)));
+  return looseRun(text, seqs, 3, w => forms(w));
+}
+/** Four words in a row of `text` that «التفسير الميسر» of the verses a..b holds, السموات / السماوات and the alif of tanwin folded on both sides. */
+export function copied(text, S, a, b, taf = tafsirOf(S)) {
+  const seqs = [...new Set(taf.slice(a - 1, b))].map(t => t.split(/\s+/).filter(w => plain(w)).map(w => [w, folded(w)]));
+  return looseRun(text, seqs, 4, folded);
+}
+
+const HAY = new WeakMap();   // a sura's text → the haystacks already made of it
 const rangeOf = (s, f, t) => (f === t ? `${s}:${f}` : `${s}:${f}-${t}`);
 /** The rub' that holds verse a of sura s (meta.rubs is in order). */
 export const rubAt = (meta, s, a) => { let r = 1; for (const x of meta.rubs) if (x.sura < s || (x.sura === s && x.aya <= a)) r = x.n; return r; };
 
 /**
- * Check one sura's source. `ayat` is the sura's Tanzil text (site/data/quran/NNN.json `ayat`); `aim` is the sura's aim
- * from the book's file (checkAims), shipped when the sura has a file.
+ * Check one sura's source. `ayat` is the sura's Tanzil text (site/data/quran/NNN.json `ayat`); `tafsir` the sura's
+ * «التفسير الميسر» (read from site/data/tafsir/muyassar/ when not given), against which a source of basis "muyassar"
+ * is checked (LIC-24). A source holds no `aim` (an unknown key): the aims are in data/sura-info.json (DATA-65).
  * @returns {{ errors: string[], warnings: string[], out: object|null }} `out` is the shipped file, null on errors
  */
-export function checkSura(src, { meta, ayat, aim: bookAim }) {
+export function checkSura(src, { meta, ayat, tafsir }) {
   const errors = [], warnings = [], E = m => errors.push(m), W = m => warnings.push(m);
   const S = src?.sura, at0 = `outline ${String(S).padStart(3, '0')}`;
   if (src?.schema !== 'outlines-source') E(`${at0}: schema must be "outlines-source"`);
   if (!Number.isInteger(S) || S < 1 || S > 114) { E(`${at0}: sura must be 1…114`); return { errors, warnings, out: null }; }
   const extra = Object.keys(src).filter(k => !KEYS.includes(k));
   if (extra.length) E(`${at0}: unknown keys ${extra.join(', ')}`);
-  const hay = (a, b) => haystack(ayat, S, a, b);
+  const hay = (a, b) => { let m = HAY.get(ayat); if (!m) HAY.set(ayat, m = new Map()); const k = a + ':' + b; if (!m.has(k)) m.set(k, haystack(ayat, S, a, b)); return m.get(k); };
   if (!BASIS.includes(src.basis)) E(`${at0}: basis must be one of ${BASIS.join(', ')}`);
+  // a source of basis "earlier" (al-Baqarah, whose first rub's the hand-written exams baqarah-1 … baqarah-4 mirror) keeps
+  // the four-word rule only, as it is exempt from the «الميسر» rule (lead 2026-12-24; revisited with the owner's review)
+  const wide3 = src.basis !== 'earlier';
   const LAST = meta.suras[S - 1].ayas, corpus = { verse: (s, a) => (s === S ? ayat[a - 1] : undefined) };
   // DATA-64: the sections are the pieces of the sura cut at the rub' starts inside it
   const cuts = [1, ...meta.rubs.filter(r => r.sura === S && r.aya > 1).map(r => r.aya)];
@@ -103,8 +209,9 @@ export function checkSura(src, { meta, ayat, aim: bookAim }) {
     if (typeof title !== 'string' || title.length > LIMITS.title) E(`${w}: the title must be text of ${LIMITS.title} characters at most`);
     else if (!title && cuts.length > 1) W(`${w}: no title`);
     if (typeof title === 'string' && BRACKET.test(title)) E(`${w}: the title holds a typed Quran bracket`);
-    const qt = typeof title === 'string' && Number.isInteger(f) && quoted(title, hay(f, t));
+    const qt = typeof title === 'string' && quoted(title, hay(f, t)), qt3 = wide3 && typeof title === 'string' && !qt && quoted3(title, ayat, S, f, t);
     if (qt) E(`${w}: the title «${title}» quotes the verses by hand: «${qt}» (rule 4)`);
+    if (qt3) E(`${w}: the title «${title}» quotes the verses by hand: «${qt3.said}» ~ «${qt3.found}» (rule 4: three words in a row of its section)`);
     if (reviewed !== undefined && reviewed !== true) E(`${w}: reviewed is true or absent`);
     let ia = f, prev = null;
     const list = (Array.isArray(items) ? items : []).map(it => {
@@ -119,6 +226,12 @@ export function checkSura(src, { meta, ayat, aim: bookAim }) {
       if (BRACKET.test(text)) E(`${iw}: holds a typed Quran bracket (rule 4)`);
       const vw = words(ayat.slice(a - 1, b)), q = quoted(text, hay(a, b));
       if (q) E(`${iw}: «${text}» quotes the verses by hand: «${q}» (rule 4)`);
+      // three words in a row of its own verses, however spelt and whatever is attached to them (a list in the verse's
+      // own order is given as a [[q:…]] reference)
+      const q3 = wide3 && !q && b <= LAST && quoted3(text, ayat, S, a, b);
+      if (q3) E(`${iw}: «${text}» quotes the verses by hand: «${q3.said}» ~ «${q3.found}» (rule 4: three words in a row of its own verses)`);
+      const tq = src.basis === 'muyassar' && (quoted(text, tafsirHay(S, a, b, tafsir)) || copied(text, S, a, b, tafsir)?.said);
+      if (tq) E(`${iw}: «${text}» copies «التفسير الميسر» of its verses: «${tq}» (LIC-24: four words in a row)`);
       if (vw.length > LIMITS.wide) W(`${iw}: covers ${vw.length} Quran words (more than ${LIMITS.wide})`);
       // a [[q:…]] reference is to a verse of the item
       for (const m of text.matchAll(/\[\[q:([^\]]+)\]\]/g)) {
@@ -133,103 +246,6 @@ export function checkSura(src, { meta, ayat, aim: bookAim }) {
     return { from: f, to: t, rub: rubAt(meta, S, f), title: typeof title === 'string' ? title : '', review: reviewed ? 'reviewed' : 'unreviewed', items: list };
   }).filter(Boolean);
   if (secs.length && at !== LAST + 1) E(`${at0}: the sections end at ${at - 1}, the sura at ${LAST}`);
-  // CNT-04: the author's own sentence, copied from the book's page
-  let aim;
-  if (src.aim !== undefined) {
-    const { text, book, src: link, ...rest } = src.aim || {};
-    if (Object.keys(rest).length) E(`${at0} aim: unexpected ${Object.keys(rest).join(', ')}`);
-    if (!(book in BOOKS)) E(`${at0} aim: book must be one of ${Object.keys(BOOKS).join(', ')}`);
-    else if (SHAMELA.exec(link || '')?.[1] !== String(BOOKS[book])) E(`${at0} aim: src must be a page of shamela.ws/book/${BOOKS[book]}`);
-    if (typeof text !== 'string' || !text.trim()) E(`${at0} aim: empty text`);
-    else {
-      if (text.length > LIMITS.aim) E(`${at0} aim: ${text.length} characters, more than ${LIMITS.aim} (cut at the end of a clause, with «…»)`);
-      if (BRACKET.test(text) || text.includes('[[')) E(`${at0} aim: holds a Quran bracket or reference (cut before the quotation)`);
-      const q = quoted(text, hay());
-      if (q) E(`${at0} aim: quotes the sura: «${q}» (cut before the quotation)`);
-    }
-    if (bookAim) E(`${at0} aim: the aim of this sura comes from data/source/outlines/aims-biqai.json`);
-    aim = { text, book, src: link };
-  } else aim = bookAim;
-  const out = errors.length ? null : { schema: 'outline', version: '1.0.0', by: 'ours', sura: S, ...(aim ? { aim } : {}), sections };
+  const out = errors.length ? null : { schema: 'outline', version: '1.0.0', by: 'ours', sura: S, sections };
   return { errors, warnings, out };
-}
-
-// CNT-04: the aims of «مصاعد النظر» (book 1404), data/source/outlines/aims-biqai.json:
-//   { book, card, aims: [{ sura, text, show?, page_id, vol_page, url, cut, quotes? }] } — one per sura, `text` the
-//   author's sentence as the page has it (the source record), `cut` when it was cut at the end of its first clause,
-//   `quotes` the verses («sura:aya») it quotes, and then `show`: the same sentence with each quotation given as a
-//   `[[q:…]]` reference to those verses (CLAUDE.md rule 4: no Quran words typed on the site, not even the author's).
-// The book's lead words («ومقصودها:», «مقصودها:», «ومقصودها،», «والمقصود من هذه السورة:») go (the quiz says whose aim it
-// is); a cut sentence ends with «…»; nothing else changes. What ships is `show` when there is one, else `text`, with the
-// Tanzil text of the verses it refers to (`ayat`, as data/quran/extra.json does for the exams, EX-33). The tool fails
-// when `show` is not `text` with its quotations swapped for references (letters compared without vowels, alif, waw and
-// ya), a reference is not to a listed verse, or what ships holds Quran words not given as a reference: four in a row
-// from anywhere in the Quran, two in a row from a listed verse, or two in a row of the Quran between parentheses.
-export const LEAD = /^(?:\u0648?\u0645\u0642\u0635\u0648\u062F\u0647\u0627|\u0648\u0627\u0644\u0645\u0642\u0635\u0648\u062F \u0645\u0646 \u0647\u0630\u0647 \u0627\u0644\u0633\u0648\u0631\u0629)\s*[:\u060C]\s*/;
-const AIMKEYS = ['sura', 'text', 'show', 'page_id', 'vol_page', 'url', 'cut', 'quotes'];
-const QURAN = {}, ayatOf = s => (QURAN[s] ||= readJson(new URL(`../../site/data/quran/${String(s).padStart(3, '0')}.json`, import.meta.url)).ayat);
-const QC = { verse: (s, a) => (s >= 1 && s <= 114 ? ayatOf(s)[a - 1] : undefined) };
-// a word reduced to its consonants: the mushaf's and the book's spellings of a quotation then agree
-const skel = t => t.split(/\s+/).map(w => plain(w).replace(/[\u0627\u0648\u064A]/g, '')).filter(Boolean).join(' ');
-// every two words in a row of the Quran (three spellings), for a quotation between parentheses
-let BI;
-const bigrams = () => {
-  if (BI) return BI;
-  BI = new Set(); const C = cleanText();
-  for (const s of Object.keys(C)) ayatOf(+s).forEach((v, i) => { for (const f of [plains(words([v])), plains(words([v]), spoken), plains(words([C[s][i]]))]) {
-    const w = f.split(' '); for (let j = 0; j + 2 <= w.length; j++) BI.add(w[j] + ' ' + w[j + 1]);
-  } });
-  return BI;
-};
-/** @returns {{ errors: string[], aims: Object<number, object>, quotes: [number, string, string[]][] }} */
-export function checkAims(file) {
-  const errors = [], E = m => errors.push(m), aims = {}, quotes = [];
-  if (!SHAMELA.test(file?.card + '/1') || SHAMELA.exec(file.card + '/1')[1] !== String(BOOKS.masaid)) E(`aims: card must be shamela.ws/book/${BOOKS.masaid}`);
-  const list = Array.isArray(file?.aims) ? file.aims : [];
-  list.forEach((x, k) => {
-    const S = x?.sura, w = `aims-biqai sura ${S}`, extra = Object.keys(x || {}).filter(c => !AIMKEYS.includes(c));
-    if (S !== k + 1) { E(`aims-biqai entry ${k + 1}: sura ${S} (one per sura, in order)`); return; }
-    if (extra.length) E(`${w}: unknown keys ${extra.join(', ')}`);
-    if (SHAMELA.exec(x.url || '')?.[1] !== String(BOOKS.masaid) || !x.url.endsWith('/' + x.page_id)) E(`${w}: url must be shamela.ws/book/${BOOKS.masaid}/<page_id>`);
-    if (typeof x.cut !== 'boolean') E(`${w}: cut is true or false`);
-    const t = typeof x.text === 'string' ? x.text : '', body = t.replace(LEAD, '');
-    if (body === t) { E(`${w}: does not begin with the book's lead word («ومقصودها:»)`); return; }
-    if (!body.trim() || t.length > LIMITS.aim) E(`${w}: empty, or more than ${LIMITS.aim} characters`);
-    if (BRACKET.test(t) || t.includes('[[')) E(`${w}: holds a Quran bracket or reference`);
-    const listed = x.quotes || [];
-    for (const [r, at] of quranRuns(body)) {
-      if (at.some(v => listed.includes(v))) quotes.push([S, r, at.filter(v => listed.includes(v))]);
-      else E(`${w}: «${r}» is Quran words (${at.slice(0, 3).join(', ')}${at.length > 3 ? '…' : ''}) not listed in its quotes`);
-    }
-    // what the site shows: `show`, its quotations as references to the listed verses, resolved from Tanzil
-    let shown = body, flat = body; const ayat = {};
-    if (x.show !== undefined) {
-      const sb = typeof x.show === 'string' ? x.show.replace(LEAD, '') : '';
-      if (!sb || sb === x.show) { E(`${w}: show must be the text with the same lead word`); return; }
-      if (BRACKET.test(sb)) E(`${w}: show holds a Quran bracket`);
-      let ok = true;
-      flat = sb.replace(/\[\[([^\]]*)\]\]/g, (m, ref) => {
-        try {
-          if (!ref.startsWith('q:')) throw new Error('not a Quran reference');
-          const p = parseRef(ref.slice(2)), r = resolveRef(ref.slice(2), QC);
-          for (let a = p.aya; a <= p.ayaTo; a++) { const v = `${p.sura}:${a}`; if (!listed.includes(v)) E(`${w}: show refers to ${v}, not in its quotes`); ayat[v] = QC.verse(p.sura, a); }
-          return ' ' + r.parts.map(q => q.text).join(' ').split(' ').map(x => '\u0001' + x).join(' ') + ' ';   // \u0001: a word given by reference
-        } catch (e) { ok = false; E(`${w}: show ${m} does not resolve (${e.message})`); return ' '; }
-      });
-      if (ok && skel(flat) !== skel(body)) E(`${w}: show is not the text with its quotations as references`);
-      shown = sb;
-    }
-    if (quranRuns(shown).length) E(`${w}: shows Quran words not given as a reference: «${quranRuns(shown)[0][0]}» (rule 4)`);
-    const two = listed.map(v => { const [s, a] = v.split(':').map(Number), c = cleanText()[s]?.[a - 1] ?? ''; const ay = QC.verse(s, a) ?? ''; return haystack([ay], s, 1, 1, [c]); });
-    // two words in a row of a quoted verse, one of them at least typed (a typed word beside a reference counts)
-    const seq = flat.split(/\s+/).map(x => [plain(x), x[0] !== '\u0001']).filter(x => x[0]);
-    for (let i = 0; i + 2 <= seq.length; i++) { const r = seq[i][0] + ' ' + seq[i + 1][0]; if ((seq[i][1] || seq[i + 1][1]) && two.some(h => h.includes(' ' + r + ' '))) E(`${w}: shows «${r}» of a verse it quotes, not as a reference (rule 4)`); }
-    for (const m of shown.replace(/\[\[[^\]]*\]\]/g, ' ').matchAll(/\(([^()]*)\)/g)) {
-      const pw = m[1].split(/\s+/).map(plain).filter(Boolean);
-      for (let i = 0; i + 2 <= pw.length; i++) if (bigrams().has(pw[i] + ' ' + pw[i + 1])) E(`${w}: «(${m[1].trim()})» between parentheses is Quran words, not a reference (rule 4)`);
-    }
-    aims[S] = { text: shown.replace(LEAD, '') + (x.cut ? '\u2026' : ''), book: 'masaid', src: x.url, ...(Object.keys(ayat).length ? { ayat } : {}) };
-  });
-  if (list.length !== 114) E(`aims-biqai: ${list.length} aims, not 114`);
-  return { errors, aims, quotes };
 }

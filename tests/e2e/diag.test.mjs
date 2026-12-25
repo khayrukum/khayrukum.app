@@ -56,8 +56,13 @@ test('REC-20: the microphone taken away mid-recitation is in «سجل الجها
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'nothing wider than the phone');
 
   // DATA-51: the log stays on the device
-  const keys = await p.evaluate(async () => Object.keys((await (await import('/assets/js/core/backup.js')).makeBackup()).kv));
-  assert.ok(!keys.includes('diag:log'), keys.join());
+  // (and so do the admin's review notes, reviewer 2026-12-23: a backup holding them was refused on import)
+  const keys = await p.evaluate(async () => { const st = await import('/assets/js/core/store.js'), K = ['admin:review', 'admin:open'], old = await Promise.all(K.map(k => st.get(k)));
+    for (const k of K) if (await st.get(k) == null) await st.set(k, { x: 1 });   // there, as on the admin's phone (the gate's own value kept)
+    const kv = Object.keys((await (await import('/assets/js/core/backup.js')).makeBackup()).kv);
+    for (const [i, k] of K.entries()) if (old[i] == null) await st.del(k);
+    return kv; });
+  assert.ok(!keys.some(k => ['diag:log', 'admin:review', 'admin:open'].includes(k)), keys.join());
 
   await p.click('#diagCopy'); await p.waitForFunction(() => /نُسخ/.test(document.body.textContent));
   assert.equal(await p.evaluate(() => navigator.clipboard.readText()), text, 'copied as shown');

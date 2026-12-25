@@ -120,6 +120,31 @@ test('SET-04 (review 2026-12-23): the settings kept as bare values go out in a b
   for (const [k, v] of [['ui:hold', 'loud'], ['ui:tail', 5], ['ui:swipeHint', 'x'], ['ui:reciter', { id: 1 }], ['ui:mushaf', 1], ['range:prefs', { t: 5 }]]) assert.equal(parseBackup(JSON.stringify({ ...JSON.parse(text), kv: { [k]: v } })).ok, false, k);
 });
 
+test('SET-04 (review 2026-12-23): «اختبار أي مدى» (quiz, quiz:g) and one rub\' of an exam (exam:<id>:r<n>) go out and come back in (stage:prefs too)', () => {
+  // as the pages save them: the quiz's span, decks, spans left and open folds (QZ-20); a verse's grade; a rub' of an exam (EX-40)
+  const kv = {
+    'stage:prefs': { memo: true, taf: false, updatedAt: 5 },
+    quiz: { updatedAt: 9, kind: 'rub', a: 9, b: 10, round: 'summary', decks: { next: { of: 'rub9-10', ids: [2, 0, 1], at: 0, open: {} } }, stage: 1, all: false, recent: [{ kind: 'sura', a: 78, b: 78, round: 'next', t: 'أكمل', decks: {} }], fold: { 's2': 1, '2:142': 1 } },
+    'quiz:g': { '2:142': 'ok', '78:3': 'bad' },
+    'exam:baqarah-5:r2': { round: 'summary', grades: { 'b5-q1': 'mid' }, open: {}, rand: null, fold: { outline0: 1 }, updatedAt: 7 }
+  };
+  const text = JSON.stringify({ format: 'khayrukum-backup', schema: 1, exportedAt: 1, appVersion: '', device: null, kv, events: [] });
+  const r = parseBackup(text); assert.deepEqual(r.errors, []); assert.equal(r.ok, true);
+  assert.deepEqual(planImport({}, [], r.data).kv, kv, 'all three written back as they were');
+  assert.deepEqual(planImport(kv, [], r.data).kv, {}, 'imported twice: nothing changes (DATA-61)');
+  // the verses graded on either device are kept; this device's own grade of a verse wins
+  assert.deepEqual(mergeKv('quiz:g', { '2:142': 'bad', '1:1': 'ok' }, kv['quiz:g']), { '2:142': 'bad', '78:3': 'bad', '1:1': 'ok' });
+  // the quiz is stamped: the newer one wins, either way (reviewer 2026-12-23: it had no stamp, so the local one always stayed)
+  assert.equal(mergeKv('quiz', { updatedAt: 3, a: 1 }, kv.quiz), kv.quiz, 'the backup is newer');
+  assert.deepEqual(mergeKv('quiz', { updatedAt: 99, a: 1 }, kv.quiz), { updatedAt: 99, a: 1 }, 'this device is newer');
+  assert.equal(mergeKv('quiz', { a: 1 }, kv.quiz), kv.quiz, 'a state saved before the stamp gives way to a stamped one');
+  // what is this device's only is skipped, not refused (a backup made before the rule), and not imported
+  const old = parseBackup(JSON.stringify({ ...JSON.parse(text), kv: { ...kv, 'admin:review': { x: 1 }, 'admin:open': {}, 'diag:log': ['a'] } }));
+  assert.deepEqual(old.errors, []); assert.deepEqual(Object.keys(planImport({}, [], old.data).kv).sort(), Object.keys(kv).sort());
+  for (const [k, v] of [['stage:prefs', { memo: 'yes' }], ['stage:prefs', 1], ['quiz', { kind: 'line' }], ['quiz', { fold: { s2: true } }], ['quiz', []], ['quiz:g', { '2:142': 'great' }], ['quiz:g', { x: 'ok' }], ['exam:baqarah-5:r2', { fold: [] }], ['exam:baqarah-5:rx', {}], ['quiz:h', {}]])
+    assert.equal(parseBackup(JSON.stringify({ ...JSON.parse(text), kv: { [k]: v } })).ok, false, k + ' ' + JSON.stringify(v));
+});
+
 test('SET-04, RNG-46: a backup from before «نص المدى» was removed (range:prefs.text) still comes in; the page drops the key when it loads', () => {
   const kv = { 'range:prefs': { m: 'minshawi', sel: {}, recent: [], loop: true, rate: 1, tune: {}, pos: null, text: true, echo: '1.5' } };
   const r = parseBackup(JSON.stringify({ format: 'khayrukum-backup', schema: 1, exportedAt: 1, appVersion: '', device: null, kv, events: [] }));

@@ -105,6 +105,8 @@ export async function create(info, col, reciter) {
     // imported: «المدى» is at its JS budget, NFR-PERF-03; tests/e2e/visual.test.mjs holds the two to the same form); none for the khatm du'a,
     // none for a range that wraps past the end of the mushaf (RNG-16, b < a): no one span of pages stands for it
     test() { const { l, a, b } = picked(); if (b < a) return null; const x = l[a].from && pageOf(meta, ...l[a].from).page, y = l[b].to && pageOf(meta, ...l[b].to).page; return x && y ? href(`quiz/?by=page&from=${x}&to=${y}`) : null; },
+    // RNG-47 (owner 2026-12-24, with pictures: «أيوه، زرار تالت»): the page «عن السورة» of the range's first sura (none for the khatm du'a)
+    about() { const { l, a } = picked(), f = l[a].from; return f ? href('sura/?s=' + f[0]) : null; },
     build(tune) { const { l, a, b } = picked(); return R.buildRange(meta, idx, l, a, b, tune); },
     label: e => (e.extra ? L.extra[e.id] : e.pre ? L.istiadha : e.bas ? L.basmala(suraName(e.bas)) : L.label(suraName(e.sura), n(e.aya))),
     // the lock screen / car display: the opening words of the verse (the owner recites from them), then where it is

@@ -1,5 +1,5 @@
 #!/bin/bash
-# REC-18: the tables of one source («quran» or «tuhfa») for the page's Whisper, khatma and tajweed-v2 on the same clips.
+# REC-18: the tables of one source («quran», «tuhfa», or a reader of REC-24: «tuhfa-r1») for the page's Whisper, khatma and tajweed-v2 on the same clips.
 #   tools/asr/tajweed-bench.sh <name of the source> [clips folder] [models of tajweed-models.sh] [whisper folder]
 # Prints Markdown for the run's summary (no text heard); the rows go to rows-*.json.
 set -euo pipefail
@@ -11,6 +11,8 @@ for i in 0 1; do node $A/khatma-check.mjs "$M/khatma/khatma.onnx" "$M/khatma/tez
 for i in 0 1; do node $A/tajweed-check.mjs "$M/tajweed/tajweed-v2.onnx" "$M/tajweed/config.json" "$C" --shard $i/2 > "part-t$i" & P[i]=$!; done; wait ${P[0]}; wait ${P[1]}
 join part-k0 part-k1 > rows-khatma.json; rm part-k?
 echo "## REC-18: $S"; echo
+# clips from outside: a word is cut or replaced only where every word could be placed, so the cases differ in number
+node -e 'const n={};for(const c of JSON.parse(require("fs").readFileSync(process.argv[1])))n[c.case]=(n[c.case]||0)+1;console.log("Clips: "+Object.entries(n).map(x=>x.join(" ")).join(", ")+"\n")' "$C/cases.json"
 echo "### Words: the page's Whisper and khatma, by the page's comparison"
 join rows-whisper.json rows-khatma.json > part-w; node $A/score.mjs part-w --no-examples; rm part-w
 echo; echo "### tajweed-v2, by its own rule engine"
