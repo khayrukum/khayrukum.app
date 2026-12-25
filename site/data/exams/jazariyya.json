@@ -1,0 +1,1381 @@
+{
+  "schema": "exam",
+  "version": "1.0.0",
+  "id": "jazariyya",
+  "by": "ours",
+  "review": "unreviewed",
+  "source": {
+    "tool": "tools/import-poem-exam.mjs",
+    "dir": "data/source/poems/jazariyya/exam",
+    "text": "27a5d5005fb378e698159356ff68a2ac73385cc939bcb391b9b469faed3c2bc5"
+  },
+  "summary": [
+    {
+      "kind": "chapters",
+      "title": "أبواب المتن",
+      "items": [
+        {"chapter":1,"text":"المقدمة"},
+        {"chapter":2,"text":"باب مخارج الحروف"},
+        {"chapter":3,"text":"باب صفات الحروف"},
+        {"chapter":4,"text":"باب التجويد"},
+        {"chapter":5,"text":"باب الترقيق"},
+        {"chapter":6,"text":"باب الراءات"},
+        {"chapter":7,"text":"باب اللامات"},
+        {"chapter":8,"text":"باب الضاد والظاء"},
+        {"chapter":9,"text":"باب التحذيرات"},
+        {"chapter":10,"text":"باب النون والميم المشددتين والميم الساكنة"},
+        {"chapter":11,"text":"باب النون الساكنة والتنوين"},
+        {"chapter":12,"text":"باب المد"},
+        {"chapter":13,"text":"باب الوقف والابتداء"},
+        {"chapter":14,"text":"باب المقطوع والموصول"},
+        {"chapter":15,"text":"باب التاءات"},
+        {"chapter":16,"text":"باب همز الوصل"},
+        {"chapter":17,"text":"باب الوقف على أواخر الكلم"},
+        {"chapter":18,"text":"خاتمة"}
+      ]
+    }
+  ],
+  "rounds": ["summary","chapters","complete-hemistich","next-bayt","bayt-topic","codes","quran-to-tuhfa","chain","random-number","which-number","first-letters","progressive-hide","order-verses"],
+  "roundText": {
+    "summary": {"intro":"أبواب المتن بترتيبها وأرقام أبياتها. اقرأها، ثم ابدأ الجولات."},
+    "quran-to-tuhfa": {
+      "title": "من القرآن إلى الجزرية",
+      "intro": "كلمات من القرآن الكريم: اذكر الحكم، واقرأ البيت الذي يبيّنه."
+    }
+  },
+  "questions": [
+    {
+      "id": "jazariyya/chapters/01",
+      "type": "chapters",
+      "ask": "من المقدمة إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:8:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:9"}],
+      "tip": "الباب الجديد: باب مخارج الحروف"
+    },
+    {
+      "id": "jazariyya/chapters/02",
+      "type": "chapters",
+      "ask": "من مخارج الحروف إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:19:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:20"}],
+      "tip": "الباب الجديد: باب صفات الحروف"
+    },
+    {
+      "id": "jazariyya/chapters/03",
+      "type": "chapters",
+      "ask": "من صفات الحروف إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:26:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:27"}],
+      "tip": "الباب الجديد: باب التجويد"
+    },
+    {
+      "id": "jazariyya/chapters/04",
+      "type": "chapters",
+      "ask": "من التجويد إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:33:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:34"}],
+      "tip": "الباب الجديد: باب الترقيق"
+    },
+    {
+      "id": "jazariyya/chapters/05",
+      "type": "chapters",
+      "ask": "من الترقيق إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:40:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:41"}],
+      "tip": "الباب الجديد: باب الراءات"
+    },
+    {
+      "id": "jazariyya/chapters/06",
+      "type": "chapters",
+      "ask": "من الراءات إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:43:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:44"}],
+      "tip": "الباب الجديد: باب اللامات"
+    },
+    {
+      "id": "jazariyya/chapters/07",
+      "type": "chapters",
+      "ask": "من اللامات إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:51:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:52"}],
+      "tip": "الباب الجديد: باب الضاد والظاء"
+    },
+    {
+      "id": "jazariyya/chapters/08",
+      "type": "chapters",
+      "ask": "من الضاد والظاء إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:59:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:60"}],
+      "tip": "الباب الجديد: باب التحذيرات، وهو بيتان"
+    },
+    {
+      "id": "jazariyya/chapters/09",
+      "type": "chapters",
+      "ask": "من التحذيرات إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:61:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:62"}],
+      "tip": "الباب الجديد: باب النون والميم المشددتين والميم الساكنة"
+    },
+    {
+      "id": "jazariyya/chapters/10",
+      "type": "chapters",
+      "ask": "من النون والميم المشددتين والميم الساكنة إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:64:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:65"}],
+      "tip": "الباب الجديد: باب النون الساكنة والتنوين"
+    },
+    {
+      "id": "jazariyya/chapters/11",
+      "type": "chapters",
+      "ask": "من النون الساكنة والتنوين إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:68:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:69"}],
+      "tip": "الباب الجديد: باب المد"
+    },
+    {
+      "id": "jazariyya/chapters/12",
+      "type": "chapters",
+      "ask": "من المد إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:72:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:73"}],
+      "tip": "الباب الجديد: باب الوقف والابتداء"
+    },
+    {
+      "id": "jazariyya/chapters/13",
+      "type": "chapters",
+      "ask": "من الوقف والابتداء إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:78:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:79"}],
+      "tip": "الباب الجديد: باب المقطوع والموصول"
+    },
+    {
+      "id": "jazariyya/chapters/14",
+      "type": "chapters",
+      "ask": "من المقطوع والموصول إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:93:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:94"}],
+      "tip": "الباب الجديد: باب التاءات"
+    },
+    {
+      "id": "jazariyya/chapters/15",
+      "type": "chapters",
+      "ask": "من التاءات إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:100:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:101"}],
+      "tip": "الباب الجديد: باب همز الوصل"
+    },
+    {
+      "id": "jazariyya/chapters/16",
+      "type": "chapters",
+      "ask": "من همز الوصل إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:103:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:104"}],
+      "tip": "الباب الجديد: باب الوقف على أواخر الكلم، وهو بيتان"
+    },
+    {
+      "id": "jazariyya/chapters/17",
+      "type": "chapters",
+      "ask": "من الوقف على أواخر الكلم إلى …؟",
+      "prompt": [{"ref":"m:jazariyya:105:2","dots":"before"}],
+      "answer": [{"ref":"m:jazariyya:106"}],
+      "tip": "الباب الجديد: خاتمة"
+    },
+    {
+      "id": "jazariyya/chapters/18",
+      "type": "chapters",
+      "ask": "بالعكس: هذا أول باب صفات الحروف، فما البيت الذي قبله؟",
+      "prompt": [{"ref":"m:jazariyya:20:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:19"}],
+      "tip": "قبله آخر باب مخارج الحروف"
+    },
+    {
+      "id": "jazariyya/chapters/19",
+      "type": "chapters",
+      "ask": "بالعكس: هذا أول باب الراءات، فما البيت الذي قبله؟",
+      "prompt": [{"ref":"m:jazariyya:41:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:40"}],
+      "tip": "قبله آخر باب الترقيق"
+    },
+    {
+      "id": "jazariyya/chapters/20",
+      "type": "chapters",
+      "ask": "بالعكس: هذا أول باب النون والميم المشددتين والميم الساكنة، فما البيت الذي قبله؟",
+      "prompt": [{"ref":"m:jazariyya:62:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:61"}],
+      "tip": "قبله آخر باب التحذيرات"
+    },
+    {
+      "id": "jazariyya/chapters/21",
+      "type": "chapters",
+      "ask": "بالعكس: هذا أول باب الوقف والابتداء، فما البيت الذي قبله؟",
+      "prompt": [{"ref":"m:jazariyya:73:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:72"}],
+      "tip": "قبله آخر باب المد"
+    },
+    {
+      "id": "jazariyya/chapters/22",
+      "type": "chapters",
+      "ask": "بالعكس: هذا أول باب همز الوصل، فما البيت الذي قبله؟",
+      "prompt": [{"ref":"m:jazariyya:101:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:100"}],
+      "tip": "قبله آخر باب التاءات"
+    },
+    {
+      "id": "jazariyya/complete-hemistich/002",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:2:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:2"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/005",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:5:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:5"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/008",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:8:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:8"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/010",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:10:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:10"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/013",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:13:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:13"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/016",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:16:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:16"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/019",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:19:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:19"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/021",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:21:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:21"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/024",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:24:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:24"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/028",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:28:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:28"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/031",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:31:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:31"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/035",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:35:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:35"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/038",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:38:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:38"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/042",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:42:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:42"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/045",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:45:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:45"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/048",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:48:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:48"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/051",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:51:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:51"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/053",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:53:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:53"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/056",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:56:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:56"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/059",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:59:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:59"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/061",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:61:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:61"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/063",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:63:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:63"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/066",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:66:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:66"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/070",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:70:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:70"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/074",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:74:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:74"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/077",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:77:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:77"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/080",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:80:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:80"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/083",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:83:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:83"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/086",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:86:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:86"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/089",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:89:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:89"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/092",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:92:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:92"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/095",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:95:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:95"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/098",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:98:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:98"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/102",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:102:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:102"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/105",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:105:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:105"}]
+    },
+    {
+      "id": "jazariyya/complete-hemistich/108",
+      "type": "complete-hemistich",
+      "prompt": [{"ref":"m:jazariyya:108:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:108"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/001",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:1"}],
+      "answer": [{"ref":"m:jazariyya:2"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/005",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:5"}],
+      "answer": [{"ref":"m:jazariyya:6"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/009",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:9"}],
+      "answer": [{"ref":"m:jazariyya:10"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/013",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:13"}],
+      "answer": [{"ref":"m:jazariyya:14"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/017",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:17"}],
+      "answer": [{"ref":"m:jazariyya:18"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/020",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:20"}],
+      "answer": [{"ref":"m:jazariyya:21"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/024",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:24"}],
+      "answer": [{"ref":"m:jazariyya:25"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/027",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:27"}],
+      "answer": [{"ref":"m:jazariyya:28"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/031",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:31"}],
+      "answer": [{"ref":"m:jazariyya:32"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/034",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:34"}],
+      "answer": [{"ref":"m:jazariyya:35"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/038",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:38"}],
+      "answer": [{"ref":"m:jazariyya:39"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/041",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:41"}],
+      "answer": [{"ref":"m:jazariyya:42"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/044",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:44"}],
+      "answer": [{"ref":"m:jazariyya:45"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/048",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:48"}],
+      "answer": [{"ref":"m:jazariyya:49"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/052",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:52"}],
+      "answer": [{"ref":"m:jazariyya:53"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/056",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:56"}],
+      "answer": [{"ref":"m:jazariyya:57"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/060",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:60"}],
+      "answer": [{"ref":"m:jazariyya:61"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/062",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:62"}],
+      "answer": [{"ref":"m:jazariyya:63"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/065",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:65"}],
+      "answer": [{"ref":"m:jazariyya:66"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/069",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:69"}],
+      "answer": [{"ref":"m:jazariyya:70"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/073",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:73"}],
+      "answer": [{"ref":"m:jazariyya:74"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/077",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:77"}],
+      "answer": [{"ref":"m:jazariyya:78"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/079",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:79"}],
+      "answer": [{"ref":"m:jazariyya:80"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/083",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:83"}],
+      "answer": [{"ref":"m:jazariyya:84"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/087",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:87"}],
+      "answer": [{"ref":"m:jazariyya:88"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/091",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:91"}],
+      "answer": [{"ref":"m:jazariyya:92"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/094",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:94"}],
+      "answer": [{"ref":"m:jazariyya:95"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/098",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:98"}],
+      "answer": [{"ref":"m:jazariyya:99"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/101",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:101"}],
+      "answer": [{"ref":"m:jazariyya:102"}]
+    },
+    {
+      "id": "jazariyya/next-bayt/104",
+      "type": "next-bayt",
+      "prompt": [{"ref":"m:jazariyya:104"}],
+      "answer": [{"ref":"m:jazariyya:105"}]
+    },
+    {
+      "id": "jazariyya/bayt-topic/01",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:21:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:21"}],
+      "tip": "صفتا الهمس والشدة: حروف الهمس عشرة، وحروف الشدة ثمانية."
+    },
+    {
+      "id": "jazariyya/bayt-topic/02",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:6:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:6"}],
+      "tip": "أول ما يتعلمه القراء: مخارج الحروف وصفاتها، لينطقوا القرآن بأفصح اللغات."
+    },
+    {
+      "id": "jazariyya/bayt-topic/03",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:8:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:8"}],
+      "tip": "ما يُعرف من رسم المصاحف: المقطوع والموصول، وتاء التأنيث التي رُسمت تاءً مفتوحة."
+    },
+    {
+      "id": "jazariyya/bayt-topic/04",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:10:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:10"}],
+      "tip": "المخرج الأول الجوف، وتخرج منه حروف المد الثلاثة."
+    },
+    {
+      "id": "jazariyya/bayt-topic/05",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:11:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:11"}],
+      "tip": "مخرجان في الحلق: أقصاه للهمزة والهاء، ووسطه للعين والحاء."
+    },
+    {
+      "id": "jazariyya/bayt-topic/06",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:15:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:15"}],
+      "tip": "النون من طرف اللسان أسفل مخرج اللام بقليل، والراء قريبة منها وأدخل إلى ظهر اللسان."
+    },
+    {
+      "id": "jazariyya/bayt-topic/07",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:23:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:23"}],
+      "tip": "حروف الإطباق أربعة، والحروف المذلقة ستة."
+    },
+    {
+      "id": "jazariyya/bayt-topic/08",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:26:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:26"}],
+      "tip": "الانحراف في اللام والراء، والتكرير للراء وحدها، والتفشي للشين، والاستطالة للضاد."
+    },
+    {
+      "id": "jazariyya/bayt-topic/09",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:28:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:28"}],
+      "tip": "سبب وجوب التجويد: أن القرآن أُنزل مجوَّدًا، وهكذا وصل إلينا."
+    },
+    {
+      "id": "jazariyya/bayt-topic/10",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:30:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:30"}],
+      "tip": "تعريف التجويد: أن يُعطى كل حرف حقه من الصفات، ومستحقه مما ينشأ عنها."
+    },
+    {
+      "id": "jazariyya/bayt-topic/11",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:34:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:34"}],
+      "tip": "الأمر بترقيق الحروف المستفلة، والتحذير من تفخيم الألف."
+    },
+    {
+      "id": "jazariyya/bayt-topic/12",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:39:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:39"}],
+      "tip": "إظهار القلقلة في حرفها إذا سكن، وتكون عند الوقف عليه أوضح."
+    },
+    {
+      "id": "jazariyya/bayt-topic/13",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:41:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:41"}],
+      "tip": "ترقَّق الراء إذا كانت مكسورة، أو كانت ساكنة قبلها كسر."
+    },
+    {
+      "id": "jazariyya/bayt-topic/14",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:44:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:44"}],
+      "tip": "تفخَّم اللام من لفظ الجلالة إذا سبقها الفتح أو الضم."
+    },
+    {
+      "id": "jazariyya/bayt-topic/15",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:50:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:50"}],
+      "tip": "إدغام أول المتماثلين أو المتجانسين في الثاني إذا كان الأول ساكنًا."
+    },
+    {
+      "id": "jazariyya/bayt-topic/16",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:52:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:52"}],
+      "tip": "التفريق بين الضاد والظاء بأمرين: المخرج وصفة الاستطالة."
+    },
+    {
+      "id": "jazariyya/bayt-topic/17",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:56:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:56"}],
+      "tip": "تتمة المواضع التسعة للفعل ظل: في طه والواقعة والروم والحجر والشعراء."
+    },
+    {
+      "id": "jazariyya/bayt-topic/18",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:59:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:59"}],
+      "tip": "الحظ بمعنى النصيب بالظاء، والحض بمعنى الحث بالضاد، وفي كلمة سورة التكوير خلاف بين القراء."
+    },
+    {
+      "id": "jazariyya/bayt-topic/19",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:60:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:60"}],
+      "tip": "إذا التقت الضاد والظاء وجب بيان كل واحدة منهما."
+    },
+    {
+      "id": "jazariyya/bayt-topic/20",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:63:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:63"}],
+      "tip": "الإخفاء الشفوي: تُخفى الميم الساكنة مع الغنة إذا جاءت بعدها الباء."
+    },
+    {
+      "id": "jazariyya/bayt-topic/21",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:65:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:65"}],
+      "tip": "للنون الساكنة والتنوين أربعة أحكام: الإظهار والإدغام والقلب والإخفاء."
+    },
+    {
+      "id": "jazariyya/bayt-topic/22",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:68:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:68"}],
+      "tip": "القلب إذا جاءت الباء بعد النون الساكنة أو التنوين، والإخفاء عند الحروف الباقية."
+    },
+    {
+      "id": "jazariyya/bayt-topic/23",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:70:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:70"}],
+      "tip": "المد اللازم: أن يقع بعد حرف المد ساكن أصلي في الوصل والوقف، ويُمدّ ست حركات."
+    },
+    {
+      "id": "jazariyya/bayt-topic/24",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:72:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:72"}],
+      "tip": "المد الجائز نوعان: المنفصل، والعارض للسكون."
+    },
+    {
+      "id": "jazariyya/bayt-topic/25",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:74:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:74"}],
+      "tip": "الوقف الذي يختاره القارئ ثلاثة أقسام: التامّ والكافي والحسن."
+    },
+    {
+      "id": "jazariyya/bayt-topic/26",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:77:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:77"}],
+      "tip": "الوقف القبيح: وقفٌ على كلام لم يتمّ معناه، ولا يوقف عليه إلا اضطرارًا، ثم يُبتدأ بما قبله."
+    },
+    {
+      "id": "jazariyya/bayt-topic/27",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:79:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:79"}],
+      "tip": "الأمر بمعرفة المقطوع والموصول وتاء التأنيث المفتوحة كما رُسمت في مصحف عثمان رضي الله عنه."
+    },
+    {
+      "id": "jazariyya/bayt-topic/28",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:80:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:80"}],
+      "tip": "«أن» مع «لا»: تُكتب مقطوعة في عشرة مواضع، ذُكر منها هنا موضع التوبة وموضع هود."
+    },
+    {
+      "id": "jazariyya/bayt-topic/29",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:89:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:89"}],
+      "tip": "«أين» مع «ما»: موصولة باتفاق في موضعَي البقرة والنحل، ومختلف فيها في ثلاثة مواضع."
+    },
+    {
+      "id": "jazariyya/bayt-topic/30",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:93:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:93"}],
+      "tip": "ما لا يُفصل: الضمير «هم» في كلمتَي المطففين، و«ال» التعريف، و«ها» التنبيه، و«يا» النداء."
+    },
+    {
+      "id": "jazariyya/bayt-topic/31",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:94:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:94"}],
+      "tip": "أول كلمات التاء المفتوحة: «[[q:2:218:12]]»، رُسمت بالتاء في سبعة مواضع."
+    },
+    {
+      "id": "jazariyya/bayt-topic/32",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:99:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:99"}],
+      "tip": "خمس كلمات، كل واحدة منها بالتاء المفتوحة في موضع واحد."
+    },
+    {
+      "id": "jazariyya/bayt-topic/33",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:100:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:100"}],
+      "tip": "آخر الكلمات الثلاث عشرة في وسط الأعراف، ثم قاعدة: كل ما قُرئ بالإفراد والجمع مرسوم بالتاء المفتوحة."
+    },
+    {
+      "id": "jazariyya/bayt-topic/34",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:103:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:103"}],
+      "tip": "سبعة أسماء سماعية في القرآن تبدأ بهمزة وصل مكسورة."
+    },
+    {
+      "id": "jazariyya/bayt-topic/35",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:104:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:104"}],
+      "tip": "الأصل في الوقف السكون، ويجوز الرَّوم وهو الإتيان ببعض الحركة."
+    },
+    {
+      "id": "jazariyya/bayt-topic/36",
+      "type": "bayt-topic",
+      "prompt": [{"ref":"m:jazariyya:106:1","dots":"after"}],
+      "answer": [{"ref":"m:jazariyya:106"}],
+      "tip": "تمام نظم المقدمة، وهي هدية من الناظم لقارئ القرآن."
+    },
+    {
+      "id": "jazariyya/codes/01",
+      "type": "codes",
+      "prompt": [{"text":"حروف القلقلة"}],
+      "answer": [{"ref":"m:jazariyya:24"}],
+      "tip": "«[[m:jazariyya:24:2:2-3]]»: القاف والطاء والباء والجيم والدال."
+    },
+    {
+      "id": "jazariyya/codes/02",
+      "type": "codes",
+      "prompt": [{"text":"حروف الهمس"}],
+      "answer": [{"ref":"m:jazariyya:21"}],
+      "tip": "«[[m:jazariyya:21:1:2-4]]»: الفاء والحاء والثاء والهاء والشين والخاء والصاد والسين والكاف والتاء."
+    },
+    {
+      "id": "jazariyya/codes/03",
+      "type": "codes",
+      "prompt": [{"text":"حروف الشدة"}],
+      "answer": [{"ref":"m:jazariyya:21"}],
+      "tip": "«[[m:jazariyya:21:2:3-5]]»: الهمزة والجيم والدال والقاف والطاء والباء والكاف والتاء."
+    },
+    {
+      "id": "jazariyya/codes/04",
+      "type": "codes",
+      "prompt": [{"text":"الحروف المتوسطة بين الرخاوة والشدة"}],
+      "answer": [{"ref":"m:jazariyya:22"}],
+      "tip": "«[[m:jazariyya:22:1:4-5]]»: اللام والنون والعين والميم والراء."
+    },
+    {
+      "id": "jazariyya/codes/05",
+      "type": "codes",
+      "prompt": [{"text":"حروف الاستعلاء"}],
+      "answer": [{"ref":"m:jazariyya:22"}],
+      "tip": "«[[m:jazariyya:22:2:3-5]]»: الخاء والصاد والضاد والغين والطاء والقاف والظاء."
+    },
+    {
+      "id": "jazariyya/codes/06",
+      "type": "codes",
+      "prompt": [{"text":"حروف الإطباق"}],
+      "answer": [{"ref":"m:jazariyya:23"}],
+      "tip": "أربعة أحرف: الصاد والضاد والطاء والظاء."
+    },
+    {
+      "id": "jazariyya/codes/07",
+      "type": "codes",
+      "prompt": [{"text":"الحروف المذلقة (صفة الإذلاق)"}],
+      "answer": [{"ref":"m:jazariyya:23"}],
+      "tip": "ستة أحرف في قوله «[[m:jazariyya:23:2:1-3]]»: الفاء والراء والميم والنون واللام والباء."
+    },
+    {
+      "id": "jazariyya/codes/08",
+      "type": "codes",
+      "prompt": [{"text":"حروف صفة الصفير"}],
+      "answer": [{"ref":"m:jazariyya:24"}],
+      "tip": "ثلاثة أحرف: الصاد والزاي والسين."
+    },
+    {
+      "id": "jazariyya/codes/09",
+      "type": "codes",
+      "prompt": [{"text":"حرفا اللين"}],
+      "answer": [{"ref":"m:jazariyya:25"}],
+      "tip": "الواو والياء إذا سكنتا وكان الحرف الذي قبلهما مفتوحًا."
+    },
+    {
+      "id": "jazariyya/codes/10",
+      "type": "codes",
+      "prompt": [{"text":"حروف الانحراف والتكرير والتفشي والاستطالة"}],
+      "answer": [{"ref":"m:jazariyya:26"}],
+      "tip": "الانحراف في اللام والراء، والتكرير في الراء، والتفشي في الشين، والاستطالة في الضاد."
+    },
+    {
+      "id": "jazariyya/codes/11",
+      "type": "codes",
+      "prompt": [{"text":"الحروف الجوفية (حروف المد)"}],
+      "answer": [{"ref":"m:jazariyya:10"}],
+      "tip": "الألف، والواو الساكنة بعد ضم، والياء الساكنة بعد كسر."
+    },
+    {
+      "id": "jazariyya/codes/12",
+      "type": "codes",
+      "prompt": [{"text":"مخارج الحروف الحلقية"}],
+      "answer": [{"ref":"m:jazariyya:11"},{"ref":"m:jazariyya:12"}],
+      "tip": "ستة أحرف: الهمزة والهاء، ثم العين والحاء، ثم الغين والخاء."
+    },
+    {
+      "id": "jazariyya/codes/13",
+      "type": "codes",
+      "prompt": [{"text":"مخرج اللهويتين"}],
+      "answer": [{"ref":"m:jazariyya:12"},{"ref":"m:jazariyya:13"}],
+      "tip": "القاف والكاف، من أقصى اللسان."
+    },
+    {
+      "id": "jazariyya/codes/14",
+      "type": "codes",
+      "prompt": [{"text":"مخرج الحروف الشجرية"}],
+      "answer": [{"ref":"m:jazariyya:13"}],
+      "tip": "الجيم والشين والياء غير المدية، من وسط اللسان."
+    },
+    {
+      "id": "jazariyya/codes/15",
+      "type": "codes",
+      "prompt": [{"text":"مخارج الحروف الذلقية"}],
+      "answer": [{"ref":"m:jazariyya:14"},{"ref":"m:jazariyya:15"}],
+      "tip": "اللام والنون والراء، لأن ذلق اللسان طرفه."
+    },
+    {
+      "id": "jazariyya/codes/16",
+      "type": "codes",
+      "prompt": [{"text":"مخرج الحروف النطعية"}],
+      "answer": [{"ref":"m:jazariyya:16"}],
+      "tip": "الطاء والدال والتاء."
+    },
+    {
+      "id": "jazariyya/codes/17",
+      "type": "codes",
+      "prompt": [{"text":"مخرج الحروف الأسلية"}],
+      "answer": [{"ref":"m:jazariyya:16"},{"ref":"m:jazariyya:17"}],
+      "tip": "الصاد والزاي والسين، وهي حروف الصفير، ومخرجها من طرف اللسان."
+    },
+    {
+      "id": "jazariyya/codes/18",
+      "type": "codes",
+      "prompt": [{"text":"مخرج الحروف اللثوية"}],
+      "answer": [{"ref":"m:jazariyya:17"},{"ref":"m:jazariyya:18"}],
+      "tip": "الظاء والذال والثاء."
+    },
+    {
+      "id": "jazariyya/codes/19",
+      "type": "codes",
+      "prompt": [{"text":"مخارج الحروف الشفوية"}],
+      "answer": [{"ref":"m:jazariyya:18"},{"ref":"m:jazariyya:19"}],
+      "tip": "الفاء، ثم الواو والباء والميم."
+    },
+    {
+      "id": "jazariyya/codes/20",
+      "type": "codes",
+      "prompt": [{"text":"حروف إظهار النون الساكنة والتنوين"}],
+      "answer": [{"ref":"m:jazariyya:66"}],
+      "tip": "حروف الحلق الستة: الهمزة والهاء والعين والحاء والغين والخاء."
+    },
+    {
+      "id": "jazariyya/codes/21",
+      "type": "codes",
+      "prompt": [{"text":"حرفا إدغام النون الساكنة والتنوين بلا غنة"}],
+      "answer": [{"ref":"m:jazariyya:66"}],
+      "tip": "اللام والراء."
+    },
+    {
+      "id": "jazariyya/codes/22",
+      "type": "codes",
+      "prompt": [{"text":"حروف إدغام النون الساكنة والتنوين بغنة"}],
+      "answer": [{"ref":"m:jazariyya:67"}],
+      "tip": "«[[m:jazariyya:67:1:4]]»: الياء والواو والميم والنون."
+    },
+    {
+      "id": "jazariyya/codes/23",
+      "type": "codes",
+      "prompt": [{"text":"حرف القلب"}],
+      "answer": [{"ref":"m:jazariyya:68"}],
+      "tip": "الباء: تُقلب النون الساكنة أو التنوين قبلها ميمًا مخفاة مع الغنة."
+    },
+    {
+      "id": "jazariyya/codes/24",
+      "type": "codes",
+      "prompt": [{"text":"حرف إخفاء الميم الساكنة"}],
+      "answer": [{"ref":"m:jazariyya:63"}],
+      "tip": "الباء، ويسمى الإخفاء الشفوي."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/01",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"111:3:4","note":"المسد ٣"}],
+      "answer": [{"ref":"m:jazariyya:24"},{"ref":"m:jazariyya:39"}],
+      "tip": "باء ساكنة عند الوقف: قلقلة أبين."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/03",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"106:3:4","note":"قريش ٣"}],
+      "answer": [{"ref":"m:jazariyya:25"}],
+      "tip": "ياء ساكنة قبلها فتحة: حرف لين."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/04",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"73:4:4-6","note":"المزمل ٤"}],
+      "answer": [{"ref":"m:jazariyya:27"}],
+      "tip": "الأمر بترتيل القرآن."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/05",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"2:10:3","note":"البقرة ١٠"}],
+      "answer": [{"ref":"m:jazariyya:36"}],
+      "tip": "ميم مرققة قبل الراء."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/06",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"2:165:10","note":"البقرة ١٦٥"}],
+      "answer": [{"ref":"m:jazariyya:38"}],
+      "tip": "باء مشددة: يُحرَص على شدتها وجهرها."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/07",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"2:22:16","note":"البقرة ٢٢"}],
+      "answer": [{"ref":"m:jazariyya:41"}],
+      "tip": "راء مكسورة: ترقيق."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/08",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"19:30:3-4","note":"مريم ٣٠"}],
+      "answer": [{"ref":"m:jazariyya:44"}],
+      "tip": "ضم قبل لام لفظ الجلالة: تفخيم."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/09",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"89:17:2-3","note":"الفجر ١٧"}],
+      "answer": [{"ref":"m:jazariyya:50"}],
+      "tip": "لامان متماثلان، الأول ساكن: إدغام."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/11",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"94:3:2-3","note":"الشرح ٣"}],
+      "answer": [{"ref":"m:jazariyya:60"}],
+      "tip": "ضاد ثم ظاء: تُبيَّن كل واحدة منهما."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/12",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"2:173:14","note":"البقرة ١٧٣"}],
+      "answer": [{"ref":"m:jazariyya:61"}],
+      "tip": "ضاد ساكنة قبل الطاء: تُظهر ولا تُدغم."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/13",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"2:25:32-33","note":"البقرة ٢٥"}],
+      "answer": [{"ref":"m:jazariyya:64"}],
+      "tip": "ميم ساكنة قبل الفاء: تُظهر ولا تُخفى."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/14",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"2:5:4-5","note":"البقرة ٥"}],
+      "answer": [{"ref":"m:jazariyya:66"}],
+      "tip": "راء بعد النون الساكنة: إدغام بلا غنة."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/15",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"2:27:5-6","note":"البقرة ٢٧"}],
+      "answer": [{"ref":"m:jazariyya:68"}],
+      "tip": "باء بعد النون الساكنة: قلب."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/16",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"2:19:4","note":"البقرة ١٩"}],
+      "answer": [{"ref":"m:jazariyya:71"}],
+      "tip": "همزة بعد الألف في كلمة واحدة: مد متصل واجب."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/17",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"2:4:3-4","note":"البقرة ٤"}],
+      "answer": [{"ref":"m:jazariyya:72"}],
+      "tip": "ألف في آخر كلمة وهمزة في أول التي بعدها: مد منفصل جائز."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/19",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"2:144:15-16","note":"البقرة ١٤٤"}],
+      "answer": [{"ref":"m:jazariyya:84"}],
+      "tip": "مقطوعة: «حيث» كلمة و«ما» كلمة."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/20",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"2:240:18-20","note":"البقرة ٢٤٠"}],
+      "answer": [{"ref":"m:jazariyya:88"}],
+      "tip": "الموضع الثاني في البقرة: مقطوع."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/21",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"2:115:4-5","note":"البقرة ١١٥"}],
+      "answer": [{"ref":"m:jazariyya:89"}],
+      "tip": "موصولة باتفاق، وهو الموضع المقترن بالفاء."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/22",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"2:218:12-13","note":"البقرة ٢١٨"}],
+      "answer": [{"ref":"m:jazariyya:94"}],
+      "tip": "تاء التأنيث مرسومة تاءً مفتوحة."
+    },
+    {
+      "id": "jazariyya/quran-to-tuhfa/23",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"16:125:1","note":"النحل ١٢٥"}],
+      "answer": [{"ref":"m:jazariyya:101"}],
+      "tip": "ثالث الفعل مضموم: يُبدأ بهمزة الوصل مضمومة."
+    },
+    {
+      "id": "jazariyya/chain/001",
+      "type": "chain",
+      "ask": "المقدمة، مخارج الحروف (١–١٩)",
+      "prompt": [{"ref":"m:jazariyya:1:1:1-2"},{"text":"←","dots":"after"}],
+      "answer": [
+        {
+          "chain": [
+            {"ref":"m:jazariyya:1:1:1-1"},
+            {"ref":"m:jazariyya:2:1:1-1"},
+            {"ref":"m:jazariyya:3:1:1-1"},
+            {"ref":"m:jazariyya:4:1:1-1"},
+            {"ref":"m:jazariyya:5:1:1-1"},
+            {"ref":"m:jazariyya:6:1:1-3"},
+            {"ref":"m:jazariyya:7:1:1-1"},
+            {"ref":"m:jazariyya:8:1:1-2"},
+            {"ref":"m:jazariyya:9:1:1-3"},
+            {"ref":"m:jazariyya:10:1:1-1"},
+            {"ref":"m:jazariyya:11:1:1-1"},
+            {"ref":"m:jazariyya:12:1:1-1"},
+            {"ref":"m:jazariyya:13:1:1-1"},
+            {"ref":"m:jazariyya:14:1:1-1"},
+            {"ref":"m:jazariyya:15:1:1-1"},
+            {"ref":"m:jazariyya:16:1:1-1"},
+            {"ref":"m:jazariyya:17:1:1-1"},
+            {"ref":"m:jazariyya:18:1:1-2"},
+            {"ref":"m:jazariyya:19:1:1-1"}
+          ],
+          "sep": " – "
+        }
+      ]
+    },
+    {
+      "id": "jazariyya/chain/020",
+      "type": "chain",
+      "ask": "صفات الحروف، التجويد (٢٠–٣٣)",
+      "prompt": [{"ref":"m:jazariyya:20:1:1-2"},{"text":"←","dots":"after"}],
+      "answer": [
+        {
+          "chain": [
+            {"ref":"m:jazariyya:20:1:1-1"},
+            {"ref":"m:jazariyya:21:1:1-1"},
+            {"ref":"m:jazariyya:22:1:1-1"},
+            {"ref":"m:jazariyya:23:1:1-1"},
+            {"ref":"m:jazariyya:24:1:1-1"},
+            {"ref":"m:jazariyya:25:1:1-1"},
+            {"ref":"m:jazariyya:26:1:1-1"},
+            {"ref":"m:jazariyya:27:1:1-1"},
+            {"ref":"m:jazariyya:28:1:1-1"},
+            {"ref":"m:jazariyya:29:1:1-2"},
+            {"ref":"m:jazariyya:30:1:1-2"},
+            {"ref":"m:jazariyya:31:1:1-1"},
+            {"ref":"m:jazariyya:32:1:1-1"},
+            {"ref":"m:jazariyya:33:1:1-1"}
+          ],
+          "sep": " – "
+        }
+      ]
+    },
+    {
+      "id": "jazariyya/chain/034",
+      "type": "chain",
+      "ask": "الترقيق، الراءات، اللامات (٣٤–٥١)",
+      "prompt": [{"ref":"m:jazariyya:34:1:1-2"},{"text":"←","dots":"after"}],
+      "answer": [
+        {
+          "chain": [
+            {"ref":"m:jazariyya:34:1:1-1"},
+            {"ref":"m:jazariyya:35:1:1-1"},
+            {"ref":"m:jazariyya:36:1:1-1"},
+            {"ref":"m:jazariyya:37:1:1-1"},
+            {"ref":"m:jazariyya:38:1:1-1"},
+            {"ref":"m:jazariyya:39:1:1-1"},
+            {"ref":"m:jazariyya:40:1:1-1"},
+            {"ref":"m:jazariyya:41:1:1-1"},
+            {"ref":"m:jazariyya:42:1:1-1"},
+            {"ref":"m:jazariyya:43:1:1-1"},
+            {"ref":"m:jazariyya:44:1:1-1"},
+            {"ref":"m:jazariyya:45:1:1-1"},
+            {"ref":"m:jazariyya:46:1:1-1"},
+            {"ref":"m:jazariyya:47:1:1-1"},
+            {"ref":"m:jazariyya:48:1:1-1"},
+            {"ref":"m:jazariyya:49:1:1-1"},
+            {"ref":"m:jazariyya:50:1:1-1"},
+            {"ref":"m:jazariyya:51:1:1-1"}
+          ],
+          "sep": " – "
+        }
+      ]
+    },
+    {
+      "id": "jazariyya/chain/052",
+      "type": "chain",
+      "ask": "الضاد والظاء، التحذيرات، النون والميم المشددتين والميم الساكنة (٥٢–٦٤)",
+      "prompt": [{"ref":"m:jazariyya:52:1:1-2"},{"text":"←","dots":"after"}],
+      "answer": [
+        {
+          "chain": [
+            {"ref":"m:jazariyya:52:1:1-1"},
+            {"ref":"m:jazariyya:53:1:1-1"},
+            {"ref":"m:jazariyya:54:1:1-1"},
+            {"ref":"m:jazariyya:55:1:1-1"},
+            {"ref":"m:jazariyya:56:1:1-1"},
+            {"ref":"m:jazariyya:57:1:1-1"},
+            {"ref":"m:jazariyya:58:1:1-1"},
+            {"ref":"m:jazariyya:59:1:1-1"},
+            {"ref":"m:jazariyya:60:1:1-1"},
+            {"ref":"m:jazariyya:61:1:1-1"},
+            {"ref":"m:jazariyya:62:1:1-1"},
+            {"ref":"m:jazariyya:63:1:1-1"},
+            {"ref":"m:jazariyya:64:1:1-1"}
+          ],
+          "sep": " – "
+        }
+      ]
+    },
+    {
+      "id": "jazariyya/chain/065",
+      "type": "chain",
+      "ask": "النون الساكنة والتنوين، المد، الوقف والابتداء (٦٥–٧٨)",
+      "prompt": [{"ref":"m:jazariyya:65:1:1-2"},{"text":"←","dots":"after"}],
+      "answer": [
+        {
+          "chain": [
+            {"ref":"m:jazariyya:65:1:1-1"},
+            {"ref":"m:jazariyya:66:1:1-1"},
+            {"ref":"m:jazariyya:67:1:1-1"},
+            {"ref":"m:jazariyya:68:1:1-1"},
+            {"ref":"m:jazariyya:69:1:1-1"},
+            {"ref":"m:jazariyya:70:1:1-1"},
+            {"ref":"m:jazariyya:71:1:1-1"},
+            {"ref":"m:jazariyya:72:1:1-1"},
+            {"ref":"m:jazariyya:73:1:1-1"},
+            {"ref":"m:jazariyya:74:1:1-1"},
+            {"ref":"m:jazariyya:75:1:1-1"},
+            {"ref":"m:jazariyya:76:1:1-1"},
+            {"ref":"m:jazariyya:77:1:1-1"},
+            {"ref":"m:jazariyya:78:1:1-1"}
+          ],
+          "sep": " – "
+        }
+      ]
+    },
+    {
+      "id": "jazariyya/chain/079",
+      "type": "chain",
+      "ask": "المقطوع والموصول (٧٩–٩٣)",
+      "prompt": [{"ref":"m:jazariyya:79:1:1-2"},{"text":"←","dots":"after"}],
+      "answer": [
+        {
+          "chain": [
+            {"ref":"m:jazariyya:79:1:1-1"},
+            {"ref":"m:jazariyya:80:1:1-1"},
+            {"ref":"m:jazariyya:81:1:1-1"},
+            {"ref":"m:jazariyya:82:1:1-1"},
+            {"ref":"m:jazariyya:83:1:1-1"},
+            {"ref":"m:jazariyya:84:1:1-1"},
+            {"ref":"m:jazariyya:85:1:1-1"},
+            {"ref":"m:jazariyya:86:1:1-1"},
+            {"ref":"m:jazariyya:87:1:1-1"},
+            {"ref":"m:jazariyya:88:1:1-1"},
+            {"ref":"m:jazariyya:89:1:1-1"},
+            {"ref":"m:jazariyya:90:1:1-1"},
+            {"ref":"m:jazariyya:91:1:1-1"},
+            {"ref":"m:jazariyya:92:1:1-1"},
+            {"ref":"m:jazariyya:93:1:1-1"}
+          ],
+          "sep": " – "
+        }
+      ]
+    },
+    {
+      "id": "jazariyya/chain/094",
+      "type": "chain",
+      "ask": "التاءات، همز الوصل، الوقف على أواخر الكلم، خاتمة (٩٤–١٠٩)",
+      "prompt": [{"ref":"m:jazariyya:94:1:1-2"},{"text":"←","dots":"after"}],
+      "answer": [
+        {
+          "chain": [
+            {"ref":"m:jazariyya:94:1:1-1"},
+            {"ref":"m:jazariyya:95:1:1-1"},
+            {"ref":"m:jazariyya:96:1:1-1"},
+            {"ref":"m:jazariyya:97:1:1-1"},
+            {"ref":"m:jazariyya:98:1:1-1"},
+            {"ref":"m:jazariyya:99:1:1-1"},
+            {"ref":"m:jazariyya:100:1:1-1"},
+            {"ref":"m:jazariyya:101:1:1-1"},
+            {"ref":"m:jazariyya:102:1:1-1"},
+            {"ref":"m:jazariyya:103:1:1-1"},
+            {"ref":"m:jazariyya:104:1:1-1"},
+            {"ref":"m:jazariyya:105:1:1-1"},
+            {"ref":"m:jazariyya:106:1:1-1"},
+            {"ref":"m:jazariyya:107:1:1-1"},
+            {"ref":"m:jazariyya:108:1:1-1"},
+            {"ref":"m:jazariyya:109:1:1-1"}
+          ],
+          "sep": " – "
+        }
+      ]
+    }
+  ],
+  "retired": []
+}

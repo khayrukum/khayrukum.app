@@ -105,6 +105,8 @@ for (const line of fs.readFileSync(path.join(ROOT, 'data/source/quran-uthmani.tx
 }
 const need = new Set();
 for (const [e] of EXAMS) for (const m of fs.readFileSync(path.join(SITE, `data/exams/baqarah-${e}.json`), 'utf8').matchAll(/(?:"ref": "|\[\[q:)(\d+):(\d+)/g)) if (m[1] !== '2') need.add(`${m[1]}:${m[2]}`);
+// EX-43: and the verses the exam of a poem quotes (its Quran examples, tools/import-poem-exam.mjs) — any exam of the index that is not a Quran exam
+for (const x of readJson(path.join(SITE, 'data/exams/index.json')).exams) if (x.kind !== 'quran' && x.file && fs.existsSync(path.join(SITE, 'data/exams', x.file))) for (const m of fs.readFileSync(path.join(SITE, 'data/exams', x.file), 'utf8').matchAll(/(?:"ref":\s*"|\[\[q:)(\d+):(\d+)/g)) if (m[1] !== '2') need.add(`${m[1]}:${m[2]}`);
 const keys = [...need].sort((x, y) => { const [a, b] = x.split(':').map(Number), [c, d] = y.split(':').map(Number); return a - c || b - d; });
 const extra = { schema: 'quran-extra', note: 'Verses of other suras quoted by the exams (EX-33), verbatim from data/source/quran-uthmani.txt; written by tools/import-mutashabihat.mjs', ayat: Object.fromEntries(keys.map(k => [k, tzText.get(k)])) };
 const XF = path.join(SITE, 'data/quran/extra.json');

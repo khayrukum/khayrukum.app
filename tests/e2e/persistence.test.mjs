@@ -13,7 +13,7 @@ import { loadTanzil } from '../lib/tanzil.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const DIST = path.join(ROOT, 'dist');
+const DIST = process.env.KH_DIST || path.join(ROOT, 'dist');   // (a scratch build: never into dist/ while tests may run)
 let srv, BASE; const tmpDirs = [];
 before(async () => {
   assert.ok(fs.existsSync(path.join(DIST, 'sw.js')), 'run node tools/build.mjs first');
@@ -87,7 +87,7 @@ test('exam, random exam, plan and history survive a reload and a browser restart
     await p.goto(BASE + 'history/'); await settle(p);
     assert.equal(await p.locator('.evline').count(), 6, label + ': 6 history lines');
     const ev = (await events(p)).filter(e => !e.deleted);
-    assert.deepEqual([...new Set(ev.map(e => e.tool + ':' + e.src))].sort(), ['exam:baqarah-1', 'exam:baqarah-2', 'exam:tuhfa', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => 'random:baqarah-' + n), 'random:tuhfa'].filter(x => ev.some(e => e.tool + ':' + e.src === x)).sort()); // EX-41: ten Baqarah exams
+    assert.deepEqual([...new Set(ev.map(e => e.tool + ':' + e.src))].sort(), ['exam:baqarah-1', 'exam:baqarah-2', 'exam:tuhfa', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => 'random:baqarah-' + n), 'random:tuhfa', 'random:jazariyya'].filter(x => ev.some(e => e.tool + ':' + e.src === x)).sort()); // EX-41: ten Baqarah exams; RND-12: a poem's exam is a source too
     assert.ok(ev.some(e => e.tool === 'random') && ['baqarah-1', 'baqarah-2', 'tuhfa'].every(s => ev.some(e => e.tool === 'exam' && e.src === s)), label + ': events from every exam and from the random exam');
   };
   await p.reload(); await check('reload');
@@ -120,8 +120,9 @@ test('offline after the first visit: every page, reloads and URL variants work; 
   const list = JSON.parse(/const PRECACHE = (\[.*?\]);/s.exec(sw)[1]).map(e => e.url);
   const walk = (d, a = []) => { for (const f of fs.readdirSync(d)) { const x = path.join(d, f); fs.statSync(x).isDirectory() ? walk(x, a) : a.push(path.relative(DIST, x)); } return a; };
   const QPRE = new Set(JSON.parse(fs.readFileSync(path.join(DIST, 'data/quran/source.json'), 'utf8')).precache);
+  const KEPT = JSON.parse(/const KEPT = new Set\((\[.*?\])\);/.exec(sw)[1]); assert.deepEqual(KEPT, ['data/review.json'], 'the owner\'s list only: every reader\'s file is precached');
   const SLATER = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/poems.json'), 'utf8')).poems.filter(p => p.sharh && p.sharhPrecache === false).map(p => `data/${p.id}/sharh.json`));
-  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/') && !f.startsWith('data/tafsir/') && !f.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d\d\.json$/.test(f) && f !== 'data/quran/find.json' /* FRE-01: kept once read */ && !SLATER.has(f) /* OFF-05b: a poem's sharh marked `sharhPrecache: false` */ && !(/^data\/quran\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(11, 14))) && !(/^data\/outlines\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(14, 17)))); // licence texts are documents; the tafsir (TAF-02), the suras outside the recitation collections (PLN-20) and their outlines (OFF-32) are kept on first use
+  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/') && !f.startsWith('data/tafsir/') && !f.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d\d\.json$/.test(f) && f !== 'data/quran/find.json' /* FRE-01: kept once read */ && !SLATER.has(f) /* OFF-05b: a poem's sharh marked `sharhPrecache: false` */ && !KEPT.includes(f) /* OFF-05d: a data file that says `"precache": false` */ && !(/^data\/quran\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(11, 14))) && !(/^data\/outlines\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(14, 17)))); // licence texts are documents; the tafsir (TAF-02), the suras outside the recitation collections (PLN-20) and their outlines (OFF-32) are kept on first use
   assert.deepEqual(notPre.sort(), ['CNAME', '_headers', 'robots.txt', 'sw.js'], 'everything a page can request is precached');
   assert.ok(fs.existsSync(path.join(DIST, 'data/tafsir/muyassar/001.json')), 'the tafsir is in the build');
   assert.equal(walk(DIST).filter(f => /\.(mp3|mp4|m4a|ogg|wav|opus|aac|flac)$/i.test(f)).length, 0, 'no audio file in dist (AUD-40)');

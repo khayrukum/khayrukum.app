@@ -107,9 +107,12 @@ const P = SR.poem || SR;
   chs.onchange = () => { picked = +chs.value; go(pageOfBayt(pages, T.chapters[picked - 1].from)); };
   sp.addEventListener('click', e => {
     const b = e.target.closest('.mt-b'); if (!b) return;
-    sel = sel === +b.dataset.b ? null : +b.dataset.b;
+    // OFF-05b: a box that says its sharh did not come stays open on a tap of its bayt, and the sharh is asked for again
+    // (the tap is the retry its words promise); any other tap selects or closes as always
+    const retry = shFail && sel === +b.dataset.b;
+    if (!retry) sel = sel === +b.dataset.b ? null : +b.dataset.b;
     for (const x of ui.$$('.mt-b', sp)) x.setAttribute('aria-pressed', +x.dataset.b === sel);
-    if (sel && shFail) getSharh();   // OFF-05b: asked for again on a tap, once the network may be back
+    if (sel && shFail) getSharh();   // asked for again on a tap, once the network may be back
     sharh(); ui.$('#mtBox')?.scrollIntoView({ behavior: ui.glide(), block: 'nearest' });
   });
   let x0 = null, y0 = 0;

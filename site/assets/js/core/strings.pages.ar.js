@@ -95,7 +95,7 @@ export const P = {
     quoted: t => `«${t}»`, and: ' و', listSep: '، ',
     // `more`: the poems added after the first, quoted («…» و«…»), or '' — so the sentence stays true as poems come;
     // `has`: what all of them have by now — 0 the text, 1 the text and its sharh, 2 their exams too (CNT-06)
-    road: (first, more, has = 0) => `يبدأ المحتوى بسورة البقرة ومنظومة «${first}»${more ? `، ثم أُضيف نص ${more}${has ? ' مع الشرح' : ''}` : ''}، ويُضاف إليه تباعًا: بقية السور،${more && has < 2 ? (has ? ' واختبار ما أُضيف من المتون،' : ' وشروح المتون واختباراتها،') : ''} ومتون أخرى في التجويد والقراءات، وتلاوات ودروس مسجّلة، والتسميع الصوتي.`,
+    road: (first, more, has = 0) => `يبدأ المحتوى بسورة البقرة ومنظومة «${first}»${more ? `، ثم أُضيف نص ${more}${has > 1 ? ' مع الشرح والاختبار' : has ? ' مع الشرح' : ''}` : ''}، ويُضاف إليه تباعًا: بقية السور،${more && has < 2 ? (has ? ' واختبار ما أُضيف من المتون،' : ' وشروح المتون واختباراتها،') : ''} ومتون أخرى في التجويد والقراءات، وتلاوات ودروس مسجّلة، والتسميع الصوتي.`,
     sourcesH: 'المصادر والحقوق',
     audioH: 'التسجيلات الصوتية', audioPermission: 'تُستعمل التسجيلات الصوتية بإذن من صاحبها، وجميع حقوقها محفوظة له.', audioPending: 'الصوت غير متاح بعد، إلى أن يكتمل الإذن بنشره.',
     // MAT-08, LIC-34: a poem in its own words (title and author's line of data/poems.json), then the edition(s) of its text

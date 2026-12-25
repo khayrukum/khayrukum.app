@@ -4,6 +4,7 @@ const BUILD_HASH = '__BUILD_HASH__';
 const PRECACHE = __PRECACHE__; // [{url, sha256, bytes}] relative to the scope
 const PRECACHED = new Set(PRECACHE.map(e => e.url)); // PLN-20: suras not in it are kept once read
 const AUDIO_MANIFESTS = __AUDIO_MANIFESTS__; // data/audio/*.json collection manifests (empty when audio is off)
+const KEPT = new Set(__KEPT__); // OFF-05d: data files that say `"precache": false`: not in the list above, kept once read
 const APP_CACHE = 'khayr-app-' + BUILD_HASH;
 const AUDIO_CACHE = 'khayr-audio-v1';
 const ASR_CACHE = 'khayr-asr-v1'; // REC-03: the speech model, kept across versions (its folder is named after it)
@@ -149,11 +150,17 @@ self.addEventListener('fetch', event => {
       const r = await fetch(req); if (r.ok && r.status === 200) mc.put(req.url, r.clone()).catch(() => {});
       return r;
     }
-    // TAF-02, STG-34, REC-03, OFF-05b: the tafsir, the word times, the speech runtime and a poem's sharh that the build left out are too large for the precache (OFF-05);
+    // TAF-02, STG-34, REC-03, OFF-05b, OFF-05d: the tafsir, the word times, the speech runtime and a poem's sharh that the build left out are too large for the precache (OFF-05);
     // a file is kept once it has been read
-    if (url.pathname.includes('/data/tafsir/') || url.pathname.includes('/mushaf/p') || url.pathname.includes('/mushaf/l') || url.pathname.endsWith('.ttf') || url.pathname.includes('/data/audio/words/') || url.pathname.endsWith('/data/quran/find.json') || (/\/data\/audio\/[^/]+\.json$/.test(url.pathname) && !PRECACHED.has('data/audio/' + url.pathname.split('/').pop())) || url.pathname.includes('/assets/asr/') || (/\/data\/[a-z0-9-]+\/sharh\.json$/.test(url.pathname) && !PRECACHED.has(url.pathname.match(/data\/[a-z0-9-]+\/sharh\.json$/)[0])) || (/\/data\/(quran|outlines)\/\d{3}\.json$/.test(url.pathname) && !PRECACHED.has(url.pathname.match(/data\/\w+\/\d+\.json$/)[0]))) {
+    // OFF-05f: of these, a file that may be corrected between two visits — one that says `"precache": false` (the owner's
+    // list) and a poem's sharh — is asked of the network first, and the kept copy answers when the network does not
+    // (offline, an error, or no answer within three seconds): never one deploy old while there is a network
+    const sharh = /\/data\/[a-z0-9-]+\/sharh\.json$/.test(url.pathname) && !PRECACHED.has(url.pathname.match(/data\/[a-z0-9-]+\/sharh\.json$/)[0]);
+    const first = KEPT.has((url.origin + url.pathname).slice(SCOPE.length)) || sharh;
+    if (first || url.pathname.includes('/data/tafsir/') || url.pathname.includes('/mushaf/p') || url.pathname.includes('/mushaf/l') || url.pathname.endsWith('.ttf') || url.pathname.includes('/data/audio/words/') || url.pathname.endsWith('/data/quran/find.json') || (/\/data\/audio\/[^/]+\.json$/.test(url.pathname) && !PRECACHED.has('data/audio/' + url.pathname.split('/').pop())) || url.pathname.includes('/assets/asr/') || (/\/data\/(quran|outlines)\/\d{3}\.json$/.test(url.pathname) && !PRECACHED.has(url.pathname.match(/data\/\w+\/\d+\.json$/)[0]))) {
       const dc = await caches.open(DATA_CACHE); const kept = await dc.match(clean);
-      const fresh = fetch(req).then(r => { if (r.ok && r.status === 200) dc.put(clean, r.clone()).catch(() => {}); return r; });
+      const fresh = fetch(req, first ? { cache: 'no-cache' } : undefined).then(r => { if (r.ok && r.status === 200) dc.put(clean, r.clone()).catch(() => {}); return r; });
+      if (kept && first) { event.waitUntil(fresh.catch(() => {})); return Promise.race([fresh.then(r => (r.ok ? r : kept)), sleep(3000).then(() => kept)]).catch(() => kept); }
       if (kept) { event.waitUntil(fresh.catch(() => {})); return kept; }
       return fresh;
     }

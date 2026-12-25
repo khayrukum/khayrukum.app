@@ -173,10 +173,10 @@ test('LIC-34, DATA-17: the review state is poem.json\'s — every bayt has one; 
   assert.deepEqual(T.abyat, matn); assert.equal(T.source.sha256, crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, DIR, 'matn.json'))).digest('hex')); assert.equal(T.source.file, 'poems/jazariyya/matn.json');
   assert.deepEqual(T.source.edition, meta.edition); assert.equal(T.schema, 'poem-abyat'); assert.equal(T.id, 'jazariyya');
   const r = tool('import-poem.mjs', 'jazariyya', '--check'); assert.equal(r.status, 0, r.stderr);
-  // the list of poems: after the Tuhfa, in the same hub section; its sharh (CNT-06), no exam yet
+  // the list of poems: after the Tuhfa, in the same hub section; its sharh (CNT-06) and its exam (EX-43)
   const P = json('site/data/poems.json');
   assert.deepEqual(P.poems.map(p => p.id), ['tuhfa', 'jazariyya']);
-  assert.deepEqual(P.poems[1], { id: 'jazariyya', group: 'tajweed', title: meta.title, short: meta.short, by: meta.by, exam: false, sharh: true, sharhPrecache: false, audio: false });   // (OFF-05b: its sharh is kept once read)
+  assert.deepEqual(P.poems[1], { id: 'jazariyya', group: 'tajweed', title: meta.title, short: meta.short, by: meta.by, exam: true, sharh: true, sharhPrecache: false, audio: false });   // (OFF-05b: its sharh is kept once read)
   assert.equal(P.poems[0].group, 'tajweed'); assert.deepEqual(P.groups, [{ id: 'tajweed', title: 'متون التجويد' }]);
   // the release gate follows poem.json: an unverified text does not reach a release, whatever is accepted for «قيد
   // المراجعة»; pending abyat block it unless that is accepted
@@ -301,7 +301,9 @@ test('CNT-06: the sharh of the Jazariyya — ours and unreviewed, every bayt exp
   assert.match(json('package.json').scripts.validate, /import-poem-sharh\.mjs --all --check/, 'and `npm run validate` checks it');
   // what quotes a bayt the review corrected is the corrected text (nothing depends on the old word numbering of 107 / 109)
   for (const b of ADDED) assert.ok(!JSON.stringify(SH.abyat[b]).includes(AD.abyat[ADDED.indexOf(b)].replaced[0].was));
-  assert.ok(!fs.existsSync(path.join(ROOT, 'site/data/exams/jazariyya.json')), 'no exam of the poem yet: no saved answer names a word of 107 or 109');
+  // the exam (EX-43) names words of 107 and 109 by number in its last chain: it is the importer's file from this very text — a
+  // text that changes makes it stale, and `--check` fails until it is written again
+  assert.equal(json('site/data/exams/jazariyya.json').source.text, T.source.sha256); r = tool('import-poem-exam.mjs', 'jazariyya', '--check'); assert.equal(r.status, 0, r.stderr);
 });
 
 test('CNT-06: tools/set-poem-sharh.mjs swaps the content in one command — the same entries give the same two files; a typed verse in the new content stops it', () => {

@@ -206,12 +206,14 @@ async function pmapPick(field, v) {
   }
   rt(); await save();
 }
+// DATA-17: a drill that shows abyat of a text under review says so once, beside its number — not after each word
+const RVW = (b, k = 1) => (Array.from({ length: k }, (_, i) => corpus.review(b + i)).some(x => x && x !== 'verified') ? `${SP}review">${esc(S.reviewNote)}</span>` : '');
 function orderRound() {
   const t = TU(); const d = drillState('order');
   if (!d.queue.length) return batchScreen(d, { batch: E.orBatch, all: E.orAll, allT: E.orAll, missed: E.orMissed, left: E.orLeft });
   const start = d.queue[0]; const shown = shownOrder(start, d.seed + (d.tries[start] || 0)); const done = d.picked.length === SPAN; const k = openWords(corpus, ex.kind, start);
   const ok = done && d.picked.every((x, i) => x === start + i);
-  let h = `<article class="q drill${done ? (ok ? ' r-ok' : ' r-bad') : ''}">${DV}qtags">${SP}qtag">${esc(E.orRange(n(start), n(start + SPAN - 1), unit()))}</span>${SP}qn">${esc(E.drillInBatch(n(d.queue.length)))}</span></div>`;
+  let h = `<article class="q drill${done ? (ok ? ' r-ok' : ' r-bad') : ''}">${DV}qtags">${SP}qtag">${esc(E.orRange(n(start), n(start + SPAN - 1), unit()))}</span>${SP}qn">${esc(E.drillInBatch(n(d.queue.length)))}</span>${t ? RVW(start, SPAN) : ''}</div>`;
   h += `${DV}ask">${esc(t ? E.orAskT : E.orAsk)}</div>${DV}ord">${shown.map(x => {
     const pos = d.picked.indexOf(x);
     const cls = pos < 0 ? '' : done ? (x === start + pos ? ' right' : ' wrong') : ' on';
@@ -239,7 +241,7 @@ function selfRound(k) {
   if (!d.queue.length) return batchScreen(d, { batch: E.flBatch, all: E.flAll, allT: E.flAllT, missed: E.flMissed });
   const num = d.queue[0];
   const parts = t ? corpus.bayt(num) : [corpus.verse(2, num)];
-  let h = `<article class="q drill">${DV}qtags">${SP}qtag">${esc(`${unit()} ${n(num)}`)}</span>${SP}qn">${esc(E.drillInBatch(n(d.queue.length)))}</span>${hide && d.stage ? `${SP}qn">${esc(E.hdStage(n(d.stage), n(STAGES)))}</span>` : ''}</div>`;
+  let h = `<article class="q drill">${DV}qtags">${SP}qtag">${esc(`${unit()} ${n(num)}`)}</span>${SP}qn">${esc(E.drillInBatch(n(d.queue.length)))}</span>${hide && d.stage ? `${SP}qn">${esc(E.hdStage(n(d.stage), n(STAGES)))}</span>` : ''}${t ? RVW(num) : ''}</div>`;
   const grades = `${DV}grade" role="group" aria-label="${esc(E.gradeGroup)}">${['ok', 'mid', 'bad'].map(g => `${BT}g ${g}" data-flg="${g}">${esc(S.grades[g])}${BE}`).join('')}</div>`;
   if (hide) {
     h += `${DV}ask">${esc(t ? E.hdAskBayt : E.hdAskAya)}</div>${DV}prompt fls hd">${hideHtml(parts, ex.kind, num, { stage: d.stage, peek: d.open, tap: true })}</div>`;

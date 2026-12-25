@@ -19,3 +19,7 @@ export function fullPrecache(entries, site = SITE) {
   const A = audioPrecache(site), has = u => entries.find(e => e.url === u)?.bytes || 0;
   return entries.reduce((a, e) => a + e.bytes, 0) - A.reduce((a, x) => a + has(x.url), 0) + A.reduce((a, x) => a + x.bytes, 0) - has('data/asr.json') + ASR_JSON;
 }
+/** OFF-05, OFF-05c: the limit of the precache, and the check every build makes of the full build's list: `full` bytes,
+ *  `free` bytes (negative when over) and `ok`. tools/build.mjs fails on `!ok`; tests/unit/precache.test.mjs runs it. */
+export const LIMIT = 2 * 1048576;
+export function guard(entries, site = SITE) { const full = fullPrecache(entries, site); return { full, free: LIMIT - full, ok: full <= LIMIT }; }

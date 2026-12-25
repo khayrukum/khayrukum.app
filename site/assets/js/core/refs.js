@@ -104,7 +104,8 @@ export function resolveRef(ref, corpus) {
   if (!b) throw new Error('unknown bayt ' + r.bayt);
   if (!r.h) return { kind: 't', ref: r, parts: [{ n: r.bayt, h: 1, text: b[0] }, { n: r.bayt, h: 2, text: b[1] }], full: true };
   const h = b[r.h - 1];
-  return { kind: 't', ref: r, parts: [{ n: r.bayt, h: r.h, text: r.words ? selectWords(h, r.words, 't') : h, full: !r.words }] };
+  // EX-43: words picked out of a hemistich end without the edition's comma, colon or semicolon (a whole hemistich keeps its own)
+  return { kind: 't', ref: r, parts: [{ n: r.bayt, h: r.h, text: r.words ? selectWords(h, r.words, 't').replace(/[\u060C\u061B:]+$/, '') : h, full: !r.words }] };
 }
 
 /** The ref of bayt n of a poem: `t:n` for the Tuhfa (and when no poem is named), `m:<poem>:n` for another (DATA-67). */

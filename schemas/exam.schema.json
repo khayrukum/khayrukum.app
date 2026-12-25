@@ -37,6 +37,15 @@
     "ported": {
       "type": "object"
     },
+    "source": {
+      "type": "object",
+      "description": "EX-43: the exam of a poem written by tools/import-poem-exam.mjs — the tool, the folder of its source, the sha256 of the poem's text it was made from",
+      "required": [
+        "tool",
+        "dir",
+        "text"
+      ]
+    },
     "summary": {
       "type": "array",
       "items": {

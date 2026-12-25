@@ -20,7 +20,8 @@ let exams = new Map(), entries = [], poems = [], corpus, rt, meta, filter = 'all
 
 // QZ-06: «اختبار أي مدى» grades a verse of any sura (src 'quran')
 const srcName = src => entries.find(e => e.id === src)?.short || (src === 'quran' ? H.anySpan : src);
-const typeName = (type, src) => { const t = rt.types.find(x => x.id === type); const kind = poemOf(entries.find(e => e.id === src)) ? 'tuhfa' : 'quran'; return t ? (t.title[kind] || t.title.quran || t.title.tuhfa) : type; };
+// (EX-43: a round an exam names itself — «من القرآن إلى الجزرية» — is called by that name here too)
+const typeName = (type, src) => { const own = exams.get(src)?.rounds.find(r => r.id === type)?.title; if (own) return own; const t = rt.types.find(x => x.id === type); const kind = poemOf(entries.find(e => e.id === src)) ? 'tuhfa' : 'quran'; return t ? (t.title[kind] || t.title.quran || t.title.tuhfa) : type; };
 const findQ = (qid, src) => exams.get(src)?.byId.get(qid) || null;
 const unitOf = e => e.snap?.unit || (entries.find(x => x.id === e.src)?.unit) || '';
 // Verse / bayt numbers of a list of refs (HIS-08): never a word index or a hemistich number.

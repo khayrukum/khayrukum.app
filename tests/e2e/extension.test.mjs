@@ -72,7 +72,7 @@ test('TST-30: a published baqarah-3 fixture opens as an exam, and appears in the
   const quick = await p.$$eval('[data-quick="quran2"]', b => b.map(x => `${x.textContent}|${x.dataset.a}-${x.dataset.b}`));
   assert.ok(quick.includes('الربع ٥|75-91'), 'quick range for rub\' 5: ' + quick.join(' ; '));
   assert.ok(quick.includes('الربع ٦|92-105'), 'quick range for rub\' 6');
-  for (const id of ['baqarah-1', 'baqarah-2', 'tuhfa']) await p.click(`[data-src="${id}"]`);
+  for (const id of ['baqarah-1', 'baqarah-2', 'tuhfa', 'jazariyya']) await p.click(`[data-src="${id}"]`);   // (every published source but the fixture; the Jazariyya since EX-43)
   await p.click('[data-quick="quran2"][data-a="75"]'); await p.waitForTimeout(100);
   await p.click('#newSet'); await p.waitForTimeout(300);
   const set = await p.evaluate(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('random:current'); g.onsuccess = () => res(g.result.set); }; }));
