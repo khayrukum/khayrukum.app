@@ -13,8 +13,8 @@
   إصدارًا قبل ذلك. وقد قوبلت الأبيات الواحد والعشرون المختلف فيها بنسخ المتن وشروحه في المكتبة الشاملة (٢٠٢٦-١٢-٢٥)، وليست
   تلك المقابلة مراجعةً على المطبوع (LIC-34).
 - شرح «المقدمة الجزرية» من إعداد الموقع ولم يُراجَع بعد، ومع كل بيت صفحات مصادره في الشاملة (CNT-06).
-- اختبار «المقدمة الجزرية» على مثال اختبار التحفة (EX-43): ١٧٥ سؤالًا اليوم — جولاته المصنوعة من النص كاملة، وجولاته المكتوبة الأربع
-  مكتوبة ومراجَعة: «الأبواب» (٢٢) و«عمّ يتحدث هذا البيت؟» (٣٦) و«الرموز والحروف» (٢٤) و«من القرآن إلى الجزرية» (٢٠)
+- اختبار «المقدمة الجزرية» على مثال اختبار التحفة (EX-43): ١٧٦ سؤالًا اليوم — جولاته المصنوعة من النص كاملة، وجولاته المكتوبة الأربع
+  مكتوبة ومراجَعة: «الأبواب» (٢٢) و«عمّ يتحدث هذا البيت؟» (٣٦) و«الرموز والحروف» (٢٤) و«من القرآن إلى الجزرية» (٢١)
   (`docs/POEM-EXAM-WRITERS.md`). كلها من إعداد الموقع ولم تُراجَع بعد، وتلميحاتها في صفحة المالك `/admin/` ليراجعها.
 - التلاوة بصوت الشيخ أحمد مهدي، وهي معطّلة حتى يُسجَّل إذن النشر.
 
@@ -57,8 +57,8 @@ links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= 
              kept from then on, OFF-05b) and its exam exam/?id=jazariyya (EX-43; a family of the random exam with its
              18 chapters, RND-12; «سجلي» under «المقدمة الجزرية»), no recitation (LIC-34)
 budget       every build prints and checks the precache the full build would have (every recitation + the speech model),
-             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 9.8 KB are free (2,038.2 KB
-             used, with all 175 questions of the Jazariyya's exam); a data file that says "precache": false is kept
+             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 9.5 KB are free (2,038.5 KB
+             used, with all 176 questions of the Jazariyya's exam); a data file that says "precache": false is kept
              once read instead (OFF-05d: the owner's review list), the first page ever keeps what it read once the
              worker has it — a read still on its way too (OFF-05e) — and such a file, like a kept sharh, is asked of
              the network first, the kept copy answering offline (OFF-05f)

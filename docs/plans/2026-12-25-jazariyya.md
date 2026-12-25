@@ -107,7 +107,7 @@ For the lead (who has the Shamela connector), step 0: the ids of «الحواش�
 | | Used | Free |
 |---|---|---|
 | CSS (44 KB) | 45,033 B | **23 B** — no new rule; the work reuses `.mt-*`, `.sec`, `.list`, card classes |
-| JS `range.js` graph (holds `poem.js`, `content.js`, `strings.ar.js`) | 149.8 KB | **0.2 KB** — step 1 must leave this graph no larger |
+| JS `range.js` graph (holds `poem.js`, `content.js`, `strings.ar.js`) | 149.5 KB | **0.2 KB** — step 1 must leave this graph no larger |
 | JS `quiz.js` / `mushaf.js` (hold `content.js`, `refs.js`) | 145.5 / 146.8 KB | 4.5 / 3.2 KB |
 | JS `exam.js` / `random.js` / `hub.js` / `matn.js` | 134.0 / 131.1 / 116.8 / 81.4 KB | 16.0 / 18.9 / 33.2 / 68.6 KB |
 | Precache (2,048 KB) | 1,612 KB | 436 KB — the poem costs about 90–110 KB (abyat ≈ 21 KB, sharh ≈ 45 KB, exam ≈ 40 KB, by the Tuhfa's bytes per bayt) |
@@ -175,7 +175,7 @@ the poem's `title` / `short` from data, tools by id, schema `poem-abyat` (chapte
   `random-logic`; importer byte-equality: `site/data/tuhfa/*.json` come out **byte-identical** to today's. e2e at
   390 px — every existing Tuhfa test green untouched; `matn/` and `matn/?m=tuhfa` render the same DOM; an unknown `m`
   falls back to the Tuhfa with no error; a backup made before the change imports.
-- Budgets: `range.js` graph ≤ today's 149.8 KB (measure before and after; the duplicated sharh markup of `poem.js`
+- Budgets: `range.js` graph ≤ today's 149.5 KB (measure before and after; the duplicated sharh markup of `poem.js`
   and `matn.js` may be merged to pay for it); CSS 0 B. Offline: same precache list plus `poems.json` (< 1 KB).
 - NFR-FEEL: no visible change at all — the tester compares screenshots of hub, matn, exam, range before and after.
 
@@ -279,6 +279,7 @@ Phases and pushes: steps 1–2 (one push: nothing new visible but the code path)
 | 9 | The two abyat only in دار المغني's print? | «نضيفهم ونكتب مصدرهم» | Added in their places (after Qasim's 106 and after his 107): the poem has **109** abyat here; each of the two says it is from «ط. دار المغني» and is marked for the owner's own check, because Shamela's copy of that print is partly unvocalised and has typing slips (copied as on its page, nothing completed from memory) |
 | 10 | The chapter names? (after the source review, 2026-12-25 14:43) | «استخدم اسماء الابواب المتفق عليها» | The 18 chapters are the headings that دار المغني's print, «الروضة الندية», «فتح رب البرية» and «الوافي» agree on («باب مخارج الحروف» …), not Qasim's «في …» headings: 45–51 under «باب اللامات», 60–61 «باب التحذيرات» and 62–64 «باب النون والميم المشددتين والميم الساكنة»; `short` = the name without «باب » (LIC-34, DATA-16). Items 4, 5 and 6 of the list below are closed by it |
 | 11 | The letters called الشجرية (bayt 13): three, or four with الضاد as one view reported in «هداية القاري» 1/73 has it? (asked by the exam's checker, 2026-12-25 19:47) | «انا درستها ٣ بس» | Three (الجيم والشين والياء), as the site's sharh and the exam's tip (`codes`, the makhraj of الشجرية) already say. Nothing changes; the other view is not mentioned on the site. |
+| 12 | Two chapters lost their Quran question in the checker's pass (each example had a second right answer): add «بضنين» (At-Takwir 24, an example the sharh gives under bayt 59) for «الضاد والظاء», and write a new example without a madd for «الوقف على أواخر الكلم»? The lead advised the first and to leave the second (2026-12-25 19:49) | «ماشي» | `quran-to-tuhfa/25` (81:24 → bayt 59) added: 21 questions in the round, 176 in the exam. «الوقف على أواخر الكلم» keeps no Quran question until the owner has read the sharh. |
 
 Step 0, the lead's findings in Shamela (2026-12-25, through the connector):
 - Book **581** is fully vocalised and its abyat are numbered; the poem starts at `page_id` 51.
@@ -316,9 +317,9 @@ Step 5's frame is built (2026-12-25; EX-43, RND-12, TST-124, and step 4's leftov
 - Not done: the chapter select's long name at 320 px (chapter 10) — the short name is cut too, and showing short names would change the Tuhfa's select; it needs a CSS rule (23 B free) or the owner's word on a shorter name.
 
 Step 5, fix round (2026-12-25, after its reviewer and tester; EX-43 amended, ADM-02, OFF-05e, OFF-05f, TST-124a):
-- **The written rounds:** the writers' four files (22, 36, 24, 20 — 175 questions with the generated 73) are in. The hardened importer first refused four tips (`bayt-topic` 09 and 26: three words in a row that also stand in the Quran, ordinary phrases of ours; `bayt-topic` 17: a word of the poem typed with a sign inside quotation marks; `quran-to-tuhfa` 06: three words in a row of bayt 37). The lead reworded the four tips the same day; nothing else of the checked files was changed, and the rules were not relaxed.
+- **The written rounds:** the writers' four files (22, 36, 24, 21 — 176 questions with the generated 73) are in. The hardened importer first refused four tips (`bayt-topic` 09 and 26: three words in a row that also stand in the Quran, ordinary phrases of ours; `bayt-topic` 17: a word of the poem typed with a sign inside quotation marks; `quran-to-tuhfa` 06: three words in a row of bayt 37). The lead reworded the four tips the same day; nothing else of the checked files was changed, and the rules were not relaxed.
 - **Checked at 320 px** (scratch build with the two files less those four questions, 171 questions): the answer of two abyat apart (`quran-to-tuhfa/01`, 24 and 39) and of two following abyat (`codes/12`…): each bayt whole under its own number, nothing cut.
-- **Budgets:** full-audio precache with the 175 questions: 2,038.2 KB, 9.8 KB free of 2,048 KB. The listening page's graph has 1,311 B free; CSS 23 B.
+- **Budgets:** full-audio precache with the 176 questions: 2,038.5 KB, 9.5 KB free of 2,048 KB. The listening page's graph has 1,311 B free; CSS 23 B.
 - Also fixed: chain ids by first bayt (`chain/001`); `/admin/` lists the exam's tips; «قيد المراجعة» once per drill item and once per tip, after the closing mark; the chain's instruction («اذكر أول كل بيت بالترتيب: كلمة أو بضع كلمات من أوله.» — shared round text: the Tuhfa's exam shows it too, its file untouched); kept files network first (OFF-05f); a read in flight at the first takeover kept (OFF-05e); no pinned hash of the Tuhfa in tests.
 
 **For the owner's first review of the text** (Q2: «الأبيات المختلف فيها بس»; `/admin/` lists them under «نص المقدمة الجزرية: ما يُراجَع أولًا», each with a link to its bayt):

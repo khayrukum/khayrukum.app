@@ -72,7 +72,7 @@ test('EX-43: the written rounds are the source files\' questions, each with its 
     tips += of(r).filter(q => q.tip).length;
   }
   console.log(`# written rounds: ${['chapters', 'bayt-topic', 'codes', 'quran-to-tuhfa'].map(r => `${r} ${of(r).length}`).join(', ')}; ${X.questions.length} questions in all`);
-  assert.equal(of('chapters').length, 22); assert.equal(of('codes').length, 24); assert.equal(of('bayt-topic').length, 36); assert.equal(of('quran-to-tuhfa').length, 20); assert.equal(X.questions.length, 175);
+  assert.equal(of('chapters').length, 22); assert.equal(of('codes').length, 24); assert.equal(of('bayt-topic').length, 36); assert.equal(of('quran-to-tuhfa').length, 21); assert.equal(X.questions.length, 176);
   assert.equal(X.questions.length, 36 + 30 + 7 + of('chapters').length + of('bayt-topic').length + of('codes').length + of('quran-to-tuhfa').length);
   // ADM-02: review.json lists every tip of this exam, by id, and is itself not precached (OFF-05d)
   const R = json('site/data/review.json'); assert.equal(R.precache, false);

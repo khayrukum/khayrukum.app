@@ -1177,6 +1177,13 @@
       "tip": "ثالث الفعل مضموم: يُبدأ بهمزة الوصل مضمومة."
     },
     {
+      "id": "jazariyya/quran-to-tuhfa/25",
+      "type": "quran-to-tuhfa",
+      "prompt": [{"ref":"81:24:5","note":"التكوير ٢٤"}],
+      "answer": [{"ref":"m:jazariyya:59"}],
+      "tip": "بالضاد في قراءة حفص، وفيها خلاف بين القراء."
+    },
+    {
       "id": "jazariyya/chain/001",
       "type": "chain",
       "ask": "المقدمة، مخارج الحروف (١–١٩)",
