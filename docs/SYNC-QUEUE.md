@@ -20,7 +20,7 @@ items to *Done* with the commit hash.
    Al-Baqarah and the Tuhfa, and they have no «اختبار أي مدى»: giving it the same picker needs the whole Tanzil text and
    `next-prompts.json` in the artifact (about 1.5 MB raw — size and load to be measured there first; `random.html` and
    `qtext.js` were not read for this work). Also on the site only: the rounds of «اختبار أي مدى» come shuffled, with
-   «عشوائي / بالترتيب» (QZ-22). Waits for the owner to say he wants it there.
+   «عشوائي / بالترتيب» (QZ-22). **Closed, not to be done** (owner 2026-12-26: «مش لازم تنقل حاجة لصفحات كلود») — the same for the Jazariyya (text, sharh, exam) and for anything else built on the site: nothing is ported to the Claude pages.
 
 2. **Reviewed text of «دعاء ختم القرآن»** for the reading view (RNG-17 shows the title only).
 
