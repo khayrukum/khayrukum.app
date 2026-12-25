@@ -72,5 +72,7 @@ Order of work, in the owner's words:
 3. A grammar matn after it: «ممكن نظم الاجرومية» — a versified Ajurrumiyya. Open: which nazm (العمريطي «الدرة البهية» or
    عبيد ربه الشنقيطي), the edition for the text, the sharh's source, and audio. Examples that are verses come from
    Tanzil by reference (rule 4).
+4. After the Jazariyya (owner, 2026-12-25): the car — Android Auto, planned as step 11 of
+   `docs/plans/2026-12-22-mobile-app.md` («زوده لخطة التطبيق بعد مانخلص الجزرية بس افضل عالاقل شاشة العرض تظهر»).
 
 Each starts with a plan by the planner agent in `docs/plans/` and the owner's answers (with pictures where visual).
