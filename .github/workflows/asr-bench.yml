@@ -227,13 +227,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: asr-bench-engines, path: 'e-*.json', retention-days: 7 }
   # REC-18: .github/asr-bench-tajweed — a tajweed-aware model (tajweed-v2) and a smaller word model (khatma) beside the
-  # page's Whisper, on the same clips: al-Minshawi's verses and the Tuhfa, side by side
+  # page's Whisper, on the same clips: al-Minshawi's verses, the Tuhfa, and the Tuhfa by two other reciters (REC-24:
+  # public recordings, fetched here from their source, measured and dropped; tools/asr/tuhfa-readers.py), side by side
   tajweed:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      matrix: { source: [quran, tuhfa] }
+      matrix: { source: [quran, tuhfa, tuhfa-r1, tuhfa-r2] }
     steps:
       - uses: actions/checkout@v4
       - id: on
@@ -253,8 +254,11 @@ jobs:
           bash tools/asr/tajweed-models.sh new-models
           python3 tools/asr/tajweed-judge.py --selftest
           python3 tools/asr/tajweed_text.py new-models/tajweed 300
+      # REC-24: the word times of the other reciters' clips (tools/asr/fa.py), as for REC-14
+      - if: steps.on.outputs.on != '' && startsWith(matrix.source, 'tuhfa-r')
+        run: pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu && python3 tools/asr/bench.py --selftest
       - if: steps.on.outputs.on != ''
-        name: Fetch the audio from R2 (never published) and the page's model
+        name: Fetch the audio (from R2, or a public recitation from its source; never published) and the page's model
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -263,10 +267,14 @@ jobs:
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
         run: |
-          # this job measures the reciters' own clips only, whatever the other jobs' switches say
+          aws s3 sync s3://khayrukum-audio/models/whisper-base-ar-quran models/whisper-base-ar-quran --only-show-errors
+          case "${{ matrix.source }}" in tuhfa-r*)
+            S=${{ matrix.source }}; python3 tools/asr/tuhfa-readers.py "${S#tuhfa-}" clips-in
+            python3 tools/asr/bench.py --clips clips-in --derive --models "" --out /dev/null --dump clips; exit 0 ;;
+          esac
+          # the reciters' own clips, whatever the other jobs' switches say
           rm -f .github/asr-bench-clips .github/asr-bench-tuhfa; if [ "${{ matrix.source }}" = tuhfa ]; then touch .github/asr-bench-tuhfa; fi
           bash tools/asr/bench-source.sh fetch
-          aws s3 sync s3://khayrukum-audio/models/whisper-base-ar-quran models/whisper-base-ar-quran --only-show-errors
           python3 tools/asr/bench.py $(bash tools/asr/bench-source.sh args) --models "" --out /dev/null --dump clips
       - if: steps.on.outputs.on != ''
         run: |
@@ -274,4 +282,4 @@ jobs:
           bash tools/asr/tajweed-bench.sh "${{ matrix.source }}" | tee -a "$GITHUB_STEP_SUMMARY"
       - if: steps.on.outputs.on != ''
         uses: actions/upload-artifact@v4
-        with: { name: 'asr-bench-tajweed-${{ matrix.source }}', path: 'rows-*.json', retention-days: 7 }
+        with: { name: 'asr-bench-tajweed-${{ matrix.source }}', path: 'rows-*.json', retention-days: "${{ startsWith(matrix.source, 'tuhfa-r') && 1 || 7 }}" }

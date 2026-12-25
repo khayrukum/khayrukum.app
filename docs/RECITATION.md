@@ -116,7 +116,7 @@ mistakes only (letter, vowel, a sound or word left out or added), at its authors
   ghunna, idghām first), none of the 61 abyat is without. A poem is not held to every rule, and its rules here come from a
   converted text. On al-Minshawi's correct verses it is 0.6 % of the words.
 - Cautions: one reciter each; cut and replaced words are made, not real mistakes (real ones below); the pair was picked
-  from this table and not confirmed on another voice; the `whisper` rows of the run's last table are without the second opinion (a
+  from this table, one voice only (two more below, REC-24); the `whisper` rows of the run's last table are without the second opinion (a
   fault of `agree.mjs`, fixed after the run), and are named so here.
 
 On a laptop, same runtime:
@@ -132,6 +132,41 @@ On a laptop, same runtime:
   same file (`fastconformer_full_mixed.onnx`, sha256 `4767182c…`, which is tilawi's own file and Tilawa v0.2.0's); khatma
   stores its 4-bit matrices in 8 bits. So the REC-19 numbers of tilawi stand for it, and tilawi has a form that runs in
   the page's present runtime.
+
+**Other reciters (REC-24, 2026-12-25).** The Tuhfa by two more people, from public recordings, for measuring only: the job
+fetches them from their source, checks each file, cuts them by bayt and drops them. Nothing of them is in Git, R2 or the site.
+
+| reader | source | licence as stated there | the recording |
+|---|---|---|---|
+| `r1` | [an archive.org item](https://archive.org/details/mohamadelhoofy) | Public Domain Mark 1.0, set by the uploader: a label, not a licence | 9 files, 12.5 s a bayt |
+| `r2` | [an archive.org item](https://archive.org/details/tuhfatul_athfal) | none stated | a file per bayt, 9.0 s a bayt |
+
+Both say the chapters' titles, which are left out; `r2` reads bayt 59 last. Run on a laptop with the bench's own script; the numbers of
+the asr-bench run come with it. 61 abyat clear and over a phone; a word cut or replaced in the 53 (`r1`) and 42 (`r2`) abyat
+whose every word could be placed. The first line is the reference recitation, from the run above:
+
+| khatma + tajweed-v2 | correct, no false mark | over a phone | cut word caught | replaced word caught |
+|---|---|---|---|---|
+| the reference recitation | 93 % | 69 % | 92 % | 87 % |
+| `r1` | 62 % | 33 % | 74 % | 70 % |
+| `r2` | 95 % | 90 % | 88 % | 79 % |
+
+| other judges (whisper-base with its second opinion) | `r1`: correct / phone / cut / replaced | `r2`: correct / phone / cut / replaced |
+|---|---|---|
+| whisper-base, as the page | 20 % / 3 % / 96 % / 98 % | 70 % / 48 % / 93 % / 93 % |
+| khatma | 33 % / 7 % / 96 % / 94 % | 75 % / 62 % / 90 % / 90 % |
+| tajweed-v2 | 3 % / 2 % / 77 % / 74 % | 57 % / 36 % / 98 % / 86 % |
+| whisper-base + khatma | 57 % / 16 % / 92 % / 92 % | 97 % / 92 % / 88 % / 88 % |
+| whisper-base + tajweed-v2 | 38 % / 30 % / 75 % / 74 % | 90 % / 80 % / 93 % / 83 % |
+
+- **The voice decides more than the pair does.** On `r2` the pair is as good as on the reference recitation, and better over a phone; on `r1` over a third of
+  the correct abyat get a false mark, and two thirds over a phone. It cannot be promised to every reader yet.
+- **Why `r1` is hard is not known.** Not the pace: played 1.4 times faster (as fast as `r2`) it gives 59 % and 38 %. All three models
+  mark it more, so it is not one model's weakness.
+- **whisper-base + khatma is worth keeping in view**: level with the pair on `r2` and catching more replaced words on both (92 % and
+  88 %), with a model the page already has; it is behind over a phone on `r1` (16 %).
+- The words were checked with the models, and by ear where both models marked the same word for both readers (`t:19`, word 4: read
+  as in our text, so the fault is the models'). Cautions: two readers, the phone is simulated, and cut and replaced words are made.
 
 **Tajweed mistakes really made** — [obadx/qdat_bench](https://huggingface.co/datasets/obadx/qdat_bench) (Apache-2.0), 159
 learners, the end of 5:109, labelled by hand (`tajweed-qdat.py`). The model's author measured the model on this set and
