@@ -138,3 +138,19 @@ Exam 3 (rub' 5–6, 2:75–105) is listed as «soon» in `site/data/exams/index.
   (2026-12-24, «شيل الرقم مش فارقة») — the one hand correction of an import artefact. A new download of the source
   would bring it back: the importer then fails on it (a commentary ending in digits) until it is removed again.
 
+## 10. The sharh of «المقدمة الجزرية» (CNT-06) — content to add or settle later
+
+Listed 2026-12-25 after the reviewer and the tester of step 4. The sharh is ours and «لم يُراجَع بعد»; nothing below is
+changed without a cited page and a second reader (CNT-02), and the five open points are the owner's (or his shaykh's).
+
+- **Hafs's exceptions are not mentioned** in the sharh of abyat 66–67 (النون الساكنة والتنوين), nor in the Tuhfa's
+  matching abyat: الإظهار in «يس والقرآن» and «ن والقلم», and the سكت in «من راق». To be added from a cited page, with
+  a second check, in both poems together (the verses as references, never typed).
+- **Four words of the poem have no gloss** in their bayt's explanation: «مسجلا» (72), «لزم» (66), «عنونوا» (67),
+  «أخذا» (68).
+- **Five open points for the owner** — the wording now shown, to confirm or correct:
+  - Bayt 46 («نخلقكم»: whether the complete idgham is the only reading for Hafs): «في «أَحَطتُ» و«بَسَطتَ» تُدغم الطاء في التاء إدغامًا ناقصًا، فيبقى إطباق الطاء ظاهرًا. أما «نَخْلُقكُّم» فذكر الناظم فيها خلافًا: أن تُدغم القاف في الكاف إدغامًا كاملًا، أو إبقاء صفة استعلاء القاف. والإدغام الكامل هو المقدَّم، ونصّ بعض الشرّاح على أنه وحده المقروء به لحفص من طريق الشاطبية.»
+  - Bayt 43 (the two ways of the ra of «فرق», and which comes first; the waqf on it): «في راء «فِرْقٍ» وجهان صحيحان: التفخيم لأن بعدها القاف وهي حرف استعلاء، والترقيق لأن القاف مكسورة فضعف استعلاؤها؛ والترقيق هو المقدَّم في الأداء. ثم يأمر بإخفاء تكرير الراء، وخاصة المشددة، ومعناه ألّا يرتعد طرف اللسان بها فتصير أكثر من راء.»
+  - Bayt 19 (what leaves the khayshum: the letters or the ghunna alone): «من بين الشفتين تخرج الواو غير المدية بانفتاحهما، والباء والميم بانطباقهما، وهذه الثلاثة مع الفاء تسمى الشفوية. والمخرج السابع عشر: الخيشوم، وهو الخرق الممتد من الأنف إلى داخل الفم، ومنه تخرج الغنة، وهي صوت في النون والميم. وذكر الناظم في كتابه «النشر» أن مخرج النون والميم الساكنتين يتحول إلى الخيشوم عند الإخفاء والإدغام بغنة، ورجّح صاحب «هداية القاري» أن الذي يخرج منه هو صوت الغنة وحده.»
+  - Bayt 27 (the ruling on the hidden mistake (اللحن الخفي)): «يقرر الناظم أن العمل بالتجويد عند القراءة واجب لازم، وأن من قدر على تصحيح تلاوته للقرآن ولم يصححها فهو آثم. وقد بيّن في كتابه «النشر» أن المعذور هو من عجز لسانه عن النطق الصحيح أو لم يجد معلّمًا. ويذكر أهل العلم أن تعليم أحكام التجويد فرض كفاية، وأن العمل به عند القراءة فرض عين. ولهم في الخطأ الخفي الذي يخالف قواعد التجويد وحدها، كترك الغنة، قولان: التحريم والكراهة.»
+  - Bayt 62 (the length of the ghunna): «يأمر بإظهار الغنة في النون المشددة والميم المشددة، في وسط الكلمة أو آخرها. والغنة صوت يخرج من الخيشوم، ومقدارها حركتان. ثم بدأ بأحكام الميم الساكنة بقوله «وَأَخْفِيَنْ»، وتمام الكلام في البيت التالي.»

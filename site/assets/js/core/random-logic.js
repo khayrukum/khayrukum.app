@@ -1,5 +1,5 @@
 // Pure random-exam logic (RND-05, RND-06). Unit-tested.
-import { parseRef } from './refs.js';
+import { parseRef, baytRef } from './refs.js';
 import { shuffle, numberChoices } from './choices.js';
 export { shuffle, numberChoices };
 
@@ -14,30 +14,32 @@ export function inRange(q, ranges) {
   if (!refs.length) return false;
   return refs.every(r => {
     const p = parseRef(r);
-    const [a, b] = p.kind === 'q' ? ranges.quran2 : ranges.tuhfa;
+    // a poem that has no range of its own in `ranges` is not limited (RND-12 gives each poem its range)
+    const [a, b] = (p.kind === 'q' ? ranges.quran2 : ranges[p.poem]) || [1, Infinity];
     const lo = p.kind === 'q' ? p.aya : p.bayt, hi = p.kind === 'q' ? p.ayaTo : p.bayt;
     return lo >= a && hi <= b;
   });
 }
 
 /**
- * sources: [{id, kind, range:[a,b], questions:[gradable-in-random questions]}]
- * ranges: {quran2:[a,b], tuhfa:[a,b]}
+ * sources: [{id, kind, poem?, range:[a,b], questions:[gradable-in-random questions]}] — `kind` 'quran' | 'tuhfa' (a
+ * poem; `poem` says which, the Tuhfa when absent)
+ * ranges: {quran2:[a,b], tuhfa:[a,b], <poem id>:[a,b]}
  * Returns { questions, generated } where generated are up to 6 random-number questions per source (RND-05).
  */
 export function buildPool(sources, ranges, rnd = Math.random) {
   const questions = []; const generated = [];
   for (const s of sources) {
-    const fam = s.kind === 'tuhfa' ? 'tuhfa' : 'quran2';
-    const [ra, rb] = ranges[fam];
+    const fam = s.kind === 'tuhfa' ? s.poem || 'tuhfa' : 'quran2';
+    const [ra, rb] = ranges[fam] || s.range;
     questions.push(...s.questions.filter(q => q.type !== 'random-number' && inRange(q, ranges)));
     const lo = Math.max(ra, s.range[0]), hi = Math.min(rb, s.range[1]);
     const nums = []; for (let x = lo; x <= hi; x++) nums.push(x);
     for (const type of ['random-number', 'which-number']) {
       if (type === 'which-number' && nums.length < 4) continue; // four choices need four numbers
       shuffle(nums.slice(), rnd).slice(0, 6).forEach(num => generated.push({
-        id: `${s.id}/${type}/${num}`, type, src: s.id, kind: s.kind, number: num,
-        answer: [{ ref: s.kind === 'tuhfa' ? `t:${num}` : `2:${num}` }]
+        id: `${s.id}/${type}/${num}`, type, src: s.id, kind: s.kind, ...(s.poem ? { poem: s.poem } : {}), number: num,
+        answer: [{ ref: s.kind === 'tuhfa' ? baytRef(num, s.poem) : `2:${num}` }]
       }));
     }
   }

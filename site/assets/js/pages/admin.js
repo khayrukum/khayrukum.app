@@ -4,7 +4,10 @@ import { S } from '../core/strings.ar.js';
 import { AD } from '../core/strings.admin.ar.js';
 import { esc, n } from '../core/fmt.js';
 import { getJson, config, url } from '../core/base.js';
-import { loadQuran, loadMeta, loadTuhfa, loadCorpus } from '../core/content.js';
+import { loadQuran, loadMeta, loadPoem, loadPoems } from '../core/load.js';
+import { M as MT } from '../core/strings.matn.ar.js';
+import { noted } from '../core/matn-logic.js';
+import { loadCorpus } from '../core/content.js';
 import { collection, enabled } from '../core/audio-cache.js';
 import { inlineHtml, promptHtml, answerLines } from '../core/render.js';
 import * as audio from '../core/audio.js';
@@ -28,14 +31,19 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
     main.innerHTML = `<form class="panel stack" id="gate"><p>${esc(AD.gate)}</p><input type="password" id="pw" autocomplete="current-password" aria-label="${esc(AD.pass)}"><button class="btn primary">${esc(AD.enter)}</button><p class="muted small" id="gateMsg" role="status"></p></form>`;
     await new Promise(done => { ui.$('#gate').onsubmit = async e => { e.preventDefault(); if ((await sha(ui.$('#pw').value)) === cfg.admin.hash) { await store.set(OPEN, cfg.admin.hash); done(); } else ui.$('#gateMsg').textContent = AD.wrong; }; });
   }
-  const [R, meta, T, st0, on] = await Promise.all([getJson('data/review.json'), loadMeta(), loadTuhfa(), store.get(KEY), enabled()]);
+  const [R, meta, list, st0, on] = await Promise.all([getJson('data/review.json'), loadMeta(), loadPoems(), store.get(KEY), enabled()]);
+  // MAT-08: every poem of the list — the sharh of those that have one, and (LIC-34) the abyat of a text to check first.
+  // The Tuhfa's items keep the ids they had («sharh N»): the owner's marks on this device are kept under them.
+  const texts0 = Object.fromEntries(await Promise.all(list.map(pm => loadPoem(pm.id).then(T => [pm.id, T], () => [pm.id, null]))));
+  const withSharh = list.filter(pm => pm.sharh && texts0[pm.id]), firsts = (R.poems || []).map(x => ({ ...x, pm: list.find(pm => pm.id === x.id), T: texts0[x.id] })).filter(x => x.pm && x.T);
+  const sid = (pm, b) => (pm.id === 'tuhfa' ? `sharh ${b}` : `sharh ${pm.id} ${b}`), mlink = (pm, b) => url((pm.id === 'tuhfa' ? 'matn/?b=' : `matn/?m=${pm.id}&b=`) + b);
   const st = st0 || {};                                   // id → { v, off?, note? }
   const col = on ? await collection(R.collection).catch(() => null) : null;
   const save = () => store.set(KEY, st);
   const sname = s => meta.suras[s - 1].name;
   const label = k => (k.startsWith('bas') ? `${AD.basmala}${AD.sep}${sname(+k.slice(3))}` : k.includes(':') ? AD.verse(sname(+k.split(':')[0]), n(+k.split(':')[1])) : k);
   const vid = v => `verse ${v[0]} ${v[1]}`;
-  const total = R.verses.length + Object.keys(T.abyat).length + R.tips.length;
+  const total = R.verses.length + withSharh.reduce((k, pm) => k + Object.keys(texts0[pm.id].abyat).length, 0) + R.tips.length + firsts.reduce((k, x) => k + x.first.length, 0);
 
   const verdict = (id, opts) => `<div class="row" role="group">${opts.map(([v, t]) => `<button type="button" class="chip" data-v="${v}" aria-pressed="${st[id]?.v === v}">${esc(t)}</button>`).join('')}</div>
     <input type="text" data-note placeholder="${esc(AD.notePh)}" aria-label="${esc(AD.note)}" value="${esc(st[id]?.note || '')}">`;
@@ -62,7 +70,8 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
     ${col ? `<section class="panel stack" id="cal"><h2>${esc(AD.calT)}</h2><p class="muted small">${esc(AD.cal)}</p><div class="row"><button type="button" class="btn small" data-cal="-0.05" aria-label="${esc(AD.calLess)}">−</button><span class="muted small" id="calV"></span><button type="button" class="btn small" data-cal="0.05" aria-label="${esc(AD.calMore)}">+</button><button type="button" class="btn primary" data-cal="0">${esc(AD.calTry)}</button></div></section>` : ''}
     <section class="stack"><h2>${esc(AD.secV)}</h2><p class="muted small">${esc(col ? AD.secVsub : AD.audioOff)}</p>${first.length ? `<h3>${esc(AD.first)}</h3>${first.map(verse).join('')}` : ''}
       <details id="more"${first.length ? '' : ' open'}><summary>${esc(AD.rest(n(rest.length)))}</summary><div class="stack" id="restBox">${first.length ? '' : rest.map(verse).join('')}</div></details></section>
-    <section class="stack"><h2>${esc(AD.secS)}</h2><p class="muted small">${esc(AD.secSsub)}</p>${Object.keys(T.abyat).map(b => `<div class="panel stack" data-id="sharh ${b}"><a href="${url('matn/?b=' + b)}">${esc(AD.bayt(n(+b)))}</a>${verdict('sharh ' + b, [['ok', AD.good], ['note', AD.hasNote]])}</div>`).join('')}</section>
+    ${firsts.map(({ pm, T, first, notes }) => `<section class="stack" data-text="${esc(pm.id)}"><h2>${esc(AD.secM(pm.title))}</h2><p class="muted small">${esc(AD.secMsub)}</p>${first.map(b => { const ed = T.source?.edition?.second?.short || ''; return `<div class="panel stack" data-id="matn ${esc(pm.id)} ${b}"><a href="${mlink(pm, b)}">${esc(AD.bayt(n(+b)))}</a><p class="frag center">${esc(T.abyat[b][0])}${MT.star}${esc(T.abyat[b][1])}</p>${noted(T, b) ? `<p class="muted small">${esc(noted(T, b) === 'a' ? MT.added(ed) : T.variants[b].map(v => MT.variant(v.text, v.at, ed)).join(AD.sep))}</p>` : ''}${notes?.[b] ? `<p class="small" data-rn>${esc(notes[b])}</p>` : ''}${verdict(`matn ${pm.id} ${b}`, [['ok', AD.good], ['note', AD.hasNote]])}</div>`; }).join('')}</section>`).join('')}
+    ${withSharh.map(pm => `<section class="stack"><h2>${esc(AD.secS(pm.short))}</h2><p class="muted small">${esc(AD.secSsub)}</p>${Object.keys(texts0[pm.id].abyat).map(b => `<div class="panel stack" data-id="${sid(pm, b)}"><a href="${mlink(pm, b)}">${esc(AD.bayt(n(+b)))}</a>${verdict(sid(pm, b), [['ok', AD.good], ['note', AD.hasNote]])}</div>`).join('')}</section>`).join('')}
     <section class="stack"><h2>${esc(AD.secT)}</h2><p class="muted small">${esc(AD.secTsub)}</p>${R.tips.map(tip).join('')}</section>`;
   ui.$('#more').addEventListener('toggle', () => { const b = ui.$('#restBox'); if (!b.innerHTML) { b.innerHTML = rest.map(verse).join(''); texts(b); } }, { once: true });
 

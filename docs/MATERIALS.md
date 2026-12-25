@@ -9,14 +9,16 @@ served to the page by one **adapter** per collection *type*.
 | What | What to do |
 |---|---|
 | Another recitation of the Quran (another reciter, more parts) | Data only: a collection of `type: "quran"` in `site/data/audio/index.json` with its manifest (items = part files, `segments` = verse starts and cues). No code. |
-| Another poem recited by chapters | Data: a collection of `type: "poem"` (items `chapter:N`, `segments[bayt] = [chapter index, start, end]`) and the poem's text; one line in `LOADERS` of `core/materials/poem.js` names the loader of that text. |
+| Another poem (MAT-08: a poem is data) | Data only, no code. Its text: `data/source/poems/<id>/poem.json` (names, edition, chapters) and `matn.json` (the abyat of one named edition), `sharh.json` if it has one (a large one: `sharhPrecache: false` on the poem's line keeps it out of the precache, read when its matn opens and kept, OFF-05b) → `node tools/import-poem.mjs <id>`, `node tools/import-poem-sharh.mjs <id>` → one line in `site/data/poems.json`. That gives its matn page `matn/?m=<id>` and its text on the listening page. An exam: `site/data/exams/<id>.json` and an index entry `kind: "poem", poem: "<id>"` (its bayt refs are `m:<id>:N`). A recitation by chapters: a collection `{ id: "<id>", type: "poem" }` (items `chapter:N`, `segments[bayt] = [chapter index, start, end]`) — never before the reciter's written permission. Details: DATA-67 in `docs/REQUIREMENTS.md`. |
+
+**The poems today.** «تحفة الأطفال» (`tuhfa`: text, sharh, exam, recitation) and «المقدمة الجزرية» (`jazariyya`, LIC-34: text and sharh — 109 abyat, Qasim's edition with the two abyat that دار المغني's print and some sharhs add, vocalised from «فتح رب البرية»; our sharh of every bayt, CNT-06, swapped in by `node tools/set-poem-sharh.mjs jazariyya <merged.json> --checked <date>`; no exam or recitation yet, so `range/?m=jazariyya` shows its text, MAT-06). Both stand in the hub section «متون التجويد» (`group: "tajweed"` in `data/poems.json`, HUB-16); a poem of another science names another group. The review state of a poem's text lives in its `poem.json` (DATA-17), and a poem after the Tuhfa is released only with `verifiedAgainst` recorded there (LIC-34). A text built from two editions carries `added` and, beside it, `variants.json`; the Jazariyya's three source files are written by `tools/build-jazariyya.mjs`, not by hand — from `text-qasim.json`, `added.json` (the two added abyat and their pages) and `source-review.json` (the review of 21 abyat against the Shamela copies, 2026-12-25: which other words are shown, which were dropped and why, and the chapter headings four other books agree on — the poem's 18 chapters are those; it verifies nothing).
 | A new kind of material (lessons, a book read by chapter, …) | One file `core/materials/<type>.js` exporting `create(info, col, reciter)` and one line in `TYPES` of `core/materials.js`. The page, the player, «وضع العرض», recent ranges and offline saving work for it as they are. |
 
 A material without audio in the build is still listed, disabled, with «لم يُضَف صوتها إلى الموقع بعد», and its text
 can be read under the page (MAT-06). A release build removes such a collection from `data/audio/` altogether, so the
 page cannot learn of it from the audio index: an adapter type that can show text without audio exports
 `readable(mats)`, which adds `{ id, title, type, m: null, read() → rows }` for each material it knows that `mats`
-does not already play (see `core/materials/poem.js`).
+does not already play (see `core/materials/poem.js`, which knows the poems from `data/poems.json`).
 
 ## The adapter contract
 

@@ -5,14 +5,15 @@ import { esc, n } from '../core/fmt.js';
 import { href, getJson } from '../core/base.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
-import { publishedExams, loadExam, loadCorpus, loadMeta, loadQuran, suraRubs, answerRefs } from '../core/content.js';
+import { loadMeta, loadQuran, loadPoems } from '../core/load.js';
+import { publishedExams, loadExam, loadCorpus, poemOf, suraRubs, answerRefs } from '../core/content.js';
 import { verseQuestion } from '../core/next-prompt.js';
 import { QZ } from '../core/strings.quiz.ar.js';
 import { getType, isGradable } from '../core/registry.js';
 import { inlineHtml, inlineText, itemText } from '../core/render.js';
 import { grade as writeGrade, newSession, makeSnap } from '../core/grading.js';
 import { buildPool, orderSet, shuffle, numberChoices, pickBalanced } from '../core/random-logic.js';
-import { parseRef } from '../core/refs.js';
+import { parseRef, baytRef } from '../core/refs.js';
 import { dueNow, askable } from '../core/srs.js';
 import { live } from '../core/stats.js';
 import { soon } from '../core/fmt.js';
@@ -47,28 +48,31 @@ function verseQ(qid) {
 // a grade given here to «أكمل بعد الآية» is the verse's grade in «اختبار أي مدى» too (QZ-05)
 let kept = Promise.resolve(); // one write after the other: two quick grades must not lose one
 const keepVerse = (q, g) => { const m = /^q\/(\d+:\d+)\/next$/.exec(q.id); if (m) kept = kept.then(() => store.get('quiz:g')).then(G => { G = G || {}; if (g) G[m[1]] = g; else delete G[m[1]]; return store.set('quiz:g', G); }).catch(() => {}); };
-const fam = e => (e.kind === 'tuhfa' ? 'tuhfa' : 'quran2');
+// the family of an exam: a poem's id, or 'quran2'; each has its own range (MAT-08: `ranges[<poem id>]`)
+const fam = e => e.poem || 'quran2';
+let poems = [];
+const poemIds = () => [...new Set(exams.map(e => e.poem).filter(Boolean))], baytCount = p => Object.keys(corpus.poem(p)?.abyat || {}).length, poemInfo = p => poems.find(x => x.id === p) || { title: p, short: p };
 
 function covered() { // RND-02: only verses covered by published Baqarah exams
   const q = new Set();
   exams.filter(e => e.entry.kind === 'quran').forEach(e => { for (let a = e.entry.range[0]; a <= e.entry.range[1]; a++) q.add(a); });
-  return { quran2: [...q].sort((a, b) => a - b), tuhfa: Array.from({ length: 61 }, (_, i) => i + 1) };
+  return { quran2: [...q].sort((a, b) => a - b), ...Object.fromEntries(poemIds().map(p => [p, Array.from({ length: baytCount(p) }, (_, i) => i + 1)])) };
 }
-const defaultRanges = () => { const c = covered(); return { quran2: [c.quran2[0] || 1, c.quran2[c.quran2.length - 1] || 1], tuhfa: [1, 61] }; };
+const defaultRanges = () => { const c = covered(); return { quran2: [c.quran2[0] || 1, c.quran2[c.quran2.length - 1] || 1], ...Object.fromEntries(poemIds().filter(baytCount).map(p => [p, [1, baytCount(p)]])) }; };   // a poem whose text has not arrived has no range
 
 function pool() {
-  const sel = exams.filter(e => prefs.src.includes(e.entry.id));
-  return buildPool(sel.map(e => ({ id: e.entry.id, kind: e.entry.kind, range: e.entry.range, questions: e.questions.filter(q => isGradable(q.type, 'random')) })), prefs.ranges);
+  const sel = exams.filter(e => prefs.src.includes(e.entry.id) && (!e.poem || baytCount(e.poem)));   // not from a poem whose text has not arrived
+  return buildPool(sel.map(e => ({ id: e.entry.id, kind: e.kind, poem: e.poem, range: e.entry.range, questions: e.questions.filter(q => isGradable(q.type, 'random')) })), prefs.ranges);
 }
 function resolveQ(qid) {
   if (QV.test(qid)) return verseQ(qid);
   const fl = /^(.+)\/(first-letters|progressive-hide|order-verses|page-map)\/(\d+)$/.exec(qid);
-  if (fl) { const e = exams.find(x => x.entry.id === fl[1]); if (!e) return null; const num = +fl[3]; const t = e.entry.kind === 'tuhfa'; const hd = fl[2] === 'progressive-hide'; return { id: qid, type: fl[2], src: fl[1], kind: e.entry.kind, number: num, ask: fl[2] === 'page-map' ? S.exam.pmAsk : fl[2] === 'order-verses' ? (t ? S.exam.orAskT : S.exam.orAsk) : hd ? (t ? S.exam.hdAskBayt : S.exam.hdAskAya) : t ? S.exam.flAskBayt : S.exam.flAskAya, prompt: [], answer: [{ ref: t ? `t:${num}` : `2:${num}` }] }; }
+  if (fl) { const e = exams.find(x => x.entry.id === fl[1]); if (!e) return null; const num = +fl[3]; const t = e.kind === 'tuhfa'; const hd = fl[2] === 'progressive-hide'; return { id: qid, type: fl[2], src: fl[1], kind: e.kind, poem: e.poem, number: num, ask: fl[2] === 'page-map' ? S.exam.pmAsk : fl[2] === 'order-verses' ? (t ? S.exam.orAskT : S.exam.orAsk) : hd ? (t ? S.exam.hdAskBayt : S.exam.hdAskAya) : t ? S.exam.flAskBayt : S.exam.flAskAya, prompt: [], answer: [{ ref: t ? baytRef(num, e.poem) : `2:${num}` }] }; }
   const m = /^(.+)\/(random|which)-number\/(\d+)$/.exec(qid);
   if (m) {
-    const e = exams.find(x => x.entry.id === m[1]); if (!e) return null; const num = +m[3]; const t = e.entry.kind === 'tuhfa';
+    const e = exams.find(x => x.entry.id === m[1]); if (!e) return null; const num = +m[3]; const t = e.kind === 'tuhfa', ref = t ? baytRef(num, e.poem) : `2:${num}`;
     const which = m[2] === 'which';
-    return { id: qid, type: `${m[2]}-number`, src: m[1], kind: e.entry.kind, number: num, range: e.entry.range, ask: which ? (t ? R.whichBayt : R.whichAya) : (t ? R.askBayt(n(num)) : R.askAya(n(num))), prompt: which ? [{ ref: t ? `t:${num}` : `2:${num}` }] : [], answer: [{ ref: t ? `t:${num}` : `2:${num}` }] };
+    return { id: qid, type: `${m[2]}-number`, src: m[1], kind: e.kind, poem: e.poem, number: num, range: e.entry.range, ask: which ? (t ? R.whichBayt : R.whichAya) : (t ? R.askBayt(n(num), poemInfo(e.poem).short) : R.askAya(n(num))), prompt: which ? [{ ref }] : [], answer: [{ ref }] };
   }
   for (const e of exams) { const q = e.byId.get(qid); if (q) return q; }
   return null;
@@ -108,16 +112,17 @@ function dueHead() {
 function controls() {
   if (DUE) return dueHead();
   const c = covered();
-  const fams = [...new Set(exams.filter(e => prefs.src.includes(e.entry.id)).map(fam))];
+  const fams = [...new Set(exams.filter(e => prefs.src.includes(e.entry.id)).map(fam))].filter(f => prefs.ranges[f]);
   const active = !!(cur && cur.set.length);
-  const sum = fams.map(f => `${f === 'tuhfa' ? R.famTuhfa : R.famQuran} ${n(prefs.ranges[f][0])}–${n(prefs.ranges[f][1])}`).join(' – ');
+  const sum = fams.map(f => `${f === 'quran2' ? R.famQuran : poemInfo(f).short} ${n(prefs.ranges[f][0])}–${n(prefs.ranges[f][1])}`).join(' – ');
   let h = active ? `<details class="panel" id="ctl"${ctlOpen ? ' open' : ''}><summary><span>${esc(R.settings)} <span class="muted small">${esc(sum)}</span></span></summary>` : `<section class="panel">`;
   h += `<h2${active ? ' class="sr-only"' : ''}>${esc(R.sources)}</h2><div class="chips">${exams.map(e => `<button type="button" class="chip" data-src="${e.entry.id}" aria-pressed="${prefs.src.includes(e.entry.id)}">${esc(e.entry.short)} <span class="sub">${esc(e.entry.sub)}</span></button>`).join('')}</div>`;
   for (const f of fams) {
     const opts = c[f]; const [a, b] = prefs.ranges[f];
-    const label = f === 'tuhfa' ? R.rangeTuhfa : R.rangeQuran;
-    const quick = f === 'tuhfa'
-      ? [[R.allTuhfa, 1, 61], ...corpus.chapters.map(ch => [ch.short, ch.from, ch.to])]
+    const P = f !== 'quran2';
+    const label = P ? R.rangePoem(poemInfo(f).title) : R.rangeQuran;
+    const quick = P
+      ? [[R.allTuhfa, 1, baytCount(f)], ...(corpus.poem(f)?.chapters || []).map(ch => [ch.short, ch.from, ch.to])]
       : [[R.allQuran, opts[0], opts[opts.length - 1]], ...(meta ? suraRubs(meta, 2).filter(r => opts.includes(r.from)).map(r => [R.rub(n(r.n)), r.from, Math.min(r.to, opts[opts.length - 1])]) : [])];
     h += `<div class="stack"><b>${esc(label)}</b><div class="rng"><label for="from-${f}">${esc(R.from)}</label><select id="from-${f}" data-from="${f}" aria-label="${esc(R.fromLabel)}">${opts.map(v => `<option value="${v}"${v === a ? ' selected' : ''}>${n(v)}</option>`).join('')}</select>
       <label for="to-${f}">${esc(R.to)}</label><select id="to-${f}" data-to="${f}" aria-label="${esc(R.toLabel)}">${opts.map(v => `<option value="${v}"${v === b ? ' selected' : ''}>${n(v)}</option>`).join('')}</select></div>
@@ -149,7 +154,7 @@ function questionView() {
   h += t.render(q, { corpus }) + (g ? `<span class="gradetag ${g}">${g === 'ok' ? ui.icon('i-test') : ''}${esc(S.grades[g])}</span>` : '');
   if (t.choice) {
     // multiple choice: a tap answers and grades the question; the choice is kept with the set
-    const pick = cur.picks?.[i]; const fam2 = e ? fam(e.entry) : ''; const lo = Math.max(q.range[0], prefs.ranges[fam2]?.[0] ?? q.range[0]), hi = Math.min(q.range[1], prefs.ranges[fam2]?.[1] ?? q.range[1]);
+    const pick = cur.picks?.[i]; const fam2 = e ? fam(e) : ''; const lo = Math.max(q.range[0], prefs.ranges[fam2]?.[0] ?? q.range[0]), hi = Math.min(q.range[1], prefs.ranges[fam2]?.[1] ?? q.range[1]);
     const [a, b] = lo <= q.number && q.number <= hi && hi - lo >= 3 ? [lo, hi] : q.range;
     h += `<div class="choices" role="group" aria-label="${esc(R.choose)}">${numberChoices(q.number, a, b, cur.session + q.id).map(c => `<button type="button" class="choice${pick != null && c === q.number ? ' right' : ''}${pick === c && c !== q.number ? ' wrong' : ''}" data-pick="${c}"${pick != null ? ' disabled' : ''} aria-pressed="${pick === c}">${n(c)}</button>`).join('')}</div>`;
     if (pick != null) h += `<p class="banner ${pick === q.number ? 'good' : 'warn'}" role="status">${esc(pick === q.number ? R.pickRight : R.pickWrong(n(q.number)))}</p>`;
@@ -232,13 +237,16 @@ function bind() {
   if (DUE) { ui.$('#title').textContent = S.titles.due; document.title = S.titles.due; }
   try {
     const entries = await publishedExams();
-    [corpus, meta] = await Promise.all([loadCorpus(), loadMeta().catch(() => null)]);
+    // MAT-08: the text of every poem that has a published exam (the Tuhfa first: a bare bayt number is the Tuhfa's)
+    [corpus, meta, poems] = await Promise.all([loadCorpus(['quran', ...new Set(['tuhfa', ...entries.map(poemOf).filter(Boolean)])]), loadMeta().catch(() => null), loadPoems().catch(() => [])]);
     { const base = corpus.verse; corpus.verse = (s, a) => qtexts[s]?.[a - 1] ?? base(s, a); } // QZ-17: any sura read for a question
     exams = (await Promise.all(entries.map(e => loadExam(e).catch(() => null)))).filter(Boolean);
+    { const ps = poemIds(); ui.setNotes(['quran', 'tuhfa'], ps.length === 1 ? poems.find(x => x.id === ps[0])?.short : ''); }   // GEN-08: one poem asked → its name in the mail's subject
     const d = defaultRanges();
     prefs = Object.assign({ src: exams.map(e => e.entry.id), n: 15, ranges: d }, (await store.get('random:prefs')) || {});
     prefs.src = prefs.src.filter(id => exams.some(e => e.entry.id === id));
-    prefs.ranges = { ...d, ...prefs.ranges };
+    // a stored range is kept only for a family that has one now, and only when it is a range (from ≤ to)
+    prefs.ranges = { ...d, ...Object.fromEntries(Object.entries(prefs.ranges || {}).filter(([f, r]) => d[f] && Array.isArray(r) && r[0] >= 1 && r[1] >= r[0])) };
     cur = await store.get(CUR_KEY);
     if (cur) await prepVerses(cur.set);
     if (cur && cur.set.some(id => !resolveQ(id))) cur = null;

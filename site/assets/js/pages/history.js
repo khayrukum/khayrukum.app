@@ -6,7 +6,8 @@ import { href } from '../core/base.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
-import { loadIndex, loadExam, loadCorpus, loadRoundTypes, loadMeta } from '../core/content.js';
+import { loadIndex, loadRoundTypes, loadMeta, loadPoems } from '../core/load.js';
+import { loadExam, loadCorpus, poemOf } from '../core/content.js';
 import { go } from '../core/go.js';
 import { getType } from '../core/registry.js';
 import { inlineHtml, refHtml } from '../core/render.js';
@@ -15,11 +16,11 @@ import { live, tiles, strengths, needsReview, byType, byDay } from '../core/stat
 
 const H = P.history;
 const main = ui.$('#main');
-let exams = new Map(), entries = [], corpus, rt, meta, filter = 'all', confirmClear = false;
+let exams = new Map(), entries = [], poems = [], corpus, rt, meta, filter = 'all', confirmClear = false;
 
 // QZ-06: «اختبار أي مدى» grades a verse of any sura (src 'quran')
 const srcName = src => entries.find(e => e.id === src)?.short || (src === 'quran' ? H.anySpan : src);
-const typeName = (type, src) => { const t = rt.types.find(x => x.id === type); const kind = entries.find(e => e.id === src)?.kind === 'tuhfa' ? 'tuhfa' : 'quran'; return t ? (t.title[kind] || t.title.quran || t.title.tuhfa) : type; };
+const typeName = (type, src) => { const t = rt.types.find(x => x.id === type); const kind = poemOf(entries.find(e => e.id === src)) ? 'tuhfa' : 'quran'; return t ? (t.title[kind] || t.title.quran || t.title.tuhfa) : type; };
 const findQ = (qid, src) => exams.get(src)?.byId.get(qid) || null;
 const unitOf = e => e.snap?.unit || (entries.find(x => x.id === e.src)?.unit) || '';
 // Verse / bayt numbers of a list of refs (HIS-08): never a word index or a hemistich number.
@@ -51,9 +52,10 @@ async function render() {
   const all = live(await store.events());
   const sources = [...new Set(all.map(e => e.src))];
   if (filter !== 'all' && !sources.includes(filter)) filter = 'all';
-  ui.setNotes([...new Set(sources.map(s => entries.find(e => e.id === s)?.kind === 'tuhfa' ? 'tuhfa' : 'quran'))]); // GEN-08
+  const ps = [...new Set(sources.map(s => poemOf(entries.find(e => e.id === s))))];   // null: a Quran exam
+  ui.setNotes([...new Set(ps.map(p => (p ? 'tuhfa' : 'quran')))], ps.filter(Boolean).length === 1 ? poems.find(x => x.id === ps.find(Boolean))?.short : ''); // GEN-08: one poem answered → its name in the mail's subject
   const ev = filter === 'all' ? all : all.filter(e => e.src === filter);
-  if (!all.length) { main.innerHTML = `<section class="panel"><h2>${esc(H.emptyTitle)}</h2><p class="muted">${esc(H.emptyText)}</p><div class="row"><a class="btn primary" href="${href('quiz/')}">${esc(H.goQuiz)}</a><a class="btn" href="${href('exam/?id=tuhfa')}">${esc(H.goTuhfa)}</a></div></section>`; return; } // HIS-11, HIS-13: and the way there
+  if (!all.length) { main.innerHTML = `<section class="panel"><h2>${esc(H.emptyTitle)}</h2><p class="muted">${esc(H.emptyText)}</p><div class="row"><a class="btn primary" href="${href('quiz/')}">${esc(H.goQuiz)}</a>${entries.filter(e => poemOf(e) && e.status === 'published').map(e => `<a class="btn" href="${href('exam/?id=' + e.id)}">${esc(e.title)}</a>`).join('')}</div></section>`; return; } // HIS-11, HIS-13: and the way there
   let h = '';
   if (sources.length >= 2) h += `<div class="chips" role="group" aria-label="${esc(H.filter)}">${['all', ...sources].map(s => `<button type="button" class="chip" data-f="${esc(s)}" aria-pressed="${filter === s}">${esc(s === 'all' ? H.all : srcName(s))}</button>`).join('')}</div>`;
   const t = tiles(ev);
@@ -89,7 +91,7 @@ function summaryText(ev) {
   try {
     const idx = await loadIndex();
     entries = idx.exams;
-    [corpus, rt, meta] = await Promise.all([loadCorpus(), loadRoundTypes(), loadMeta().catch(() => null)]);
+    [corpus, rt, meta, poems] = await Promise.all([loadCorpus(['quran', ...new Set(['tuhfa', ...entries.map(poemOf).filter(Boolean)])]), loadRoundTypes(), loadMeta().catch(() => null), loadPoems().catch(() => [])]);
     for (const e of entries.filter(x => x.status === 'published')) { try { exams.set(e.id, await loadExam(e)); } catch { /* missing data: snapshots are used */ } }
     await render();
   } catch (e) { console.error(e); main.innerHTML = `<p class="banner warn">${esc(S.loadError)}</p>`; return; }

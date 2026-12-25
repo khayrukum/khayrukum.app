@@ -40,9 +40,10 @@ export function confirmInline(box, text, yesLabel, onYes, { danger = true } = {}
 /** Show «نُسخت» on a button for 1.5 s (EX-15, HIS-08). */
 export function flash(btn, text) { const old = btn.textContent; btn.textContent = text; setTimeout(() => { btn.textContent = old; }, 1500); }
 
-let tuhfaBayt = null; let notesEl = null; let notesKinds = [];
-/** GEN-08: set which content notes the footer shows (once the content kind is known). */
-export function setNotes(kinds) { notesKinds = kinds; renderNotes(); }
+let tuhfaBayt = null; let notesEl = null; let notesKinds = [], notesPoem = '';
+/** GEN-08: set which content notes the footer shows (once the content kind is known); `poem` = the short name of the
+ *  page's poem as data/poems.json has it (the subject of the correction mail), none where the page holds several. */
+export function setNotes(kinds, poem = '') { notesKinds = kinds; notesPoem = poem; renderNotes(); }
 
 /** GEN-08 prefill: the bayt currently playing or last revealed. */
 export function setTuhfaContext(n) { tuhfaBayt = n; renderNotes(); }
@@ -53,7 +54,7 @@ async function renderNotes() {
   const parts = [`<p>${esc(S.notes.device)}</p>`];
   if (notesKinds.includes('quran')) parts.push(`<p>${esc(S.notes.mushaf)}</p>`);
   if (notesKinds.includes('tuhfa')) {
-    const subject = encodeURIComponent(S.notes.mailSubject);
+    const subject = encodeURIComponent(S.notes.mailSubject(notesPoem || S.notes.anyPoem));
     const body = encodeURIComponent(S.notes.mailBody(here() + location.search || '/', ver, tuhfaBayt ? String(tuhfaBayt) : ''));
     parts.push(`<p>${esc(S.notes.tuhfa)}: <a href="mailto:${CONTACT}?subject=${subject}&amp;body=${body}">${esc(CONTACT)}</a></p>`);
   }
@@ -81,7 +82,7 @@ export function canonicalize(keep = []) {
 export const icon = (id, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="${url('assets/icons/ui.svg')}#${id}"/></svg>`;
 
 /**
- * Common page setup. opts: { notes: ['quran'|'tuhfa'], home: true, keep: [query params] }
+ * Common page setup. opts: { notes: ['quran'|'tuhfa'], poem: the poem's short name (see setNotes), home: true, keep: [query params] }
  * Returns once storage is ready.
  */
 export async function initPage(opts = {}) {
@@ -102,7 +103,7 @@ export async function initPage(opts = {}) {
   if (foot) {
     foot.className = 'stack';
     foot.innerHTML = `<div class="notes" id="notes"></div><nav class="foot" aria-label="${esc(S.site)}"><a href="${href('settings/')}">${icon('i-settings')}${esc(S.footer.settings)}</a><a href="${href('about/')}">${esc(S.footer.about)}</a><a href="${href('privacy/')}">${esc(S.footer.privacy)}</a></nav>`;
-    notesEl = $('#notes'); notesKinds = opts.notes || []; renderNotes();
+    notesEl = $('#notes'); notesKinds = opts.notes || []; notesPoem = opts.poem || ''; renderNotes();
   }
   const persistent = await store.ready(); at = 2;
   if (!persistent) { const w = document.createElement('div'); w.className = 'banner warn'; w.setAttribute('role', 'alert'); w.textContent = S.storageBlocked; place(w); }

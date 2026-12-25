@@ -36,8 +36,13 @@
           "kind": {
             "enum": [
               "quran",
-              "tuhfa"
+              "tuhfa",
+              "poem"
             ]
+          },
+          "poem": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
           },
           "status": {
             "enum": [

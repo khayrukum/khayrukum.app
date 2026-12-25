@@ -4,12 +4,15 @@ import { href, config } from './base.js';
 import { esc } from './fmt.js';
 import { S } from './strings.ar.js';
 
+// MAT-08, MTN-10: the three pages of a poem — its matn («matn/?m=<id>», the Tuhfa without the parameter, as its address
+// has always been), its exam and its listening page
+const poem = id => ({ listen: () => href('range/?m=' + id), matn: () => href(id === 'tuhfa' ? 'matn/' : 'matn/?m=' + id), test: () => href('exam/?id=' + id) });
 export const go = {
   listen: (a, b = a) => href(`range/?m=quran&u=P&a=${a}&b=${b}`),
   mushaf: p => href(`mushaf/?p=${p}`),
   test: (a, b = a) => href(`quiz/?by=page&from=${a}&to=${b}`),
   about: s => href(`sura/?s=${s}`),   // SUR-01: the page «عن السورة» of sura s
-  tuhfa: { listen: () => href('range/?m=tuhfa'), matn: () => href('matn/'), test: () => href('exam/?id=tuhfa') }
+  poem, tuhfa: poem('tuhfa')
 };
 
 // «▶ اسمع» only in a build with audio (AUD-40): known once the config is read (every page reads it first); a row drawn

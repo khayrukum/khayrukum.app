@@ -13,6 +13,7 @@ import { SR } from '../../site/assets/js/core/strings.range.ar.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+const POEMS = JSON.parse(fs.readFileSync(new URL('../../site/data/poems.json', import.meta.url), 'utf8')).poems;   // MAT-08
 let axeSource = null; try { axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch { /* not installed */ }
 const q = n => JSON.parse(fs.readFileSync(path.join(ROOT, `site/data/quran/00${n}.json`), 'utf8'));
 const Q1 = q(1), Q2 = q(2);
@@ -451,7 +452,9 @@ test('MAT-01…05: one listening page for every material — the poem by chapter
   const { p } = await page({ viewport: { width: 390, height: 800 } });
   await p.goto(BASE + 'range/'); await settle(p);
   const mats = () => p.$$eval('[data-mat]', b => b.map(x => [x.textContent, x.getAttribute('aria-pressed'), x.disabled]));
-  assert.deepEqual(await mats(), [['تحفة الأطفال', 'false', false], ['القرآن الكريم', 'true', false]], 'the materials come from the data; a first visit starts with the Quran');
+  // (a poem of data/poems.json that has no recitation is in the list too, not to be chosen — MAT-06; its chip is not shown: RNG-44)
+  assert.deepEqual((await mats()).filter(m => !m[2]), [['تحفة الأطفال', 'false', false], ['القرآن الكريم', 'true', false]], 'the materials come from the data; a first visit starts with the Quran');
+  assert.deepEqual((await mats()).filter(m => m[2]).map(m => m[0]), POEMS.filter(x => x.id !== 'tuhfa' && x.audio !== false).map(x => x.title), 'the poems whose recitation is not in the build — not those that have none at all (`audio: false`)');
   // RNG-44: the hub chose the material, so no choice of it is offered here (one recitation of the Quran: nothing at all)
   assert.equal(await p.isHidden('#matG'), true); assert.equal(await p.textContent('#title'), 'الاستماع والتكرار');
   const toMat = async id => { await p.goto(BASE + `range/?m=${id}`); await settle(p); };
@@ -536,7 +539,8 @@ test('MAT-01, MAT-06: a material whose audio is not in the build (as tools/build
   // the old address of the Tuhfa page: its text is open and in view, under the player
   await p.goto(BASE + 'listen/'); await p.waitForURL(u => u.pathname.endsWith('/range/')); await settle(p);
   assert.equal(await p.textContent('details[data-read="tuhfa"][open] > summary'), 'نص تحفة الأطفال');
-  assert.equal(await p.locator('details[data-read] .tx').count(), 61); assert.equal(await p.locator('details[data-read] .tx-h').count(), 10);
+  assert.equal(await p.locator('details[data-read="tuhfa"] .tx').count(), 61); assert.equal(await p.locator('details[data-read="tuhfa"] .tx-h').count(), 10);
+  assert.deepEqual(await p.$$eval('details[data-read]', d => d.map(x => x.dataset.read)), POEMS.filter(x => x.audio !== false).map(x => x.id), 'a fold for the text of every poem whose recitation is missing; a poem with none at all is read at its own address');
   assert.equal(await p.locator('details[data-read] button').count(), 0, 'nothing to play there');
   const box = await p.evaluate(() => { const s = document.querySelector('details[data-read] > summary').getBoundingClientRect(), n = document.querySelector('.nowbar').getBoundingClientRect(); return { top: s.top, under: n.bottom, h: innerHeight, w: [document.documentElement.scrollWidth, innerWidth] }; });
   assert.ok(box.top >= box.under - 1 && box.top < box.h, `the title of the text is visible under the player (${JSON.stringify(box)})`); assert.ok(box.w[0] <= box.w[1]);

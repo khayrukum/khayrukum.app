@@ -149,9 +149,9 @@ self.addEventListener('fetch', event => {
       const r = await fetch(req); if (r.ok && r.status === 200) mc.put(req.url, r.clone()).catch(() => {});
       return r;
     }
-    // TAF-02, STG-34, REC-03: the tafsir, the word times and the speech runtime are too large for the precache (OFF-05);
+    // TAF-02, STG-34, REC-03, OFF-05b: the tafsir, the word times, the speech runtime and a poem's sharh that the build left out are too large for the precache (OFF-05);
     // a file is kept once it has been read
-    if (url.pathname.includes('/data/tafsir/') || url.pathname.includes('/mushaf/p') || url.pathname.includes('/mushaf/l') || url.pathname.endsWith('.ttf') || url.pathname.includes('/data/audio/words/') || url.pathname.endsWith('/data/quran/find.json') || (/\/data\/audio\/[^/]+\.json$/.test(url.pathname) && !PRECACHED.has('data/audio/' + url.pathname.split('/').pop())) || url.pathname.includes('/assets/asr/') || (/\/data\/(quran|outlines)\/\d{3}\.json$/.test(url.pathname) && !PRECACHED.has(url.pathname.match(/data\/\w+\/\d+\.json$/)[0]))) {
+    if (url.pathname.includes('/data/tafsir/') || url.pathname.includes('/mushaf/p') || url.pathname.includes('/mushaf/l') || url.pathname.endsWith('.ttf') || url.pathname.includes('/data/audio/words/') || url.pathname.endsWith('/data/quran/find.json') || (/\/data\/audio\/[^/]+\.json$/.test(url.pathname) && !PRECACHED.has('data/audio/' + url.pathname.split('/').pop())) || url.pathname.includes('/assets/asr/') || (/\/data\/[a-z0-9-]+\/sharh\.json$/.test(url.pathname) && !PRECACHED.has(url.pathname.match(/data\/[a-z0-9-]+\/sharh\.json$/)[0])) || (/\/data\/(quran|outlines)\/\d{3}\.json$/.test(url.pathname) && !PRECACHED.has(url.pathname.match(/data\/\w+\/\d+\.json$/)[0]))) {
       const dc = await caches.open(DATA_CACHE); const kept = await dc.match(clean);
       const fresh = fetch(req).then(r => { if (r.ok && r.status === 200) dc.put(clean, r.clone()).catch(() => {}); return r; });
       if (kept) { event.waitUntil(fresh.catch(() => {})); return kept; }

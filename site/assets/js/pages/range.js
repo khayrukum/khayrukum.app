@@ -19,7 +19,7 @@ import { seekbar } from '../core/seekbar.js';
 import * as stage from '../core/stage.js';
 import * as E from '../core/echo-logic.js';
 import { ear } from '../core/recite.js';
-import { loadPauses } from '../core/content.js';
+import { loadPauses } from '../core/load.js';
 import { log } from '../core/diag.js';
 
 const L = SR;
@@ -99,7 +99,7 @@ function useMaterial(id, { silent } = {}) {
   if (!silent && mine(audio.state())) audio.stop();
   M = x.m; prefs.m = M.id; prefs.sel[M.id] = M.init(prefs.sel[M.id]);
   if ('onOpts' in M) M.onOpts = () => { if (M === x.m) fill(); }; // RNG-04: the verses' opening words arrived
-  ui.setNotes(M.notes);
+  ui.setNotes(M.notes, M.short);
   audio.useSession(session);
   store.get('ui:tail').then(v => audio.setTail(v ?? TAIL)).catch(() => {});
   store.get('ui:hold').then(audio.setKeep).catch(() => {}); // AUD-53: the way tried on /admin/
@@ -109,8 +109,10 @@ function useMaterial(id, { silent } = {}) {
 }
 
 // ---------- rendering ----------
+// HUB-16: the page of a poem is «الاستماع إلى <its short name>» (the name on its hub card), the Quran's «الاستماع والتكرار»
+const titleOf = m => (m?.short ? L.titleOf(m.short) : S.titles.range);
 function head() {
-  ui.$('#head').innerHTML = `<h1 id="title">${esc(WANT === 'tuhfa' && mats.some(x => x.m) ? L.titleTuhfa : S.titles.range)}</h1><span class="muted small" id="credit"></span>`;
+  ui.$('#head').innerHTML = `<h1 id="title">${esc(titleOf(mats.find(x => x.id === WANT)?.m))}</h1><span class="muted small" id="credit"></span>`;
 }
 function fill() {
   // RNG-44 (owner 2026-12-22, on «الاستماع إلى التحفة»: «مش عايز اشوف المادة دي خلاص ريداندانت»): the hub's card chose the
@@ -119,7 +121,7 @@ function fill() {
   ui.$$('[data-mat]').forEach(x => { const m = mats.find(y => y.id === x.dataset.mat); x.setAttribute('aria-pressed', String(x.dataset.mat === M.id)); x.hidden = kind(m.id) !== here; if (q && m.who) x.textContent = m.who; });
   for (const id of ['#matL', '#matG']) ui.$(id).hidden = same.length < 2;
   ui.$('#matL').textContent = q ? L.reciter : L.material;
-  const t = q ? S.titles.range : L.titleTuhfa; ui.$("#title").textContent = t; document.title = t;
+  const t = titleOf(M); ui.$("#title").textContent = t; document.title = t;
   ui.$('#units').innerHTML = M.units().map(u => `<button type="button" class="chip" data-unit="${u.id}" aria-pressed="${u.id === M.unit}"${u.disabled ? ' disabled' : ''}>${esc(u.label)}</button>`).join('');
   const g = M.group(); ui.$('#groupBox').hidden = !g;
   if (g) { ui.$('#groupL').textContent = g.label; ui.$('#rGroup').innerHTML = g.options.map(o => `<option value="${esc(o.v)}"${o.v === g.value ? ' selected' : ''}>${esc(o.t)}</option>`).join(''); }
@@ -472,7 +474,12 @@ function migrate(saved) {
 (async () => {
   await ui.initPage({ notes: [] });
   try {
-    mats = await loadMaterials();
+    mats = (await loadMaterials()).filter(x => !x.quiet || x.id === WANT);   // MAT-06a: a poem with no recitation at all is here only when asked for
+    // …and then the page is its text alone: named as its text, saying plainly that there is no recitation, with the way
+    // back to its matn — not under another material's player, and not «لم يُضَف صوتها بعد»
+    const qp = mats.find(x => x.quiet);
+    if (qp) { mats = [qp]; ui.setNotes(['tuhfa'], qp.short); const t = L.readT(qp.title);   // GEN-08: the correction mail, by the poem's name
+      document.title = t; ui.$('#head').innerHTML = `<h1 id="title">${esc(t)}</h1>`; main.innerHTML = `<p class="muted" id="noRec">${esc(L.noRecitation)}</p><div class="row"><a class="btn primary" href="${href('matn/?m=' + qp.id)}">${esc(L.matnOf(qp.title))}</a></div>${readHtml()}`; return; }
     prefs = Object.assign({ m: null, sel: {}, recent: [], loop: true, rate: 1, tune: {}, pos: null }, migrate(await store.get('range:prefs')));
     delete prefs.text;   // RNG-46: «نص المدى» is gone; its open/closed state is dropped with the next save
     if (!Array.isArray(prefs.recent)) prefs.recent = [];
@@ -498,5 +505,5 @@ function migrate(saved) {
     // it, DATA-54; the place is kept every five seconds while it plays, and on every pause)
     // RNG-22: «…/range/?resume=1» (a phone automation, a home-screen shortcut) opens straight on the last range with one large ▶
     if (RESUME && clips.length) openStage(ui.$('#stageBtn'), { ready: true });
-  } catch (e) { console.error(e); main.innerHTML = `<p class="banner warn">${esc(S.loadError)}</p>`; }
+  } catch (e) { console.error(e); main.innerHTML = `<p class="banner warn" role="alert">${esc(S.loadError)}</p><p><a class="btn" href="">${esc(S.retry)}</a></p>`; }
 })();

@@ -6,16 +6,17 @@ export const SH = {
     tagline: 'رفيقك في حفظ القرآن الكريم وإتقانه، حتى الإجازة والقراءات العشر',
     iconAlt: 'شعار التطبيق',
     // HUB-11 (v3.0, usability review 2026-12-22): sections named by what is in them, the Quran's three tools together
-    secCont: 'تابِع', secToday: 'اليوم', secQuran: 'القرآن الكريم', secTuhfa: 'تحفة الأطفال', secMine: 'سجلّك',
+    secCont: 'تابِع', secToday: 'اليوم', secQuran: 'القرآن الكريم', secMine: 'سجلّك',   // (HUB-16: a poems' section is named by its group in data/poems.json)
     contPlan: p => `وِرد اليوم: ${p}`, contMushaf: p => `المصحف: الصفحة ${p}`, contRange: 'آخر ما استمعت إليه',
     contPages: p => `ص ${p}`, sep: '، ', contWhere: (sura, a, j) => `${sura} ${a} – الجزء ${j}`,   // VIS-04: the rows' second lines
-    tuhfaListen: 'الاستماع إلى التحفة', tuhfaListenSub: 'أبيات تختارها تُسمَع متتابعةً مع التكرار',
+    // HUB-16: the cards of a poem are named from its line in data/poems.json — its title, its short name
+    listenOf: s => `الاستماع إلى ${s}`, tuhfaListenSub: 'أبيات تختارها تُسمَع متتابعةً مع التكرار',
     due: 'مراجعة الأخطاء', dueSub: 'ما أخطأت فيه يعود إليك في موعده حتى يثبت',
     dueCount: k => `${k} مستحقّة اليوم`, dueClear: 'لا مراجعات مستحقّة اليوم ✓', dueLater: t => `لا شيء مستحقّ الآن – القادمة ${t}`,
     random: 'الاختبار العشوائي', randomSub: 'أسئلة مختلطة من جميع الاختبارات، تتغيّر في كل مرة',
     history: 'سجلي', historySub: 'نقاط قوّتك، وما تحتاج إلى مراجعته، وجميع إجاباتك',
     plan: 'خطة الحفظ', planSub: 'الجديد والقريب والبعيد: وِرد كل يوم بحسب قوة كل صفحة',
-    retry: 'أعد المحاولة', mushaf: 'المصحف', mushafSub: 'مصحف المدينة صفحةً صفحة، في صفحتين متقابلتين', matn: 'متن تحفة الأطفال', matnSub: 'المتن كاملًا في صفحات ثابتة، مع شرح كل بيت',
+    retry: 'أعد المحاولة', mushaf: 'المصحف', mushafSub: 'مصحف المدينة صفحةً صفحة، في صفحتين متقابلتين', matnOf: t => `متن ${t}`, matnSub: 'المتن كاملًا في صفحات ثابتة، مع شرح كل بيت', matnSubPlain: 'المتن كاملًا في صفحات ثابتة',
     tuhfaAudioTail: ' – مع تلاوة كل بيت', tuhfaNoAudioTail: ' – الصوت قريبًا',
     range: 'الاستماع والتكرار', rangeSub: 'مدى تختاره يُسمَع متتابعًا مع التكرار، والنص أمامك', rangeSoonTail: ' – الصوت قريبًا',
     audioSaved: 'الصوت محفوظ للعمل دون إنترنت ✓',
