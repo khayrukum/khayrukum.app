@@ -63,7 +63,7 @@ const P = SR.poem || SR;
     const line = (k === 'a' ? [M.added(ed)] : k ? T.variants[b].map(v => M.variant(v.text, v.at, ed)) : []).map(t => `<div class="muted center" data-nb="${b}">${esc(t)}</div>`).join('');
     return `<button type="button" class="mt-b" data-b="${b}" aria-pressed="${sel === b}"><span class="no">${n(b)}</span><span class="h">${esc(x[0])}</span><i aria-hidden="true"></i><span class="h">${esc(x[1])}</span></button>${line}`;
   };
-  const page = (p, alt) => `<section class="mt-pg${alt ? ' alt' : ''}" data-p="${p}" aria-label="${esc(M.page(n(p)))}"><div class="ph"><span>${esc(chOf(p).short || chOf(p).name)}</span><span>${esc(pm.title)}</span></div><div class="rows">${pages[p - 1].map(row).join('')}</div><div class="muted small center">${esc(p % 2 ? M.right : M.left)}${M.sep}${n(p)}</div></section>`;
+  const page = (p, alt) => `<section class="mt-pg${alt ? ' alt' : ''}" data-p="${p}" aria-label="${esc(M.page(n(p)) + M.sep + (p % 2 ? M.right : M.left))}"><div class="ph"><span>${esc(chOf(p).short || chOf(p).name)}</span><span>${esc(pm.title)}</span></div><div class="rows">${pages[p - 1].map(row).join('')}</div><div class="muted small center">${n(p)}</div></section>`;
 
   function sharh() {
     const box = ui.$('#mtSh'); document.body.classList.toggle('mt-sh', !!sel);   // MSH-17: the bars stay while the sharh is open
@@ -100,7 +100,7 @@ const P = SR.poem || SR;
     const pc = picked && T.chapters[picked - 1], here = pc && [p, ...(w ? [r, l] : [])].some(k => pages[k - 1]?.some(x => x[0] === 'b' && x[1] === pc.from));
     if (!here) picked = 0;
     chs.value = here ? picked : chOf(p).n;
-    ui.$('#mtInfo').textContent = w ? (l <= NP ? M.two(n(r), n(l)) : M.one(n(r), M.right)) : M.one(n(p), p % 2 ? M.right : M.left);
+    ui.$('#mtInfo').textContent = w && l <= NP ? M.two(n(r), n(l)) : M.oneShort(n(w ? r : p));
     ui.$('#mtPrev').disabled = (w ? r : p) <= 1; ui.$('#mtNext').disabled = (w ? l : p) >= NP;
   }
   const save = () => store.set(KEY, { p: st.p, imm: st.imm });
