@@ -33,7 +33,8 @@ test('TST-131: both come at a fixed version, Tasmee with checksums, and Tilawa s
     assert.match(models, new RegExp(`^get ${f.replaceAll('.', '\\.')} \\S+ [0-9a-f]{64}$`, 'm'), f);
   assert.match(models, /tasmee-engine\/[0-9a-f]{40}/, 'a commit, not a branch');
   const job = read('.github/workflows/asr-bench.yml').split(/^  (?=[a-z]+:$)/m).find(j => j.startsWith('tajweed:'));
-  assert.match(job, /@tilawa\/core@3\.0\.0/);
+  assert.match(job, /--legacy-peer-deps .*@tilawa\/core@3\.0\.0/, 'its peers do not change the runtime of the other models');
+  assert.match(job, /not the page/, 'and the job stops if they do');
   assert.match(read('tools/asr/tajweed-bench.sh'), /TILAWA_TELEMETRY=0 node \S*tilawa-check\.mjs/);
   assert.match(read('tools/asr/tilawa-check.mjs'), /telemetry: false/);
 });
