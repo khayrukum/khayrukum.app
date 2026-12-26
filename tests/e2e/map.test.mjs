@@ -139,7 +139,7 @@ test('RNG-43, RNG-44: «آخر ما استمعت إليه» shows the ranges of 
 
 test('HIS-12, HIS-13: a question of «اختبار أي مدى» is not «سؤال قديم» and leads to its page; the empty record leads somewhere', async () => {
   const { p } = await page(); await p.goto(BASE + 'history/'); await settle(p);
-  assert.deepEqual(await hrefs(p, '#main a.btn'), ['quiz/', 'exam/?id=tuhfa']);
+  assert.deepEqual(await hrefs(p, '#main a.btn'), ['quiz/', 'exam/?id=tuhfa', 'exam/?id=jazariyya']);   // (EX-43: every poem's exam)
   const t = Date.now(), ev = { id: 'e1', t, qid: 'q/2:6/next', g: 'bad', tool: 'exam', src: 'quran', type: 'next', session: 's1', device: 'd', snap: { unit: 'آية', ask: 'أكمل بعد الآية', prompt: '…', answer: '…', answerRefs: ['2:7'] } };
   await seed(p, BASE, { evs: [ev] }); await p.goto(BASE + 'history/'); await settle(p);
   const rv = p.locator('.rv').first(); await rv.waitFor();
@@ -328,7 +328,7 @@ test('HUB-16, MAT-08: «عن التطبيق» names every poem of the list in it
   assert.ok((await p.textContent('#main')).includes(A.road(POEMS.poems[0].title, more, has)));
   assert.equal(A.road('أ', '«ب»'), 'يبدأ المحتوى بسورة البقرة ومنظومة «أ»، ثم أُضيف نص «ب»، ويُضاف إليه تباعًا: بقية السور، وشروح المتون واختباراتها، ومتون أخرى في التجويد والقراءات، وتلاوات ودروس مسجّلة، والتسميع الصوتي.');
   assert.equal(A.road('أ', '«ب»', 1), 'يبدأ المحتوى بسورة البقرة ومنظومة «أ»، ثم أُضيف نص «ب» مع الشرح، ويُضاف إليه تباعًا: بقية السور، واختبار ما أُضيف من المتون، ومتون أخرى في التجويد والقراءات، وتلاوات ودروس مسجّلة، والتسميع الصوتي.');
-  assert.equal(A.road('أ', '«ب»', 2), 'يبدأ المحتوى بسورة البقرة ومنظومة «أ»، ثم أُضيف نص «ب» مع الشرح، ويُضاف إليه تباعًا: بقية السور، ومتون أخرى في التجويد والقراءات، وتلاوات ودروس مسجّلة، والتسميع الصوتي.');
+  assert.equal(A.road('أ', '«ب»', 2), 'يبدأ المحتوى بسورة البقرة ومنظومة «أ»، ثم أُضيف نص «ب» مع الشرح والاختبار، ويُضاف إليه تباعًا: بقية السور، ومتون أخرى في التجويد والقراءات، وتلاوات ودروس مسجّلة، والتسميع الصوتي.');
   assert.equal(A.road('تحفة الأطفال', ''), 'يبدأ المحتوى بسورة البقرة ومنظومة «تحفة الأطفال»، ويُضاف إليه تباعًا: بقية السور، ومتون أخرى في التجويد والقراءات، وتلاوات ودروس مسجّلة، والتسميع الصوتي.', 'with one poem the sentence is what it was');
   if (more) assert.ok((await p.textContent('#main')).includes(`ثم أُضيف نص ${more}`));
   assert.deepEqual(p.errors, []);

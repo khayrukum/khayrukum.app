@@ -15,7 +15,7 @@ import { gradeOfPage } from '../../site/assets/js/core/recite-page.js';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const DIST = path.join(ROOT, 'dist');
+const DIST = process.env.KH_DIST || path.join(ROOT, 'dist');   // KH_DIST: a scratch build
 const COPY = fs.mkdtempSync(path.join(os.tmpdir(), 'khayrukum-free-e2e-'));
 const json = f => JSON.parse(fs.readFileSync(path.join(ROOT, 'site', f), 'utf8'));
 const FIND = json('data/quran/find.json'), META = json('data/quran/meta.json');

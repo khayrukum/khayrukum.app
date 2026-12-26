@@ -69,7 +69,8 @@ test('LIC-34, MTN-10: the whole poem page by page — 109 abyat byte for byte, t
   assert.deepEqual(all, Object.entries(T.abyat).map(([k, b]) => [+k, ...b]), 'every bayt once, in order, as the data has it');
   assert.equal(all.length, 109); assert.deepEqual(all[0], [1, ...T.abyat[1]]); assert.deepEqual(all.at(-1), [109, ...T.abyat[109]]);
   assert.deepEqual(heads, T.chapters.map(c => c.name));
-  assert.equal(await p.locator('#main nav.go a').count(), 0, 'no exam and no recitation yet: no link to them');
+  // EX-43: its exam is linked by the poem's short name; no recitation, so no link to one
+  assert.deepEqual(await p.$$eval('#main nav.go a', xs => xs.map(x => [x.textContent, new URL(x.href).pathname + new URL(x.href).search])), [[M.goTest('الجزرية'), '/exam/?id=jazariyya']]);
   assert.ok(!(await p.textContent('#main')).includes(TU.abyat[1][0]), 'nothing of the Tuhfa');
   // the chapter select goes to the chapter
   await p.selectOption('#mtCh', '9'); await p.waitForTimeout(200);
@@ -179,16 +180,16 @@ test('LIC-34, OFF-02a, MTN-08: after one visit the poem opens offline, a reload 
   assert.deepEqual(real(p.errors), [], 'nothing but the browser\'s own line for the sharh it could not fetch offline (OFF-05b: never read on this device)');
 });
 
-test('HUB-16, LIC-34: the hub — «متون التجويد» holds the Tuhfa and then the Jazariyya, each under its title; the Jazariyya has its matn card only', async () => {
+test('HUB-16, LIC-34: the hub — «متون التجويد» holds the Tuhfa and then the Jazariyya, each under its title; the Jazariyya has its matn and its exam, no listening card', async () => {
   for (const [width, scheme] of [[390, 'light'], [320, 'dark']]) {
     const { p } = await page(width, { colorScheme: scheme });
     await p.goto(BASE); await settle(p);
     const sec = p.locator('#main section.sec', { has: p.locator('h2', { hasText: 'متون التجويد' }) }); assert.equal(await sec.count(), 1);
     const items = await sec.locator('h3, a.card').evaluateAll(xs => xs.map(x => (x.tagName === 'H3' ? x.textContent : new URL(x.href).pathname.replace(/^\/+/, '') + new URL(x.href).search + '|' + x.querySelector('.t b').textContent)));
     assert.equal(items[0], 'تحفة الأطفال'); assert.equal(items[1], 'matn/|متن تحفة الأطفال'); assert.equal(items[2], 'exam/?id=tuhfa|اختبار تحفة الأطفال');
-    assert.deepEqual(items.slice(-2), ['المقدمة الجزرية', `${U}|${NAME}`], 'after the Tuhfa: its title, then its one card — ' + items.join(' / '));
+    assert.deepEqual(items.slice(-3), ['المقدمة الجزرية', `${U}|${NAME}`, 'exam/?id=jazariyya|اختبار المقدمة الجزرية'], 'after the Tuhfa: its title, then its matn and (EX-43) its exam — ' + items.join(' / '));
     assert.equal(await p.textContent(`#main a.card[href$="${U}"] .t .s`), SH.matnSub, 'it has its sharh (CNT-06), and the card says so as the Tuhfa\'s does');
-    assert.equal(await p.locator('a[href*="id=jazariyya"], a[href*="range/?m=jazariyya"]').count(), 0);
+    assert.equal(await p.locator('a[href*="range/?m=jazariyya"]').count(), 0, 'no listening card: it has no recitation');
     await noSideScroll(p, `hub ${width}px ${scheme}`);
     // one tap, and the same name
     await p.click(`#main a.card[href$="${U}"]`); await p.waitForSelector('.mt-b'); assert.equal(await p.textContent('h1'), NAME);
@@ -207,8 +208,8 @@ test('LIC-34: «عن التطبيق» names both editions of the Jazariyya, with
   assert.equal(A.edition2('١٠٧، ١٠٩', 'س', 'ط', 'ع'), 'الأبيات ١٠٧، ١٠٩ ليست في نص الطبعة المعتمدة؛ وهي في طبعة س (ط، ع) وفي بعض الشروح. وما ذُكر تحت بعض الأبيات من ألفاظ أخرى فمن تلك الطبعة.');
   assert.ok(text.includes(A.addedFrom(E.addedFrom.title))); assert.equal(A.addedFrom('ك'), 'وكُتبت الأبيات المزيدة هنا مشكولةً كما في «ك».'); assert.ok(text.includes('فتح رب البرية'));
   assert.deepEqual(await box.locator('a').evaluateAll(a => a.map(x => [x.href, x.textContent])), [['https://shamela.ws/book/581', A.editionLink], ['https://shamela.ws/book/12093', A.editionLink], ['https://shamela.ws/book/21580/85', A.pageLink]]);
-  // «الطريق»: the Jazariyya has its text and its sharh; its exam is still to come
-  assert.ok((await p.textContent('#main')).includes('ثم أُضيف نص «المقدمة الجزرية» مع الشرح، ويُضاف إليه تباعًا: بقية السور، واختبار ما أُضيف من المتون، ومتون أخرى'));
+  // «الطريق»: the Jazariyya has its text, its sharh and (EX-43) its exam
+  assert.ok((await p.textContent('#main')).includes('ثم أُضيف نص «المقدمة الجزرية» مع الشرح والاختبار، ويُضاف إليه تباعًا: بقية السور، ومتون أخرى'));
   assert.ok(text.includes('منظومة «تحفة الأطفال» للشيخ سليمان الجمزوري رحمه الله.') && !text.includes('null') && !text.includes('undefined'));
   await noSideScroll(p, 'about');
   // /admin/ (no password in this build's config: the page opens)
@@ -370,7 +371,10 @@ test('CNT-06, MTN-09: tap bayt 1 and the first bayt of every chapter — our exp
     // with the box open, the lines under the abyat of that page still read: one row each, inside the page, under their bayt
     await p.goto(BASE + U + '&b=107'); await settle(p); await p.waitForSelector('#mtBox p:nth-of-type(3)');
     const ls = await p.$$eval('.mt-pg:not(.alt) [data-nb]', xs => xs.map(x => { const r = x.getBoundingClientRect(), pg = x.closest('.mt-pg').getBoundingClientRect(), b = x.previousElementSibling.getBoundingClientRect(), box = document.querySelector('#mtBox').getBoundingClientRect(); return { b: +x.dataset.nb, t: x.textContent, px: parseFloat(getComputedStyle(x).fontSize), rows: x.getClientRects().length, in: r.left >= pg.left && r.right <= pg.right && x.scrollWidth <= x.clientWidth, under: r.top >= b.bottom - 1, clear: r.bottom <= box.top }; }));
-    assert.deepEqual(ls.map(l => l.b), [104, 107, 108]); assert.equal(ls[1].t, M.added(ED));
+    // (which abyat share the page of 107 is `paginate`'s to say — MTN-11 moved the last page — and their lines are LINES')
+    const on107 = PAGES.find(pg => pg.some(x => x[0] === 'b' && x[1] === 107)).filter(x => x[0] === 'b').map(x => x[1]), want107 = LINES.filter(([b]) => on107.includes(b));
+    assert.ok(want107.length >= 2 && want107.some(([b]) => b === 107), 'the page of 107 has more than its own line');
+    assert.deepEqual(ls.map(l => [l.b, l.t]), want107); assert.equal(ls.find(l => l.b === 107).t, M.added(ED));
     for (const l of ls) assert.ok(l.px >= 11 && l.rows === 1 && l.in && l.under && l.clear, `${width}px: ${JSON.stringify(l)}`);
     assert.equal(await p.getAttribute('.mt-b[data-b="107"]', 'aria-pressed'), 'true');
     assert.deepEqual(p.errors, []);

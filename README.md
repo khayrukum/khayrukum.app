@@ -13,6 +13,9 @@
   إصدارًا قبل ذلك. وقد قوبلت الأبيات الواحد والعشرون المختلف فيها بنسخ المتن وشروحه في المكتبة الشاملة (٢٠٢٦-١٢-٢٥)، وليست
   تلك المقابلة مراجعةً على المطبوع (LIC-34).
 - شرح «المقدمة الجزرية» من إعداد الموقع ولم يُراجَع بعد، ومع كل بيت صفحات مصادره في الشاملة (CNT-06).
+- اختبار «المقدمة الجزرية» على مثال اختبار التحفة (EX-43): ١٧٦ سؤالًا اليوم — جولاته المصنوعة من النص كاملة، وجولاته المكتوبة الأربع
+  مكتوبة ومراجَعة: «الأبواب» (٢٢) و«عمّ يتحدث هذا البيت؟» (٣٦) و«الرموز والحروف» (٢٤) و«من القرآن إلى الجزرية» (٢١)
+  (`docs/POEM-EXAM-WRITERS.md`). كلها من إعداد الموقع ولم تُراجَع بعد، وتلميحاتها في صفحة المالك `/admin/` ليراجعها.
 - التلاوة بصوت الشيخ أحمد مهدي، وهي معطّلة حتى يُسجَّل إذن النشر.
 
 ما ينبغي لصاحب الموقع توفيره مذكور في `CONTENT-TODO.md`.
@@ -20,11 +23,13 @@
 ### خريطة الموقع (من v3.0)
 الصفحة الرئيسية مرتّبة بحسب ما يفعله القارئ، وكل قسم اسمه يقول ما فيه:
 - **تابِع**: آخر صفحة في المصحف، وآخر مدى استمعت إليه، ووِرد اليوم من الخطة.
-- **اليوم**: خطة الحفظ، ومراجعة الأخطاء، والاختبار العشوائي.
+- **اليوم**: خطة الحفظ، ومراجعة الأخطاء، والاختبار العشوائي. والاختبار العشوائي يسأل من أي مدى في المصحف (بالربع أو
+  بالصفحة أو بالسورة أو بالجزء، بأداة الاختيار نفسها التي في «اختبار أي مدى») ومن المتون، بنصيب متساوٍ لكل مادة، ومنه
+  رابط إلى «اختبار أي مدى» على المدى نفسه.
 - **القرآن الكريم**: المصحف، والاستماع والتكرار، واختبار أي مدى. وكل واحد منها يوصل إلى الآخرَين على الموضع نفسه.
   ومن كل واحد منها تُفتح صفحة «عن السورة»: نوعها وعدد آياتها وترتيبها في النزول، ومقاصدها، وملخص موضوعاتها.
-- **متون التجويد**: «تحفة الأطفال» (المتن والشرح، والاختبار، والاستماع) ثم «المقدمة الجزرية» (المتن والشرح الآن، واختباره
-  لاحقًا)، كل متن تحت اسمه. ومتون علم آخر تأخذ قسمًا باسمها («متون النحو»).
+- **متون التجويد**: «تحفة الأطفال» (المتن والشرح، والاختبار، والاستماع) ثم «المقدمة الجزرية» (المتن والشرح، والاختبار؛ بلا
+  تلاوة)، كل متن تحت اسمه. ومتون علم آخر تأخذ قسمًا باسمها («متون النحو»).
 - **سجلّك**: سجلي. والإعدادات وعن التطبيق في أسفل كل صفحة.
 
 كل ميزة جديدة توضع في القسم الذي هي له، باسم واحد في كل مكان، وتُربط بما يتصل بها. وقبل كل إصدار يمرّ وكيل مراجعة
@@ -40,7 +45,7 @@ Requirements: `docs/REQUIREMENTS.md`; coverage: `TRACEABILITY.md`; standing rule
 /            hub: «تابِع» (last mushaf page · last range · today's plan) → «اليوم» (plan · مراجعة الأخطاء · random)
              → «القرآن الكريم» (mushaf · range player · quiz on any span)
              → «متون التجويد» (HUB-16, from data/poems.json: «تحفة الأطفال» matn+sharh · exam · listening when recorded,
-               then «المقدمة الجزرية» matn+sharh; a group of poems = one section, a poem = its title and its cards)
+               then «المقدمة الجزرية» matn+sharh · exam (EX-43); a group of poems = one section, a poem = its title and its cards)
              → «سجلّك» (history); footer: settings · about · privacy
 range        the hub's card chooses the material: range/?m=quran «الاستماع والتكرار» (reciters under «القارئ»),
              range/?m=<poem> «الاستماع إلى <its short name>», e.g. «الاستماع إلى التحفة» (no material chips); «آخر ما استمعت إليه» lists that material only (RNG-43/44);
@@ -51,9 +56,22 @@ links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= 
              the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa; any other poem of data/poems.json the same way:
              matn/?m=<id> ↔ exam/?id=<id> ↔ range/?m=<id> (go.poem(id), MAT-08, MTN-10) — only the ones it has:
              matn/?m=jazariyya «متن المقدمة الجزرية» has its sharh (CNT-06; not precached: read when the page opens and
-             kept from then on, OFF-05b), no exam or recitation yet (LIC-34)
+             kept from then on, OFF-05b) and its exam exam/?id=jazariyya (EX-43; a family of the random exam with its
+             18 chapters, RND-12; «سجلي» under «المقدمة الجزرية»), no recitation (LIC-34)
+random       «الاختبار العشوائي» (2026-12-25, RND-14…18): the Quran is one material, «القرآن الكريم», asked over any span of
+             the mushaf — chosen with the picker of «اختبار أي مدى» (one module, core/span-pick.js: same kinds, same
+             words) — beside each poem with its own range; an equal share per material, and no verse twice in a set (a
+             span with fewer verses than the set's size gives a shorter set). Its questions made from a verse
+             carry the ids of «اختبار أي مدى» and of «مراجعة الأخطاء»: one question, one line in «سجلي». It links to
+             quiz/?by=&from=&to= on the same span (the link back from «اختبار أي مدى» is a later item)
+quiz order   «اختبار أي مدى»: every round comes shuffled; the chips «عشوائي / بالترتيب» on the written rounds, «أوائل
+             الحروف» and «الإخفاء التدريجي» put them back in the exams' / the mushaf's order (QZ-22)
 budget       every build prints and checks the precache the full build would have (every recitation + the speech model),
-             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, a few KB are free
+             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 4.9 KB are free (2,043.1 KB
+             used since the random exam over the whole mushaf, 2026-12-25; it was 8.7 KB free before); a data file that says "precache": false is kept
+             once read instead (OFF-05d: the owner's review list), the first page ever keeps what it read once the
+             worker has it — a read still on its way too (OFF-05e) — and such a file, like a kept sharh, is asked of
+             the network first, the kept copy answering offline (OFF-05f)
 offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page (and the outlines, OFF-32)
 outlines     «قبل أن تبدأ» of «اختبار أي مدى» is there for every span: a fold per sura (QZ-21), holding «من مقاصد السورة»
              from «المختصر في التفسير» with its credit (QuranEnc.com, the version; data/sura-info.json, precached, OFF-33),
@@ -82,7 +100,8 @@ site/        the site, runs as-is (node tools/serve.mjs site 8080) — no servic
   data/             quran/ (generated), poems.json (the poems, MAT-08), tuhfa/ (generated), exams/, outlines/ (generated, DATA-64), sura-info.json (generated, DATA-65, DATA-66), plan/, audio/, round-types.json
 schemas/     JSON Schemas for every data file
 tools/       build, validate-data, content-lint, check-audio, import-tanzil, import-poem and import-poem-sharh
-             (any poem by its id: `node tools/import-poem.mjs tuhfa`), build-jazariyya (the Jazariyya's three source
+             (any poem by its id: `node tools/import-poem.mjs tuhfa`), import-poem-exam (a poem's exam from its text
+             and data/source/poems/<id>/exam/, EX-43; writers: docs/POEM-EXAM-WRITERS.md), build-jazariyya (the Jazariyya's three source
              files from the edition's text, added.json, source-review.json and the comparison kept outside Git, LIC-34),
              set-poem-sharh (swaps a poem's written sharh in and imports it, CNT-06), release-check, port/
 tests/       unit/ (node:test), e2e/ (Playwright)

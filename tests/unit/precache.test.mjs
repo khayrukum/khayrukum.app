@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { audioPrecache, fullPrecache, ASR_JSON } from '../../tools/lib/precache.mjs';
+import { audioPrecache, fullPrecache, guard, LIMIT, ASR_JSON } from '../../tools/lib/precache.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const json = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
@@ -47,10 +47,32 @@ test('OFF-05c: the guard counts what a real audio build precaches — with the r
   assert.equal(fullPrecache(ON), fullPrecache(OFF) + ON.find(e => e.url === 'config.json').bytes - OFF.find(e => e.url === 'config.json').bytes + ON.find(e => e.url === 'build.json').bytes - OFF.find(e => e.url === 'build.json').bytes, 'the computed total is the same from either build');
 });
 
-test('OFF-05c: a list one byte past the room is over the limit, and the build stops on it', () => {
-  // a copy of the site's data is not needed: the guard's arithmetic on this build's entries plus one more file
-  const full = fullPrecache(OFF), over = fullPrecache([...OFF, { url: 'data/x.json', sha256: '', bytes: 2 * MB - full + 1 }]);
-  assert.ok(over > 2 * MB); assert.match(fs.readFileSync(path.join(ROOT, 'tools/build.mjs'), 'utf8'), /if \(full > 2 \* MB\) \{ fail\(`precache with every recitation[^\n]+process\.exit\(1\)/);
+test('OFF-05c: the build\'s own check (tools/lib/precache.mjs `guard`) passes this build\'s list and fails the list of 2026-12-25 — the same files with the Jazariyya\'s sharh precached', () => {
+  // the check itself, the one tools/build.mjs calls and exits on — not arithmetic repeated here
+  const src = fs.readFileSync(path.join(ROOT, 'tools/build.mjs'), 'utf8');
+  assert.match(src, /import \{ guard \} from '\.\/lib\/precache\.mjs'/); assert.match(src, /const g = guard\(entries\)[^\n]*\n\s*if \(!g\.ok\) \{ fail\([^\n]+process\.exit\(1\)/);
+  const now = guard(OFF); assert.equal(now.ok, true); assert.equal(now.full, fullPrecache(OFF)); assert.equal(now.free, LIMIT - now.full); assert.equal(LIMIT, 2 * MB);
+  // a real list that is over: this build's, plus the files it leaves out by data (OFF-05b, OFF-05d) at the size the build gave them
+  const left = ['data/jazariyya/sharh.json', 'data/review.json'].map(url => ({ url, sha256: '', bytes: fs.statSync(path.join(TMP, 'off', url)).size }));
+  for (const e of left) assert.ok(!OFF.some(x => x.url === e.url), e.url + ' is left out of the precache');
+  const was = guard([...OFF, ...left]); assert.equal(was.ok, false, `with them the list would be ${was.full} B`); assert.ok(was.free < 0); assert.equal(was.full, now.full + left.reduce((a, e) => a + e.bytes, 0));
+  // and the edge: exactly the limit passes, one byte more does not
+  const pad = bytes => guard([...OFF, { url: 'data/x.json', sha256: '', bytes }]);
+  assert.equal(pad(now.free).ok, true); assert.equal(pad(now.free).free, 0); assert.equal(pad(now.free + 1).ok, false);
+});
+
+test('OFF-05d: a data file that says `"precache": false` is left out of the list, the worker is given its name and keeps it once read; the owner\'s review list says so', () => {
+  assert.equal(json('site/data/review.json').precache, false);
+  assert.ok(!OFF.some(e => e.url === 'data/review.json')); assert.ok(fs.existsSync(path.join(TMP, 'off/data/review.json')), 'the file is in the build, to be read');
+  const built = fs.readFileSync(path.join(TMP, 'off/sw.js'), 'utf8'), kept = JSON.parse(built.match(/const KEPT = new Set\((\[.*?\])\);/)[1]);
+  // every data file of the site that says it, and no other
+  const says = []; (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (f.endsWith('.json') && !f.includes(path.join('data', 'audio')) && JSON.parse(fs.readFileSync(f, 'utf8'))?.precache === false) says.push(path.relative(path.join(ROOT, 'site'), f).split(path.sep).join('/')); } })(path.join(ROOT, 'site/data'));
+  assert.deepEqual(kept, says.sort()); assert.ok(kept.includes('data/review.json'));
+  const sw = fs.readFileSync(path.join(ROOT, 'site/sw.template.js'), 'utf8');
+  assert.match(sw, /const first = KEPT\.has\(\(url\.origin \+ url\.pathname\)\.slice\(SCOPE\.length\)\) \|\| sharh;\n\s*if \(first \|\|/); assert.ok(!/review\.json/.test(sw), 'by the list, not by a file\'s name');
+  // OFF-05f: such a file, and a sharh kept once read, is asked of the network first (past the HTTP cache); the kept copy
+  // answers when the network fails, errs or is slower than three seconds (tests/e2e/jazariyya-sharh.test.mjs runs it)
+  assert.match(sw, /fetch\(req, first \? \{ cache: 'no-cache' \} : undefined\)/); assert.match(sw, /if \(kept && first\) \{[^\n]*Promise\.race\(\[fresh\.then\(r => \(r\.ok \? r : kept\)\), sleep\(3000\)\.then\(\(\) => kept\)\]\)\.catch\(\(\) => kept\)/);
 });
 
 test('OFF-05b: a sharh marked `sharhPrecache: false` is not in the precache and is kept once read; every other poem\'s sharh is precached', () => {

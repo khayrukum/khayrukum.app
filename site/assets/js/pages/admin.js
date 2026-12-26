@@ -31,7 +31,10 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
     main.innerHTML = `<form class="panel stack" id="gate"><p>${esc(AD.gate)}</p><input type="password" id="pw" autocomplete="current-password" aria-label="${esc(AD.pass)}"><button class="btn primary">${esc(AD.enter)}</button><p class="muted small" id="gateMsg" role="status"></p></form>`;
     await new Promise(done => { ui.$('#gate').onsubmit = async e => { e.preventDefault(); if ((await sha(ui.$('#pw').value)) === cfg.admin.hash) { await store.set(OPEN, cfg.admin.hash); done(); } else ui.$('#gateMsg').textContent = AD.wrong; }; });
   }
-  const [R, meta, list, st0, on] = await Promise.all([getJson('data/review.json'), loadMeta(), loadPoems(), store.get(KEY), enabled()]);
+  // OFF-05d: the list is not precached (it is the owner's, not a reader's) — kept once read; never read and no network: said plainly
+  const got = await Promise.all([getJson('data/review.json'), loadMeta(), loadPoems(), store.get(KEY), enabled()]).catch(() => null);
+  if (!got) { main.innerHTML = `<p class="banner warn" role="alert" id="admOff">${esc(AD.offline)}</p><p><a class="btn" href="">${esc(S.retry)}</a></p>`; return; }
+  const [R, meta, list, st0, on] = got;
   // MAT-08: every poem of the list — the sharh of those that have one, and (LIC-34) the abyat of a text to check first.
   // The Tuhfa's items keep the ids they had («sharh N»): the owner's marks on this device are kept under them.
   const texts0 = Object.fromEntries(await Promise.all(list.map(pm => loadPoem(pm.id).then(T => [pm.id, T], () => [pm.id, null]))));
@@ -43,7 +46,7 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
   const sname = s => meta.suras[s - 1].name;
   const label = k => (k.startsWith('bas') ? `${AD.basmala}${AD.sep}${sname(+k.slice(3))}` : k.includes(':') ? AD.verse(sname(+k.split(':')[0]), n(+k.split(':')[1])) : k);
   const vid = v => `verse ${v[0]} ${v[1]}`;
-  const total = R.verses.length + withSharh.reduce((k, pm) => k + Object.keys(texts0[pm.id].abyat).length, 0) + R.tips.length + firsts.reduce((k, x) => k + x.first.length, 0);
+  const total = R.verses.length + withSharh.reduce((k, pm) => k + Object.keys(texts0[pm.id].abyat).length, 0) + R.tips.length + firsts.reduce((k, x) => k + x.first.length, 0) + (R.exams || []).reduce((k, x) => k + x.tips.length, 0);
 
   const verdict = (id, opts) => `<div class="row" role="group">${opts.map(([v, t]) => `<button type="button" class="chip" data-v="${v}" aria-pressed="${st[id]?.v === v}">${esc(t)}</button>`).join('')}</div>
     <input type="text" data-note placeholder="${esc(AD.notePh)}" aria-label="${esc(AD.note)}" value="${esc(st[id]?.note || '')}">`;
@@ -56,11 +59,17 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
       ${verdict(id, [['ok', AD.ok], ['shift', AD.fixed], ['unsure', AD.unsure]])}</article>`;
   };
   const first = R.verses.filter(v => v[6]), rest = R.verses.filter(v => !v[6]);
-  const corpus = await loadCorpus(['quran']).catch(() => null);
-  const exams = {}; for (const id of R.tips) { const e = id.split('/')[0]; exams[e] ||= await getJson(`data/exams/${e}.json`).catch(() => null); }
+  const corpus = await loadCorpus(['quran', ...list.map(pm => pm.id)]).catch(() => null);
+  // EX-43: the tips of a poem's exam, ours and not reviewed — each with its question and its answer, and a way into the exam
+  const xtips = (R.exams || []).map(x => ({ ...x, pm: list.find(pm => pm.id === x.id) })).filter(x => x.pm);
+  const exams = {}; for (const id of [...R.tips, ...xtips.flatMap(x => x.tips)]) { const e = id.split('/')[0]; exams[e] ||= await getJson(`data/exams/${e}.json`).catch(() => null); }
   const tip = id => {
     const q = exams[id.split('/')[0]]?.questions.find(x => x.id === id); if (!q || !corpus) return '';
     return `<article class="panel stack" data-id="tip ${esc(id)}"><p class="muted small">${esc(q.ask || '')}</p><div class="frag">${promptHtml(q.prompt, corpus)}</div>${answerLines(q.answer, corpus)}<p>${inlineHtml(q.tip, corpus)}</p><p class="muted small">${esc(S.srcLine)} ${esc(q.books.map(b => S.bookAt(S.books[b.book], n(b.page))).join(AD.sep))}</p>${verdict('tip ' + id, [['ok', AD.good], ['note', AD.hasNote]])}</article>`;
+  };
+  const xtip = id => {
+    const q = exams[id.split('/')[0]]?.questions.find(x => x.id === id); if (!q || !corpus) return '';
+    return `<article class="panel stack" data-id="tip ${esc(id)}"><a href="${url(`exam/?id=${id.split('/')[0]}#q=${encodeURIComponent(id)}`)}">${esc(q.ask || AD.tipQ)}</a><div class="frag">${promptHtml(q.prompt, corpus)}</div>${answerLines(q.answer, corpus)}<p data-tip>${inlineHtml(q.tip, corpus)}</p>${verdict('tip ' + id, [['ok', AD.good], ['note', AD.hasNote]])}</article>`;
   };
   const holdM = (await store.get('ui:hold').catch(() => null)) || 'silent2';
   main.innerHTML = `<p>${esc(AD.intro)}</p>
@@ -72,6 +81,7 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
       <details id="more"${first.length ? '' : ' open'}><summary>${esc(AD.rest(n(rest.length)))}</summary><div class="stack" id="restBox">${first.length ? '' : rest.map(verse).join('')}</div></details></section>
     ${firsts.map(({ pm, T, first, notes }) => `<section class="stack" data-text="${esc(pm.id)}"><h2>${esc(AD.secM(pm.title))}</h2><p class="muted small">${esc(AD.secMsub)}</p>${first.map(b => { const ed = T.source?.edition?.second?.short || ''; return `<div class="panel stack" data-id="matn ${esc(pm.id)} ${b}"><a href="${mlink(pm, b)}">${esc(AD.bayt(n(+b)))}</a><p class="frag center">${esc(T.abyat[b][0])}${MT.star}${esc(T.abyat[b][1])}</p>${noted(T, b) ? `<p class="muted small">${esc(noted(T, b) === 'a' ? MT.added(ed) : T.variants[b].map(v => MT.variant(v.text, v.at, ed)).join(AD.sep))}</p>` : ''}${notes?.[b] ? `<p class="small" data-rn>${esc(notes[b])}</p>` : ''}${verdict(`matn ${pm.id} ${b}`, [['ok', AD.good], ['note', AD.hasNote]])}</div>`; }).join('')}</section>`).join('')}
     ${withSharh.map(pm => `<section class="stack"><h2>${esc(AD.secS(pm.short))}</h2><p class="muted small">${esc(AD.secSsub)}</p>${Object.keys(texts0[pm.id].abyat).map(b => `<div class="panel stack" data-id="${sid(pm, b)}"><a href="${mlink(pm, b)}">${esc(AD.bayt(n(+b)))}</a>${verdict(sid(pm, b), [['ok', AD.good], ['note', AD.hasNote]])}</div>`).join('')}</section>`).join('')}
+    ${xtips.map(x => `<section class="stack" data-xtips="${esc(x.id)}"><h2>${esc(AD.secX(x.pm.title))}</h2><p class="muted small">${esc(AD.secXsub)}</p>${x.tips.map(xtip).join('')}</section>`).join('')}
     <section class="stack"><h2>${esc(AD.secT)}</h2><p class="muted small">${esc(AD.secTsub)}</p>${R.tips.map(tip).join('')}</section>`;
   ui.$('#more').addEventListener('toggle', () => { const b = ui.$('#restBox'); if (!b.innerHTML) { b.innerHTML = rest.map(verse).join(''); texts(b); } }, { once: true });
 

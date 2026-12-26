@@ -9,7 +9,7 @@ import { createServer } from '../../tools/serve.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const DIST = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../dist');
+const DIST = process.env.KH_DIST || path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../dist');   // (a scratch build: never into dist/ while tests may run)
 let srv, BASE, browser; const open = new Set();
 before(async () => {
   assert.ok(fs.existsSync(path.join(DIST, 'sw.js')), 'run node tools/build.mjs first');
@@ -43,7 +43,7 @@ test('HIS-08: «انسخ الملخص» lists the verse / bayt NUMBER of each it
 test('GEN-03: the history page shows no Western digits for a graded random-number question', async () => {
   const { p } = await page();
   await p.goto(BASE + 'random/'); await settle(p); if (await p.locator('#ctl:not([open]) > summary').count()) { await p.click('#ctl > summary'); await p.waitForTimeout(100); } /* the range settings are folded while a set is running */
-  await p.click('[data-src="baqarah-1"]'); await p.click('[data-src="baqarah-2"]'); await p.click('[data-src="baqarah-3"]'); await p.click('[data-src="baqarah-4"]');
+  await p.click('[data-src="quran"]'); await p.click('[data-src="jazariyya"]');   // (the Tuhfa alone)
   await p.click('[data-quick="tuhfa"][data-a="17"]'); await p.waitForTimeout(100);      // chapter 3 = bayt 17 only
   await p.click('#newSet'); await p.waitForTimeout(200);
   let found = false;

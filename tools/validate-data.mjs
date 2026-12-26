@@ -103,7 +103,8 @@ for (const e of idx?.exams || []) {
   if (e.kind !== 'poem' && e.poem) E(`exam ${e.id}: "poem" only with kind "poem"`);
   if (p && !poems.has(p)) E(`exam ${e.id}: poem ${p} is not in data/poems.json`);
   if (p && e.id !== p) E(`exam ${e.id}: the exam of poem ${p} has the poem's id (exam/?id=${p})`);
-  if (p && poems.has(p) && e.range[1] > Object.keys(poems.get(p).abyat).length) E(`exam ${e.id}: range ${e.range.join('-')} is beyond the poem's last bayt`);
+  // RND-12, EX-43: the range of a poem's exam is the poem, from its text: 1…N
+  if (p && poems.has(p) && (e.range[0] !== 1 || e.range[1] !== Object.keys(poems.get(p).abyat).length)) E(`exam ${e.id}: range ${e.range.join('-')} is not the poem's abyat 1-${Object.keys(poems.get(p).abyat).length}`);
 }
 
 // ---------- Quran (TST-11) ----------
@@ -276,6 +277,8 @@ for (const e of idx?.exams || []) {
     if (!ex.rounds.includes(q.type)) E(`${q.id}: type ${q.type} is not in the exam's rounds`);
     counts[q.type] = (counts[q.type] || 0) + 1;
     items(q.prompt, q.id + '.prompt'); items(q.answer, q.id + '.answer');
+    // EX-43: the answer of a question of a poem's exam is abyat of that poem, never a verse or another poem's bayt
+    if (!isQ) for (const a of q.answer || []) for (const r of [a.ref, ...(a.refs || []), ...(a.chain || []).map(c => c.ref)].filter(Boolean)) { let pr = null; try { pr = parseRef(r); } catch { /* reported above */ } if (pr && (pr.kind !== 't' || pr.poem !== poemOf(e))) E(`${q.id}.answer: ${r} is not a bayt of ${poemOf(e)}`); }
     inline(q.ask, q.id + '.ask'); inline(q.tip, q.id + '.tip');
     if (q.type === 'pages' && isQ) {
       if (!q.page && !q.ask) E(`${q.id}: pages question needs page or ask`);

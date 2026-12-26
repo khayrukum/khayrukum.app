@@ -34,7 +34,8 @@ export function openWords(corpus, kind, start, poem) {
  *  `poem`: which poem the bayt is of, when the corpus holds more than one (MAT-08). */
 export function opening(corpus, kind, num, k = OPEN_WORDS, poem) {
   const w = words(corpus, kind, num, poem);
-  return w.slice(0, k).join(' ') + (w.length > k ? ' …' : '');
+  // (EX-43: a card does not end on the comma, colon or semicolon an edition put on a poem's word)
+  return w.slice(0, k).join(' ').replace(/[\u060C\u061B:]+$/, '') + (w.length > k ? ' …' : '');
 }
 export default makeType('order-verses', { exam: false, random: true }, {
   render(q, ctx) { const k = openWords(ctx.corpus, q.kind, q.number, q.poem); return `<ol class="ord" type="I">${shownOrder(q.number, 'srs').map(x => `<li class="ord-i">${esc(opening(ctx.corpus, q.kind, x, k, q.poem))}</li>`).join('')}</ol>`; },

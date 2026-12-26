@@ -232,9 +232,8 @@ test('MAT-08: the generated questions of a poem point at that poem (the type mod
   assert.equal(lettersRef({ kind: 'tuhfa', poem: 'fx', number: 2 }), 'm:fx:2');
   assert.equal(lettersRef({ kind: 'tuhfa', poem: 'tuhfa', number: 2 }), 't:2'); assert.equal(lettersRef({ kind: 'tuhfa', number: 2 }), 't:2', 'a saved question without `poem` is the Tuhfa\'s');
   assert.equal(lettersRef({ kind: 'quran', number: 2 }), '2:2');
-  assert.deepEqual(randomNumber.make('fx', 'tuhfa', 3, 'x', 'fx').answer, [{ ref: 'm:fx:3' }]);
-  assert.deepEqual(randomNumber.make('tuhfa', 'tuhfa', 3, 'x').answer, [{ ref: 't:3' }]);
-  assert.ok(!('poem' in randomNumber.make('tuhfa', 'tuhfa', 3, 'x')), 'the Tuhfa\'s generated question is the object it was');
+  // («رقم عشوائي»: the question is made by `buildPool` — below; the type shows the answer of its poem)
+  assert.ok(randomNumber.answerView({ kind: 'tuhfa', poem: 'fx', number: 2 }, { corpus: c }).includes(T.abyat[2][0])); assert.ok(randomNumber.answerView({ kind: 'tuhfa', number: 2 }, { corpus: c }).includes(tu.abyat[2][0]));
   assert.ok(whichNumber.render({ kind: 'tuhfa', poem: 'fx', number: 2 }, { corpus: c }).includes(T.abyat[2][0]));
   assert.ok(whichNumber.render({ kind: 'tuhfa', number: 2 }, { corpus: c }).includes(tu.abyat[2][0]));
   assert.ok(opening(c, 'tuhfa', 2, 6, 'fx').startsWith(T.abyat[2][0].split(' ')[0])); assert.ok(opening(c, 'tuhfa', 2).startsWith(tu.abyat[2][0].split(' ')[0]));

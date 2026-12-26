@@ -11,7 +11,7 @@ import { suraRubs, answerNumbers, normalizeExam } from '../../site/assets/js/cor
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const DIST = path.join(ROOT, 'dist');
+const DIST = process.env.KH_DIST || path.join(ROOT, 'dist');   // (a scratch build: never into dist/ while tests may run)
 let browser, srv, BASE;
 
 before(async () => {

@@ -51,7 +51,9 @@ test('every reference in site/data resolves; the app resolver returns an exact s
     app.forEach((p, i) => {
       const src = sourceOf(mine[i].key, tz, abyat);
       if (!src.includes(p.text)) problems.push(`${r.file} ${r.path} ${r.ref}: app text is not a substring of ${mine[i].key}`);
-      if (p.text !== mine[i].text) problems.push(`${r.file} ${r.path} ${r.ref}: app text differs from the independent resolver`);
+      // EX-43: words picked out of a hemistich are shown without the comma, colon or semicolon an edition put on the last of them
+      const want = /^(t|m:[a-z0-9-]+):\d+:[12]:[0-9-]+$/.test(r.ref) ? mine[i].text.replace(/[\u060C\u061B:]+$/, '') : mine[i].text;
+      if (p.text !== want) problems.push(`${r.file} ${r.path} ${r.ref}: app text differs from the independent resolver`);
       if (p.text !== p.text.trim() || p.text === '') problems.push(`${r.ref}: empty or padded`);
     });
   }

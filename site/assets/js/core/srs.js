@@ -3,12 +3,12 @@
 // step along STEPS (days until it comes back); «متردد» repeats the step; «خطأ» restarts. After the last
 // step it leaves the queue, and re-enters if it is missed again.
 export const STEPS = [1, 3, 7, 16, 35];
-/** QZ-17: a question the review can ask: an exam's, or one of «اختبار أي مدى» asked by its verse («أكمل بعد الآية»,
- *  «ما رقمها؟»); its «رتّب الآيات» and «خريطة الصفحة» are not asked in the review yet, so they are not counted either;
+/** QZ-17: a question the review can ask: an exam's, or one asked by its verse («أكمل بعد الآية», «ما رقمها؟», and
+ *  «رقم عشوائي» of the random exam, RND-15); the «رتّب الآيات» and «خريطة الصفحة» of «اختبار أي مدى» are not asked in the review yet, so they are not counted either;
  *  nor a «أكمل بعد الآية» of a verse that is never asked (K: data/quran/next-prompts.json, 0 for 29 verses). */
 export function askable(qid, K) {
   const m = /^q\/(\d+):(\d+)\/(\S+)$/.exec(qid); if (!m) return !qid.startsWith('q/');
-  return m[3] === 'which-number' || (m[3] === 'next' && (!K || !!K[+m[1]]?.[+m[2] - 1]));
+  return /^(which|random)-number$/.test(m[3]) || (m[3] === 'next' && (!K || !!K[+m[1]]?.[+m[2] - 1]));
 }
 const DAY = 86400000;
 const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
