@@ -163,7 +163,7 @@ second opinion. In each cell: correct with no false mark / the same over a phone
 - **whisper-base + khatma comes close, with a model the page already has** and no judge to write in JS: over the three voices it catches
   as many cut words or more, and more of the replaced ones. Clear, it is behind on the reference recitation (87 % against 93 %); over a phone it is a
   little ahead on two voices and well behind on `r1` (13 % against 33 %).
-- The same run repeated al-Minshawi's verses with the second opinion: the page's Whisper 100 % / 100 % / 92 % / 97 %, with khatma
+- The same run repeated the Quran parts of the reference recitation with the second opinion: the page's Whisper 100 % / 100 % / 92 % / 97 %, with khatma
   100 % / 100 % / 85 % / 82 %. On the Quran the page's model alone stays ahead.
 - The words were checked with the models, and by ear where both models of the pair marked the same word for both readers (`t:19`, word 4:
   read as in our text, so the fault is the models'). Cautions: two readers, the phone is simulated, cut and replaced words are made, and the
