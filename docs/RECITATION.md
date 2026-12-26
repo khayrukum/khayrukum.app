@@ -169,6 +169,42 @@ second opinion. In each cell: correct with no false mark / the same over a phone
   read as in our text, so the fault is the models'). Cautions: two readers, the phone is simulated, cut and replaced words are made, and the
   readers' cut words are only in the abyat that could be aligned.
 
+**Tasmee Engine and Tilawa v6 (REC-25, 2026-12-26; asked on PR #18).** Read first, then measured:
+
+| | Tasmee Engine 0.7.0 | Tilawa v6 (`@tilawa/core` 3.0.0) |
+|---|---|---|
+| source | [Golden-Quran/tasmee-engine](https://github.com/Golden-Quran/tasmee-engine) | [yazinsai/tilawa](https://github.com/yazinsai/tilawa) |
+| licence | code Unlicense; model CC BY-SA 4.0 (credit it; a changed model is shared alike) | MIT, with credits |
+| download | 24.6 MB model, 1.7 MB table, 0.1 MB engine | 25.7 + 13.7 MB models, 2.3 MB reference, onnxruntime-web beside them |
+| in a page | its own C engine as WebAssembly, no onnxruntime; not on npm, built with Emscripten | onnxruntime-web 1.19 or later |
+| checks | words; vowels, a madd not said, some ghunna and qalqala | words; vowels, letters and tajweed when asked |
+| the Tuhfa | with a table of our own making | not in its reference |
+
+- **«Tilawa v5» is not a new release**: it is the word verifier inside `@tilawa/core` 2.5, measured above; the sizes 25 and 68 MB are v3's. v6
+  replaced both on 2026-12-24. Its authors report that it catches fewer of real learners' mistakes than 2.5 (42 of 70 against 58) and warns less on long clean recitation.
+- Tasmee is published for more than Android; its authors say every build gives the same verdicts. Measured here through its Python package, not in a page.
+
+The Tuhfa by the two other readers, the clips of REC-24, on a laptop (the reference recitation and the Quran parts need the bench: next run). In each
+cell, as above: correct with no false mark / over a phone / cut word caught / replaced word caught:
+
+| judge | `r1` | `r2` |
+|---|---|---|
+| Tasmee | 0 % / 0 % / 98 % / 100 % | 3 % / 2 % / 100 % / 98 % |
+| Tasmee + khatma | 43 % / 11 % / 96 % / 94 % | 90 % / 75 % / 90 % / 88 % |
+| Tasmee + tajweed-v2 | 13 % / 5 % / 75 % / 74 % | 69 % / 46 % / 98 % / 86 % |
+| khatma + tajweed-v2 (as above) | 62 % / 33 % / 74 % / 70 % | 95 % / 90 % / 88 % / 79 % |
+
+- **Tasmee does not follow the Tuhfa.** Of the words of the correct abyat it marks 60 % for `r1` and 32 % for `r2`, so nearly every bayt has a false mark, and
+  the high «caught» says little: it marks most words. Its model was trained on Quran recitation only; it writes other sounds than those recited.
+  The table is not the cause: the same code gives its published table, sound for sound, on 300 verses.
+- **Beside khatma it is worse than tajweed-v2 is on correct abyat**, on both voices and over a phone, though it lets fewer changed words through.
+- **On the Quran, five verses only** (18 clips, the reference recitation, the same laptop): both leave the ten correct clips unmarked. Tasmee marks the
+  four cut words and three of the four replaced; Tilawa v6 three of the four cut and one of the four replaced. One replaced word was the same word again, which
+  nobody can catch: the bench no longer does that (`donor.py`); it had not happened in any clip measured before.
+
+**Whisper's rows vary a little with the processor.** The same clips and model gave whisper-base + khatma 62 % / 13 % on `r1` in one run and
+57 % / 16 % in the next and on the laptop; the rows of khatma and tajweed-v2 were the same each time. A difference of a few points between two Whisper rows is not a finding.
+
 **Tajweed mistakes really made** — [obadx/qdat_bench](https://huggingface.co/datasets/obadx/qdat_bench) (Apache-2.0), 159
 learners, the end of 5:109, labelled by hand (`tajweed-qdat.py`). The model's author measured the model on this set and
 set its long-madd timing with it, so these are on the flattering side:
