@@ -227,7 +227,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: asr-bench-engines, path: 'e-*.json', retention-days: 7 }
   # REC-18: .github/asr-bench-tajweed — a tajweed-aware model (tajweed-v2) and a smaller word model (khatma) beside the
-  # page's Whisper, on the same clips: the Quran parts of the reference recitation, the Tuhfa, and the Tuhfa by two other reciters (REC-24:
+  # page's Whisper (REC-25: and Tasmee Engine, and Tilawa v6 on the Quran), on the same clips: the Quran parts of the reference recitation, the Tuhfa, and the Tuhfa by two other reciters (REC-24:
   # public recordings, fetched here from their source, measured and dropped; tools/asr/tuhfa-readers.py), side by side
   tajweed:
     runs-on: ubuntu-latest
@@ -250,8 +250,9 @@ jobs:
           command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           # quran-transcript: the version current when tajweed-v2 was published (its rule engine reads the text through it)
           pip install -q numpy scipy onnx==1.24.0 onnxruntime quran-transcript==0.6.4 levenshtein==0.27.1
-          npm install --no-audit --no-fund && npm install --no-save --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.8.1
+          npm install --no-audit --no-fund && npm install --no-save --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.8.1 @tilawa/core@3.0.0
           bash tools/asr/tajweed-models.sh new-models
+          python3 tools/asr/tasmee-check.py new-models/tasmee --check
           python3 tools/asr/tajweed-judge.py --selftest
           python3 tools/asr/tajweed_text.py new-models/tajweed 300
       # REC-24: the word times of the other reciters' clips (tools/asr/fa.py), as for REC-14
