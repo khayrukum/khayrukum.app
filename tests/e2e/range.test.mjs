@@ -671,6 +671,8 @@ test('MSH-13 (owner 2026-12-07): the range goes on in «المصحف» — the l
   // the verse it was at is marked, and nothing sounds before the reader's tap
   assert.deepEqual(await p.evaluate(() => [...new Set([...document.querySelectorAll('.w.on')].map(x => x.dataset.v))]), ['1:3']);
   await p.waitForSelector('#muPlay.primary:not([hidden])');
+  // MSH-22: the range handed over, still to be heard — the sign of «تلاوة» filled, named «أكمل التلاوة»
+  assert.deepEqual(await p.$eval('#muPlay', x => [x.getAttribute('aria-label'), x.title, x.querySelector('svg use').getAttribute('href').split('#')[1], getComputedStyle(x).backgroundColor !== 'rgba(0, 0, 0, 0)']), ['أكمل التلاوة', 'أكمل التلاوة', 'i-play', true]);
   await p.click('#muPlay'); await playing(p);
   await p.waitForSelector('.w.hr');
   assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.w.hr')).display), 'inline', 'the tint does not move the words');
@@ -679,6 +681,31 @@ test('MSH-13 (owner 2026-12-07): the range goes on in «المصحف» — the l
   await au(p, a => { a.currentTime = 12.5; });
   await p.waitForFunction(() => { const x = document.querySelector('.w.hr'); return x && x.dataset.v !== '1:3'; }, null, { timeout: 5000 });
   await p.click('#muPlay'); await p.waitForFunction(() => document.querySelector('audio').paused);
+  assert.deepEqual(p.errors, []);
+});
+
+test('MSH-22, MSH-21: the reciter\'s button is a sign with its name; the phone turned upright while a verse of the other face is recited shows that face', async () => {
+  const { ctx, p } = await page({ serviceWorkers: 'block', viewport: { width: 844, height: 390 } });
+  const stand = fs.readFileSync(path.join(ROOT, 'site/assets/fonts/amiri-400.woff2'));
+  await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
+  await ctx.route('**/assets/mushaf/*', r => r.fulfill({ body: stand, contentType: 'font/woff2' }));
+  await ctx.route('**/data/mushaf/*', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'site/data/mushaf', r.request().url().split('/').pop().split('?')[0])), contentType: 'application/json' }));
+  await p.goto(BASE + 'mushaf/?p=1'); await p.waitForSelector('.mt-pg .w', { state: 'attached' }); await p.waitForSelector('#muPlay:not([hidden])');
+  const sign = () => p.$eval('#muPlay', x => [x.getAttribute('aria-label'), x.title, x.querySelector('svg[aria-hidden=true] use').getAttribute('href').split('#')[1], x.textContent.trim(), x.classList.contains('primary')]);
+  assert.deepEqual(await sign(), ['تلاوة', 'تلاوة', 'i-play', '', false]);
+  assert.deepEqual(await p.$$eval('.mt-pg', xs => xs.filter(x => x.offsetParent).map(x => x.dataset.p)), ['1', '2'], 'two faces; page 1 is the reader\'s');
+  await p.click('#muPlay'); await playing(p);
+  await p.waitForFunction(() => document.querySelector('#muPlay').getAttribute('aria-label') === 'إيقاف مؤقت'); assert.deepEqual(await sign(), ['إيقاف مؤقت', 'إيقاف مؤقت', 'i-pause', '', false]);
+  // a verse of the left face (2:2, the tenth entry of the fixture's part) is being recited: nothing is turned, both faces are shown
+  await au(p, (a, t) => { a.currentTime = t; }, start(9) + 0.6);
+  await p.waitForFunction(() => { const x = document.querySelector('.w.hr, .w.hw'); return x && x.dataset.v === '2:2'; }, null, { timeout: 8000 });
+  assert.equal(await p.$eval('#muPg', x => x.value), '١');
+  // upright: the one face shown is the one being recited, with its pickers; the recitation goes on
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(500);
+  assert.deepEqual(await p.$$eval('.mt-pg', xs => xs.filter(x => x.offsetParent).map(x => x.dataset.p)), ['2'], 'upright: the face of the verse heard');
+  assert.equal(await p.$eval('#muPg', x => x.value), '٢'); assert.equal(await au(p, a => a.paused), false);
+  assert.ok(await p.$eval('.w[data-v="2:2"]', x => !!x.offsetParent), 'the verse heard is on the face shown');
+  await p.click('#muPlay'); await p.waitForFunction(() => document.querySelector('audio').paused && document.querySelector('#muPlay').getAttribute('aria-label') === 'تلاوة'); assert.equal((await sign())[2], 'i-play');
   assert.deepEqual(p.errors, []);
 });
 
@@ -1098,4 +1125,44 @@ test('RNG-46 (owner 2026-12-23: «الترديد ممكن يتحط في المش
     assert.deepEqual(L2, { on: true, all: true, over: 0 }, '200 %: ' + l + ' on the screen, scrolling inside itself'); await p.keyboard.press('Escape');
   }
   assert.deepEqual(p.errors, []);
+});
+
+// MSH-22 with MSH-13 (reviewer 2026-12-26: the filled sign lost to the round button's surface — a white sign on a
+// near-white button, a dark one on a dark button at night)
+test('MSH-13 with MSH-22: a range handed over to a phone held sideways — «أكمل التلاوة» is a filled round sign that can be seen, light and dark; one tap plays', async () => {
+  const stand = fs.readFileSync(path.join(ROOT, 'site/assets/fonts/amiri-400.woff2'));
+  for (const scheme of ['light', 'dark']) {
+    const { ctx, p } = await page({ serviceWorkers: 'block', viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, colorScheme: scheme });
+    await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
+    await ctx.route('**/assets/mushaf/*', r => r.fulfill({ body: stand, contentType: 'font/woff2' }));
+    await ctx.route('**/data/mushaf/*', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'site/data/mushaf', r.request().url().split('/').pop().split('?')[0])), contentType: 'application/json' }));
+    await p.goto(BASE + 'mushaf/?from=1:1&to=1:7&at=1:3&loop=1'); await p.waitForSelector('.mt-pg .w.on', { state: 'attached' }); await p.waitForSelector('#muPlay.primary:not([hidden])');
+    assert.equal(await p.evaluate(() => document.body.classList.contains('mt-imm') && !document.body.classList.contains('mt-idle')), true, scheme + ': sideways, the controls shown');
+    const look = () => p.evaluate(() => {
+      const rgb = c => { const k = document.createElement('canvas'); k.width = k.height = 1; const g = k.getContext('2d', { willReadFrequently: true }); g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const L = c => { const [r, g, b] = rgb(c).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const ratio = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const x = document.querySelector('#muPlay'), c = getComputedStyle(x), svg = x.querySelector('svg'), shape = getComputedStyle(svg.querySelector('use')), b = x.getBoundingClientRect(), root = getComputedStyle(document.documentElement), v = n => root.getPropertyValue(n).trim();
+      const ink = getComputedStyle(svg).color;   // (the drawing is `currentColor`)
+      return { name: x.getAttribute('aria-label'), sign: svg.querySelector('use').getAttribute('href').split('#')[1], cls: x.className, bg: rgb(c.backgroundColor).join(), accent: rgb(v('--accent')).join(), surface: rgb(v('--surface')).join(), ink: rgb(ink).join(), accentInk: rgb(v('--accent-ink')).join(), alpha: c.backgroundColor,
+        contrast: +ratio(c.backgroundColor, ink).toFixed(2), onPaper: +ratio(c.backgroundColor, getComputedStyle(document.querySelector('.mt-sp')).backgroundColor).toFixed(2), round: c.borderRadius, w: b.width, h: b.height, fixed: c.position, fill: shape.fill, next: rgb(getComputedStyle(document.querySelector('#muNext')).backgroundColor).join() };
+    });
+    const a = await look();
+    assert.deepEqual([a.name, a.sign], ['أكمل التلاوة', 'i-play'], scheme);
+    assert.equal(a.bg, a.accent, `${scheme}: the button is filled with the accent (${a.bg}), not the surface (${a.surface})`); assert.notEqual(a.bg, a.surface);
+    assert.equal(a.ink, a.accentInk, `${scheme}: its sign is drawn in the accent's ink`);
+    assert.ok(a.contrast >= 3, `${scheme}: the sign on its button, ${a.contrast}:1 (≥ 3:1, WCAG 1.4.11)`);
+    assert.ok(a.onPaper >= 3, `${scheme}: the button on the page's paper, ${a.onPaper}:1`);
+    assert.deepEqual([a.round, a.w >= 43.9 && a.h >= 43.9, a.fixed, a.next], ['50%', true, 'fixed', a.accent], `${scheme}: round, 44 px, beside the pages, filled as «الصفحة التالية» is`);
+    // what is drawn: the pixels at the heart of the button are the accent's or the ink's, never the surface's
+    { const b = await p.$eval('#muPlay', x => { const r = x.getBoundingClientRect(); return { x: r.left + 8, y: r.top + 8, width: r.width - 16, height: r.height - 16 }; }), shot = await p.screenshot({ clip: b });
+      const px = await p.evaluate(async src => { const im = new Image(); im.src = src; await im.decode(); const k = document.createElement('canvas'); k.width = im.width; k.height = im.height; const g = k.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, k.width, k.height).data, seen = new Map(); for (let i = 0; i < d.length; i += 4) { const key = d[i] + ',' + d[i + 1] + ',' + d[i + 2]; seen.set(key, (seen.get(key) || 0) + 1); } return [...seen].sort((x, y) => y[1] - x[1]).slice(0, 2).map(x => x[0]); }, 'data:image/png;base64,' + shot.toString('base64'));
+      assert.equal(px[0], a.accent, `${scheme}: most of the button, as drawn, is the accent (${px})`); assert.ok(px.includes(a.accentInk), `${scheme}: and the sign in it is the ink (${px})`); }
+    // one tap plays; then it is the pause sign, an ordinary round button (the surface), still readable
+    await p.click('#muPlay'); await playing(p); await p.waitForFunction(() => document.querySelector('#muPlay').getAttribute('aria-label') === 'إيقاف مؤقت');
+    const b = await look(); assert.deepEqual([b.sign, b.bg, /primary/.test(b.cls)], ['i-pause', b.surface, false], scheme + ': playing — the pause sign on the surface');
+    assert.ok(b.contrast >= 3, `${scheme}: the pause sign on its button, ${b.contrast}:1`);
+    await p.click('#muPlay'); await p.waitForFunction(() => document.querySelector('audio').paused);
+    assert.deepEqual(p.errors, []);
+  }
 });

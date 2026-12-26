@@ -28,6 +28,13 @@
   رابط إلى «اختبار أي مدى» على المدى نفسه.
 - **القرآن الكريم**: المصحف، والاستماع والتكرار، واختبار أي مدى. وكل واحد منها يوصل إلى الآخرَين على الموضع نفسه.
   ومن كل واحد منها تُفتح صفحة «عن السورة»: نوعها وعدد آياتها وترتيبها في النزول، ومقاصدها، وملخص موضوعاتها.
+  وفي «المصحف»: إذا أُمسك الهاتف بالعرض ظهر الوجهان كاملين على الشاشة كلها دائمًا (هيئة «ملء الشاشة»)، وتختفي
+  الأزرار بعد لحظات وتعود بنقرة على الصفحة، والسحب يقلّب الصفحة ولا يُظهرها؛ وإذا أُعيد الهاتف قائمًا عادت الصفحة كما
+  كانت، برأسها وروابطها.
+  وأزرار «المصحف» وصفحة المتن علامات بلا كلمات، لكل علامة اسم واحد يقرؤه قارئ الشاشة: سهمان للصفحة السابقة
+  والتالية، وميكروفون لـ«تسميع حر»، ومثلث لـ«تلاوة»، وأربعة أركان لـ«ملء الشاشة / صغّر العرض»؛ ورقم الصفحة مكتوب
+  بالكلمات. وهي شريط واحد نحيف أسفل الصفحة؛ وإذا أُمسك الهاتف بالعرض صارت أزرارًا مستديرة على جانبي الصفحتين لا
+  تغطي شيئًا منهما، ومعها بيت يعود إلى «خيركم من تعلّمه».
 - **متون التجويد**: «تحفة الأطفال» (المتن والشرح، والاختبار، والاستماع) ثم «المقدمة الجزرية» (المتن والشرح، والاختبار؛ بلا
   تلاوة)، كل متن تحت اسمه. ومتون علم آخر تأخذ قسمًا باسمها («متون النحو»).
 - **سجلّك**: سجلي. والإعدادات وعن التطبيق في أسفل كل صفحة.
@@ -67,11 +74,24 @@ random       «الاختبار العشوائي» (2026-12-25, RND-14…18): th
 quiz order   «اختبار أي مدى»: every round comes shuffled; the chips «عشوائي / بالترتيب» on the written rounds, «أوائل
              الحروف» and «الإخفاء التدريجي» put them back in the exams' / the mushaf's order (QZ-22)
 budget       every build prints and checks the precache the full build would have (every recitation + the speech model),
-             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 4.9 KB are free (2,043.1 KB
-             used since the random exam over the whole mushaf, 2026-12-25; it was 8.7 KB free before); a data file that says "precache": false is kept
+             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 82.8 KB are free (1,965.2 KB
+             used, 2026-12-26: it had reached 2,047.5 KB with the signs of «المصحف», MSH-22; given back — the maskable
+             512 px icon is shipped but not precached, the system fetches a manifest's icons itself at install
+             (OFF-02); the icon file is shipped without its repeated attributes, said once by ui.icon() (VIS-03); the
+             manifest without spaces; the retired data/plan/baqarah.json outside the list (DATA-30)); a data file that says "precache": false is kept
              once read instead (OFF-05d: the owner's review list), the first page ever keeps what it read once the
              worker has it — a read still on its way too (OFF-05e) — and such a file, like a kept sharh, is asked of
              the network first, the kept copy answering offline (OFF-05f)
+mushaf       mushaf/ on a phone held sideways (a short wide view with a coarse first pointer) is always in the layout of
+             «ملء الشاشة»: the two whole faces, the controls beside them, shown on a tap only (MSH-21, MSH-17). The layout
+             follows the phone; the saved choice, the page, the marked verse and the history do not. The pickers and
+             the links to listen / test / «عن السورة» are reached upright; the hub is one of the sideways controls.
+             A short wide window with a mouse keeps the ordinary page.
+controls     mushaf/ and matn/ (MSH-22): one strip of 45 px at the foot, in and out of «ملء الشاشة» — signs with one
+             name each (→ ← the page before / after, a microphone «تسميع حر», a triangle «تلاوة», four corners «ملء
+             الشاشة / صغّر العرض»), the page in words; «انتهيت» stays a word while «التسميع الحر» listens. On a phone
+             held sideways, in mushaf/, the same signs are round buttons beside the two pages (nothing over a page),
+             with a house that leads to the hub. The stylesheet's limit is 45 KB since then (NFR-PERF-03).
 offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page (and the outlines, OFF-32)
 outlines     «قبل أن تبدأ» of «اختبار أي مدى» is there for every span: a fold per sura (QZ-21), holding «من مقاصد السورة»
              from «المختصر في التفسير» with its credit (QuranEnc.com, the version; data/sura-info.json, precached, OFF-33),

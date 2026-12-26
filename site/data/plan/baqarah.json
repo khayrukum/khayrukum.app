@@ -1,5 +1,6 @@
 {
   "schema": "plan",
+  "precache": false,
   "version": "1.0.0",
   "id": "baqarah",
   "sura": 2,

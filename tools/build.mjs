@@ -101,6 +101,25 @@ for (const rel of walk(SITE)) {
   else if (rel.startsWith('assets/css/') && rel.endsWith('.css')) fs.writeFileSync(dst, packCss(fs.readFileSync(path.join(SITE, rel), 'utf8')));
   else fs.copyFileSync(path.join(SITE, rel), dst);
 }
+// OFF-05 (2026-12-26, the precache was 0.5 KB from its limit): the icon file is shipped without what every line
+// drawing repeats — `fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"`
+// is said once, on the <svg> that `ui.icon()` writes, and inherited through <use>. A symbol with another stroke width
+// keeps it; a filled one (no attribute of its own, every shape with its fill) says `stroke="none"`; any other symbol
+// stops the build. The source file stays the designer's (tests/unit/icons.test.mjs); so does the rendering.
+{
+  const f = path.join(OUT, 'assets/icons/ui.svg'), LINE = /^ fill="none" stroke="currentColor" stroke-width="([\d.]+)" stroke-linecap="round" stroke-linejoin="round"$/;
+  const said = fs.readFileSync(path.join(SITE, 'assets/js/core/ui.js'), 'utf8').includes('aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use ');
+  if (!said) { fail('ui.icon() no longer says the line attributes that the build takes off ui.svg'); process.exit(1); }
+  const out = fs.readFileSync(f, 'utf8').replace(/<symbol id="([^"]+)" viewBox="([^"]+)"([^>]*)>([\s\S]*?)<\/symbol>\n?/g, (m, id, vb, at, body) => {
+    const w = LINE.exec(at), shapes = body.match(/<\w+[^>]*>/g) || [];
+    let keep;
+    if (w) keep = w[1] === '1.6' ? '' : ` stroke-width="${w[1]}"`;
+    else if (!at && !/stroke/.test(body) && shapes.every(x => / fill="/.test(x))) keep = ' stroke="none"';
+    else { fail(`ui.svg: the symbol ${id} is neither a line drawing nor a filled one (tools/build.mjs)`); process.exit(1); }
+    return `<symbol id="${id}" viewBox="${vb}"${keep}>${body}</symbol>`;
+  });
+  fs.writeFileSync(f, out);
+}
 if (excluded.length) {
   const idx = readJson(path.join(OUT, 'data/exams/index.json'));
   idx.exams.forEach(e => { if (excluded.includes(e.id)) e.status = 'soon'; });
@@ -206,6 +225,8 @@ const KEPT = [];
     try { const j = JSON.parse(s0); s1 = JSON.stringify(j); if (j?.precache === false && rel.startsWith('data/')) KEPT.push(rel.split(path.sep).join('/')); } catch (e) { fail(`${rel}: not valid JSON (${e.message})`); process.exit(1); }
     if (s1.length < s0.length) { fs.writeFileSync(f, s1); saved += Buffer.byteLength(s0) - Buffer.byteLength(s1); }
   }
+  // (the web manifest is JSON under another name: the same, 2026-12-26)
+  { const f = path.join(OUT, 'manifest.webmanifest'), s0 = fs.readFileSync(f, 'utf8'); fs.writeFileSync(f, JSON.stringify(JSON.parse(s0))); saved += Buffer.byteLength(s0) - fs.statSync(f).size; }
   ok(`JSON minified: ${(saved / MB).toFixed(2)} MB saved`);
 }
 
@@ -218,7 +239,11 @@ const quranLater = rel => { const m = rel.match(/^data\/(?:quran|outlines)\/(\d{
 const ALATER = new Set((readJson(path.join(SITE, 'data/audio/index.json')).collections || []).filter(c => c.precache === false).map(c => 'data/audio/' + c.manifest));
 // OFF-05b: the sharh of a poem marked `sharhPrecache: false` in data/poems.json is kept once read instead (the matn page reads it as it opens)
 const SLATER = new Set(readJson(path.join(SITE, 'data/poems.json')).poems.filter(p => p.sharh && p.sharhPrecache === false).map(p => `data/${p.id}/sharh.json`));
-const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !quranLater(rel) && !ALATER.has(rel) && !SLATER.has(rel) && !KEPT.includes(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && !rel.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d/.test(rel) && rel !== 'data/quran/find.json' && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
+// OFF-02 (2026-12-26): the maskable 512 px icon is named by the web manifest only — the system fetches it itself when
+// the app is installed, online, and keeps its own copy; no page draws it — so it is not in the list (81 KB). The plain
+// 512 px one stays: the lock screen's picture of what is playing is it (core/audio-session.js), offline too.
+const MANIFEST_ONLY = new Set(['assets/icons/icon-512-maskable.png']);
+const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !MANIFEST_ONLY.has(rel) && !quranLater(rel) && !ALATER.has(rel) && !SLATER.has(rel) && !KEPT.includes(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && !rel.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d/.test(rel) && rel !== 'data/quran/find.json' && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
 // SOURCE_DATE_EPOCH (set by the deploy workflows to the commit time) makes a re-deploy of the same commit byte-identical (OFF-10).
 const date = (process.env.SOURCE_DATE_EPOCH ? new Date(+process.env.SOURCE_DATE_EPOCH * 1000) : new Date()).toISOString();
 const files0 = walk(OUT).filter(PRE);
@@ -260,9 +285,10 @@ for (const page of walk(path.join(OUT, 'assets/js/pages'))) {
   if (bytes > 150 * 1024) { fail(`${page}: first-party JS ${(bytes / 1024).toFixed(0)} KB > 150 KB`); problems++; }
 }
 const cssBytes = walk(path.join(OUT, 'assets/css')).reduce((a, f) => a + fs.statSync(path.join(OUT, 'assets/css', f)).size, 0);
-// NFR-PERF-03: 44 KB since 2026-12-23 (owner: «نرفع الحد لـ٤٤ كيلو», for the visual redesign VIS-*)
-if (cssBytes > 44 * 1024) { fail(`CSS ${(cssBytes / 1024).toFixed(1)} KB > 44 KB`); problems++; }
-ok(`budgets: CSS ${(cssBytes / 1024).toFixed(1)} KB; JS per page checked`);
+// NFR-PERF-03: 44 KB since 2026-12-23 (owner: «نرفع الحد لـ٤٤ كيلو», for the visual redesign VIS-*); 45 KB since
+// 2026-12-26 (owner, 20:07 Cairo: «١. ماشي», for the controls of «المصحف» beside the pages, MSH-22)
+if (cssBytes > 45 * 1024) { fail(`CSS ${(cssBytes / 1024).toFixed(1)} KB > 45 KB`); problems++; }
+ok(`budgets: CSS ${cssBytes} B of ${45 * 1024}; JS per page checked`);
 
 // ---------- reminders ----------
 // every poem of data/poems.json (MAT-08)

@@ -79,7 +79,8 @@ export function canonicalize(keep = []) {
 }
 
 /** VIS-03: an icon of the set drawn for the app (assets/icons/ui.svg, precached); decoration, the label says what it is. */
-export const icon = (id, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="${url('assets/icons/ui.svg')}#${id}"/></svg>`;
+// (the line drawing's attributes are said once here: the build takes them off every symbol of the shipped file, OFF-05)
+export const icon = (id, cls = 'i') => `<svg class="${cls}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="${url('assets/icons/ui.svg')}#${id}"/></svg>`;
 
 /**
  * Common page setup. opts: { notes: ['quran'|'tuhfa'], poem: the poem's short name (see setNotes), home: true, keep: [query params] }

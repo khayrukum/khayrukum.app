@@ -75,3 +75,33 @@ test('axe-core and target size on «قبل أن تبدأ» with a fold open (QZ-
   } finally { await b.close(); srv.close(); }
   assert.deepEqual(found, []);
 });
+
+// MSH-22 (owner 2026-12-26: «ممكن بالايكونز برضه»): the controls of «المصحف» are signs — every one has a name, as a strip
+// (upright) and as round buttons beside the pages (sideways), in both themes; the same for the strip of a matn's page.
+// «المصحف» is switched on for the test, with a stand-in font (its page fonts are not in Git).
+test('axe-core, names and target size on the signs of «المصحف» and of a matn\'s page (MSH-22)', { skip: !axeSource && 'axe-core not installed' }, async () => {
+  const { chromium } = require('playwright');
+  const srv = createServer(DIST); await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/`;
+  const stand = fs.readFileSync(path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../site/assets/fonts/amiri-400.woff2'));
+  const b = await chromium.launch(), found = [];
+  try {
+    for (const scheme of ['light', 'dark']) for (const [W, H, u] of [[375, 800, 'mushaf/?p=42'], [844, 390, 'mushaf/?p=42'], [375, 800, 'matn/']]) {
+      const ctx = await b.newContext({ viewport: { width: W, height: H }, colorScheme: scheme, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+      await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { enabled: true }; r.fulfill({ json: x }); });
+      await ctx.route('**/assets/mushaf/*', r => r.fulfill({ body: stand, contentType: 'font/woff2' }));
+      const p = await ctx.newPage(), at = `${scheme} ${u} ${W}×${H}`;
+      await p.goto(base + u); await p.waitForSelector('.mt-pg .w, .mt-b', { state: 'attached' }); await p.waitForLoadState('networkidle');
+      // (the microphone and the reciter are not in the test build: their buttons are shown as the trial phone shows them)
+      await p.evaluate(() => { document.querySelector('.swh')?.remove(); for (const id of ['muFree', 'muPlay']) { const x = document.querySelector('#' + id); if (!x) continue; x.hidden = false; if (!x.firstChild) { x.innerHTML = document.querySelector('#muNext').innerHTML; x.setAttribute('aria-label', 'تلاوة'); x.title = 'تلاوة'; } } });
+      const ctl = await p.$$eval('.mt-nav button, .mt-nav a', xs => xs.filter(x => !x.hidden).map(x => { const r = x.getBoundingClientRect(); return { id: x.id, name: x.getAttribute('aria-label'), title: x.title, hid: x.querySelector('svg')?.getAttribute('aria-hidden'), w: r.width, h: r.height }; }));
+      if (ctl.length < 3) found.push(`${at}: ${ctl.length} controls`);
+      for (const c of ctl) if (!c.name || c.title !== c.name || c.hid !== 'true' || c.w < 44 || c.h < 44) found.push(`${at}: ${JSON.stringify(c)}`);
+      if (/[A-Za-z]/.test(ctl.map(c => c.name).join(''))) found.push(`${at}: a name that is not Arabic`);
+      await p.addScriptTag({ content: axeSource }).catch(async () => { await p.evaluate(axeSource); });
+      const v = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map(x => ({ id: x.id, impact: x.impact, n: x.nodes.length, t: x.nodes[0]?.target })));
+      v.filter(x => x.impact === 'serious' || x.impact === 'critical').forEach(x => found.push(`${at}: ${x.id} (${x.n}) ${JSON.stringify(x.t)}`));
+      await ctx.close();
+    }
+  } finally { await b.close(); srv.close(); }
+  assert.deepEqual(found, []);
+});

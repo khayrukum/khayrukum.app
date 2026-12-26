@@ -36,6 +36,42 @@ test('OFF-05c, OFF-05: the build says what the full precache would be, under 2.0
   console.log(`# precache: audio off ${(total / 1024).toFixed(1)} KB; with every recitation and the model (computed) ${(full / 1024).toFixed(1)} KB; free ${((2 * MB - full) / 1024).toFixed(1)} KB`);
 });
 
+// 2026-12-26 (the precache was 0.5 KB from its limit after MSH-22): what left the list, and why each may
+test('OFF-02, OFF-05, DATA-30, VIS-03: the bytes given back on 2026-12-26 — the maskable icon and the retired plan file are outside the list, the icon file is shipped without its repeated attributes, the manifest without spaces', () => {
+  const out = path.join(TMP, 'off'), has = u => OFF.some(e => e.url === u), walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  const pages = walk(path.join(ROOT, 'site')).filter(f => /\.(html|js|css)$/.test(f) && !f.includes('/assets/asr/')).map(f => [f, fs.readFileSync(f, 'utf8')]);
+  // (e) the maskable 512 px icon: named by the manifest alone, which the system reads when the app is installed (online) —
+  // shipped, not precached; the plain one is the lock screen's picture of what plays (AUD-44) and stays, with the others
+  const man = JSON.parse(fs.readFileSync(path.join(out, 'manifest.webmanifest'), 'utf8')), MASK = 'assets/icons/icon-512-maskable.png';
+  assert.ok(man.icons.some(i => i.src === MASK && i.purpose === 'maskable')); assert.ok(fs.existsSync(path.join(out, MASK)), 'still in the build');
+  assert.equal(has(MASK), false, 'not in the precache'); assert.deepEqual(pages.filter(([, t]) => t.includes('icon-512-maskable')).map(x => x[0]), [], 'no page names it');
+  for (const u of ['assets/icons/icon-512.png', 'assets/icons/icon-192.png', 'assets/icons/apple-touch-icon.png', 'assets/icons/ui.svg', 'assets/icons/girih.svg', 'manifest.webmanifest']) assert.ok(has(u), u + ' is precached');
+  assert.ok(pages.some(([f, t]) => f.endsWith('core/audio-session.js') && t.includes("url('assets/icons/icon-512.png')")), 'a page draws the plain 512 px icon: it must stay precached');
+  assert.match(fs.readFileSync(path.join(ROOT, 'tools/build.mjs'), 'utf8'), /const MANIFEST_ONLY = new Set\(\['assets\/icons\/icon-512-maskable\.png'\]\);/);
+  // (a) DATA-30: the retired plan file is read by no page; it says so itself and is kept only if ever read (OFF-05d)
+  assert.equal(json('site/data/plan/baqarah.json').precache, false); assert.equal(has('data/plan/baqarah.json'), false);
+  assert.deepEqual(pages.filter(([, t]) => /plan\/baqarah/.test(t)).map(x => x[0]), [], 'no page reads it');
+  assert.ok(JSON.parse(fs.readFileSync(path.join(out, 'sw.js'), 'utf8').match(/const KEPT = new Set\((\[.*?\])\);/)[1]).includes('data/plan/baqarah.json'), 'the worker keeps it if it is ever read');
+  // (d) the manifest: the same values, no spaces
+  const srcMan = fs.readFileSync(path.join(ROOT, 'site/manifest.webmanifest'), 'utf8'); assert.deepEqual(man, JSON.parse(srcMan));
+  assert.equal(fs.readFileSync(path.join(out, 'manifest.webmanifest'), 'utf8'), JSON.stringify(JSON.parse(srcMan)));
+  // (c) ui.svg as shipped: the same symbols with the same drawings; what every line drawing repeated is said once by ui.icon()
+  const LINE = ' fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+  const syms = t => [...t.matchAll(/<symbol id="([^"]+)" viewBox="([^"]+)"([^>]*)>([\s\S]*?)<\/symbol>/g)].map(m => ({ id: m[1], vb: m[2], at: m[3], body: m[4] }));
+  const A = syms(fs.readFileSync(path.join(ROOT, 'site/assets/icons/ui.svg'), 'utf8')), shippedSvg = fs.readFileSync(path.join(out, 'assets/icons/ui.svg'), 'utf8'), B = syms(shippedSvg);
+  assert.ok(A.length >= 20); assert.deepEqual(B.map(x => [x.id, x.vb, x.body]), A.map(x => [x.id, x.vb, x.body]), 'every symbol, its box and its drawing');
+  for (const [i, a] of A.entries()) {
+    const b = B[i];
+    // what the <svg> of ui.icon() says (LINE) with what the shipped symbol says over it is what the source symbol said
+    if (a.at === LINE) assert.equal(b.at, '', a.id);
+    else if (a.at === LINE.replace('"1.6"', '"1.8"')) assert.equal(b.at, ' stroke-width="1.8"', a.id);
+    else { assert.equal(a.at, '', a.id + ': a filled drawing has no attribute of its own'); assert.equal(b.at, ' stroke="none"', a.id); assert.ok(!/stroke/.test(a.body) && (a.body.match(/<\w+[^>]*>/g) || []).every(x => / fill="/.test(x)), a.id + ': every shape says its fill'); }
+  }
+  assert.match(shippedSvg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg">/); assert.doesNotMatch(shippedSvg, /stroke-linecap|i-star/);
+  assert.ok(fs.readFileSync(path.join(ROOT, 'site/assets/js/core/ui.js'), 'utf8').includes('`<svg class="${cls}" aria-hidden="true"' + LINE + '><use href='), 'ui.icon() says the line attributes once');
+  assert.ok(fs.statSync(path.join(ROOT, 'site/assets/icons/ui.svg')).size - Buffer.byteLength(shippedSvg) >= 1500, 'at least 1.5 KB less');
+});
+
 test('OFF-05c: the guard counts what a real audio build precaches — with the recitation files at hand, every data/audio/ entry of that build is in the guard\'s list at the same size', t => {
   if (!fs.existsSync(path.join(ROOT, 'local-audio/tuhfa'))) return t.skip('no recitation files here (local-audio/ is outside Git)');
   const out = path.join(TMP, 'on'), r = build(out, '--audio', 'auto', '--audio-dir', 'local-audio'); assert.equal(r.status, 0, r.stdout + r.stderr);

@@ -9,7 +9,7 @@ import { config } from '../core/base.js';
 import { audioIndex } from '../core/audio-cache.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
-import { immBars, swipeHint } from '../core/imm.js';
+import { immBars, swipeHint, sign } from '../core/imm.js';
 import * as platform from '../core/platform.js';
 import { paginate, pageOfBayt, typeSize, noted } from '../core/matn-logic.js';
 import { go as to } from '../core/go.js';
@@ -47,10 +47,13 @@ const P = SR.poem || SR;
   const mark = pend.length ? `<p class="muted small center" id="mtRev">${esc(pend.length === Object.keys(T.abyat).length ? M.pendingAll : runs.length > 3 ? M.pendingCount(n(pend.length)) : M.pendingSome(runs.map(([a, b]) => n(a) + (b > a ? M.dash + n(b) : '')).join(M.listSep)))}</p>` : '';
   main.innerHTML = `<div class="field"><select id="mtCh" aria-label="${esc(M.chapter)}">${T.chapters.map(c => `<option value="${c.n}">${esc(M.chOpt(n(c.n), c.name))}</option>`).join('')}</select></div>${mark}
     <div class="mt-sp" id="mtSp"></div>
-    <div class="row mt-nav"><button type="button" class="btn" id="mtPrev" aria-label="${esc(M.prev)}">${M.back}</button><span class="muted small" id="mtInfo" aria-live="polite"></span><button type="button" class="btn" id="mtFull">${esc(M.full)}</button><button type="button" class="btn primary" id="mtNext" aria-label="${esc(M.next)}">${M.fwd}</button></div>
+    <div class="row mt-nav"><button type="button" class="btn quiet" id="mtPrev"></button><span class="muted" id="mtInfo" aria-live="polite"></span><button type="button" class="btn quiet" id="mtFull"></button><button type="button" class="btn quiet" id="mtNext"></button></div>
     <nav class="go row" aria-label="${esc(S.go.label)}">${pm.exam ? `<a class="btn small" href="${to.poem(pm.id).test()}">${esc(M.goTest(pm.short))}</a>` : ''}${heard ? `<a class="btn small" href="${to.poem(pm.id).listen()}" data-k="listen">${esc(M.goListen(pm.short))}</a>` : ''}</nav>
     <div id="mtSh"></div>`;
   const sp = ui.$('#mtSp'), chs = ui.$('#mtCh');
+  // MSH-22: the strip's controls are signs, the same as in «المصحف»; each has its name
+  const full = () => sign(ui.$('#mtFull'), st.imm ? 'i-shrink' : 'i-full', st.imm ? M.exit : M.full);
+  sign(ui.$('#mtPrev'), 'i-back', M.prev); sign(ui.$('#mtNext'), 'i-fwd', M.next); full();
 
   const row = r => {
     if (r[0] === 't') return `<div class="mt-t"><b>${esc(pm.title)}</b><div class="muted small">${esc(pm.by)}</div></div>`;
@@ -121,7 +124,7 @@ const P = SR.poem || SR;
   addEventListener('keydown', e => { if (e.target.closest('select,input')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
   // MTN-07: «ملء الشاشة» is the whole screen, as «وضع العرض»: only the pages and the page buttons, and the browser's
   // own full screen where it has one
-  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); immBars(on, ui.$('.mt-nav'), null, () => { imm(false); platform.exitFullscreen(); }); ui.$('#mtFull').textContent = on ? M.exit : M.full; render(); save(); };
+  const imm = on => { st.imm = on; document.body.classList.toggle('mt-imm', on); immBars(on, ui.$('.mt-nav'), () => { imm(false); platform.exitFullscreen(); }); full(); render(); save(); };
   ui.$('#mtFull').onclick = () => { const on = !st.imm; imm(on); if (on) platform.enterFullscreen(document.documentElement); else platform.exitFullscreen(); };
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!platform.fullscreenElement() && st.imm && wasFull) imm(false); wasFull = !!platform.fullscreenElement(); });
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 120); });
