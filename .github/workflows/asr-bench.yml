@@ -250,7 +250,9 @@ jobs:
           command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           # quran-transcript: the version current when tajweed-v2 was published (its rule engine reads the text through it)
           pip install -q numpy scipy onnx==1.24.0 onnxruntime quran-transcript==0.6.4 levenshtein==0.27.1
-          npm install --no-audit --no-fund && npm install --no-save --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.8.1 @tilawa/core@3.0.0
+          npm install --no-audit --no-fund && npm install --no-save --legacy-peer-deps --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.8.1 @tilawa/core@3.0.0
+          # khatma and tajweed-v2 are measured on the page's own runtime: Tilawa's peer range must not bring a newer one (REC-25)
+          node -e 'const v=f=>JSON.parse(require("fs").readFileSync("node_modules/"+f+"/package.json")),a=v("onnxruntime-web").version,b=v("@huggingface/transformers").dependencies["onnxruntime-web"];console.log("onnxruntime-web",a);if(a!==b)throw Error("not the page\u0027s runtime: "+b)'
           bash tools/asr/tajweed-models.sh new-models
           python3 tools/asr/tasmee-check.py new-models/tasmee --check
           python3 tools/asr/tajweed-judge.py --selftest
