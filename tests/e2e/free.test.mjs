@@ -52,8 +52,8 @@ afterEach(async () => { for (const c of open) await c.close().catch(() => {}); o
 after(async () => { await browser?.close(); await browserDeny?.close(); srvC?.close(); srvD?.close(); fs.rmSync(COPY, { recursive: true, force: true }); });
 
 // a mushaf page with the stand-in worker hearing `pieces`; `seed` runs in the page before anything else (IndexedDB)
-async function mk(pieces, { br = browser, mic = true, seed = null, url = BASEC } = {}) {
-  const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ...(mic ? { permissions: ['microphone'] } : {}) }); open.add(ctx);
+async function mk(pieces, { br = browser, mic = true, seed = null, url = BASEC, touch = false } = {}) {
+  const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block', ...(mic ? { permissions: ['microphone'] } : {}) }); open.add(ctx);
   await ctx.route('**/assets/js/rec/worker.js', r => r.fulfill({ body: workerSrc(pieces), contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp' } })); // a worker of an isolated page must carry COEP (REC-16)
   await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { ...(x.mushaf || {}), enabled: true }; r.fulfill({ json: x }); });
   await ctx.route('**/assets/mushaf/*', r => r.fulfill({ body: stand, contentType: 'font/woff2' }));
@@ -67,6 +67,8 @@ const events = p => p.evaluate(() => new Promise(res => { const q = indexedDB.op
 const colour = p => p.evaluate(() => [...document.querySelectorAll('.mt-pg:not(.alt) .w')].map(w => { const c = getComputedStyle(w).color; return { v: w.dataset.v, i: +w.dataset.i, n: +w.dataset.n || 1, cls: w.className, c, clear: /^rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)$/.test(c) || c === 'transparent' }; }));
 const items = (all, v) => all.filter(x => x.v === v);
 const status = p => p.textContent('#muFrS');
+// MSH-22: the button is the sign of a microphone with its name («تسميع حر», «سمّع مرة أخرى»); while reciting it is the word «انتهيت»
+const name = p => p.$eval('#muFree', x => x.getAttribute('aria-label') || x.textContent.trim());
 // an assertion that records its failure and lets the test go on, so that one defect does not hide the ones after it;
 // the test fails at the end when any was recorded
 const soft = (F, name, fn) => { try { fn(); } catch (e) { F.push(name + ': ' + String(e.message).split('\n').slice(0, 2).join(' ').slice(0, 600)); } };
@@ -76,14 +78,17 @@ test('FRE-01: «تسميع حر» is under the pages where the voice check is, a
   const { p } = await mk([]);
   await p.goto(BASEC + 'mushaf/?p=5'); await p.waitForSelector('.mt-pg:not(.alt) .w');
   await p.waitForSelector('#muFree', { state: 'visible', timeout: 5000 });
-  assert.equal((await p.textContent('#muFree')).trim(), FREE);
-  assert.equal(await p.locator('#muFr').isVisible(), true);
+  assert.equal(await name(p), FREE);
+  // MSH-22: it is one of the signs of the strip at the foot (no bar of its own at the top), named for a screen reader and a pointer
+  assert.deepEqual(await p.$eval('#muFree', x => [x.closest('.mt-nav') !== null, x.title, x.querySelector('svg use')?.getAttribute('href').split('#')[1], x.querySelector('svg').getAttribute('aria-hidden'), document.querySelector('#muFr')]), [true, FREE, 'i-mic', 'true', null]);
+  assert.equal(await p.locator('#muFrS').isHidden(), true, 'no status line while there is nothing to say');
+  // (NFR-A11Y: it is in the page all the same — not `hidden`, empty, 0 px — so that a screen reader announces what it says later)
+  assert.deepEqual(await p.$eval('#muFrS', x => [x.getAttribute('role'), x.hidden, getComputedStyle(x).display !== 'none', x.textContent, x.getBoundingClientRect().height]), ['status', false, true, '', 0]);
   assert.ok(!(await p.evaluate(() => document.body.classList.contains('mu-free'))));
   assert.deepEqual(p.errors, []);
   // the plain build: no data/asr.json, so no row
   const b = await mk([], { url: BASED });
   await b.p.goto(BASED + 'mushaf/?p=5'); await b.p.waitForSelector('.mt-pg:not(.alt) .w'); await b.p.waitForTimeout(800);
-  assert.equal(await b.p.locator('#muFr').isHidden(), true, 'the row stays hidden without the model');
   assert.equal(await b.p.locator('#muFree').isHidden(), true);
   assert.deepEqual(b.p.errors, []);
 });
@@ -94,7 +99,11 @@ test('FRE-02/03/04/05: the place is found, the page turned to it, the words appe
   await p.goto(BASEC + 'mushaf/?p=5'); await p.waitForSelector('.mt-pg:not(.alt) .w'); await p.waitForSelector('#muFree', { state: 'visible' });
   await p.click('#muFree');
   assert.ok(await p.evaluate(() => document.body.classList.contains('mu-free')), 'body.mu-free');
-  assert.equal((await p.textContent('#muFree')).trim(), STOP);
+  assert.equal(await name(p), STOP);
+  // MSH-22: while reciting the strip is the status line over the controls — «→», the meter, «انتهيت», «ملء الشاشة», «←» — and no more
+  { const st = await p.evaluate(() => { const r = x => x.getBoundingClientRect(), nav = document.querySelector('.mt-nav'), s = document.querySelector('#muFrS'), on = [...nav.children].filter(x => x.id && !x.hidden && getComputedStyle(x).display !== 'none');   // (not the first visit's hint, MSH-19)
+      return { h: r(nav).height, says: s.textContent.length > 3 && !s.hidden, above: on.filter(x => x !== s).every(x => r(x).top >= r(s).bottom - 0.5), ids: on.map(x => x.id).join(' '), stop: [r(document.querySelector('#muFree')).height, getComputedStyle(document.querySelector('#muFree')).backgroundColor] }; });
+    assert.ok(st.h <= 68 && st.says && st.above, 'the strip while reciting: ' + JSON.stringify(st)); assert.equal(st.ids, 'muPrev muFrS muFrM muFree muFull muNext'); assert.ok(st.stop[0] >= 44 && st.stop[1] !== 'rgba(0, 0, 0, 0)', '«انتهيت» is a filled button of 44 px'); }
   // the level meter shows that the microphone hears (owner 2026-12-10: «مفيش حاجة تبين ان الصوت شغال»): visible, with a track, and it moves
   { const m = await p.locator('#muFrM').boundingBox(); assert.ok(m && m.width >= 40 && m.height >= 4, 'the meter is drawn: ' + JSON.stringify(m)); }
   await p.waitForFunction(() => document.querySelector('#muFrL').getBoundingClientRect().width > 2, null, { timeout: 5000 });
@@ -145,10 +154,10 @@ test('FRE-02/03/04/05: the place is found, the page turned to it, the words appe
   assert.deepEqual(ev.map(e => [e.qid, e.g, e.tool, e.src, e.type]).sort(), [['q/2:254/next', exp.a, 'exam', 'quran', 'next'], ['q/2:255/next', exp.b, 'exam', 'quran', 'next']]);
   const sess1 = ev[0].session; assert.ok(typeof sess1 === 'string' && sess1.length > 3, 'session id: ' + sess1);
   // «سمّع مرة أخرى»: a second recitation of the same → the same qid in a session of its own is a new event
-  assert.equal((await p.textContent('#muFree')).trim(), AGAIN);
+  assert.equal(await name(p), AGAIN);
   await p.click('#muFree');
   assert.equal(await sheet.isHidden(), true, 'the sheet is hidden when it starts again');
-  assert.equal((await p.textContent('#muFree')).trim(), STOP);
+  assert.equal(await name(p), STOP);
   await p.waitForTimeout(6000); // the second piece comes after about 40 blocks (3.5 s), whatever the first run left on the page
   await p.waitForSelector('.w[data-v="2:256"].fm', { timeout: 15000 });
   await p.click('#muFree');
@@ -166,7 +175,7 @@ test('FRE-02/03/04/05: the place is found, the page turned to it, the words appe
   await p.click('#muFrX');
   assert.equal(await sheet.isHidden(), true);
   assert.ok(!(await p.evaluate(() => document.body.classList.contains('mu-free'))), 'mu-free gone');
-  assert.equal((await p.textContent('#muFree')).trim(), FREE);
+  assert.equal(await name(p), FREE);
   all = await colour(p); assert.ok(all.every(x => !x.clear), 'the words are visible again');
   soft(F, 'page errors', () => assert.ok(!p.errors.length, JSON.stringify(p.errors)));
   assert.deepEqual(F, []);
@@ -245,7 +254,7 @@ test('FRE-06: nothing heard that has a place → a plain message, no sheet, the 
   assert.ok((await status(p)).includes('لم أتعرّف موضع ما قرأت'));
   assert.equal(await p.locator('#muTaf').isHidden(), true, 'no sheet');
   assert.ok(!(await p.evaluate(() => document.body.classList.contains('mu-free'))));
-  assert.equal((await p.textContent('#muFree')).trim(), FREE);
+  assert.equal(await name(p), FREE);
   assert.ok((await colour(p)).every(x => !x.clear), 'the words are visible again');
   soft(F, 'page errors (none heard)', () => assert.ok(!p.errors.length, JSON.stringify(p.errors)));
   // a microphone that is not allowed
@@ -255,8 +264,70 @@ test('FRE-06: nothing heard that has a place → a plain message, no sheet, the 
   await d.p.waitForFunction(() => /لم يُسمح بالميكروفون|تعذّر فتح الميكروفون/.test(document.querySelector('#muFrS').textContent), null, { timeout: 15000 }).catch(async e => { console.log('STATUS', await status(d.p), d.p.errors); throw e; });
   assert.match(await status(d.p), /(لم يُسمح بالميكروفون|تعذّر فتح الميكروفون)[^(]*\(\w+Error/); // REC-13: the refusal says what the browser said (here it has no microphone to give)
   assert.ok(!(await d.p.evaluate(() => document.body.classList.contains('mu-free'))), 'mushaf shown again');
-  assert.equal((await d.p.textContent('#muFree')).trim(), FREE);
+  assert.equal(await name(d.p), FREE);
   assert.ok((await colour(d.p)).every(x => !x.clear), 'the words are visible again');
   soft(F, 'page errors (refused microphone)', () => assert.ok(!d.p.errors.length, JSON.stringify(d.p.errors)));
   assert.deepEqual(F, []);
+});
+
+test('MSH-21 with FRE-03: the phone turned sideways and back while reciting — the recitation goes on, the marks, the status and the bars stay', async () => {
+  const { p } = await mk([{ at: 8, text: ISTI + ' ' + vw(2, 255).join(' ') }], { touch: true });
+  await p.goto(BASEC + 'mushaf/?p=42'); await p.waitForSelector('.mt-pg:not(.alt) .w'); await p.waitForSelector('#muFree', { state: 'visible' });
+  await p.click('#muFree'); await p.waitForFunction(() => document.body.classList.contains('mu-at'), null, { timeout: 15000 });
+  await p.waitForFunction(() => document.querySelectorAll('.mt-pg[data-p="42"] .w.fo').length > 20);
+  const now = () => p.evaluate(() => ({ marks: [...document.querySelectorAll('.mt-pg[data-p="42"] .w')].map(w => w.className.replace(/ ?\bon\b/, '')).join('|'), free: document.body.classList.contains('mu-free'), imm: document.body.classList.contains('mt-imm'), idle: document.body.classList.contains('mt-idle'), btn: document.querySelector('#muFree').textContent.trim(), says: document.querySelector('#muFrS').textContent, meter: !document.querySelector('#muFrM').hidden, sheet: !document.querySelector('#muTaf').hidden }));
+  const a = await now(); assert.deepEqual([a.free, a.imm, a.btn, a.meter, a.sheet], [true, false, STOP, true, false]); assert.match(a.says, /البقرة/);
+  await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(3500);
+  const b = await now(); assert.deepEqual(b, { ...a, imm: true }, 'sideways: the layout only');
+  assert.ok(await p.locator('#muFree').isVisible() && await p.evaluate(() => { const r = document.querySelector('#muFree').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e?.id === 'muFree'; }), '«انتهيت» is in view and can be tapped (the bars stay while reciting, MSH-17)');
+  // MSH-22: sideways the controls stand beside the pages — «انتهيت», the meter and the status over no page, the strip 0 px high, and no room taken from the faces for it
+  assert.deepEqual(await p.evaluate(() => { const r = x => x.getBoundingClientRect(), pgs = [...document.querySelectorAll('.mt-pg')].map(r), l = Math.min(...pgs.map(x => x.left)), rt = Math.max(...pgs.map(x => x.right));
+    const beside = s => { const c = r(document.querySelector(s)); return c.width > 0 && (c.right <= l + 0.5 || c.left >= rt - 0.5) && c.top >= 0 && c.bottom <= innerHeight; };
+    return [beside('#muFree'), beside('#muFrM'), beside('#muFrS'), r(document.querySelector('.mt-nav')).height, document.body.style.getPropertyValue('--nb'), pgs.length, pgs.every(g => Math.abs(g.height - innerHeight) < 1)]; }), [true, true, true, 0, '', 2, true], 'the controls are beside the faces, which keep the whole height');
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(600);
+  assert.deepEqual(await now(), a, 'upright again: as it was');
+  assert.equal(await p.getAttribute('.mt-pg:not(.alt)', 'data-p'), '42');
+  assert.deepEqual(p.errors, []);
+});
+
+// MSH-22 (reviewer 2026-12-26): sideways the status and the page's chip have the same place — one of them is shown
+test('MSH-22 with FRE-06: sideways 667×375 — after a refused microphone and after «nothing recognised» the message stands where the page chip stood, alone, whole on the screen and under the page button', async () => {
+  const look = p => p.evaluate(() => { const r = x => { const e = document.querySelector(x), b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, shown: !e.hidden && getComputedStyle(e).display !== 'none' && b.height > 0 }; }, s = document.querySelector('#muFrS'), c = getComputedStyle(s);
+    const S = r('#muFrS'), others = ['#muInfo', '#muPrev', '#muHome', '#muNext', '#muFree', '#muFrM', '#muPlay'].map(x => [x, r(x)]).filter(x => x[1].shown), pgs = [...document.querySelectorAll('.mt-pg .mu-ln')].map(x => x.getBoundingClientRect());
+    const mid = document.elementFromPoint((S.l + S.r) / 2, (S.t + S.b) / 2);
+    return { text: s.textContent, S, chip: r('#muInfo').shown, touches: others.filter(([, o]) => S.l < o.r && S.r > o.l && S.t < o.b && S.b > o.t).map(x => x[0]), prevB: r('#muPrev').b, on: S.l >= 0 && S.r <= innerWidth && S.t >= 0 && S.b <= innerHeight, overPage: pgs.some(g => S.l < g.right && S.r > g.left), seen: mid === s, more: s.scrollHeight - s.clientHeight, scrolls: c.overflowY, live: s.getAttribute('role'), W: innerWidth, H: innerHeight }; });
+  const check = (v, at) => {
+    assert.deepEqual([v.W, v.H], [667, 375]); assert.ok(v.S.shown && v.seen, `${at}: the message is shown (${JSON.stringify(v.S)})`);
+    assert.equal(v.chip, false, at + ': the page chip is not drawn under it'); assert.deepEqual(v.touches, [], at + ': it touches no control');
+    assert.ok(v.on && !v.overPage, `${at}: whole on the screen, over no page (${JSON.stringify(v.S)})`);
+    assert.ok(v.S.t >= v.prevB + 4, `${at}: under the page button (${v.S.t} ≥ ${v.prevB})`);
+    assert.ok(v.more <= 1 || v.scrolls === 'auto', `${at}: what does not fit is scrolled to, not lost (${v.more} px more, overflow ${v.scrolls})`);
+  };
+  // 1. a refused microphone: a long message, with what the browser said
+  const d = await mk([], { br: browserDeny, mic: false, touch: true }); await d.p.setViewportSize({ width: 667, height: 375 });
+  await d.p.goto(BASEC + 'mushaf/?p=42'); await d.p.waitForSelector('.mt-pg .w', { state: 'attached' }); await d.p.waitForSelector('#muFree', { state: 'visible' });
+  assert.equal(await d.p.evaluate(() => document.body.classList.contains('mt-imm')), true, 'sideways: the layout of «ملء الشاشة»');
+  const chip0 = await d.p.$eval('#muInfo', x => { const b = x.getBoundingClientRect(); return [b.right, b.bottom, x.textContent]; });
+  await d.p.click('#muFree');
+  await d.p.waitForFunction(() => /لم يُسمح بالميكروفون|تعذّر فتح الميكروفون/.test(document.querySelector('#muFrS').textContent) && !document.body.classList.contains('mu-free'), null, { timeout: 15000 });
+  const a = await look(d.p); assert.ok(a.text.length > 40, `a long message (${a.text.length} letters)`); check(a, 'a refused microphone');
+  assert.ok(Math.abs(a.S.r - chip0[0]) < 1 && Math.abs(a.S.b - chip0[1]) < 1, 'it stands where the chip stood');
+  if (a.more > 1) { await d.p.$eval('#muFrS', x => { x.scrollTop = 1e4; }); assert.ok(await d.p.$eval('#muFrS', x => x.scrollTop > 0 && x.scrollTop + x.clientHeight >= x.scrollHeight - 1), 'its end can be scrolled to'); }
+  // a second try clears it while listening is asked for again; the page turned by its button keeps the message until then
+  await d.p.click('#muNext'); await d.p.waitForFunction(() => document.querySelector('.mt-pg')?.dataset.p === '43' || document.querySelector('.mt-pg')?.dataset.p === '44'); check(await look(d.p), 'after a page turned');
+  // upright: the message is the line above the strip's controls, and the page's words are between the buttons again
+  await d.p.setViewportSize({ width: 375, height: 667 }); await d.p.waitForTimeout(600);
+  const u = await d.p.evaluate(() => { const r = x => document.querySelector(x).getBoundingClientRect(), s = document.querySelector('#muFrS'); return { chip: getComputedStyle(document.querySelector('#muInfo')).display !== 'none' && r('#muInfo').height > 0, above: r('#muFrS').bottom <= r('#muInfo').top + 0.5 && r('#muFrS').bottom <= r('#muPrev').top + 0.5, whole: s.scrollHeight <= s.clientHeight + 1 && r('#muFrS').top >= 0, style: s.getAttribute('style') || '' }; });
+  assert.deepEqual(u, { chip: true, above: true, whole: true, style: '' }, 'upright: both, the message above');
+  assert.deepEqual(d.p.errors, []);
+  // 2. nothing recognised: a short message, the same place
+  const bas = 'بسم الله الرحمن الرحيم', { p } = await mk([{ at: 8, text: bas }, { at: 20, text: bas }], { touch: true }); await p.setViewportSize({ width: 667, height: 375 });
+  await p.goto(BASEC + 'mushaf/?p=42'); await p.waitForSelector('.mt-pg .w', { state: 'attached' }); await p.waitForSelector('#muFree', { state: 'visible' });
+  await p.click('#muFree'); await p.waitForTimeout(2800); await p.click('#muFree');
+  await p.waitForFunction(() => document.querySelector('#muFrS').textContent.includes('لم أتعرّف موضع ما قرأت') && !document.body.classList.contains('mu-free'), null, { timeout: 15000 });
+  check(await look(p), 'nothing recognised');
+  // «تسميع حر» again: the message gives way to the status of listening, in the same place; the chip stays away while reciting
+  await p.click('#muFree'); await p.waitForFunction(() => document.body.classList.contains('mu-free') && !document.querySelector('#muFrS').textContent.includes('لم أتعرّف'));
+  const l = await look(p); assert.equal(l.chip, false); assert.ok(l.S.shown && l.on);
+  assert.deepEqual(p.errors, []);
 });

@@ -1,0 +1,10 @@
+/* B — «المصحف», phone held sideways, «ملء الشاشة»: the same controls stand in the empty bands beside the pages. */
+@media (min-aspect-ratio:8/5) and (max-height:31.24em){
+.mt-imm .mu~.mt-nav{inset-block:0 auto;block-size:0;padding:0;border:0}
+.mt-imm .mu~.mt-nav>*{position:fixed;inset-inline-start:max(.5rem,var(--sr));max-inline-size:calc(50vw - 64dvh - 1rem - max(var(--sl),var(--sr)));white-space:normal}
+#muFree,#muFrM,#muPlay,#muNext{inset-inline:auto max(.5rem,var(--sl))}
+#muFull,#muFree{top:max(.25rem,var(--st))}
+#muPrev,#muNext{top:calc(50% - 1.375rem)}
+#muPlay,#muInfo,#muFrS{bottom:max(.25rem,var(--sb))}
+#muFrM{top:3.5rem;inline-size:4.5rem}
+}

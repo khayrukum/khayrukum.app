@@ -1,0 +1,1 @@
+.q.r-ok,.q.r-mid,.q.r-bad{border-color:var(--line-soft)}.q.r-ok{border-inline-start-color:var(--ok)}.q.r-mid{border-inline-start-color:var(--mid)}.q.r-bad{border-inline-start-color:var(--bad)}.ans{border-inline-start:0;padding-inline-start:0;border-block-start:1px solid var(--leaf);padding-block-start:.6rem}
