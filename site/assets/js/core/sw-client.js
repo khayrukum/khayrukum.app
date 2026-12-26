@@ -21,7 +21,16 @@ export function register({ toast } = {}) {
   const reloadedFor = new Set();
   sw.addEventListener('controllerchange', () => {
     const c = sw.controller; const id = c ? c.scriptURL + '#' + Date.now() : '';
-    if (!hadController) { hadController = true; markReady(); return; }
+    // OFF-05e: the first worker ever has just taken this page — what the page read under data/ before that went past
+    // it, so it is asked for once more, through the worker: a file kept once read (a sharh, a tafsir, a sura) is kept now
+    // — and so is a read that was still on its way at that moment (a slow sharh), when it ends: it began before `t`
+    if (!hadController) {
+      hadController = true; markReady();
+      const t = performance.now(), again = r => { if (r.startTime < t && r.name.startsWith(url('data/'))) fetch(r.name).catch(() => {}); };
+      performance.getEntriesByType('resource').forEach(again);
+      try { new PerformanceObserver(l => l.getEntries().forEach(again)).observe({ type: 'resource' }); } catch { /* no observer: the finished reads only */ }
+      return;
+    }
     if (reloadedFor.size) return;
     reloadedFor.add(id);
     if (audio.isPlaying()) { toast?.(S.update.afterListening, { sticky: true }); return; }

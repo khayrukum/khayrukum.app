@@ -17,6 +17,7 @@ export const QZ = {
   more: 'أسئلة أخرى', back: 'السابقة', moreV: 'آيات أخرى', again: 'أعد المدى من أوله', left: (d, t) => `${d} من ${t}`,
   showAll: 'أظهر الكل', hideAll: 'أخفِ الكل', harder: 'أخفِ أكثر', easier: 'أخفِ أقل', stage: (k, t) => `المرحلة ${k} من ${t}`,
   gradeGroup: 'قيّم إجابتك', loading: 'جارٍ تحميل النص…',
+  order: 'ترتيب العرض', sort: ['عشوائي', 'بالترتيب'],   // QZ-22
   offline: 'تعذّر تحميل نص هذا المدى. افتحه مرة وأنت متصل، أو احفظ المصحف كله من الإعدادات، ثم يعمل بلا اتصال.', retry: 'أعد المحاولة',
   // QZ-15 / QZ-16
   // `track` as in strings.hifz.ar.js, which this page does not import (NFR-PERF-03)

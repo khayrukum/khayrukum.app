@@ -22,6 +22,9 @@
     {"id": "baqarah-10", "kind": "quran", "status": "published", "title": "اختبار ١٠ – الربعان ١٩–٢٠", "short": "الربعان ١٩–٢٠", "sub": "البقرة ٢٧٢–٢٨٦", "card": "البقرة ٢٧٢–٢٨٦ – ص ٤٦–٤٩", "intro": "الربعان التاسع عشر والعشرون – سورة البقرة، الآيات ٢٧٢–٢٨٦ – من ص ٤٦ إلى ص ٤٩", "sura": 2, "range": [272, 286], "rubs": [19, 20], "pages": [46, 49], "file": "baqarah-10.json", "unit": "آية"},
     {"id": "tuhfa", "kind": "tuhfa", "status": "published", "title": "اختبار تحفة الأطفال", "short": "تحفة الأطفال", "sub": "بيت ١–٦١",
      "card": "المتن كاملًا – ٦١ بيتًا", "intro": "منظومة الشيخ سليمان الجمزوري في التجويد – ٦١ بيتًا – ١٠ أبواب",
-     "range": [1, 61], "file": "tuhfa.json", "unit": "بيت", "audio": "tuhfa"}
+     "range": [1, 61], "file": "tuhfa.json", "unit": "بيت", "audio": "tuhfa"},
+    {"id": "jazariyya", "kind": "poem", "poem": "jazariyya", "status": "published", "title": "اختبار المقدمة الجزرية", "short": "المقدمة الجزرية", "sub": "بيت ١–١٠٩",
+     "card": "المتن كاملًا – ١٠٩ أبيات", "intro": "منظومة الإمام ابن الجزري في التجويد – ١٠٩ أبيات – ١٨ بابًا",
+     "range": [1, 109], "file": "jazariyya.json", "unit": "بيت"}
   ]
 }

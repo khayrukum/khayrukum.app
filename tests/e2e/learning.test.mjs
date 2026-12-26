@@ -9,7 +9,7 @@ import { createServer } from '../../tools/serve.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const DIST = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../dist');
+const DIST = process.env.KH_DIST || path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../dist');   // KH_DIST: a scratch build
 let srv, BASE, browser; const open = new Set();
 before(async () => {
   assert.ok(fs.existsSync(path.join(DIST, 'sw.js')), 'run node tools/build.mjs first');

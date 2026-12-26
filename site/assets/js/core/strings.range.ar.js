@@ -2,9 +2,11 @@
 // that the other pages stay inside their JS budget (NFR-PERF-03). Modern Standard Arabic only (GEN-01).
 export const SR = {
     change: 'غيّر المدى',   // VIS-07: the range in one line opens its picker
-    credits: { muallim: 'تلاوة الشيخ محمود خليل الحصري – المصحف المعلّم' }, material: 'المادة', reciter: 'القارئ', titleTuhfa: 'الاستماع إلى التحفة',   // RNG-44
+    credits: { muallim: 'تلاوة الشيخ محمود خليل الحصري – المصحف المعلّم' }, material: 'المادة', reciter: 'القارئ', titleOf: s => `الاستماع إلى ${s}`,   // RNG-44
      matQuran: 'القرآن الكريم', matSoon: list => `لم يُضَف صوتها إلى الموقع بعد: ${list}.`,
     readT: t => `نص ${t}`,
+    // MAT-06a: the page of a poem that has no recitation at all
+    noRecitation: 'ليس لهذا المتن تلاوة في الموقع. هذا نصه للقراءة، وصفحة المتن فيها صفحاته كاملة.', matnOf: t => `متن ${t}`,
     poem: {
       units: { C: 'بالباب', B: 'بالبيت' }, examples: 'أمثلة من القرآن:', exWhere: (sura, a) => `${sura} ${a}`, kicker: 'منظومة الشيخ سليمان الجمزوري – ٦١ بيتًا – ١٠ أبواب',
       optC: (n, name) => `${n} – ${name}`, optB: (n, h) => `بيت ${n} – ${h}`, bayt: n => `بيت ${n}`, rec: (title, range) => `${title} – ${range}`,

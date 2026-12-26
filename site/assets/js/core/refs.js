@@ -31,14 +31,16 @@ export function parseWords(s) {
 /**
  * Parse one reference.
  *  2:27  2:1-10  2:27:5-9  2:27:-4  2:27:4-
- *  t:16  t:16:1  t:16:2:3-4  t:16:1:-2
+ *  t:16  t:16:1  t:16:2:3-4  t:16:1:-2          a bayt of the Tuhfa — for ever (saved answers and exam files hold it)
+ *  m:<poem>:16  m:<poem>:16:2:3-4               a bayt of another poem (DATA-67)
+ * A bayt of any poem is kind 't', with `poem` (the Tuhfa: 'tuhfa').
  */
 export function parseRef(ref) {
   if (typeof ref !== 'string') throw new Error('ref must be a string');
   let m;
-  if ((m = /^t:(\d+)(?::([12]))?(?::([0-9-]+))?$/.exec(ref))) {
-    const r = { kind: 't', bayt: +m[1], h: m[2] ? +m[2] : 0, words: null, ref };
-    if (m[3]) { if (!r.h) throw new Error('tuhfa word range needs a hemistich: ' + ref); r.words = parseWords(m[3]); }
+  if ((m = /^(?:t|m:([a-z0-9-]+)):(\d+)(?::([12]))?(?::([0-9-]+))?$/.exec(ref))) {
+    const r = { kind: 't', poem: m[1] || 'tuhfa', bayt: +m[2], h: m[3] ? +m[3] : 0, words: null, ref };
+    if (m[4]) { if (!r.h) throw new Error('tuhfa word range needs a hemistich: ' + ref); r.words = parseWords(m[4]); }
     return r;
   }
   if ((m = /^(\d+):(\d+)-(\d+)$/.exec(ref))) {
@@ -84,7 +86,7 @@ export function wordCount(text, kind) { return wordIndex(tokens(text), kind).len
 
 /**
  * Resolve a ref against a corpus.
- * corpus = { verse(sura, aya) → string|undefined, bayt(n) → [h1,h2]|undefined }
+ * corpus = { verse(sura, aya) → string|undefined, bayt(n, poem) → [h1,h2]|undefined }
  * Returns { kind, parts:[{n, text, h?}] } — one part per verse (ranges) or per hemistich.
  */
 export function resolveRef(ref, corpus) {
@@ -98,23 +100,27 @@ export function resolveRef(ref, corpus) {
     }
     return { kind: 'q', ref: r, parts };
   }
-  const b = corpus.bayt(r.bayt);
+  const b = corpus.bayt(r.bayt, r.poem);
   if (!b) throw new Error('unknown bayt ' + r.bayt);
   if (!r.h) return { kind: 't', ref: r, parts: [{ n: r.bayt, h: 1, text: b[0] }, { n: r.bayt, h: 2, text: b[1] }], full: true };
   const h = b[r.h - 1];
-  return { kind: 't', ref: r, parts: [{ n: r.bayt, h: r.h, text: r.words ? selectWords(h, r.words, 't') : h, full: !r.words }] };
+  // EX-43: words picked out of a hemistich end without the edition's comma, colon or semicolon (a whole hemistich keeps its own)
+  return { kind: 't', ref: r, parts: [{ n: r.bayt, h: r.h, text: r.words ? selectWords(h, r.words, 't').replace(/[\u060C\u061B:]+$/, '') : h, full: !r.words }] };
 }
 
-/** First verse/bayt number a ref points at (for «آية/بيت <refs>» lists). */
+/** The ref of bayt n of a poem: `t:n` for the Tuhfa (and when no poem is named), `m:<poem>:n` for another (DATA-67). */
+export const baytRef = (n, poem) => (poem && poem !== 'tuhfa' ? `m:${poem}:${n}` : `t:${n}`);
 
-/** Inline tokens: "[[q:2:171:-6]]", "[[t:25:2:2-5]]", "[[q:2:54:4-6|2:54:9-10]]". */
-const INLINE = /\[\[(q|t):([^\]]+)\]\]/g;
+/** Inline tokens: "[[q:2:171:-6]]", "[[t:25:2:2-5]]", "[[q:2:54:4-6|2:54:9-10]]", "[[m:<poem>:3:2:1-2]]". */
+const INLINE = /\[\[(q|t|m):([^\]]+)\]\]/g;
 export function splitInline(str) {
   const out = []; let last = 0; let m;
   INLINE.lastIndex = 0;
   while ((m = INLINE.exec(str))) {
     if (m.index > last) out.push({ text: str.slice(last, m.index) });
-    const refs = m[2].split('|').map(x => (m[1] === 't' ? (x.startsWith('t:') ? x : 't:' + x) : x));
+    // the parts after the first are of the same text: «t:5|6» = t:5, t:6; «m:<poem>:5|6» = two abyat of that poem
+    const pre = m[1] === 'm' ? 'm:' + m[2].split(':')[0] : m[1];
+    const refs = m[2].split('|').map((x, i) => (m[1] === 'q' || x.startsWith(m[1] + ':') ? x : (i ? pre : m[1]) + ':' + x));
     out.push({ refs });
     last = m.index + m[0].length;
   }

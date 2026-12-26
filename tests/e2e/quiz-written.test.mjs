@@ -94,7 +94,9 @@ const openSpan = (p, [k, a, b]) => openQ(p, `by=${k}&from=${a}&to=${b}`);
 const tabIds = p => p.$$eval('#rounds .rt', b => b.map(x => x.id.slice(4)));
 const tabText = (p, t) => p.textContent('#tab-' + t);
 const counterOf = async (p, t) => (await p.locator(`#tab-${t} .c`).count()) ? nums(await p.textContent(`#tab-${t} .c`)) : null;
-const goTab = async (p, t) => { await p.click('#tab-' + t); await p.waitForTimeout(150); };
+// QZ-22: the rounds come shuffled; a test that finds a card by its place in the exams' own order chooses «بالترتيب» first
+const inOrder = async p => { if (await p.locator('[data-sort="1"][aria-pressed="false"]').count()) { await p.click('[data-sort="1"]'); await p.waitForTimeout(150); } };
+const goTab = async (p, t) => { await p.click('#tab-' + t); await p.waitForTimeout(150); await inOrder(p); };
 const cardCount = p => p.locator('#qs article.q').count();
 const noSideways = p => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 // QZ-20: «قبل أن تبدأ» is folds (a sura, its sections inside); a card is a fold that holds its list itself, headed by
@@ -223,7 +225,7 @@ test('QZ-11 d: a grade given on the exam page appears in the right round and onl
   await openSpan(p, ['rub', 2, 2]); await goTab(p, type);
   assert.equal(await p.getAttribute(`#w-${i2} [data-v="mid"]`, 'aria-pressed'), 'true');
   assert.match(await p.getAttribute('#w-' + i2, 'class'), /\br-mid\b/);
-  assert.equal(await p.locator('#qs [aria-pressed="true"]').count(), 1, 'exactly one pressed grade');
+  assert.equal(await p.locator('#qs .g[aria-pressed="true"]').count(), 1, 'exactly one pressed grade');
   assert.equal((await p.textContent(`#tab-${type} .c`)).trim(), `${n(1)}/${n(m2.by[type].length)}`);
   await openSpan(p, ['rub', 1, 2]); await goTab(p, type);
   const i12 = model('rub', 1, 2).by[type].indexOf(q);

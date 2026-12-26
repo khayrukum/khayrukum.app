@@ -7,7 +7,7 @@ import { SU } from '../core/strings.sura.ar.js';
 import { QZ } from '../core/strings.quiz.ar.js';
 import { esc, n } from '../core/fmt.js';
 import { getJson, config, href } from '../core/base.js';
-import { loadMeta, loadQuran, loadOutlineIndex, loadOutline } from '../core/content.js';
+import { loadMeta, loadQuran, loadOutlineIndex, loadOutline } from '../core/load.js';
 import { pageOf } from '../core/pages.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';

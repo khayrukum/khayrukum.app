@@ -7,34 +7,48 @@ import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import * as platform from '../core/platform.js';
 import * as swc from '../core/sw-client.js';
-import { loadIndex, loadExam, answerNumbers, loadMeta } from '../core/content.js';
+import { loadIndex, loadMeta, loadPoems, loadPoemGroups } from '../core/load.js';
+import { loadExam, answerNumbers, poemOf } from '../core/content.js';
 import { isGradable } from '../core/registry.js';
 import { attemptTally, live } from '../core/stats.js';
-import { collection, cachedCount } from '../core/audio-cache.js';
+import { collection, cachedCount, audioIndex } from '../core/audio-cache.js';
 import { summary, today, plan as planToday, rollDay, items, isDone } from '../core/hifz-logic.js';
 import { juzOfPage } from '../core/mushaf-logic.js';
 import { H } from '../core/strings.hifz.ar.js';
 import { dueNow, askable } from '../core/srs.js';
 
 const main = ui.$('#main'); ui.$('#app').classList.add('hub-w'); // two columns of sections on a wide screen
-// VIS-03: one icon per kind of action (read, listen, test…), in a green tile — gold for the Tuhfa's section
+let heard = [];   // HUB-16: the poems whose recitation is in this build
+// VIS-03: one icon per kind of action (read, listen, test…), in a green tile — gold for the poems' sections
 const tile = (id, g) => `<span class="ic${g ? ' g' : ''}">${ui.icon(id)}</span>`, chev = ui.icon('i-chev', 'i chev');
 // the line of «مراجعة الأخطاء» is always written (a count, or «لا مراجعات…»): its place is kept from the start (NFR-FEEL-03)
 const card = (link, id, g, title, sub, key) =>
   `<li><a class="card" href="${href(link)}">${tile(id, g)}<span class="t"><b>${esc(title)}</b><span class="s">${esc(sub)}</span><span class="prg" data-prg="${esc(key)}"${key === 'due' ? '>\u00a0' : ' hidden>'}</span></span>${chev}</a></li>`;
 
 async function render() {
-  const [idx, cfg] = await Promise.all([loadIndex(), config()]);
+  const [idx, cfg, poems, groups] = await Promise.all([loadIndex(), config(), loadPoems(), loadPoemGroups()]);
   const audioOn = !!cfg.audio?.enabled;
   // MAT-01: the card is always there; the tail says when the build has no audio. A build with audio has at least one
-  // collection (tools/build.mjs), so nothing is fetched before the page is drawn (NFR-FEEL: draw first).
+  // collection (tools/build.mjs).
   const hasRange = audioOn;
+  // HUB-16: a poem's listening card only when its recitation is in this build — the build's audio index names what it
+  // holds (one small precached file, read before the page is drawn so that no card comes late: NFR-FEEL-03)
+  const cols = audioOn ? (await audioIndex().catch(() => null))?.collections || [] : [];
+  heard = poems.filter(pm => cols.some(c => c.id === pm.id && c.type === 'poem')).map(pm => pm.id);
   const exams = idx.exams;
-  const quran = exams.filter(e => e.kind === 'quran');
-  const tuhfa = exams.filter(e => e.kind === 'tuhfa');
   const pub = l => l.filter(e => e.status === 'published');
   const soon = l => l.filter(e => e.status === 'soon');
   const tajweedCard = e => card(`exam/?id=${encodeURIComponent(e.id)}`, 'i-test', 1, e.title, e.card + (audioOn && e.audio ? SH.tuhfaAudioTail : e.audio ? SH.tuhfaNoAudioTail : ''), 'exam:' + e.id);
+  // HUB-16 (owner 2026-12-25, picture Q6-hub: «B قسم «متون التجويد»»): one section per group of data/poems.json, named
+  // by the group; in it each poem's cards — its matn, its exam when it has one, its recitation when the build has it.
+  // A group of several poems heads each with the poem's title; a group of one needs no second heading.
+  const poemSec = g => {
+    const ps = poems.filter(pm => pm.group === g.id); if (!ps.length) return '';
+    return `<section class="sec"><h2>${esc(g.title)}</h2>${ps.map(pm => {
+      const ex = exams.filter(e => poemOf(e) === pm.id);
+      return `${ps.length > 1 ? `<h3>${esc(pm.title)}</h3>` : ''}<ul class="list">${card(pm.id === 'tuhfa' ? 'matn/' : 'matn/?m=' + pm.id, 'i-matn', 1, SH.matnOf(pm.title), pm.sharh ? SH.matnSub : SH.matnSubPlain, 'matn:' + pm.id)}${pub(ex).map(tajweedCard).join('')}${heard.includes(pm.id) ? card('range/?m=' + pm.id, 'i-listen', 1, SH.listenOf(pm.short), SH.tuhfaListenSub, 'listen:' + pm.id) : ''}</ul>${soon(ex).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}`;
+    }).join('')}</section>`;
+  };
   // HUB-12: «تابِع» is read before anything is drawn, so the page is drawn once and nothing below it moves (NFR-FEEL-03)
   const rows = await cont(cfg).catch(() => []);
   // VIS-04: the plate — the logo, the title, the hadith and the line under it; «جاهز للعمل دون إنترنت» keeps its place
@@ -58,7 +72,7 @@ async function render() {
     ${/* QZ-14: «اختبار أي مدى» is the one way into the Quran exams; the Baqarah exams are inside it */''}
     ${card('quiz/', 'i-test', 0, SH.quiz, SH.quizSub, 'quiz')}
   </ul></section>
-  <section class="sec"><h2>${esc(SH.secTuhfa)}</h2><ul class="list">${card('matn/', 'i-matn', 1, SH.matn, SH.matnSub, 'matn')}${pub(tuhfa).map(tajweedCard).join('')}${hasRange ? card('range/?m=tuhfa', 'i-listen', 1, SH.tuhfaListen, SH.tuhfaListenSub, 'tlisten') : ''}</ul>${soon(tuhfa).map(e => `<div class="soon">${esc(SH.next(e.card))}</div>`).join('')}</section>
+  ${groups.map(poemSec).join('')}
   <section class="sec"><h2>${esc(SH.secMine)}</h2><ul class="list">
     ${card('history/', 'i-history', 0, SH.history, SH.historySub, 'history')}
   </ul></section>`;
@@ -146,9 +160,11 @@ async function cont(cfg) {
 
 async function audioStatus(on) {
   if (!on) return;
-  const c = await collection('tuhfa'); if (!c) return;
-  const k = await cachedCount(c.items);
-  if (k === c.items.length) put('tlisten', `<span>${esc(SH.audioSaved)}</span>`); // HUB-06
+  for (const id of heard) {
+    const c = await collection(id); if (!c) continue;
+    const k = await cachedCount(c.items);
+    if (k === c.items.length) put('listen:' + id, `<span>${esc(SH.audioSaved)}</span>`); // HUB-06
+  }
 }
 
 async function hints() {

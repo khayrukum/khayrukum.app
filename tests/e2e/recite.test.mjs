@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const plain = w => w.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/ٱ/g, 'ا');
 const MARK = /^[\u06D6-\u06ED\u200C\u200D]+$/u;
-const DIST = path.join(ROOT, 'dist'), REC = path.join(ROOT, 'dist-rec');
+const DIST = process.env.KH_DIST || path.join(ROOT, 'dist'), REC = process.env.KH_DIST ? DIST.replace(/\/?$/, '-rec') : path.join(ROOT, 'dist-rec');   // KH_DIST: a scratch build, its copy beside it
 let browser, srv, srvR, BASE, BASER, heard = '';
 before(async () => {
   srv = createServer(DIST); await new Promise(r => srv.listen(0, r)); BASE = `http://localhost:${srv.address().port}/`;

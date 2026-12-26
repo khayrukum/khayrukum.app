@@ -189,6 +189,29 @@ What follows is the cheapest form (option B of Q5); the other options change thi
   fingerprint, APK ≤ 5 MB and contains no `*.mp3|*.mp4|*.m4a`; Playwright cannot run it — a member with an Android
   phone tries it (section 4, list D).
 
+### Step 11 — The car: Android Auto (owner, 2026-12-25) — after the Jazariyya; to be planned by app-planner
+The owner tried to open the site on his car's screen and did not find it in Android Auto's launcher («كنت عايز اشغله
+على العربيه مش لاقيه»); he wants to see «الشاشة و المصحف و شاشة العرض على شاشة العربية», and decided: «زوده لخطة
+التطبيق بعد مانخلص الجزرية بس افضل عالاقل شاشة العرض تظهر».
+- Why it is not there: the launcher lists Android apps that declare car support; the site runs inside Chrome. It needs
+  the Android app of step 10 (Q5 answer C, the full APK) with a native media service (Media3 `MediaLibraryService`,
+  `automotive_app_desc`); an app installed from an APK shows in Android Auto only with «Unknown sources» on in its
+  developer settings — Google Play removes that, with its own review for car apps.
+- What Android Auto allows (read 2026-12-25: <https://developer.android.com/training/cars>): an audio app gets Google's
+  own screens — a browse list and «now playing» (title, subtitle, artwork, controls); it cannot draw its own page while
+  driving. Custom UI is for parked categories only (games on Android Auto; video and browsers on cars with Android
+  built in; parked video for Android Auto was announced in May 2026 for Android 17 phones — availability not checked).
+  So the mushaf page and «وضع العرض» as they are cannot be shown on the car's screen.
+- The target, nearest to the owner's wish (the planner checks each against Google's car quality rules before promising
+  it): the app in the launcher; browse = suras, the last range, the poems; «now playing» = sura and verse number, the
+  current verse's text as the title, changing with the recitation (long verses are cut by the car); controls and the
+  steering wheel = play, pause, next / previous verse, repeat the range. To investigate, because he asked that the
+  display at least shows: (a) the current verse drawn as the «now playing» artwork image (text in an image — may be
+  refused by the car-app review; legibility on a small square), (b) the parked-video route when it reaches Android
+  Auto, (c) what the phone on a holder already gives (the stage display with the screen kept on, step 4).
+- Rules that hold: audio is fetched, never bundled (rule 5); Quran text from Tanzil; anything that costs money (a Play
+  developer account) is the owner's decision (rule 9).
+
 ## 4. Risks, and what only a real phone can show (for the owner to try)
 
 Not testable here: a real iPhone's lock screen, its microphone, its notifications, the car. Each list is a few minutes.

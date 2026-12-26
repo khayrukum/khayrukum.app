@@ -5,10 +5,12 @@ import { S } from './strings.ar.js';
 
 const vnum = a => `<span class="vnum">﴿${n(a)}﴾</span>`;
 const DOTS = '<span class="dots">…</span>';
+const RV = / <span class="review">[^<]*<\/span>/;   // the mark of reviewNote(), as it is found in a fragment
 
-function reviewNote(corpus, b) {
-  const st = corpus.review(b);
-  return st && st !== 'verified' ? `<span class="review">${esc(S.reviewNote)}</span>` : '';
+function reviewNote(corpus, b, poem) {
+  const st = corpus.review(b, poem);
+  // (after a space: glued to the text, the mark made the poem's last letter take its joining form)
+  return st && st !== 'verified' ? ` <span class="review">${esc(S.reviewNote)}</span>` : '';
 }
 
 /** One ref → HTML fragment. opts.full: show full bayt layout / verse numbers. */
@@ -19,7 +21,7 @@ export function refHtml(ref, corpus, opts = {}) {
     const body = r.parts.map(p => esc(p.text) + (p.full && (opts.verseNums ?? true) ? ' ' + vnum(p.n) : '')).join(' ');
     return `<span class="frag qf" lang="ar">${body}</span>`;
   }
-  const rn = reviewNote(corpus, r.ref.bayt);
+  const rn = reviewNote(corpus, r.ref.bayt, r.ref.poem);
   if (r.parts.length === 2) return `<span class="bayt both"><span class="h">${esc(r.parts[0].text)}</span><span class="h">${esc(r.parts[1].text)}${rn}</span></span>`;
   return `<span class="frag t">${esc(r.parts[0].text)}</span>${rn}`;
 }
@@ -27,7 +29,10 @@ export function refHtml(ref, corpus, opts = {}) {
 /** Content string with inline tokens → HTML. */
 export function inlineHtml(str, corpus) {
   if (!str) return '';
-  return splitInline(str).map(p => (p.text != null ? esc(p.text) : p.refs.map(r => refHtml(r, corpus, { verseNums: false })).join(' ' + DOTS + ' '))).join('');
+  // DATA-17: words of a poem under review quoted in a text of ours — the mark stands once, at the end of the text,
+  // not inside the quotation marks around the words (EX-43, the tester of step 5)
+  let rv = '';
+  return splitInline(str).map(p => (p.text != null ? esc(p.text) : p.refs.map(r => refHtml(r, corpus, { verseNums: false }).replace(RV, m => ((rv = m), ''))).join(' ' + DOTS + ' '))).join('') + rv;
 }
 /** Content string with inline tokens → plain text (copy, snapshots). */
 export function inlineText(str, corpus) {
@@ -71,7 +76,10 @@ export function itemText(it, corpus) {
   return s;
 }
 function chainHtml(it, corpus) {
-  return it.chain.map(c => itemHtml(c, corpus)).join(`<span class="dots">${esc(it.sep || ' – ')}</span>`);
+  // DATA-17: a chain whose every bayt is under review says so once, at its end — not after each word (EX-43: a poem
+  // whose whole text is under review)
+  const xs = it.chain.map(c => itemHtml(c, corpus)), all = xs.length > 1 && xs.every(x => RV.test(x));
+  return xs.map((x, i) => (all && i < xs.length - 1 ? x.replace(RV, '') : x)).join(`<span class="dots">${esc(it.sep || ' – ')}</span>`);
 }
 
 /** Prompt items → HTML block. */
@@ -83,7 +91,7 @@ export function promptHtml(items, corpus) {
 export function answerLines(items, corpus) {
   return items.map(it => {
     if (it.chain) return `<div class="al"><span class="tx">${chainHtml(it, corpus)}</span></div>`;
-    const full = it.ref && /^(\d+:\d+|t:\d+)$/.test(it.ref);
+    const full = it.ref && /^(\d+:\d+|(t|m:[a-z0-9-]+):\d+)$/.test(it.ref);
     const body = full && !it.note && !it.label && !it.dots ? refHtml(it.ref, corpus, { verseNums: false }) : itemHtml(it, corpus);
     return `<div class="al"><span class="ref">${itemNumber(it)}</span><span class="tx">${body}</span></div>`;
   }).join('');

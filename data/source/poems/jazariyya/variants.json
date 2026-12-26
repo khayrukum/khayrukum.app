@@ -1,0 +1,119 @@
+{
+  "note": "Written by tools/build-jazariyya.mjs — not edited by hand. For each bayt where the print of the second edition has another WORD (not another spelling or spacing): the bayt (numbered as matn.json), the hemistich, the word(s) of our text it stands for (`at`) and the other reading as that print's Shamela page has it (`text`, never completed or corrected). `variants` are shown under their bayt. `dropped` are not shown anywhere: the source review (source-review.json, its date in `review`) found them only on the Shamela page of that print (verdict b) — kept here with the reason so the decision can be traced and undone. No footnote of any edition is here.",
+  "sources": {
+    "maghni": {
+      "id": "maghni",
+      "short": "دار المغني",
+      "publisher": "دار المغني للنشر والتوزيع",
+      "print": "الطبعة الأولى",
+      "year": "١٤٢٢ هـ - ٢٠٠١ م",
+      "shamela": "https://shamela.ws/book/12093"
+    }
+  },
+  "variants": [
+    {"bayt":27,"h":2,"at":"يُصَحِّحِ","text":"يُجَوِّدِ","source":"maghni"},
+    {"bayt":37,"h":2,"at":"وَاحْرِصْ","text":"فاحرص","source":"maghni"},
+    {"bayt":56,"h":1,"at":"وَظَلْتَ","text":"فظلت","source":"maghni"},
+    {"bayt":59,"h":2,"at":"ظَنِينٍ","text":"ضَنِيْنٍ","source":"maghni"},
+    {"bayt":74,"h":1,"at":"تُقْسَمُ","text":"تنقسم","source":"maghni"},
+    {"bayt":77,"h":2,"at":"الوَقْفُ","text":"يوقف","source":"maghni"},
+    {"bayt":79,"h":2,"at":"المُصْحَفِ","text":"مُصْحَفِ","source":"maghni"},
+    {"bayt":88,"h":2,"at":"ظُلَّةٍ","text":"شعراء","source":"maghni"},
+    {"bayt":93,"h":2,"at":"وَهَا وَيَا","text":"ويا وها","source":"maghni"},
+    {"bayt":98,"h":2,"at":"وَأُخْرَى","text":"وَحَرْفَ","source":"maghni"},
+    {"bayt":104,"h":2,"at":"فَبَعْضُ الحَرَكَهْ","text":"فَبَعْضُ حَرَكَهْ","source":"maghni"},
+    {"bayt":108,"h":1,"at":"لَهَا","text":"له","source":"maghni"}
+  ],
+  "dropped": [
+    {
+      "bayt": 8,
+      "h": 2,
+      "at": "تُكْتَبْ بِهَا",
+      "text": "تُكْتَبْ بتا",
+      "source": "maghni",
+      "verdict": "b",
+      "reason": "القراءة «بتا» لم ترد إلا في نسخة الشاملة من طبعة دار المغني، وسائر المصادر والنسخ التي ذكرها المحقق على «بِهَا»، فحُذف السطر.",
+      "review": "2026-12-25"
+    },
+    {
+      "bayt": 58,
+      "h": 1,
+      "at": "هَلْ",
+      "text": "وهل",
+      "source": "maghni",
+      "verdict": "b",
+      "reason": "زيادة الواو في «وهل» تكسر الوزن ولم ترد في غير نسخة الشاملة من طبعة دار المغني، فحُذف السطر؛ وكتابة «بِوَيْلٌ» موصولةً بالرفع هي كتابة «الروضة الندية» نفسها.",
+      "review": "2026-12-25"
+    },
+    {
+      "bayt": 63,
+      "h": 1,
+      "at": "لَدَى بَاءٍ",
+      "text": "عند الباء",
+      "source": "maghni",
+      "verdict": "b",
+      "reason": "ما في نسخة الشاملة من طبعة دار المغني هنا («عند الباء … الأداء») لا يستقيم وزنًا ولا يوافقه مصدر، فحُذف السطر.",
+      "review": "2026-12-25"
+    },
+    {
+      "bayt": 68,
+      "h": 2,
+      "at": "لِاخْفَا",
+      "text": "إخفا",
+      "source": "maghni",
+      "verdict": "b",
+      "reason": "«إخفا» بلا لام لم ترد إلا في نسخة الشاملة من طبعة دار المغني، وسائر المصادر على «لِاخْفَا / الاخفا»، فحُذف السطر.",
+      "review": "2026-12-25"
+    },
+    {
+      "bayt": 82,
+      "h": 1,
+      "at": "أَقُولَ",
+      "text": "إله",
+      "source": "maghni",
+      "verdict": "b",
+      "reason": "«لا إله» و«كالمفتوح» في نسخة الشاملة من طبعة دار المغني يفسد بهما المعنى ولم يوافقهما مصدر، فحُذف السطران.",
+      "review": "2026-12-25"
+    },
+    {
+      "bayt": 82,
+      "h": 2,
+      "at": "وَالمَفْتُوحَ",
+      "text": "كالمفتوح",
+      "source": "maghni",
+      "verdict": "b",
+      "reason": "«لا إله» و«كالمفتوح» في نسخة الشاملة من طبعة دار المغني يفسد بهما المعنى ولم يوافقهما مصدر، فحُذف السطران.",
+      "review": "2026-12-25"
+    },
+    {
+      "bayt": 92,
+      "h": 2,
+      "at": "صِلْ",
+      "text": "وصلا",
+      "source": "maghni",
+      "verdict": "b",
+      "reason": "«وصلا» في نسخة الشاملة من طبعة دار المغني ينكسر بها الوزن ولم يوافقها مصدر، فحُذف السطر.",
+      "review": "2026-12-25"
+    },
+    {
+      "bayt": 93,
+      "h": 1,
+      "at": "وَكَالُوهُمْ",
+      "text": "كالوهم",
+      "source": "maghni",
+      "verdict": "b",
+      "reason": "في الشطر الأول «كالوهم» بلا واو و«ووزنزهم» خطآن في نسخة الشاملة (والصواب «وَوَزَنُوهُمْ وَكَالُوهُمْ» كما في «الروضة الندية») فحُذف سطره، وفي الشطر الثاني «ويا وها» ترتيب مرويّ في ثلاث نسخ خطية فيبقى سطره.",
+      "review": "2026-12-25"
+    },
+    {
+      "bayt": 94,
+      "h": 1,
+      "at": "وَرَحْمَتُ",
+      "text": "ورحمتا",
+      "source": "maghni",
+      "verdict": "b",
+      "reason": "«ورحمتا» بألف زائدة لم ترد إلا في نسخة الشاملة من طبعة دار المغني، فحُذف السطر.",
+      "review": "2026-12-25"
+    }
+  ]
+}

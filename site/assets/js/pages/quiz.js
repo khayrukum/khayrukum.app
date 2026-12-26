@@ -6,7 +6,8 @@ import { S } from '../core/strings.ar.js';
 import { QZ } from '../core/strings.quiz.ar.js';
 import { esc, n } from '../core/fmt.js';
 import { getJson, href } from '../core/base.js';
-import { loadMeta, loadQuran, loadIndex, loadExam, loadOutlineIndex, loadOutline, answerNumbers, answerRefs } from '../core/content.js';
+import { loadMeta, loadQuran, loadIndex, loadOutlineIndex, loadOutline } from '../core/load.js';
+import { loadExam, answerNumbers, answerRefs } from '../core/content.js';
 import { getType } from '../core/registry.js';
 import * as audio from '../core/audio.js';
 import * as rc from '../core/rec-card.js';
@@ -22,7 +23,8 @@ import { shuffle, numberChoices } from '../core/choices.js';
 import { pageOf } from '../core/pages.js';
 import { goRow } from '../core/go.js';
 import { SPAN, windows, shownOrder, openWords, opening } from '../types/order-verses.js';
-import { KINDS, count, unit, span, verses, unitOf, surasOf, ord } from '../core/span-logic.js';
+import { KINDS, unit, span, verses, unitOf, surasOf, ord } from '../core/span-logic.js';
+import { spanLabel, pickHtml, pick } from '../core/span-pick.js';
 import { lettersHtml } from '../types/first-letters.js';
 import { hideHtml, STAGES } from '../types/progressive-hide.js';
 import { fold, items, aims, withAll, watch } from '../core/fold.js';
@@ -42,19 +44,21 @@ const corpus = { verse: (s, a) => texts[s]?.[a - 1] ?? extra[s + ':' + a], bayt:
 const save = () => { st.updatedAt = Date.now(); return store.set(KEY, st); };
 let gw = Promise.resolve(); // the writes of `quiz:g`, one after the other
 
-const optLabel = (kind, k) => { const u = unit(meta, kind, k), [s, a] = u.from; return kind === 'juz' ? QZ.unit.juz(n(k)) : kind === 'rub' ? QZ.unit.rub(n(k), name(s), n(a)) : QZ.unit[kind](n(k), name(s)); };
 const cur = () => span(meta, st.kind, st.a, st.b);
 
 // the end of verse v shown in «أكمل بعد الآية»: its last k words, reaching into the verses before it when it must
 const promptRefs = v => promptIn(K, corpus.verse, v), nextOf = v => nextIn(meta, v);
 
-// a round's deck over the span: verse positions in the list, shuffled for «أكمل» and in order for the reading rounds
+// a round's deck over the span: verse positions in the list. QZ-22 (owner 2026-12-25: «الاسئلة بالترتيب ورا بعض في كذا
+// باب .. المفروض تبقى عشوائية؟»): shuffled in every round, or in mushaf order for the reading rounds when the reader
+// chose «بالترتيب» (`st.ord`). `r`: dealt shuffled — a deck dealt before today has none and is in order; one the reader
+// is in the middle of stays as it was dealt until he changes the order himself (nothing of his place is lost)
 function deck(r) {
-  const d = st.decks[r]; if (d && d.of === spanKey(st)) return d;
+  const d = st.decks[r]; if (d && d.of === spanKey(st) && (r === 'next' || !d.r !== !st.ord || worked(d))) return d;
   const ids = list.map((_, i) => i).filter(i => r !== 'next' || (K[list[i][0]][list[i][1] - 1] && nextOf(list[i])));
   // «أكمل»: shuffled, the verses not answered yet first
   const un = i => !grades[vk(list[i])];
-  return (st.decks[r] = { of: spanKey(st), ids: r === 'next' ? [...shuffle(ids.filter(un)), ...shuffle(ids.filter(i => !un(i)))] : ids, at: 0, open: {} });
+  return (st.decks[r] = { of: spanKey(st), ids: r === 'next' ? [...shuffle(ids.filter(un)), ...shuffle(ids.filter(i => !un(i)))] : st.ord ? ids : shuffle(ids), at: 0, open: {}, r: +!st.ord });
 }
 
 // QZ-15: today's pages of «خطة الحفظ», each of its lists as runs of pages in a row — a span in one tap. The plan is
@@ -87,26 +91,22 @@ function setSpan(kind, a, b, from) {
   if (from) { st.round = from.round; st.decks = { ...st.decks, ...from.decks }; }
   st.recent = (st.recent || []).filter(x => spanKey(x) !== spanKey(st));
 }
-const spanLabel = x => (x.a === x.b ? optLabel(x.kind, x.a) : QZ.spanTo(optLabel(x.kind, x.a), x.kind === 'sura' ? name(x.b) : QZ.unitShort[x.kind](n(x.b))));
 const recents = () => (st.recent || []).filter(x => unit(meta, x.kind, x.a) && unit(meta, x.kind, x.b));
 // folded under the picker, above the rounds: it grows as spans are left, and nothing may move the «من» the reader is using
 function recentHtml() {
   const R = recents(); if (!R.length) return '';
   return `<details class="panel"${st.recentOpen ? ' open' : ''}><summary>${esc(QZ.resume(n(R.length)))}</summary>${DV}stack">${R.map((x, i) => {
     const d = x.decks[x.round], at = !d?.ids ? 0 : DRILLS[x.round] ? d.at : Math.min(d.ids.length, d.at + (BATCH[x.round] || 0));
-    return `${BT}btn qz-res" data-recent="${i}"><span>${esc(spanLabel(x))}</span>${SP}muted small">${esc(x.t || QZ.rounds[x.round] || '')}${d?.ids && at ? ' – ' + esc(QZ.left(n(at), n(d.ids.length))) : ''}</span>${BE}`;
+    return `${BT}btn qz-res" data-recent="${i}"><span>${esc(spanLabel(meta, x))}</span>${SP}muted small">${esc(x.t || QZ.rounds[x.round] || '')}${d?.ids && at ? ' – ' + esc(QZ.left(n(at), n(d.ids.length))) : ''}</span>${BE}`;
   }).join('')}</div></details>`;
 }
 // the two short lists, drawn again whenever the span changes
 function chrome() { const r = $('#qzRecent'), t = $('#qzToday'); if (r) { r.innerHTML = recentHtml(); r.hidden = !r.innerHTML; } if (t) { t.innerHTML = todayHtml(); t.hidden = !t.innerHTML; } }
 
 function pickerHtml() {
-  const N = count(meta, st.kind), opts = sel => Array.from({ length: N }, (_, i) => `<option value="${i + 1}"${i + 1 === sel ? ' selected' : ''}>${esc(optLabel(st.kind, i + 1))}</option>`).join('');
   return `<section class="panel stack"><p ${MS}>${esc(QZ.intro)}</p>
 ${DV}stack" id="qzToday" hidden></div>
-${DV}chips" role="group" aria-label="${esc(QZ.kindLabel)}">${KINDS.map(k => `${BT}chip" data-kind="${k}" aria-pressed="${st.kind === k}">${esc(QZ.kinds[k])}${BE}`).join('')}</div>
-${DV}field"><label for="qzA">${esc(QZ.from)}</label><select id="qzA">${opts(st.a)}</select></div>
-${DV}field"><label for="qzB">${esc(QZ.to)}</label><select id="qzB">${opts(st.b)}</select></div>
+${pickHtml(meta, st, 'qzA', 'qzB')}
 <p class="small" id="qzSpan" aria-live="polite"></p><p ${MS} id="qzTally"></p><div id="qzGo"></div></section>
 <div id="qzRecent" hidden></div>
 <nav class="rounds" role="tablist" id="rounds" aria-label="${esc(QZ.roundsLabel)}"></nav>
@@ -145,7 +145,7 @@ async function loadWritten(c, g) {
     }
     for (const r of ex.rounds) titles[r.id] ||= r.title;
   }
-  written = W; sums = U; if (moved) store.set(GKEY, grades);
+  written = W; sums = U; dealW(); if (moved) store.set(GKEY, grades);
   // QZ-19 (owner 2026-12-23: «نكمله ل باقي السور»): the outlines of the span's suras (data/outlines/, DATA-64): their
   // sections that hold an item starting in the span, in Quran order. QZ-21 (owner 2026-12-24): every sura of the span
   // has its fold, with its aims (data/sura-info.json, DATA-65), outlines or not. That file and the index are precached:
@@ -194,7 +194,24 @@ function keep(f) {
   f(); if (q && !e.isConnected) ($(q) || (r && $('#tab-' + st.round)))?.focus(PS);
 }
 const titles = {}, title = r => QZ.rounds[r] || titles[r] || r;
-const ofType = r => written.filter(q => q.type === r);
+// QZ-22: the written rounds come shuffled too, the questions not answered yet first; the order is kept with the span
+// (`st.decks[<type>]`: question ids), so a grade, a redraw or a reload moves no card; «بالترتيب» is the exams' own order.
+// A round half answered before the order was shuffled (a state saved without `w`) stays in the exams' order (`r: 0`, its
+// chips say «بالترتيب») until the reader taps «عشوائي» there — like the reading rounds, nothing of his place is lost
+let wq = {};
+function dealW() {
+  const of = spanKey(st), un = q => !states[q.src].grades[q.id]; wq = {};
+  for (const t of WRITTEN) {
+    const qs = written.filter(q => q.type === t); let d = st.decks[t];
+    if (st.ord || !qs.length) { wq[t] = qs; continue; }
+    if (d?.of !== of) { const r = +(st.w || !qs.some(un) || qs.every(un)); d = st.decks[t] = { of, ids: (r ? [...shuffle(qs.filter(un)), ...shuffle(qs.filter(q => !un(q)))] : qs).map(q => q.id), r }; }
+    wq[t] = [...d.ids.map(id => qs.find(q => q.id === id)).filter(Boolean), ...qs.filter(q => !d.ids.includes(q.id))];
+  }
+  st.w = 1;
+}
+const ofType = r => wq[r] || [];
+// the choice of order: one for every round that has an order («عشوائي» unless the reader chose otherwise)
+const sortRow = on => `${DV}chips" role="group" aria-label="${esc(QZ.order)}">${[0, 1].map(o => `${BT}chip" data-sort="${o}" aria-pressed="${o === +on}">${esc(QZ.sort[o])}${BE}`).join('')}</div>`;
 function tabs() {
   ROUNDS = [sums.length || pend ? 'summary' : '', 'next', ...WRITTEN.filter(t => ofType(t).length), 'rand', 'which', 'letters', 'hide', list.length >= SPAN ? 'order' : '', 'pmap'].filter(Boolean);
   if (!ROUNDS.includes(st.round)) st.round = 'next';
@@ -365,11 +382,11 @@ function readCard(r, i) {
 function paint() {
   const r0 = st.round;
   if (r0 === 'summary') return put(summaryHtml() + (pend ? `<p class="muted" role="status">${esc(QZ.loading)}</p>` : '') + `${RW}${BT}btn show" data-go="next">${esc(E.start)}${BE}</div>`);
-  if (WRITTEN.includes(r0)) return put(ofType(r0).map(writtenCard).join(''));
+  if (WRITTEN.includes(r0)) return put(sortRow(st.ord || st.decks[r0]?.r === 0) + ofType(r0).map(writtenCard).join(''));
   if (DRILLS[r0]) return put(drillHtml(r0));
   if (r0 === 'rand') return put(randHtml());
   const r = st.round, d = deck(r), part = d.ids.slice(d.at, d.at + BATCH[r]), end = d.at + part.length >= d.ids.length;
-  let h = `<p class="muted">${esc(QZ[r + 'Intro'])}</p>`;
+  let h = `<p class="muted">${esc(QZ[r + 'Intro'])}</p>` + (r === 'next' ? '' : sortRow(!d.r));
   if (r === 'letters') h += `${RW}${BA}all" aria-pressed="${!!st.all}">${esc(st.all ? QZ.hideAll : QZ.showAll)}${BE}</div>`;
   if (r === 'hide') h += `${RW}${BA}easier"${st.stage <= 1 ? ' disabled' : ''}>${esc(QZ.easier)}${BE}${SP}muted small" aria-live="polite">${esc(QZ.stage(n(st.stage), n(STAGES)))}</span>${BA}harder"${st.stage >= STAGES ? ' disabled' : ''}>${esc(QZ.harder)}${BE}</div>`;
   h += part.map((i, k) => (r === 'next' ? nextCard(i, d.at + k) : readCard(r, i))).join('');
@@ -417,16 +434,13 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
 
   main.addEventListener('change', async e => {
     if (e.target.id !== 'qzA' && e.target.id !== 'qzB') return;
-    let a = +$('#qzA').value, b = +$('#qzB').value;
-    // «إلى» follows «من»: one unit by default, never before it
-    if (e.target.id === 'qzA' || b < a) { b = a; $('#qzB').value = b; }
-    setSpan(st.kind, a, b); save(); await load();
+    setSpan(st.kind, ...pick(e.target, $('#qzA'), $('#qzB'))); save(); await load();
   });
   main.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.kind) {
       // the same place in the new unit: the unit that holds the span's first verse
-      const from = cur().from, u = unitOf(meta, d.kind, ...from); setSpan(d.kind, u, u); save(); await draw(); $(`[data-kind="${st.kind}"]`)?.focus(); return;
+      const u = unitOf(meta, d.kind, ...cur().from); setSpan(d.kind, u, u); save(); await draw(); $(`[data-kind="${st.kind}"]`)?.focus(); return;
     }
     // QZ-15 / QZ-16: a span of today's plan, or one left lately with its place
     if (d.today != null || d.recent != null) {
@@ -442,6 +456,13 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
     if (d.ans) { aa.toggle(byId(d.ans)); aa.sync(); return; }
     if (d.rec) { const q = byId(d.rec); await rc.tap(q.id, rc.words(q, corpus), recHost(q)); return; }
     if (d.act === 'retry') { await load(); return; }
+    // QZ-22: the order chosen is remembered; the round shown is dealt again in it
+    if (d.sort) {
+      if (b.getAttribute('aria-pressed') === 'true') return;   // the order already shown: nothing moves
+      st.ord = +d.sort;
+      if (WRITTEN.includes(st.round)) { for (const t of WRITTEN) st.decks[t] = null; dealW(); } else if (!deck(st.round).r === !st.ord) st.decks[st.round] = null;
+      save(); paint(); $(`[data-sort="${d.sort}"]`)?.focus(PS); return;
+    }
     if (DRILLS[st.round] || st.round === 'rand') {
       const r = st.round, dr = DRILLS[r] ? drill(r) : null;
       if (d.act === 'roll') { let i; do i = Math.floor(Math.random() * list.length); while (st.rand && i === st.rand.i && list.length > 1); st.rand = { of: spanKey(st), i, open: false }; }

@@ -10,10 +10,11 @@
   },
   "scripts": {
     "import:tanzil": "node tools/import-tanzil.mjs",
-    "import:tuhfa": "node tools/import-tuhfa.mjs",
+    "import:poem": "node tools/import-poem.mjs",
+    "import:tuhfa": "node tools/import-poem.mjs tuhfa",
     "import:tafsir": "node tools/import-tafsir.mjs",
     "port": "node tools/port/align.mjs",
-    "validate": "node tools/validate-data.mjs && node tools/import-tafsir.mjs --check && node tools/import-tuhfa-sharh.mjs --check && node tools/write-outlines.mjs --check && node tools/import-sura-info.mjs --check && node tools/import-mutashabihat.mjs --check && node tools/review-list.mjs --check && node tools/audio/import-words.mjs --check && node tools/gen-next-prompts.mjs --check && node tools/gen-find.mjs --check",
+    "validate": "node tools/validate-data.mjs && node tools/import-tafsir.mjs --check && node tools/build-jazariyya.mjs --check && node tools/import-poem.mjs --all --check && node tools/import-poem-sharh.mjs --all --check && node tools/import-poem-exam.mjs --all --check && node tools/write-outlines.mjs --check && node tools/import-sura-info.mjs --check && node tools/import-mutashabihat.mjs --check && node tools/review-list.mjs --check && node tools/audio/import-words.mjs --check && node tools/gen-next-prompts.mjs --check && node tools/gen-find.mjs --check",
     "lint": "node tools/content-lint.mjs",
     "check:audio": "node tools/check-audio.mjs",
     "build": "node tools/build.mjs",
@@ -24,7 +25,7 @@
     "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.mjs",
     "test": "npm run validate && npm run lint && npm run test:unit && npm run build && npm run test:e2e",
     "serve": "node tools/serve.mjs site 8080",
-    "import:sharh": "node tools/import-tuhfa-sharh.mjs",
+    "import:sharh": "node tools/import-poem-sharh.mjs",
     "import:mutashabihat": "node tools/import-mutashabihat.mjs",
     "import:sura-info": "node tools/import-sura-info.mjs"
   },

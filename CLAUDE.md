@@ -29,6 +29,8 @@ Standing requirements from the owner — they apply to every change:
    per piece of work, not after every edit.
 8. The owner tries changes on the Claude pages first. They are collected in `docs/SYNC-QUEUE.md` and ported to
    the site in one batch every two days (owner decision, 2026-11-24).
+   What is built on the site is **not** ported back to the Claude pages (owner decision, 2026-12-26: «مش لازم تنقل
+   حاجة لصفحات كلود»): the site is where a feature lives, and no work waits for the Claude pages to have it.
 9. A pull request opened by Claude is reviewed by a separate review agent before Claude merges it; the owner is
    not asked to merge. Releases, making audio public and anything that costs money stay the owner's decisions
    (owner decision, 2026-11-30).

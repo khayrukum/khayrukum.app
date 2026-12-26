@@ -19,6 +19,8 @@ import { H } from '../../site/assets/js/core/strings.hifz.ar.js';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const DIST = process.env.KH_DIST || path.join(ROOT, 'dist'); // KH_DIST: a scratch build (as tests/e2e/diag.test.mjs)
+// HUB-16: the poems' sections are named by the groups of data/poems.json
+const GROUPS = JSON.parse(fs.readFileSync(path.join(DIST, 'data/poems.json'), 'utf8')).groups.map(g => g.title);
 let browser, srv, BASE, site, fsrv, FBASE; const open = new Set();
 
 before(async () => {
@@ -68,7 +70,7 @@ for (const [scheme, band] of [['light', 'rgb(15, 63, 55)'], ['dark', 'rgb(10, 38
     // every card: an icon of ui.svg in a tile (gold in the Tuhfa's section), its label, a chevron; no letter tiles
     const cards = await p.$$eval('#main a.card', a => a.map(c => ({ ic: c.querySelector('.ic use')?.getAttribute('href'), g: c.querySelector('.ic').classList.contains('g'), chev: !!c.querySelector('svg.chev'), label: c.querySelector('.t b').textContent, sec: c.closest('section').querySelector('h2').textContent })));
     assert.ok(cards.length >= 8);
-    for (const c of cards) { assert.match(c.ic, /assets\/icons\/ui\.svg#i-[a-z]+$/, c.label); assert.ok(c.chev, c.label); assert.equal(c.g, c.sec === SH.secTuhfa, c.label); }
+    for (const c of cards) { assert.match(c.ic, /assets\/icons\/ui\.svg#i-[a-z]+$/, c.label); assert.ok(c.chev, c.label); assert.equal(c.g, GROUPS.includes(c.sec), c.label); }
     // the tester's finding (2026-12-23): a gold tile took the grade button's border, padding and height (44×48); every tile is the same
     const tiles = await p.$$eval('#main a.card .ic', a => a.map(t => { const r = t.getBoundingClientRect(), cs = getComputedStyle(t); return [Math.round(r.width), Math.round(r.height), cs.borderTopStyle]; }));
     for (const t of tiles) assert.deepEqual(t, [44, 44, 'none']);

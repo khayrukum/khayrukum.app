@@ -14,7 +14,7 @@ import { start as planStart, today, plan as planOf, rollDay } from '../../site/a
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const DIST = path.join(ROOT, 'dist');
+const DIST = process.env.KH_DIST || path.join(ROOT, 'dist');   // KH_DIST: a scratch build
 let browser, srv, BASE;
 
 before(async () => {
@@ -167,7 +167,7 @@ test('QZ-17: the review asks «أكمل بعد الآية» and «ما رقمه�
   assert.equal(await p.locator('.pdots i').count(), 2, 'the set holds exactly two questions');
   assert.deepEqual(nums(await p.textContent('#rq .qn')), [1, 2]);
   const tags = (await p.$$eval('#rq .qtag', x => x.map(y => y.textContent.trim())));
-  assert.equal(tags[0], QZ.pageTitle); assert.equal(tags[1], QZ.rounds.next);
+  assert.equal(tags[0], 'سورة يس', 'the source tag names the verse\'s sura (RND-16)'); assert.equal(tags[1], QZ.rounds.next);
   const last3 = squash(words(36, 12).slice(-3).join(' '));
   assert.ok(squash(await p.textContent('#rq .prompt')).includes(last3), 'the prompt shows the end of 36:12');
   assert.equal(await p.locator('#rq .ans').count(), 0);
@@ -184,7 +184,7 @@ test('QZ-17: the review asks «أكمل بعد الآية» and «ما رقمه�
   // the second: «ما رقمها؟» of 67:3
   await p.click('#next'); await p.waitForTimeout(400);
   const tags2 = (await p.$$eval('#rq .qtag', x => x.map(y => y.textContent.trim())));
-  assert.equal(tags2[0], QZ.pageTitle); assert.equal(tags2[1], QZ.rounds.which);
+  assert.equal(tags2[0], 'سورة الملك'); assert.equal(tags2[1], QZ.rounds.which);
   assert.ok(squash(await p.textContent('#rq .prompt')).includes(squash(words(67, 3).join(' '))), 'the prompt shows 67:3');
   const picks = await p.$$eval('[data-pick]', b => b.map(x => +x.dataset.pick));
   assert.ok(picks.includes(3), 'the choices hold 3: ' + picks);

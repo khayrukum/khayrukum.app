@@ -13,7 +13,7 @@ import { loadTanzil } from '../lib/tanzil.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const DIST = path.join(ROOT, 'dist');
+const DIST = process.env.KH_DIST || path.join(ROOT, 'dist');   // (a scratch build: never into dist/ while tests may run)
 let srv, BASE; const tmpDirs = [];
 before(async () => {
   assert.ok(fs.existsSync(path.join(DIST, 'sw.js')), 'run node tools/build.mjs first');
@@ -35,8 +35,8 @@ const settle = p => p.waitForLoadState('networkidle').then(() => p.waitForTimeou
 const kv = (p, key) => p.evaluate(k => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get(k); g.onsuccess = () => { q.result.close(); res(g.result); }; }; }), key);
 const events = p => p.evaluate(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('events').objectStore('events').getAll(); g.onsuccess = () => { q.result.close(); res(g.result); }; }; }));
 
-// the random exam offers one source per published exam (al-Baqarah 142–286 added six on 2026-12-09, EX-41)
-const SOURCES = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/exams/index.json'), 'utf8')).exams.filter(e => e.status === 'published').length;
+// the random exam offers the Quran as one source (RND-16) and one per poem that has a published exam
+const SOURCES = 1 + JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/exams/index.json'), 'utf8')).exams.filter(e => e.status === 'published' && e.kind !== 'quran').length;
 test('exam, random exam, plan and history survive a reload and a browser restart; resume lands on the first ungraded question (EX-14/17, RND-08/10, PL-*, HIS-01, DATA-50)', async () => {
   const dir = profile();
   let { ctx, p } = await launch(dir);
@@ -50,7 +50,7 @@ test('exam, random exam, plan and history survive a reload and a browser restart
   await p.locator('.rt[data-round="random-number"]').click(); await p.click('[data-act="roll"]'); const rolled = await p.locator('.bignum').innerText(); await p.waitForTimeout(300);
   // random: preferences and progress
   await p.goto(BASE + 'random/'); await settle(p); if (await p.locator('#ctl:not([open]) > summary').count()) { await p.click('#ctl > summary'); await p.waitForTimeout(100); } /* the range settings are folded while a set is running */
-  await p.click('[data-size="25"]'); await p.click('[data-src="baqarah-1"]'); await p.click('[data-quick="tuhfa"][data-a="6"]'); await p.waitForTimeout(100);
+  await p.click('[data-size="25"]'); await p.click('[data-src="quran"]'); await p.click('[data-quick="tuhfa"][data-a="6"]'); await p.waitForTimeout(100);
   await p.click('#newSet'); await p.waitForTimeout(200);
   const rg = (async g => { if (await p.locator('#rq .choice').count()) await p.locator('#rq .choice').first().click(); else await p.click('#rq button.g.' + g); }); /* a multiple-choice question is answered by its first choice */ await rg('ok'); await p.waitForTimeout(100); await p.click('#next'); await p.waitForTimeout(100); await rg('bad'); await p.waitForTimeout(100); await p.click('#next'); await p.waitForTimeout(200);
   const setBefore = (await kv(p, 'random:current')).set;
@@ -87,7 +87,7 @@ test('exam, random exam, plan and history survive a reload and a browser restart
     await p.goto(BASE + 'history/'); await settle(p);
     assert.equal(await p.locator('.evline').count(), 6, label + ': 6 history lines');
     const ev = (await events(p)).filter(e => !e.deleted);
-    assert.deepEqual([...new Set(ev.map(e => e.tool + ':' + e.src))].sort(), ['exam:baqarah-1', 'exam:baqarah-2', 'exam:tuhfa', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => 'random:baqarah-' + n), 'random:tuhfa'].filter(x => ev.some(e => e.tool + ':' + e.src === x)).sort()); // EX-41: ten Baqarah exams
+    assert.deepEqual([...new Set(ev.map(e => e.tool + ':' + e.src))].sort(), ['exam:baqarah-1', 'exam:baqarah-2', 'exam:tuhfa', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => 'random:baqarah-' + n), 'random:tuhfa', 'random:jazariyya'].filter(x => ev.some(e => e.tool + ':' + e.src === x)).sort()); // EX-41: ten Baqarah exams; RND-12: a poem's exam is a source too
     assert.ok(ev.some(e => e.tool === 'random') && ['baqarah-1', 'baqarah-2', 'tuhfa'].every(s => ev.some(e => e.tool === 'exam' && e.src === s)), label + ': events from every exam and from the random exam');
   };
   await p.reload(); await check('reload');
@@ -120,7 +120,9 @@ test('offline after the first visit: every page, reloads and URL variants work; 
   const list = JSON.parse(/const PRECACHE = (\[.*?\]);/s.exec(sw)[1]).map(e => e.url);
   const walk = (d, a = []) => { for (const f of fs.readdirSync(d)) { const x = path.join(d, f); fs.statSync(x).isDirectory() ? walk(x, a) : a.push(path.relative(DIST, x)); } return a; };
   const QPRE = new Set(JSON.parse(fs.readFileSync(path.join(DIST, 'data/quran/source.json'), 'utf8')).precache);
-  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/') && !f.startsWith('data/tafsir/') && !f.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d\d\.json$/.test(f) && f !== 'data/quran/find.json' /* FRE-01: kept once read */ && !(/^data\/quran\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(11, 14))) && !(/^data\/outlines\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(14, 17)))); // licence texts are documents; the tafsir (TAF-02), the suras outside the recitation collections (PLN-20) and their outlines (OFF-32) are kept on first use
+  const KEPT = JSON.parse(/const KEPT = new Set\((\[.*?\])\);/.exec(sw)[1]); assert.deepEqual(KEPT, ['data/review.json'], 'the owner\'s list only: every reader\'s file is precached');
+  const SLATER = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/poems.json'), 'utf8')).poems.filter(p => p.sharh && p.sharhPrecache === false).map(p => `data/${p.id}/sharh.json`));
+  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/') && !f.startsWith('data/tafsir/') && !f.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d\d\.json$/.test(f) && f !== 'data/quran/find.json' /* FRE-01: kept once read */ && !SLATER.has(f) /* OFF-05b: a poem's sharh marked `sharhPrecache: false` */ && !KEPT.includes(f) /* OFF-05d: a data file that says `"precache": false` */ && !(/^data\/quran\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(11, 14))) && !(/^data\/outlines\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(14, 17)))); // licence texts are documents; the tafsir (TAF-02), the suras outside the recitation collections (PLN-20) and their outlines (OFF-32) are kept on first use
   assert.deepEqual(notPre.sort(), ['CNAME', '_headers', 'robots.txt', 'sw.js'], 'everything a page can request is precached');
   assert.ok(fs.existsSync(path.join(DIST, 'data/tafsir/muyassar/001.json')), 'the tafsir is in the build');
   assert.equal(walk(DIST).filter(f => /\.(mp3|mp4|m4a|ogg|wav|opus|aac|flac)$/i.test(f)).length, 0, 'no audio file in dist (AUD-40)');

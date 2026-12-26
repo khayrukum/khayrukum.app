@@ -10,7 +10,7 @@ import { makeSite, ROOT } from '../lib/media-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const DIST = path.join(ROOT, 'dist');
+const DIST = process.env.KH_DIST || path.join(ROOT, 'dist');   // (a scratch build: never into dist/ while tests may run)
 const stand = fs.readFileSync(path.join(ROOT, 'site/assets/fonts/amiri-400.woff2'));
 let browser, srv, srvM, site, BASE, BASEM;
 

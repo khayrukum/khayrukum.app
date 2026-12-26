@@ -2,10 +2,10 @@
 // Generated in the exam's drill round (not stored in the exam data); shown again in «وِرد اليوم» and the history.
 import { makeType } from './generic.js';
 import { answerLines } from '../core/render.js';
-import { letterTokens } from '../core/refs.js';
+import { letterTokens, baytRef } from '../core/refs.js';
 import { esc } from '../core/fmt.js';
 
-export const lettersRef = q => (q.kind === 'tuhfa' ? `t:${q.number}` : `2:${q.number}`);
+export const lettersRef = q => (q.kind === 'tuhfa' ? baytRef(q.number, q.poem) : `2:${q.number}`);
 /** Letters line(s). open: set of revealed word indexes (per hemistich offset), all: reveal everything. */
 export function lettersHtml(parts, kind, { open = {}, all = false, tap = false } = {}) {
   let k = 0;
@@ -18,7 +18,7 @@ export function lettersHtml(parts, kind, { open = {}, all = false, tap = false }
 }
 export default makeType('first-letters', { exam: false, random: true }, {
   render(q, ctx) {
-    const p = q.kind === 'tuhfa' ? ctx.corpus.bayt(q.number) : [ctx.corpus.verse(2, q.number)];
+    const p = q.kind === 'tuhfa' ? ctx.corpus.bayt(q.number, q.poem) : [ctx.corpus.verse(2, q.number)];
     return `<div class="prompt fls">${lettersHtml(p || [], q.kind)}</div>`;
   },
   answerView(q, ctx) { return answerLines([{ ref: lettersRef(q) }], ctx.corpus); }

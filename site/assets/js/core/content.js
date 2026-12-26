@@ -1,43 +1,35 @@
-// Content loading: exam index, round types, exam files, Quran and Tuhfa corpora (DATA-1x/2x).
+// Exams and the corpus they are drawn from: exam files normalised, the Quran and the poems as one accessor
+// (DATA-1x/2x). The loaders of the data files are in load.js.
 import { getJson } from './base.js';
 import { expandChain, parseRef } from './refs.js';
 import { S } from './strings.ar.js';
 import { n as fmtN } from './fmt.js';
+import { loadIndex, loadRoundTypes, loadQuran, loadPoem } from './load.js';
 
-const memo = new Map();
-const once = (k, f) => { if (!memo.has(k)) memo.set(k, f().catch(e => { memo.delete(k); throw e; })); return memo.get(k); };
+/**
+ * DATA-67: the poem an exam-index entry is about, or null for a Quran exam: `kind: "poem"` names it in `poem`;
+ * `kind: "tuhfa"` is the Tuhfa's entry as it has always been written.
+ */
+export const poemOf = e => (e?.kind === 'poem' ? e.poem : e?.kind === 'tuhfa' ? 'tuhfa' : null);
 
-export const loadIndex = () => once('index', () => getJson('data/exams/index.json'));
-export const loadRoundTypes = () => once('rt', () => getJson('data/round-types.json'));
-export const loadTuhfa = () => once('tuhfa', () => getJson('data/tuhfa/abyat.json'));
-// STG-35: our explanation of each bayt, with examples referenced in the Tanzil text
-export const loadTuhfaSharh = () => once('tsh', () => getJson('data/tuhfa/sharh.json'));
-export const loadQuran = (sura = 2) => once('q' + sura, () => getJson(`data/quran/${String(sura).padStart(3, '0')}.json`));
-// TAF-01; absent for a sura not imported yet
-export const loadTafsir = sura => once('taf' + sura, () => getJson(`data/tafsir/muyassar/${String(sura).padStart(3, '0')}.json`));
-// STG-34: measured word times of a recitation part; `loadWordParts` says which parts have them
-export const loadWordParts = () => once('wdi', () => getJson('data/audio/words.json').then(j => j.parts, () => []));
-export const loadWords = part => once('wd' + part, () => getJson(`data/audio/words/${part}.json`).then(j => j.words));
-// RNG-40: the reciter's measured silences of a part ([] when not measured), from the same file
-export const loadPauses = part => once('pz' + part, () => getJson(`data/audio/words/${part}.json`).then(j => j.pauses || [], () => []));
-export const loadMeta = () => once('meta', () => getJson('data/quran/meta.json'));
-// DATA-64 / QZ-19: the suras that have outlines, and the outlines of one sura
-export const loadOutlineIndex = () => once('oi', () => getJson('data/outlines/index.json'));
-export const loadOutline = s => once('o' + s, () => getJson(`data/outlines/${String(s).padStart(3, '0')}.json`));
-
-/** Corpus accessor used by refs.resolveRef. Missing texts resolve to undefined. */
+/**
+ * Corpus accessor used by refs.resolveRef. Missing texts resolve to undefined. `kinds` = 'quran' and poem ids; the
+ * first poem named is the one `bayt(n)`, `review(n)` and `chapters` speak of when no poem is given (MAT-08).
+ */
 export async function loadCorpus(kinds = ['quran', 'tuhfa']) {
-  const [q, t, x] = await Promise.all([
-    kinds.includes('quran') ? loadQuran(2).catch(() => null) : null,
-    kinds.includes('tuhfa') ? loadTuhfa().catch(() => null) : null,
+  const Q = kinds.includes('quran'), ids = kinds.filter(k => k !== 'quran');
+  const [q, x, ...ts] = await Promise.all([
+    Q ? loadQuran(2).catch(() => null) : null,
     // EX-33: the verses of other suras the look-alike questions compare with
-    kinds.includes('quran') ? getJson('data/quran/extra.json').catch(() => null) : null
+    Q ? getJson('data/quran/extra.json').catch(() => null) : null,
+    ...ids.map(id => loadPoem(id).catch(() => null))
   ]);
+  const t = ts[0] || null, of = p => (p ? ts[ids.indexOf(p)] : t);
   return {
-    quran: q, tuhfa: t,
+    quran: q, tuhfa: t, poem: of,
     verse: (s, a) => (s === 2 && q ? q.ayat[a - 1] : x?.ayat[`${s}:${a}`]),
-    bayt: b => (t ? t.abyat[b] : undefined),
-    review: b => (t ? t.review?.[b] : undefined),
+    bayt: (b, p) => of(p)?.abyat[b],
+    review: (b, p) => of(p)?.review?.[b],
     chapters: t ? t.chapters : []
   };
 }
@@ -57,7 +49,9 @@ export async function loadExam(entry) {
 }
 
 export function normalizeExam(raw, rt, entry) {
-  const kind = entry.kind === 'tuhfa' ? 'tuhfa' : 'quran';
+  // `kind` is the family of the text: 'quran', or 'tuhfa' for a poem — any poem (the word is in saved answers and in
+  // round-types.json, so it stays); which poem is `poem`
+  const poem = poemOf(entry), kind = poem ? 'tuhfa' : 'quran';
   const types = new Map(rt.types.map(t => [t.id, t]));
   const rounds = raw.rounds.map(id => {
     const t = types.get(id) || { id, title: {}, intro: {}, gradable: { exam: true, random: true } };
@@ -65,12 +59,12 @@ export function normalizeExam(raw, rt, entry) {
     return { id, title: o.title || t.title[kind] || t.title.quran || id, intro: o.intro || t.intro[kind] || t.intro.quran || '', gradable: t.gradable };
   });
   const questions = raw.questions.map(q => {
-    const x = { ...q, src: entry.id, kind };
+    const x = { ...q, src: entry.id, kind }; if (poem) x.poem = poem;
     x.answer = (q.answer || []).map(a => (a.chainFrom != null ? expandChain(a) : a));
     if (q.type === 'pages' && q.page && !q.ask) x.ask = q.page.dir === 'back' ? S.exam.pagesAskBack(fmtN(q.page.from), fmtN(q.page.to)) : S.exam.pagesAsk(fmtN(q.page.from), fmtN(q.page.to));
     return x;
   });
-  return { ...raw, entry, kind, rounds, questions, byId: new Map(questions.map(q => [q.id, q])) };
+  return { ...raw, entry, kind, poem, rounds, questions, byId: new Map(questions.map(q => [q.id, q])) };
 }
 
 /** All answer refs of a question (for ranges, slips and snapshots). */

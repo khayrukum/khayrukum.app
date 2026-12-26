@@ -24,7 +24,7 @@ import { gradeOf } from '../../site/assets/js/core/recite.js';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const DIST = path.join(ROOT, 'dist'), REC = path.join(ROOT, 'dist-rec-quiz');
+const DIST = process.env.KH_DIST || path.join(ROOT, 'dist'), REC = process.env.KH_DIST ? DIST.replace(/\/?$/, '-rec-quiz') : path.join(ROOT, 'dist-rec-quiz');   // KH_DIST: a scratch build, its copy beside it
 let browser, srv, srvR, srvA, site, BASE, BASER, BASEA; const open = new Set();
 
 const plain = w => w.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/ٱ/g, 'ا');
@@ -202,6 +202,8 @@ test('QZ-13 c: a word recited wrong is marked, the grade is not ok, a tap on the
   });
 });
 
+// QZ-22: the rounds come shuffled; a test that finds a card by its place in the exams' own order chooses «بالترتيب» first
+const inOrder = async p => { if (await p.locator('[data-sort="1"][aria-pressed="false"]').count()) { await p.click('[data-sort="1"]'); await p.waitForTimeout(150); } };
 // ---- 2. written questions
 
 test('QZ-13 d: a written question whose answer is text has the microphone; a right recitation grades it in the exam\'s own state, and the exam page shows it', async () => {
@@ -209,7 +211,7 @@ test('QZ-13 d: a written question whose answer is text has the microphone; a rig
   await openQuiz(p, BASER, 'by=rub&from=1&to=1');
   const qs = writtenOf('rub', 1, 1, 'topic-end'); assert.ok(qs.length > 0, 'the span holds «topic-end» questions');
   const q = qs[0], words = qWords(q); assert.ok(words, 'its answer is text');
-  await p.click('#tab-topic-end');
+  await p.click('#tab-topic-end'); await inOrder(p);
   const card = p.locator('#w-0');
   assert.equal(await card.locator('[data-rec]').getAttribute('data-rec'), q.id);
   await recite(p, card);
@@ -221,7 +223,7 @@ test('QZ-13 d: a written question whose answer is text has the microphone; a rig
   assert.equal(st.grades[q.id], 'ok'); assert.equal(st.rec[q.id].s, 'o'.repeat(words.length));
   assert.equal(((await kv(p, 'quiz')) || {}).rec?.[q.id], undefined, 'not kept twice: the exam state owns it');
   // the exam page shows the same question graded, with its marks
-  await p.goto(BASER + 'exam/?id=' + q.exam); await settle(p); await p.click('#tab-topic-end');
+  await p.goto(BASER + 'exam/?id=' + q.exam); await settle(p); await p.click('#tab-topic-end'); await inOrder(p);
   const e = p.locator('#q-' + exId(q.id));
   assert.equal(await e.locator('[data-v="ok"]').getAttribute('aria-pressed'), 'true', 'graded on the exam page');
   assert.equal(await marksOf(e), 'o'.repeat(words.length), 'its marks on the exam page');
@@ -233,7 +235,7 @@ test('QZ-13 e: a written question recited wrong: the grade follows the marks and
   await openQuiz(p, BASER, 'by=rub&from=1&to=1');
   const q = writtenOf('rub', 1, 1, 'topic-end')[0], words = qWords(q); assert.ok(words.length >= 3);
   await withWorker(REC, workerSrc(1, POOL), async () => {
-    await p.reload(); await settle(p); await p.click('#tab-topic-end');
+    await p.reload(); await settle(p); await p.click('#tab-topic-end'); await inOrder(p);
     const card = p.locator('#w-0'); await recite(p, card);
     let marks = await marksOf(card); assert.ok(marks.includes('w'), 'a word is wrong: ' + marks);
     let want = gradeOf(marks); assert.notEqual(want, 'ok');
@@ -256,7 +258,7 @@ test('QZ-13 f: in every written round the microphone is there exactly where the 
   let none = 0, some = 0;
   for (const r of WRITTEN) {
     const qs = writtenOf('rub', 1, 1, r); if (!qs.length) { assert.equal(await p.locator('#tab-' + r).count(), 0, r + ': no tab for no question'); continue; }
-    await p.click('#tab-' + r);
+    await p.click('#tab-' + r); await inOrder(p);
     const got = await p.$$eval('#qs article.q', cs => cs.map(c => c.querySelector('[data-rec]')?.dataset.rec ?? null));
     const want = qs.map(q => (qWords(q) ? q.id : null));
     assert.deepEqual(got, want, r); none += want.filter(x => !x).length; some += want.filter(Boolean).length;
@@ -276,7 +278,7 @@ test('QZ-13 g: changing the round, the unit or the span while recording cancels 
     assert.equal(await p.locator('#recMsg').count(), 0, what + ': no «listening» message left');
   };
   const start = async () => { const c = p.locator('#qs article[id^="q-"]').first(); await c.locator('[data-rec]').click(); await c.locator('[data-rec].on').waitFor(); await p.waitForTimeout(500); };
-  await start(); await p.click('#tab-topic-end'); await idle('round changed');
+  await start(); await p.click('#tab-topic-end'); await inOrder(p); await idle('round changed');
   await p.click('#tab-next'); await start(); await p.selectOption('#qzA', '2'); await idle('span changed (from)');
   await p.waitForSelector('#qs article[id^="q-"]'); await start(); await p.click('[data-kind="page"]'); await idle('unit changed');
   // the tab is clicked at once, before the microphone has opened
@@ -363,7 +365,7 @@ test('QZ-13 k: a revealed written question whose answer is recorded can be heard
   await openQuiz(p, BASEA, 'by=rub&from=1&to=1');
   const qs = writtenOf('rub', 1, 1, 'topic-end'), recorded = q => answerNumbers(q).every(a => a >= 1 && a <= 25);
   const j = qs.findIndex(recorded); assert.ok(j >= 0, 'a topic-end question inside the recorded verses'); const q = qs[j];
-  await p.click('#tab-topic-end');
+  await p.click('#tab-topic-end'); await inOrder(p);
   const card = p.locator('#w-' + j);
   assert.equal(await card.locator('[data-ans]').count(), 0, 'not before the reveal');
   await card.locator('[data-wopen]').click();
@@ -382,7 +384,7 @@ test('QZ-13 l: on a site without recitation audio no answer button appears, with
     await openQuiz(p, base);
     await p.locator('#qs [data-open]').first().click();
     assert.equal(await p.locator('#qs .ans').count(), 1); assert.equal(await p.locator('[data-ans]').count(), 0, base + ' next');
-    await p.goto(base + 'quiz/?by=rub&from=1&to=1'); await settle(p); await p.click('#tab-topic-end');
+    await p.goto(base + 'quiz/?by=rub&from=1&to=1'); await settle(p); await p.click('#tab-topic-end'); await inOrder(p);
     await p.locator('#qs [data-wopen]').first().click();
     assert.equal(await p.locator('#qs .ans').count(), 1); assert.equal(await p.locator('[data-ans]').count(), 0, base + ' written');
     assert.deepEqual(p.errors, []);

@@ -44,13 +44,28 @@ function pick(text, sel, quran) {
   if (!(a >= 1 && b <= w.length && a <= b)) throw new Error(`words ${a}-${b} out of 1-${w.length}`);
   return text.slice(w[a - 1][0], w[b - 1][1]); // exact substring of the stored text, by offsets
 }
-/** → [{key:'2:5'|'t:5:1', text}] */
-export function resolve(ref, tz, abyat) {
+// the abyat of a poem other than the Tuhfa, read from its own site file (DATA-67: `m:<poem>:N…`)
+const poemTexts = new Map();
+export function poemAbyat(id) {
+  if (!poemTexts.has(id)) { let a = null; try { a = read(`site/data/${id}/abyat.json`).abyat; } catch { /* no such poem */ } poemTexts.set(id, a); }
+  return poemTexts.get(id);
+}
+/** The whole stored text a part's key names: a hemistich ('t:5:1', 'm:<poem>:5:1') or a Tanzil verse ('2:5'). */
+export function sourceOf(key, tz, abyat, poems = poemAbyat) {
+  const m = /^(?:t|m:([a-z0-9-]+)):(\d+):([12])$/.exec(key);
+  return m ? (m[1] ? poems(m[1]) : abyat)?.[m[2]]?.[m[3] - 1] : tz.verses.get(key);
+}
+/**
+ * → [{key:'2:5'|'t:5:1'|'m:<poem>:5:1', text}]. `abyat` is the Tuhfa's (a ref `t:N`); `poems(id)` gives the abyat of
+ * another poem (a ref `m:<id>:N`), by default from site/data/<id>/abyat.json.
+ */
+export function resolve(ref, tz, abyat, poems = poemAbyat) {
   let m;
-  if ((m = /^t:(\d+)(?::([12]))?(?::([0-9-]+))?$/.exec(ref))) {
-    const b = abyat[m[1]]; if (!b) throw new Error('no bayt ' + ref);
-    if (!m[2]) return [{ key: `t:${m[1]}:1`, text: b[0] }, { key: `t:${m[1]}:2`, text: b[1] }];
-    return [{ key: `t:${m[1]}:${m[2]}`, text: pick(b[m[2] - 1], m[3], false) }];
+  if ((m = /^(t|m:([a-z0-9-]+)):(\d+)(?::([12]))?(?::([0-9-]+))?$/.exec(ref))) {
+    const text = m[2] ? poems(m[2]) : abyat; if (!text) throw new Error('no poem ' + ref);
+    const b = text[m[3]], k = `${m[1]}:${m[3]}`; if (!b) throw new Error('no bayt ' + ref);
+    if (!m[4]) { if (m[5]) throw new Error('words without a hemistich ' + ref); return [{ key: `${k}:1`, text: b[0] }, { key: `${k}:2`, text: b[1] }]; }
+    return [{ key: `${k}:${m[4]}`, text: pick(b[m[4] - 1], m[5], false) }];
   }
   if ((m = /^(\d+):(\d+)-(\d+)$/.exec(ref))) {
     const out = []; for (let a = +m[2]; a <= +m[3]; a++) { const v = tz.verses.get(m[1] + ':' + a); if (v == null) throw new Error('no verse ' + ref); out.push({ key: m[1] + ':' + a, text: v }); }
@@ -64,10 +79,11 @@ export function resolve(ref, tz, abyat) {
 }
 
 // ---------- collect every reference in site/data ----------
-const REF_RE = /^(?:\d+:\d+(?:-\d+)?(?::[0-9-]+)?|t:\d+(?::[12])?(?::[0-9-]+)?)$/;
+const REF_RE = /^(?:\d+:\d+(?:-\d+)?(?::[0-9-]+)?|(?:t|m:[a-z0-9-]+):\d+(?::[12])?(?::[0-9-]+)?)$/;
 export function collectRefs(node, file, path = '', out = []) {
   if (typeof node === 'string') {
-    for (const m of node.matchAll(/\[\[(q|t):([^\]]+)\]\]/g)) for (const r of m[2].split('|')) out.push({ file, path: path + ' (inline)', ref: m[1] === 't' && !r.startsWith('t:') ? 't:' + r : r });
+    // [[q:2:5:1-2|2:6]], [[t:5:1|6:2]], [[m:<poem>:5:1|6:2]]: the parts after the first are of the same text
+    for (const m of node.matchAll(/\[\[(q|t|m:[a-z0-9-]+):([^\]]+)\]\]/g)) for (const r of m[2].split('|')) out.push({ file, path: path + ' (inline)', ref: m[1] !== 'q' && !/^(t|m):/.test(r) ? m[1] + ':' + r : r });
     const key = path.split('.').pop().replace(/\[\d+\]$/, '');
     if (['ref', 'refs', 'chainFrom', 'chainTo', 'range'].includes(key) && REF_RE.test(node)) out.push({ file, path, ref: node });
   } else if (Array.isArray(node)) node.forEach((x, i) => collectRefs(x, file, `${path}[${i}]`, out));
@@ -81,7 +97,7 @@ function walk(dir, acc = []) { for (const f of readdirSync(dir)) { const p = joi
 export function allDataRefs() {
   const out = [];
   for (const p of walk(join(ROOT, 'site/data'))) {
-    if (/site\/data\/quran\/(002|meta|source)\.json$/.test(p) || /tuhfa\/abyat\.json$/.test(p)) continue;
+    if (/site\/data\/quran\/(002|meta|source)\.json$/.test(p) || /site\/data\/[a-z0-9-]+\/abyat\.json$/.test(p)) continue;
     collectRefs(JSON.parse(readFileSync(p, 'utf8')), p.slice(ROOT.length + 1), '', out);
   }
   return out;

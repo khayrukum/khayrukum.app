@@ -142,7 +142,7 @@ export function show(v) {
   else if (v.kind === 't') {
     // a bayt: every word of both hemistichs, numbered through
     let k = 0; v.words = []; const hem = h => h.split(' ').filter(Boolean).map(t => { v.words.push({ t, w: ++k }); return `<span class="w" data-w="${k}">${esc(t)}</span>`; }).join(' ');
-    tx.innerHTML = `<span class="bayt both"><span class="h">${hem(v.hems[0])}</span><span class="h">${hem(v.hems[1])}${v.note ? `<span class="review">${esc(v.note)}</span>` : ''}</span></span>`;
+    tx.innerHTML = `<span class="bayt both"><span class="h">${hem(v.hems[0])}</span><span class="h">${hem(v.hems[1])}${v.note ? ` <span class="review">${esc(v.note)}</span>` : ''}</span></span>`;
     v.spans = [[1, k]];
   }
   else tx.innerHTML = `<span class="st-label">${esc(v.label || '')}</span>`;

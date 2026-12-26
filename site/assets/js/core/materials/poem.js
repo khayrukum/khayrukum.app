@@ -4,32 +4,35 @@
 import { S } from '../strings.ar.js';
 import { SR } from '../strings.range.ar.js';
 import { esc, n } from '../fmt.js';
-import { loadTuhfa, loadTuhfaSharh, loadMeta, loadWordParts, loadWords } from '../content.js';
+import { loadPoems, loadPoem, loadPoemSharh, loadMeta, loadWordParts, loadWords } from '../load.js';
 import * as stage from '../stage.js';
 import * as R from '../range-logic.js';
 import { href } from '../base.js';
 
-// the text of each poem collection; a new poem adds its loader here
-const LOADERS = { tuhfa: loadTuhfa }, SHARH = { tuhfa: loadTuhfaSharh };
-const rowOf = (T, b) => ({ n: n(b), head: T.chapters.find(c => b >= c.from && b <= c.to).name, html: `<span class="bayt both"><span class="h">${esc(T.abyat[b][0])}</span><span class="h">${esc(T.abyat[b][1])}${T.review?.[b] && T.review[b] !== 'verified' ? `<span class="review">${esc(S.reviewNote)}</span>` : ''}</span></span>` });
+// MAT-08: the poems are those of data/poems.json; the text and the sharh of each are read by its id (core/load.js).
+// A list that did not arrive is the page's to report (it rejects: range.js says «تعذّر تحميل المحتوى» with «أعد المحاولة»)
+const known = loadPoems;
+const rowOf = (T, b) => ({ n: n(b), head: T.chapters.find(c => b >= c.from && b <= c.to).name, html: `<span class="bayt both"><span class="h">${esc(T.abyat[b][0])}</span><span class="h">${esc(T.abyat[b][1])}${T.review?.[b] && T.review[b] !== 'verified' ? ` <span class="review">${esc(S.reviewNote)}</span>` : ''}</span></span>` });
 
 /**
  * Poems the page can show as text although their recitation is not in this build (MAT-06): for every known poem
  * that `mats` does not already play, an entry { id, title, type, m: null, read() → its rows of text }.
  */
 export async function readable(mats) {
-  for (const id of Object.keys(LOADERS)) {
+  for (const { id, audio, short } of await known()) {
     let x = mats.find(y => y.id === id); if (x?.m) continue;
-    const T = await LOADERS[id]().catch(() => null); if (!T) continue;
-    if (!x) mats.push(x = { id, title: T.title, type: 'poem', reciter: null, m: null });
+    const T = await loadPoem(id).catch(() => null); if (!T) continue;
+    // `quiet`: a poem that has no recitation at all (`audio: false` in data/poems.json) is not announced as «لم يُضَف صوتها بعد»
+    // on the other materials' pages; its text is read at its own address (range.js)
+    if (!x) mats.push(x = { id, title: T.title, type: 'poem', reciter: null, m: null, short, quiet: audio === false });
     x.read = () => T.chapters.flatMap(c => Array.from({ length: c.to - c.from + 1 }, (_, i) => rowOf(T, c.from + i)));
   }
 }
 
 export async function create(info, col, reciter) {
   const L = SR, P = SR.poem;
-  const load = LOADERS[info.id]; if (!load) return null;
-  const T = await load();
+  const pm = (await known()).find(x => x.id === info.id); if (!pm) return null;
+  const T = await loadPoem(pm.id);
   // parts = the chapter clips, entries = their abyat in order
   const parts = [];
   for (const c of T.chapters) {
@@ -45,7 +48,7 @@ export async function create(info, col, reciter) {
   const lists = { C: parts.map(p => ({ n: p.ch.n, run: 1, from: p.entries[0].bayt, to: p.entries[p.entries.length - 1].bayt, part: p })), B: all.map(e => ({ n: e.bayt, run: 1, from: e.bayt, to: e.bayt })) };
   const chapterOf = b => T.chapters.find(c => b >= c.from && b <= c.to);
   // STG-35: the explanation of a bayt in «وضع العرض» — ours; its examples' words were cut from the Tanzil text by
-  // tools/import-tuhfa-sharh.mjs (any sura, also one the site does not carry)
+  // tools/import-poem-sharh.mjs (any sura, also one the site does not carry)
   let sh = null, shAsked = false;
   function sharhOf(b) {
     const x = sh?.abyat?.[b]; if (!x) return '';
@@ -53,8 +56,8 @@ export async function create(info, col, reciter) {
     return `<p>${esc(x.m)}</p>${ex ? `<p class="st-exh">${esc(P.examples)}</p><ul class="st-ex">${ex}</ul>` : ''}`;
   }
   function askSharh() {
-    if (shAsked || !SHARH[info.id]) return; shAsked = true;
-    Promise.all([SHARH[info.id](), loadMeta()]).then(([x, meta]) => {
+    if (shAsked || !pm.sharh) return; shAsked = true;
+    Promise.all([loadPoemSharh(pm.id), loadMeta()]).then(([x, meta]) => {
       sh = { ...x, meta }; for (const e of all) stage.setSharh(e.key, sharhOf(e.bayt));
     }).catch(() => { shAsked = false; });
   }
@@ -82,7 +85,7 @@ export async function create(info, col, reciter) {
   }
 
   return {
-    id: info.id, title: info.title, album: info.title, artist: reciter?.name || '', credit: S.credit[reciter?.credit?.replace(/^credit\./, '')] || '', notes: ['tuhfa'],
+    id: info.id, title: info.title, album: info.title, artist: reciter?.name || '', credit: S.credit[reciter?.credit?.replace(/^credit\./, '')] || '', notes: ['tuhfa'], short: pm.short,
     words: { prev: P.prev, next: P.next, prevT: P.prevT, nextT: P.nextT },
     init(saved) {
       sel = Object.assign({ unit: 'C', C: [lists.C[0].n, lists.C[0].n], B: [lists.B[0].n, lists.B[0].n] }, saved || {});
@@ -108,7 +111,7 @@ export async function create(info, col, reciter) {
     sub: (e, loop) => P.sub(T.abyat[e.bayt][0], loop),
     media: e => ({ title: T.abyat[e.bayt][0], place: P.label(chapterOf(e.bayt).name, n(e.bayt)) }),
     prepare() { if (!timed || wdAsked) return; wdAsked = true; loadWords(info.id).then(w => { wd = w; for (const e of all) if (w['b' + e.bayt]) stage.setWords(e.key, w['b' + e.bayt]); }).catch(() => {}); },
-    view(e) { const c = chapterOf(e.bayt); return { id: e.key, kind: 't', hems: T.abyat[e.bayt], note: T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? S.reviewNote : '', ctx: S.listen.stageCtx(n(c.n), c.name), num: S.listen.stageNum(n(e.bayt)), times: [0], t0: e.s, t1: e.end, ev: wd?.['b' + e.bayt] || null, tafHtml: (askSharh(), sharhOf(e.bayt)) }; },
+    view(e) { const c = chapterOf(e.bayt); return { id: e.key, kind: 't', hems: T.abyat[e.bayt], note: T.review?.[e.bayt] && T.review[e.bayt] !== 'verified' ? S.reviewNote : '', ctx: S.listen.stageCtx(T.title, n(c.n), c.name), num: S.listen.stageNum(n(e.bayt)), times: [0], t0: e.s, t1: e.end, ev: wd?.['b' + e.bayt] || null, tafHtml: (askSharh(), sharhOf(e.bayt)) }; },
     coverage: () => P.kicker
   };
 }

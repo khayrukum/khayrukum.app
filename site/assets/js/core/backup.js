@@ -23,7 +23,7 @@ export const BACKUP_SCHEMA = {
   }
 };
 // SET-04 (review 2026-12-23): «اختبار أي مدى» (quiz, quiz:g) and one rub' of an exam (exam:<id>:r<n>, EX-40) go too
-const KV_KEY = /^(device|exam:[a-z0-9-]+(:r[0-9]{1,2})?|quiz|quiz:g|sura:view|stage:prefs|random:(prefs|current)|review:current|plan:[a-z0-9-]+|listen:prefs|range:prefs|ui:[a-zA-Z]+)$/;
+const KV_KEY = /^(device|exam:[a-z0-9-]+(:r[0-9]{1,2})?|quiz|quiz:g|sura:view|stage:prefs|random:(prefs|current)|review:current|plan:[a-z0-9-]+|listen:prefs|range:prefs|ui:[a-zA-Z]+|ui:matn:[a-z0-9-]+)$/;   // MTN-10: `ui:matn:<poem id>`, the place in a poem other than the Tuhfa
 
 
 // Shape of every stored value (NFR-PRV-05, DATA-61): a damaged or hand-edited backup is refused
@@ -37,7 +37,7 @@ const GRADE = v => v === 'ok' || v === 'mid' || v === 'bad';
 const FOLD = f => isObj(f) && Object.values(f).every(x => x === 1); // QZ-20: the folds left open
 const KV_SHAPE = {
   exam: v => opt(v.fold, FOLD) && opt(v.round, isStr) && opt(v.grades, g => isObj(g) && Object.values(g).every(GRADE)) && opt(v.open, isObj) && opt(v.rand, r => r === null || isObj(r)) && opt(v.pmap, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done))) && opt(v.order, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done) && arrOf(isNum)(x.picked))) && opt(v.hide, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done))) && opt(v.letters, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done))) && opt(v.drill, x => x === null || (isObj(x) && arrOf(isNum)(x.deck) && arrOf(isNum)(x.queue) && Number.isInteger(x.done))),
-  'random:prefs': v => opt(v.src, arrOf(isStr)) && opt(v.n, x => isNum(x) && x >= 1 && x <= 200) && opt(v.ranges, isObj),
+  'random:prefs': v => opt(v.src, arrOf(isStr)) && opt(v.n, x => isNum(x) && x >= 1 && x <= 200) && opt(v.ranges, isObj) && opt(v.span, x => isObj(x) && KV_SHAPE.quiz(x)),   // RND-16: the span, shaped as in «اختبار أي مدى»
   'random:current': v => arrOf(isStr)(v.set) && Array.isArray(v.grades) && v.grades.length === v.set.length && v.grades.every(g => g === null || GRADE(g)) && Number.isInteger(v.idx) && v.idx >= 0 && v.idx < Math.max(1, v.set.length) && opt(v.done, x => typeof x === 'boolean'),
   'review:current': v => KV_SHAPE['random:current'](v),
   // QZ-01…20: the span, its round and decks, the spans left lately, the folds; and the grade of each verse («s:a»)

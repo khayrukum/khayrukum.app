@@ -29,3 +29,6 @@ local-models/
 local-mushaf/
 # the Amiri files as distributed, cut down by tools/fonts/subset-amiri.py (VIS-02)
 local-fonts/
+
+# full copies of editions (editor's prose and footnotes) stay outside Git
+*.full.json

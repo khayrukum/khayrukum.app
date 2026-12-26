@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, SITE, readJson, tryJson, sha256, walk, ok, warn, fail } from './lib/util.mjs';
+import { guard } from './lib/precache.mjs';
 import { fontsCss } from './fonts.mjs';
 
 const argv = process.argv.slice(2);
@@ -191,6 +192,9 @@ fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  Cross-Origin-Opener-Policy: 
   }
 }
 
+// OFF-05d: a data file that says `"precache": false` at its top level is left out of the precache; the service worker
+// is given the list and keeps each one the first time it is read (khayr-data-v1) — by the file's own word, no name in code
+const KEPT = [];
 // ---------- JSON written without spaces (OFF-05, 2026-12-20) ----------
 // The data files are kept readable in Git; the site gets them minified (the whole recitation's manifest and the
 // finder's index outgrew the precache budget, 2.17 MB, when parts 36–59 came in). Same values, fewer bytes.
@@ -199,7 +203,7 @@ fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  Cross-Origin-Opener-Policy: 
   for (const rel of walk(OUT)) {
     if (!rel.endsWith('.json')) continue;
     const f = path.join(OUT, rel), s0 = fs.readFileSync(f, 'utf8'); let s1;
-    try { s1 = JSON.stringify(JSON.parse(s0)); } catch (e) { fail(`${rel}: not valid JSON (${e.message})`); process.exit(1); }
+    try { const j = JSON.parse(s0); s1 = JSON.stringify(j); if (j?.precache === false && rel.startsWith('data/')) KEPT.push(rel.split(path.sep).join('/')); } catch (e) { fail(`${rel}: not valid JSON (${e.message})`); process.exit(1); }
     if (s1.length < s0.length) { fs.writeFileSync(f, s1); saved += Buffer.byteLength(s0) - Buffer.byteLength(s1); }
   }
   ok(`JSON minified: ${(saved / MB).toFixed(2)} MB saved`);
@@ -212,7 +216,9 @@ const QPRE = new Set(JSON.parse(fs.readFileSync(path.join(OUT, 'data/quran/sourc
 const quranLater = rel => { const m = rel.match(/^data\/(?:quran|outlines)\/(\d{3})\.json$/); return !!m && QPRE.size > 0 && !QPRE.has(+m[1]); };
 // AUD-51: a recitation marked `precache: false` in data/audio/index.json (a second reciter) is kept once read instead
 const ALATER = new Set((readJson(path.join(SITE, 'data/audio/index.json')).collections || []).filter(c => c.precache === false).map(c => 'data/audio/' + c.manifest));
-const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !quranLater(rel) && !ALATER.has(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && !rel.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d/.test(rel) && rel !== 'data/quran/find.json' && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
+// OFF-05b: the sharh of a poem marked `sharhPrecache: false` in data/poems.json is kept once read instead (the matn page reads it as it opens)
+const SLATER = new Set(readJson(path.join(SITE, 'data/poems.json')).poems.filter(p => p.sharh && p.sharhPrecache === false).map(p => `data/${p.id}/sharh.json`));
+const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !quranLater(rel) && !ALATER.has(rel) && !SLATER.has(rel) && !KEPT.includes(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && !rel.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d/.test(rel) && rel !== 'data/quran/find.json' && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
 // SOURCE_DATE_EPOCH (set by the deploy workflows to the commit time) makes a re-deploy of the same commit byte-identical (OFF-10).
 const date = (process.env.SOURCE_DATE_EPOCH ? new Date(+process.env.SOURCE_DATE_EPOCH * 1000) : new Date()).toISOString();
 const files0 = walk(OUT).filter(PRE);
@@ -224,12 +230,21 @@ const entries = entries0.concat({ url: 'build.json', sha256: sha256(bj), bytes: 
 const total = entries.reduce((a, e) => a + e.bytes, 0);
 if (total > 2 * MB) { fail(`precache is ${(total / MB).toFixed(2)} MB > 2.0 MB (OFF-05)`); process.exit(1); }
 ok(`precache: ${entries.length} files, ${(total / 1024).toFixed(0)} KB (budget 2048 KB)`);
+// OFF-05c: the same list as the build with every recitation and the speech model would have it (the trial address) —
+// worked out from the repository, with no audio file at hand (tools/lib/precache.mjs), so that a build without audio
+// (`npm test`, CI) fails where that one would
+{
+  const g = guard(entries), full = g.full;
+  if (!g.ok) { fail(`precache with every recitation and the speech model would be ${(full / MB).toFixed(3)} MB > 2.0 MB (OFF-05c): ${(-g.free / 1024).toFixed(1)} KB over — the trial build would fail`); process.exit(1); }
+  ok(`precache with every recitation and the speech model (computed, OFF-05c): ${(full / 1024).toFixed(1)} KB (budget 2048 KB, ${(g.free / 1024).toFixed(1)} KB free)`);
+}
 
 const audioManifests = audioOn ? walk(path.join(OUT, 'data/audio')).filter(f => !f.includes('/') && !['index.json', 'permission.json', 'words.json'].includes(f)).map(f => 'data/audio/' + f) : [];
 const sw = fs.readFileSync(path.join(SITE, 'sw.template.js'), 'utf8')
   .replace('__BUILD_HASH__', BUILD_HASH)
   .replace('__PRECACHE__', JSON.stringify(entries))
-  .replace('__AUDIO_MANIFESTS__', JSON.stringify(audioManifests));
+  .replace('__AUDIO_MANIFESTS__', JSON.stringify(audioManifests))
+  .replace('__KEPT__', JSON.stringify(KEPT.sort()));
 fs.writeFileSync(path.join(OUT, 'sw.js'), sw);
 
 // ---------- budgets (NFR-PERF-03) ----------
@@ -250,9 +265,12 @@ if (cssBytes > 44 * 1024) { fail(`CSS ${(cssBytes / 1024).toFixed(1)} KB > 44 KB
 ok(`budgets: CSS ${(cssBytes / 1024).toFixed(1)} KB; JS per page checked`);
 
 // ---------- reminders ----------
-const ab = readJson(path.join(SITE, 'data/tuhfa/abyat.json'));
-const pending = Object.entries(ab.review || {}).filter(([, v]) => v !== 'verified').map(([k]) => k);
-if (pending.length) warn(`Tuhfa abyat under review (shown «قيد المراجعة», DATA-17/LIC-11): ${pending.join(', ')}`);
+// every poem of data/poems.json (MAT-08)
+for (const { id } of readJson(path.join(SITE, 'data/poems.json')).poems) {
+  const ab = readJson(path.join(SITE, `data/${id}/abyat.json`));
+  const pending = Object.entries(ab.review || {}).filter(([, v]) => v !== 'verified').map(([k]) => k);
+  if (pending.length) warn(`${id}: abyat under review (shown «قيد المراجعة», DATA-17/LIC-11): ${pending.length === Object.keys(ab.abyat).length ? 'every bayt' : pending.join(', ')}`);
+}
 if (!cfg.analytics?.cloudflareToken) warn('config.json analytics.cloudflareToken is empty: analytics stays off (DEP-07, token pending)');
 if (problems) process.exit(1);
 ok(`built ${path.relative(ROOT, OUT)}/ — version ${version}, hash ${BUILD_HASH}`);

@@ -227,7 +227,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: asr-bench-engines, path: 'e-*.json', retention-days: 7 }
   # REC-18: .github/asr-bench-tajweed — a tajweed-aware model (tajweed-v2) and a smaller word model (khatma) beside the
-  # page's Whisper, on the same clips: al-Minshawi's verses, the Tuhfa, and the Tuhfa by two other reciters (REC-24:
+  # page's Whisper, on the same clips: the Quran parts of the reference recitation, the Tuhfa, and the Tuhfa by two other reciters (REC-24:
   # public recordings, fetched here from their source, measured and dropped; tools/asr/tuhfa-readers.py), side by side
   tajweed:
     runs-on: ubuntu-latest
@@ -256,9 +256,9 @@ jobs:
           python3 tools/asr/tajweed_text.py new-models/tajweed 300
       # REC-24: the word times of the other reciters' clips (tools/asr/fa.py), as for REC-14
       - if: steps.on.outputs.on != '' && startsWith(matrix.source, 'tuhfa-r')
-        run: pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu && python3 tools/asr/bench.py --selftest
+        run: pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu && python3 tools/asr/bench.py --selftest && python3 tools/asr/tuhfa-readers.py --selftest
       - if: steps.on.outputs.on != ''
-        name: Fetch the audio (from R2, or a public recitation from its source; never published) and the page's model
+        name: Fetch the page's model and the reference recitation from R2 (never published)
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -268,14 +268,19 @@ jobs:
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
         run: |
           aws s3 sync s3://khayrukum-audio/models/whisper-base-ar-quran models/whisper-base-ar-quran --only-show-errors
-          case "${{ matrix.source }}" in tuhfa-r*)
-            S=${{ matrix.source }}; python3 tools/asr/tuhfa-readers.py "${S#tuhfa-}" clips-in
-            python3 tools/asr/bench.py --clips clips-in --derive --models "" --out /dev/null --dump clips; exit 0 ;;
-          esac
-          # the reciters' own clips, whatever the other jobs' switches say
+          case "${{ matrix.source }}" in tuhfa-r*) exit 0 ;; esac   # another reciter: the next step, without the keys
+          # the reference recitation's own clips, whatever the other jobs' switches say
           rm -f .github/asr-bench-clips .github/asr-bench-tuhfa; if [ "${{ matrix.source }}" = tuhfa ]; then touch .github/asr-bench-tuhfa; fi
           bash tools/asr/bench-source.sh fetch
-          python3 tools/asr/bench.py $(bash tools/asr/bench-source.sh args) --models "" --out /dev/null --dump clips
+      # REC-24: files from outside are fetched, read and cut here, where the R2 keys are not in the environment
+      - if: steps.on.outputs.on != ''
+        name: Cut the clips (another reciter's public recitation is fetched from its source first; never published)
+        run: |
+          case "${{ matrix.source }}" in
+            tuhfa-r*) S=${{ matrix.source }}; python3 tools/asr/tuhfa-readers.py "${S#tuhfa-}" clips-in; ARGS="--clips clips-in --derive" ;;
+            *) ARGS=$(bash tools/asr/bench-source.sh args) ;;
+          esac
+          python3 tools/asr/bench.py $ARGS --models "" --out /dev/null --dump clips
       - if: steps.on.outputs.on != ''
         run: |
           set -o pipefail   # a bench that fails must not show green behind tee
