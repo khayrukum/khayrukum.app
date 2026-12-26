@@ -89,7 +89,6 @@ p { margin: 0; }
 }
 a.chip { color: inherit; text-decoration: none; }
 .chip[aria-pressed=true], #echoBtn[data-on] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.chip.bad[aria-pressed=true] { background: var(--bad); border-color: var(--bad); color: var(--surface); }
 .chip .sub { font-size: 0.8rem; opacity: 0.85; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block-end: 0.15rem; }
@@ -171,7 +170,6 @@ svg.i { flex: none; inline-size: 1.35rem; block-size: 1.35rem; }
 .install > b { flex: 1; font-weight: 500; }
 .prg { display: flex; align-items: center; gap: 0.5rem; margin-block-start: 0.25rem; font-size: 0.85rem; color: var(--accent); font-variant-numeric: tabular-nums; flex-wrap: wrap; }
 .bar { flex: 1 1 4rem; max-inline-size: 9rem; block-size: 0.35rem; border-radius: 0.2rem; background: var(--line-soft); overflow: hidden; display: block; }
-.bar > i { display: block; block-size: 100%; background: var(--accent); inline-size: var(--w, 0%); }
 .soon { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 0.6rem 0.9rem; color: var(--muted); font-size: 0.95rem; }
 .install ol { flex-basis: 100%; margin: 0; padding-inline-start: 1.2rem; list-style: arabic-indic; }
 
@@ -255,7 +253,7 @@ details[open].sum { padding-block-end: 1rem; }
 .hz-cell { aspect-ratio: 1; border-radius: 0.35rem; border: var(--l1); background: var(--surface); color: var(--muted); font: inherit; font-size: 0.66rem; padding: 0; font-variant-numeric: tabular-nums; }
 .hz-strong { background: var(--ok); border-color: var(--ok); color: var(--accent-ink); }
 .hz-mid { background: var(--mid); border-color: var(--mid); color: var(--surface); }
-.hz-weak { background: var(--bad); border-color: var(--bad); color: var(--surface); }
+.hz-weak, .chip.bad[aria-pressed=true] { background: var(--bad); border-color: var(--bad); color: var(--surface); }
 .hz-near { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .hz-new { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
 .hz-bar { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 6; background: var(--surface); border-block-start: var(--l1); padding: 0.6rem max(1rem, var(--sr)) calc(0.6rem + var(--sb)) max(1rem, var(--sl)); }
@@ -270,7 +268,11 @@ body:has(.hz-bar:not([hidden])) .wrap { padding-block-end: 5rem; }
 .task.checked .main { color: var(--muted); text-decoration: line-through; }
 .task .main.qf { font-family: var(--f-quran); font-size: 1.375rem; line-height: var(--lh-q); }
 .legend { display: flex; gap: 0.9rem; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); }
-.legend i { display: inline-block; inline-size: 0.65rem; block-size: 0.65rem; border-radius: 0.2rem; margin-inline-end: 0.3rem; border: var(--l1); }
+/* MSH-10: the strength mark of the map's legend and of a page of «المصحف»: full, half, low (near: an outline) — read
+   without its colour; the edge is the level's own (hz-*) */
+.legend i, .mu-pl { display: inline-block; inline-size: 0.75rem; block-size: 0.75rem; border-radius: 0.2rem; margin-inline-end: 0.3rem; border-style: solid; border-width: 1px; }
+.hz-mid:empty { background: linear-gradient(0deg, var(--mid) 50%, #0000 0); }
+.hz-weak:empty { background: linear-gradient(0deg, var(--bad) 25%, #0000 0); }
 .addrow { display: flex; gap: 0.5rem; }
 .addrow input { flex: 1 1 auto; min-inline-size: 0; }
 input[type=text], input[type=search], input[type=number], select, textarea { color: var(--ink); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 0.5rem; padding: 0.45rem 0.6rem; min-block-size: 2.75rem; max-inline-size: 100%; }
@@ -308,7 +310,7 @@ details[open].panel > summary::after { content: "－"; }
 .stack-bar { display: flex; block-size: 0.6rem; border-radius: 0.3rem; overflow: hidden; background: var(--line-soft); flex: 1 1 6rem; min-inline-size: 4rem; }
 .stack-bar i { display: block; block-size: 100%; inline-size: var(--w, 0%); }
 .stack-bar i.ok, .sw.ok { background: var(--ok); } .stack-bar i.mid, .sw.mid { background: var(--mid); } .stack-bar i.bad, .sw.bad { background: var(--bad); }
-.sw { display: inline-block; inline-size: 0.7rem; block-size: 0.7rem; border-radius: 0.2rem; margin-inline-end: 0.3rem; }
+.sw { display: inline-block; inline-size: 0.7rem; block-size: 0.7rem; border-radius: 0.2rem; margin-inline-end: 0.3rem; border-color: var(--line); }
 .trow { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 .trow .lbl { flex: 0 1 11rem; min-inline-size: 0; }
 .rv { border-block-start: var(--ls); padding-block-start: 0.6rem; display: flex; flex-direction: column; gap: 0.3rem; }
@@ -360,7 +362,7 @@ details[open].panel > summary::after { content: "－"; }
 
 /* ---------- settings ---------- */
 .prog { block-size: 0.5rem; border-radius: 0.25rem; background: var(--line-soft); overflow: hidden; }
-.prog > i { display: block; block-size: 100%; background: var(--accent); inline-size: var(--w, 0%); }
+.bar > i, .prog > i { display: block; block-size: 100%; background: var(--accent); inline-size: var(--w, 0%); }
 .kv { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
 .notice { font-family: ui-monospace, monospace; font-size: 0.8rem; white-space: pre-wrap; direction: ltr; text-align: start; background: var(--bg); border: var(--ls); border-radius: 0.5rem; padding: 0.6rem; overflow-wrap: anywhere; }
 
@@ -536,7 +538,7 @@ button.ord-i { min-block-size: 3rem; }
 .mu-r{position:absolute;inset-block-start:50%;inset-inline-end:calc(100% + 3cqw + 1.05rem);transform:translateY(-50%);inline-size:max(1.6rem,7cqw);display:flex;flex-direction:column;align-items:center;font:max(.47rem,1.75cqw)/1.15 var(--f-body);color:var(--accent);text-align:center;white-space:normal;border:.06rem solid var(--fr);border-radius:62rem;background:var(--bd);padding:.5em .15em .6em}
 .mu .l .mu-r{inset-inline:calc(100% + 3cqw + 1.05rem) auto}
 .mu-r b{font:400 1.7em/1 var(--f-quran);color:var(--fr)}.mu-r i{font-style:normal;font-weight:600}
-.mu-pl{border-radius:62rem;padding:0 .6em;font-size:.75rem}.mu-nav{flex-wrap:nowrap}.mu-nav>*{flex:1 1 0;min-inline-size:0}
+.mu-nav{flex-wrap:nowrap}.mu-nav>*{flex:1 1 0;min-inline-size:0}
 @media (max-width:47.49em) and (max-aspect-ratio:11/10){.mt-imm .mt-pg,.mt-imm .mt-sp:empty::before{aspect-ratio:auto;min-block-size:calc(100dvh - var(--st) - var(--nb))}.mt-imm .mt-sp{align-items:stretch}}
 /* NFR-FEEL-03: the footer is not drawn under an empty page and then pushed down when the page comes (a layout shift of 0.1–0.2 on opening) */
 #main:empty + #footer { display: none; }

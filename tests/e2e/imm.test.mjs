@@ -681,3 +681,69 @@ test('TST-132 i (MSH-22): the words between the buttons are never cut — a mark
   }
   assert.ok(shortened > 0, 'the narrow phone met a label too long for its two lines (the case this test is for)');
 });
+
+// TST-133 (owner 2026-12-26 Cairo, his phone held sideways: 23:11 «يحتاج اليك دي مقسومة اتنين .. خليها ايكونات احسن بدل
+// الكلام»; 23:13 «كمان الفراغ الكبير حوالين الصفحتين ده ممكن يقل ولا بلاش؟»; lines of his page crossed their frame):
+// MSH-10 the plan's strength is a sign that cannot break; MSH-21 the frames have the height, both alike, and the type is
+// fitted again when the page's font comes late, when another font arrives and when the view changes.
+/** The plan of the pages shown: the right face weak, the left one in «القريب» (or the given entries). */
+const seedPlan = async (p, entries) => {
+  await p.goto(BASE + 'privacy/');
+  await p.evaluate(async e => { const s = await import('/assets/js/core/store.js'), L = await import('/assets/js/core/hifz-logic.js'), T = L.today(), pages = {};
+    for (const [n, t, st, ago = 0] of e) pages[n] = { t, S: st, D: 5, last: T - ago };
+    await s.set('plan:hifz', { v: 1, pages, day: { d: T, k: {} }, at: Date.now() }); }, entries);
+};
+/** Every line's words are inside the line, and no line has more to scroll than its box (the rub' note, which hangs
+ *  outside its line, is scrollable room of that line's own: its words are what is looked at). */
+const fits = p => p.evaluate(() => Math.max(...[...document.querySelectorAll('.mu-l')].filter(x => x.offsetParent).flatMap(l => { const b = l.getBoundingClientRect(); return [l.querySelector('.mu-r') ? -1 : l.scrollWidth - l.clientWidth - 1, ...[...l.querySelectorAll('.w')].map(w => { const c = w.getBoundingClientRect(); return Math.max(b.left - c.left, c.right - b.right) - 0.5; })]; })));
+
+for (const [W, H] of [[780, 330], [844, 390], [667, 375]]) {
+  test(`TST-133 a (MSH-21, MSH-10): sideways ${W}×${H} with the phone's foot margin — both frames alike and at least four fifths of the view high, the line under each one line with its sign`, async () => {
+    const inset = { left: 0, right: 0, top: 0, bottom: H === 330 ? 0 : 21 };
+    const p = await page({ width: W, height: H }, { touch: true, inset });
+    await seedPlan(p, [[41, 'far', 1, 30], [42, 'near', 1]]); await mushaf(p, 41); await idle(p); await p.waitForTimeout(300);
+    const b = await boxes(p); whole(b, `${W}×${H}`, p.inset);
+    assert.ok(Math.abs(b.fr[0].h - b.fr[1].h) < 0.5 && Math.abs(b.fr[0].t - b.fr[1].t) < 0.5, `the two frames are alike (${b.fr[0].h}, ${b.fr[1].h})`);
+    const share = b.fr[0].h / (H - inset.bottom); assert.ok(share >= 0.8, `the frame has ${(share * 100).toFixed(0)} % of the view's height`);
+    // the frame's outer rules (.5rem round it) stay clear of the head and of the line under it
+    b.parts.forEach(([hd, fr, ft]) => assert.ok(fr.t - hd.b >= 9 && ft.t - fr.b >= 9, `the frame's rules are clear (${(fr.t - hd.b).toFixed(1)}, ${(ft.t - fr.b).toFixed(1)})`));
+    const signs = await p.$$eval('.mt-pg > :last-child', ls => ls.map(x => { const s = x.querySelector('.mu-pl'), r = s.getBoundingClientRect(), t = document.createRange(); t.setStart(x, 0); t.setEnd(x.firstChild, x.firstChild.length); const a = t.getBoundingClientRect();
+      return { h: x.getBoundingClientRect().height, text: s.textContent, role: s.getAttribute('role'), label: s.getAttribute('aria-label'), title: s.title, cls: s.className, side: r.width >= 11 && Math.abs(r.width - r.height) < 0.5, line: r.top < a.bottom && r.bottom > a.top }; }));
+    assert.deepEqual(signs.map(s => [s.label, s.title, s.role, s.text, s.cls]), [['يحتاج إليك', 'يحتاج إليك', 'img', '', 'mu-pl hz-weak'], ['القريب', 'القريب', 'img', '', 'mu-pl hz-near']]);
+    assert.ok(signs.every(s => s.side && s.line && s.h < 24), `one line each: ${JSON.stringify(signs)}`);
+    assert.deepEqual(p.errors, []);
+  });
+}
+
+test('TST-133 b (MSH-10, NFR-A11Y): the three levels — full, half, low: apart without their colours, and 3:1 against the paper, light and dark', async () => {
+  for (const scheme of ['light', 'dark']) {
+    const p = await page({ width: 390, height: 844 }, { touch: true }); await p.emulateMedia({ colorScheme: scheme });
+    const look = [];
+    for (const [s, ago, pg] of [[900, 0, 41], [10, 14, 43], [1, 30, 45]]) {
+      await seedPlan(p, [[pg, 'far', s, ago]]); await mushaf(p, pg);
+      look.push(await p.$eval('.mt-pg:not(.alt) .mu-pl', x => { const c = getComputedStyle(x), paper = getComputedStyle(x.closest('.mt-pg')), rgb = v => v.match(/\d+/g).slice(0, 3).map(Number), lum = v => rgb(v).map(n => n / 255).map(n => (n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)).reduce((a, n, i) => a + n * [0.2126, 0.7152, 0.0722][i], 0);
+        const bg = paper.backgroundImage.match(/rgb\([^)]*\)/)[0], [hi, lo] = [lum(c.borderTopColor), lum(bg)].sort((a, b) => b - a);
+        return { k: x.className.split('hz-')[1], fill: c.backgroundImage === 'none' ? 'full' : c.backgroundImage.match(/(\d+)%/)[1], ratio: (hi + 0.05) / (lo + 0.05) }; }));
+    }
+    assert.deepEqual(look.map(x => [x.k, x.fill]), [['strong', 'full'], ['mid', '50'], ['weak', '25']], scheme);
+    assert.ok(look.every(x => x.ratio >= 3), `${scheme}: ${look.map(x => x.ratio.toFixed(2))}`);
+    assert.deepEqual(p.errors, []);
+  }
+});
+
+test('TST-133 c (MSH-21): the page\'s own font 1.5 s late, another font after it, and a shorter view — no line passes its box (780×330, 390×844)', async () => {
+  for (const [W, H] of [[780, 330], [390, 844]]) {
+    const p = await page({ width: W, height: H }, { touch: true });
+    await p.context().route('**/assets/mushaf/p*.woff2', async r => { await new Promise(o => setTimeout(o, 1500)); await r.fulfill({ body: stand, contentType: 'font/woff2' }).catch(() => {}); });
+    await mushaf(p, 41);
+    assert.ok(await fits(p) <= 0, `${W}×${H}: after the late font (${await fits(p)})`);
+    // words wider than they were measured, as when a font arrives after the fit: the page is fitted again
+    await p.evaluate(() => { for (const w of document.querySelectorAll('.mu-l .w')) w.style.paddingInline = '.3em'; });
+    assert.ok(await fits(p) > 0, 'the change is one that overflows');
+    await p.evaluate(() => document.fonts.dispatchEvent(new Event('loadingdone')));
+    assert.ok(await fits(p) <= 0, `${W}×${H}: after another font (${await fits(p)})`);
+    await p.setViewportSize({ width: W, height: H - 40 }); await p.waitForTimeout(400);
+    assert.ok(await fits(p) <= 0, `${W}×${H - 40}: after the view shrank (${await fits(p)})`);
+    assert.deepEqual(p.errors, []);
+  }
+});

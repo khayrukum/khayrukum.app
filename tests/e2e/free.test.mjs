@@ -313,12 +313,14 @@ test('MSH-22 with FRE-06: sideways 667×375 — after a refused microphone and a
   const a = await look(d.p); assert.ok(a.text.length > 40, `a long message (${a.text.length} letters)`); check(a, 'a refused microphone');
   assert.ok(Math.abs(a.S.r - chip0[0]) < 1 && Math.abs(a.S.b - chip0[1]) < 1, 'it stands where the chip stood');
   if (a.more > 1) { await d.p.$eval('#muFrS', x => { x.scrollTop = 1e4; }); assert.ok(await d.p.$eval('#muFrS', x => x.scrollTop > 0 && x.scrollTop + x.clientHeight >= x.scrollHeight - 1), 'its end can be scrolled to'); }
-  // a second try clears it while listening is asked for again; the page turned by its button keeps the message until then
-  await d.p.click('#muNext'); await d.p.waitForFunction(() => document.querySelector('.mt-pg')?.dataset.p === '43' || document.querySelector('.mt-pg')?.dataset.p === '44'); check(await look(d.p), 'after a page turned');
   // upright: the message is the line above the strip's controls, and the page's words are between the buttons again
   await d.p.setViewportSize({ width: 375, height: 667 }); await d.p.waitForTimeout(600);
   const u = await d.p.evaluate(() => { const r = x => document.querySelector(x).getBoundingClientRect(), s = document.querySelector('#muFrS'); return { chip: getComputedStyle(document.querySelector('#muInfo')).display !== 'none' && r('#muInfo').height > 0, above: r('#muFrS').bottom <= r('#muInfo').top + 0.5 && r('#muFrS').bottom <= r('#muPrev').top + 0.5, whole: s.scrollHeight <= s.clientHeight + 1 && r('#muFrS').top >= 0, style: s.getAttribute('style') || '' }; });
   assert.deepEqual(u, { chip: true, above: true, whole: true, style: '' }, 'upright: both, the message above');
+  // the page turned: the failure is over with the page it was said on (the reviewer's note, 2026-12-26) — nothing left over the chip
+  await d.p.setViewportSize({ width: 844, height: 390 }); await d.p.waitForTimeout(600);
+  await d.p.click('#muNext'); await d.p.waitForFunction(() => document.querySelector('.mt-pg')?.dataset.p === '43' || document.querySelector('.mt-pg')?.dataset.p === '44');
+  assert.deepEqual(await d.p.evaluate(() => [document.querySelector('#muFrS').textContent, document.querySelector('#muInfo').getBoundingClientRect().height > 0]), ['', true], 'a page turned: the message is gone, the page is said again');
   assert.deepEqual(d.p.errors, []);
   // 2. nothing recognised: a short message, the same place
   const bas = 'بسم الله الرحمن الرحيم', { p } = await mk([{ at: 8, text: bas }, { at: 20, text: bas }], { touch: true }); await p.setViewportSize({ width: 667, height: 375 });
