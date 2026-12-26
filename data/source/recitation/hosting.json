@@ -1,0 +1,6 @@
+{
+  "note": "Where the part files of a published recitation are fetched from at build time (tools/audio/fetch-audio.mjs). The files are not in Git (AUD-41). `base` is the folder URL that holds the files by name; null = not hosted yet (owner decision 2026-11-29: Cloudflare, once its storage exists). Override with AUDIO_BASE_<ID> in the environment.",
+  "minshawi": {
+    "base": null
+  }
+}

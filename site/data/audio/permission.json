@@ -1,0 +1,14 @@
+{
+  "schema": "audio-permission",
+  "version": "1.1.0",
+  "note": "LIC-20 / AUD-33: one record per collection. The signed document is kept outside the repository; `ref` points to it. status `owner-decision` (LIC-23): published on the owner's decision without a recorded grant.",
+  "collections": {
+    "tuhfa": { "status": "pending", "granted": false, "date": null, "scope": [], "ref": null },
+    "minshawi": { "status": "owner-decision", "granted": false, "date": "2026-11-29", "scope": ["web", "offline", "segmenting", "speed"], "ref": null,
+      "note": "LIC-23 / OWNER-9, decided by the owner on 2026-11-29: this recitation is published with the site. It is NOT a grant: no document from a rights holder is recorded, and who holds the rights to this edition (إذاعة القرآن الكريم، القاهرة) is still open. The files stay out of Git; they are fetched at build time (tools/audio/fetch-audio.mjs)." },
+    "husary": { "status": "pending", "granted": false, "date": null, "scope": [], "ref": null,
+      "note": "AUD-51 / LIC-28, owner 2026-12-20 («الحصري … ابدأ ب١»): the Husary murattal from everyayah.com's verse files, on the owner's trial address only until he decides about publishing it (as for al-Minshawi, LIC-23). No grant is recorded; a release build leaves it out (AUD-33)." },
+    "muallim": { "status": "pending", "granted": false, "date": null, "scope": [], "ref": null,
+      "note": "AUD-52 / LIC-28, owner 2026-12-21 («ابدأ و كمل كله»): the Husary teaching edition (المصحف المعلّم) from everyayah.com's verse files, on the owner's trial address only, like the murattal (AUD-51)." }
+  }
+}

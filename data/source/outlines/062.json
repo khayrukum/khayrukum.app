@@ -1,0 +1,10 @@
+{
+ "schema": "outlines-source",
+ "version": "1.0.0",
+ "note": "Outlines of sura 62 for «قبل أن تبدأ» (CNT-03): the division and the wording are ours, written on 2026-12-24 from «التفسير الميسر» (site/data/tafsir/muyassar/062.json, read passage by passage, never copied: LIC-24) — wave 4, batch 18 of docs/plans/2026-12-23-outlines.md step 5. Ours, not reviewed (CNT-01). The file holds no aim (since 2026-12-24): the sura's aims ship in site/data/sura-info.json (tools/import-sura-info.mjs, DATA-65; al-Biqa'i's sentence from aims-biqai.json, CNT-04).",
+ "sura": 62,
+ "basis": "muyassar",
+ "sections": [
+  [1,11,"",[[1,2,"تسبيح الخلق لله الملك القدوس، وبعثة الرسول من الأميين وفيهم للتلاوة والتزكية والتعليم، وقد كانوا قبله في ضلال"],[3,4,"شمول الرسالة آخرين لم يلحقوا بالأميين بعد، وأن البعثة فضل من الله يهبه من أراد"],[5,5,"تشبيه من حُمّلوا التوراة فلم يعملوا بها بالحمار يحمل الكتب، وذمّ مثل المكذبين بآيات الله"],[6,8,"تحدي اليهود بتمني الموت إن صدقوا في دعوى أنهم أحباب الله، وأنهم لا يتمنونه لما قدّموا، وأنه مدركهم ثم مرجعهم إلى الله"],[9,10,"السعي إلى الصلاة وترك البيع عند النداء لها يوم الجمعة، والانتشار وطلب فضل الله وكثرة ذكره بعد انقضائها"],[11,11,"انصراف بعض المسلمين إلى التجارة واللهو وتركهم النبي قائمًا، وأن ثواب الله أنفع منهما، وأنه أفضل من يرزق"]]]
+ ]
+}

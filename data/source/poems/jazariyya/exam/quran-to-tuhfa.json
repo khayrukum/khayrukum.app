@@ -1,0 +1,29 @@
+{
+  "round": "quran-to-tuhfa",
+  "by": "ours",
+  "review": "unreviewed",
+  "note": "A Quran example and the bayt that explains it. `verse` (sura:aya) and `words` in plain spelling, as an `ex` of the sharh source: the importer cuts the words from the Tanzil text and writes where the verse is. `bayt`: the answer. The pair must be an example the site's sharh gives under that bayt. Worked example: 01 — the first example of bayt 24 in the sharh, with its note as the tip.",
+  "questions": [
+    {"id": "01", "verse": "111:3", "words": "لهب", "bayt": [24,39], "tip": "باء ساكنة عند الوقف: قلقلة أبين."},
+    {"id": "03", "verse": "106:3", "words": "البيت", "bayt": 25, "tip": "ياء ساكنة قبلها فتحة: حرف لين."},
+    {"id": "04", "verse": "73:4", "words": "ورتل القرءان ترتيلا", "bayt": 27, "tip": "الأمر بترتيل القرآن."},
+    {"id": "05", "verse": "2:10", "words": "مرض", "bayt": 36, "tip": "ميم مرققة قبل الراء."},
+    {"id": "06", "verse": "2:165", "words": "كحب", "bayt": 38, "tip": "باء مشددة: يُحرَص على شدتها وجهرها."},
+    {"id": "07", "verse": "2:22", "words": "رزقا", "bayt": 41, "tip": "راء مكسورة: ترقيق."},
+    {"id": "08", "verse": "19:30", "words": "عبد الله", "bayt": 44, "tip": "ضم قبل لام لفظ الجلالة: تفخيم."},
+    {"id": "09", "verse": "89:17", "words": "بل لا", "bayt": 50, "tip": "لامان متماثلان، الأول ساكن: إدغام."},
+    {"id": "25", "verse": "81:24", "words": "بضنين", "bayt": 59, "tip": "بالضاد في قراءة حفص، وفيها خلاف بين القراء."},
+    {"id": "11", "verse": "94:3", "words": "أنقض ظهرك", "bayt": 60, "tip": "ضاد ثم ظاء: تُبيَّن كل واحدة منهما."},
+    {"id": "12", "verse": "2:173", "words": "اضطر", "bayt": 61, "tip": "ضاد ساكنة قبل الطاء: تُظهر ولا تُدغم."},
+    {"id": "13", "verse": "2:25", "words": "وهم فيها", "bayt": 64, "tip": "ميم ساكنة قبل الفاء: تُظهر ولا تُخفى."},
+    {"id": "14", "verse": "2:5", "words": "من ربهم", "bayt": 66, "tip": "راء بعد النون الساكنة: إدغام بلا غنة."},
+    {"id": "15", "verse": "2:27", "words": "من بعد", "bayt": 68, "tip": "باء بعد النون الساكنة: قلب."},
+    {"id": "16", "verse": "2:19", "words": "السماء", "bayt": 71, "tip": "همزة بعد الألف في كلمة واحدة: مد متصل واجب."},
+    {"id": "17", "verse": "2:4", "words": "بما أنزل", "bayt": 72, "tip": "ألف في آخر كلمة وهمزة في أول التي بعدها: مد منفصل جائز."},
+    {"id": "19", "verse": "2:144", "words": "وحيث ما", "bayt": 84, "tip": "مقطوعة: «حيث» كلمة و«ما» كلمة."},
+    {"id": "20", "verse": "2:240", "words": "في ما فعلن", "bayt": 88, "tip": "الموضع الثاني في البقرة: مقطوع."},
+    {"id": "21", "verse": "2:115", "words": "فأينما تولوا", "bayt": 89, "tip": "موصولة باتفاق، وهو الموضع المقترن بالفاء."},
+    {"id": "22", "verse": "2:218", "words": "رحمت الله", "bayt": 94, "tip": "تاء التأنيث مرسومة تاءً مفتوحة."},
+    {"id": "23", "verse": "16:125", "words": "ادع", "bayt": 101, "tip": "ثالث الفعل مضموم: يُبدأ بهمزة الوصل مضمومة."}
+  ]
+}
