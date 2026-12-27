@@ -83,10 +83,11 @@ test('MTN-10: «matn/», «matn/?m=tuhfa» and an unknown poem draw the same pag
   assert.deepEqual(await p.$$eval('#main nav.go a', xs => xs.map(x => [x.textContent, new URL(x.href).pathname + new URL(x.href).search])), [[M.goTest('التحفة'), '/exam/?id=tuhfa'], ...(HEARD ? [[M.goListen('التحفة'), '/range/?m=tuhfa']] : [])], 'its exam, and its listening page when the build holds its recitation (HUB-16)');
   assert.equal(M.goTest('التحفة'), 'اختبار التحفة'); assert.equal(M.goListen('التحفة'), '▶ الاستماع إلى التحفة'); assert.equal(M.titleOf('تحفة الأطفال'), M.pageTitle);
   // the place is kept where it always was
+  await p.keyboard.press('Escape');   // (MTN-12: a tap with the sharh open only closes it, so it is closed first)
   await p.click('#mtNext'); await p.waitForTimeout(200);
   assert.equal((await kv(p, 'ui:matn')).p, 2); assert.equal(await kv(p, 'ui:matn:tuhfa') ?? null, null);
   await p.goto(BASE + 'matn/?m=tuhfa'); await settle(p);
-  assert.equal(await p.textContent('#mtInfo'), M.one('٢', M.left), 'the saved page, by either address');
+  assert.equal(await p.textContent('#mtInfo'), M.oneShort('٢'), 'the saved page, by either address');
   assert.equal(await p.locator('.mt-pg:not(.alt) .mt-b').first().getAttribute('data-b'), '10', 'page 2 starts at bayt 10');
   assert.equal(await subject(p), 'ملاحظة على نص التحفة', 'the footer\'s mail names the Tuhfa, from the data');
   await noSideScroll(p);
@@ -116,6 +117,7 @@ test('MTN-10, MAT-08: a second poem is data — its matn page, its sharh, its ow
   await p.waitForTimeout(700);   // the glide
   assert.ok(await p.evaluate(() => { const r = document.querySelector('#mtBox').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), 'the sharh is in view (MTN-09)');
   // bayt 4 is under review in this poem (bayt 4 of the Tuhfa is not)
+  await p.keyboard.press('Escape');   // (MTN-12: a tap with the sharh open only closes it, so it is closed first)
   await p.click('.mt-b[data-b="4"]'); await p.waitForFunction(t => document.querySelector('#mtBox')?.textContent.includes(t), SH.abyat[4].m);
   assert.ok((await p.textContent('#mtBox')).includes(S.reviewNote)); assert.ok((await p.textContent('#mtBox .frag')).includes(T.abyat[4][0]), 'the box is bayt 4 of this poem');
   await noSideScroll(p);
@@ -124,7 +126,7 @@ test('MTN-10, MAT-08: a second poem is data — its matn page, its sharh, its ow
   assert.equal(await p.getAttribute('.mt-b[data-b="5"]', 'aria-pressed'), 'true'); assert.ok(p.url().endsWith('matn/?m=fx'), '`b` is used once, `m` stays');
   assert.equal((await kv(p, 'ui:matn:fx')).p, 1); assert.equal((await kv(p, 'ui:matn')).p, 2);
   await p.goto(BASE + 'matn/'); await settle(p);
-  assert.equal(await p.title(), M.pageTitle); assert.equal(await p.textContent('#mtInfo'), M.one('٢', M.left));
+  assert.equal(await p.title(), M.pageTitle); assert.equal(await p.textContent('#mtInfo'), M.oneShort('٢'));
   assert.deepEqual(p.errors, []);
   // narrower phone
   const n = await page({ fx: true, width: 320 }); await n.p.goto(BASE + 'matn/?m=fx'); await settle(n.p); assert.equal(await n.p.locator('.mt-b').count(), 5); await noSideScroll(n.p); assert.deepEqual(n.p.errors, []);
@@ -255,7 +257,7 @@ test('MTN-10: a backup made before poems were data is imported as it was — the
   await p.goto(BASE + 'settings/'); await settle(p);
   await p.click('#pasteBox > summary'); await p.fill('#paste', JSON.stringify(backup)); await p.click('#importText'); await p.click('#importYes'); await p.waitForSelector('#importBox .good');
   await p.goto(BASE + 'matn/'); await settle(p);
-  assert.equal(await p.textContent('#mtInfo'), M.one('٤', M.left), 'the Tuhfa opens at the page of the backup');
+  assert.equal(await p.textContent('#mtInfo'), M.oneShort('٤'), 'the Tuhfa opens at the page of the backup');
   await p.goto(BASE + 'exam/?id=tuhfa'); await settle(p);
   assert.equal(await p.getAttribute('.rt[data-round="next-bayt"]', 'aria-selected'), 'true'); assert.match(await p.textContent('.rt[data-round="next-bayt"] .c'), /^١\//, 'one question of the round graded');
   await p.goto(BASE + 'random/'); await settle(p);

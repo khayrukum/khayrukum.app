@@ -7,6 +7,31 @@ const MARK_ONLY = /^[ۖ-ۭ‌‍]+$/u;
 /** True when a token is made only of Quranic annotation marks (not a word, DATA-01). */
 export function isMarkToken(tok) { return MARK_ONLY.test(tok); }
 
+// DATA-68 — display only: Tanzil writes a pause sign (U+06D6–U+06DC) after a space, and drawn so it floats over the
+// blank. It is drawn with the word before it, as in the printed mushaf. Counting, indexes and comparison keep the source.
+const PAUSE = /^[\u06D6-\u06DC]+$/;
+export const isPause = tok => PAUSE.test(tok);
+export const joinPauses = text => text.replace(/ (?=[\u06D6-\u06DC]+(?: |$))/g, '');
+/** The pause signs that follow token `i` of [{ word }] (letterTokens), and whether token `i` is drawn with an earlier one. */
+export const pausesAfter = (ts, i) => { let s = ''; while (ts[i + 1] && isPause(ts[i + 1].word)) s += ts[++i].word; return s; };
+export const pauseJoined = (ts, i) => i > 0 && isPause(ts[i].word);
+
+// DATA-69 — display only: what the Complex's Hafs font 2.2 draws by another code than Tanzil writes. toHafs:
+// sukun U+0652 → U+06E1; round zero U+06DF → U+0652; tanween U+064B–D before a small meem (an alef or alef maqsura may
+// stand between) → the single vowel U+064E–0650; U+06EB (12:11 only) → U+06EC; U+06E3 (52:37 only) → U+06DC; and the
+// tatweel that carries a dagger alef is dropped, as in the Complex's own text (the font makes the room itself).
+// So a word may get shorter: count words, never characters, in drawn text. fromHafs is the exact inverse over the
+// Tanzil text, for whole words. (No lookbehind: older iPhones cannot read it.)
+const TO_HAFS = /[\u0652\u06DF\u06EB\u06E3]|\u0640(?=\u0670)|[\u064B-\u064D](?=[\u0627\u0649]?[\u06E2\u06ED])/g;
+const HAFS_OF = { '\u0652': '\u06E1', '\u06DF': '\u0652', '\u06EB': '\u06EC', '\u06E3': '\u06DC', '\u0640': '', '\u064B': '\u064E', '\u064C': '\u064F', '\u064D': '\u0650' };
+export const toHafs = text => text.replace(TO_HAFS, c => HAFS_OF[c]);
+// Tanzil writes that tatweel after every letter but ء د ذ ر ز و ى (a hamza on a tatweel counts: 2:71)
+const TATWEEL = /([\u0622-\u062E\u0633-\u063A\u0640\u0641-\u0647\u064A][\u064B-\u0655]*)\u0670/g;
+const FROM_HAFS = /[\u06E1\u0652]|[\u064E-\u0650](?=[\u0627\u0649]?[\u06E2\u06ED])|(\u0645\u064E)\u06EC|(\u0635)\u06DC(?=\u064E)/g;
+const TANZIL_OF = { '\u06E1': '\u0652', '\u0652': '\u06DF', '\u064E': '\u064B', '\u064F': '\u064C', '\u0650': '\u064D' };
+export const fromHafs = text => text.replace(FROM_HAFS, (c, meem, sad) => (meem ? meem + '\u06EB' : sad ? sad + '\u06E3' : TANZIL_OF[c]))
+  .replace(TATWEEL, '$1\u0640\u0670');
+
 /** Split a stored text (Uthmani verse or hemistich) into tokens on spaces, without changing bytes. */
 export function tokens(text) { return text.split(' ').filter(t => t.length > 0); }
 

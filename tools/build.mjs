@@ -3,15 +3,18 @@
 // build.json and fonts.css; enforce budgets (OFF-05, NFR-PERF-03); apply the audio switch (AUD-40/41).
 //
 //   node tools/build.mjs [--out dist] [--audio on|off|auto] [--audio-dir local-audio] [--version 1.0.0] [--strict]
+//                        [--quran-font hafs|amiri]
 //
 // --audio-dir  where the audio of each collection lives (default site/audio): tuhfa/{bayt,chapter}/*.mp3, tuhfa/full.mp3,
 //              minshawi/*.mp4. Never committed. A collection whose files are absent is left out of the build.
+// --quran-font the Quran face instead of config.json `quranFont` (DEP-12: `release` with --strict, else `trial`)
 // --strict     fail on warnings that a release must not have (missing Quran text, missing fonts).
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, SITE, readJson, tryJson, sha256, walk, ok, warn, fail } from './lib/util.mjs';
 import { guard } from './lib/precache.mjs';
-import { fontsCss } from './fonts.mjs';
+import { fontsCss, FACES, HAFS } from './fonts.mjs';
+import { packJs } from './lib/pack-js.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
@@ -29,6 +32,12 @@ const audioOn = audioFlag === 'auto' ? anyAudio() : audioFlag ? audioFlag === 'o
 const mushafDir = path.resolve(ROOT, opt('--mushaf', local.mushafDir || 'local-mushaf'));
 const QPC = readJson(path.join(ROOT, 'tools/mushaf/qpc2.json'));
 const mushafOn = Object.keys(QPC.files).every(f => fs.existsSync(path.join(mushafDir, f)));
+// DEP-12, OFF-35: which Quran face this build has. «hafs»: the Complex's face is declared and its file precached,
+// «Amiri Quran» is shipped but not precached. «amiri»: no face, file or licence text of the Complex's font at all.
+const quranFont = opt('--quran-font', cfg.quranFont?.[STRICT ? 'release' : 'trial']);
+if (!['hafs', 'amiri'].includes(quranFont)) { fail(`quranFont is «${quranFont}»: hafs or amiri (config.json, DEP-12)`); process.exit(1); }
+const HAFS_LICENCE = 'assets/fonts/LICENSES/KFGQPC-Hafs.txt';
+const AMIRI_QURAN = 'assets/fonts/' + FACES.find(f => f[0] === 'Amiri Quran')[2];
 const version = opt('--version', process.env.APP_VERSION || cfg.appVersion);
 const MB = 1048576;
 let problems = 0;
@@ -54,52 +63,38 @@ if (excluded.length) {
 }
 
 // ---------- copy ----------
-// Shipped JS drops whole-line comments (`// …` lines and `/** … */` blocks that start and end on their own lines).
-// So are blank lines and the indentation of a line of code (v2.6.2, v2.7: pages grew to their budget). Nothing else changes: code,
-// strings and line structure stay as written, so errors still point at readable code.
-// Lines inside a template literal are never touched (a running count of backticks tells where we are).
-// A comment at the end of a line of code goes too (v2.7.1), when a scan of the line finds `//` outside any string,
-// template literal or regular expression; a line that opens or closes a template literal is left whole.
-function tailComment(line) {
-  if (line.includes('`')) return line;
-  let q = null, re = false, cls = false, prev = '';
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; }
-    if (re) { if (c === '\\') i++; else if (cls) { if (c === ']') cls = false; } else if (c === '[') cls = true; else if (c === '/') re = false; continue; }
-    if (c === '"' || c === "'") { q = c; prev = c; continue; }
-    if (c === '/' && line[i + 1] === '/') return line.slice(0, i).replace(/\s+$/, '');
-    if (c === '/' && line[i + 1] !== '*' && (!prev || '(,=:[!&|?{};+-*%<>~^'.includes(prev) || /\b(return|typeof|case|in|of)$/.test(line.slice(0, i).trimEnd()))) { re = true; continue; }
-    if (!/\s/.test(c)) prev = c;
-  }
-  return line;
-}
-function stripComments(src) {
-  const out = []; let inDoc = false, inTpl = false;
-  for (const line of src.split('\n')) {
-    if (inDoc) { if (/\*\/\s*$/.test(line)) inDoc = false; continue; }
-    if (!inTpl && /^\s*\/\//.test(line)) continue;
-    if (!inTpl && /^\s*\/\*/.test(line)) { if (!/\*\/\s*$/.test(line)) inDoc = true; continue; }
-    if (!inTpl && !line.trim()) continue;
-    // indentation before code means nothing to the browser; inside a template literal a line is left as written
-    out.push(inTpl ? line : tailComment(line.replace(/^[ \t]+/, '')));
-    const ticks = (line.replace(/\\./g, '').match(/`/g) || []).length;
-    if (ticks % 2) inTpl = !inTpl;
-  }
-  return out.join('\n');
-}
+// Shipped JS: comments, blank lines, indentation and the spaces next to punctuation go (tools/lib/pack-js.mjs).
 // Shipped CSS (v2.9, the stylesheet reached its budget): comments go, runs of white space become one space, and the
 // space around `{ } ; ,` and after `:` goes. Selectors, values and their order stay as written.
 const packCss = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/ ?([{};,]) ?/g, '$1').replace(/: /g, ':').replace(/;}/g, '}').replace(/ > /g, '>').replace(/([ :(,])0\.(\d)/g, '$1.$2').trim() + '\n';
 const SKIP = rel => rel === 'sw.template.js' || rel === 'config.local.json' || rel.startsWith('audio/') || (!audioOn && rel.startsWith('data/audio/'))
-  || rel === 'assets/css/fonts.css' || rel.endsWith('.DS_Store');
+  || rel === 'assets/css/fonts.css' || rel.endsWith('.DS_Store') || (quranFont !== 'hafs' && (rel === 'assets/fonts/' + HAFS[2] || rel === HAFS_LICENCE));
 for (const rel of walk(SITE)) {
   if (SKIP(rel)) continue;
   const dst = path.join(OUT, rel);
   fs.mkdirSync(path.dirname(dst), { recursive: true });
-  if (rel.startsWith('assets/js/') && rel.endsWith('.js')) fs.writeFileSync(dst, stripComments(fs.readFileSync(path.join(SITE, rel), 'utf8')));
+  if (rel.startsWith('assets/js/') && rel.endsWith('.js')) fs.writeFileSync(dst, packJs(fs.readFileSync(path.join(SITE, rel), 'utf8')));
   else if (rel.startsWith('assets/css/') && rel.endsWith('.css')) fs.writeFileSync(dst, packCss(fs.readFileSync(path.join(SITE, rel), 'utf8')));
   else fs.copyFileSync(path.join(SITE, rel), dst);
+}
+// OFF-05 (2026-12-26, the precache was 0.5 KB from its limit): the icon file is shipped without what every line
+// drawing repeats — `fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"`
+// is said once, on the <svg> that `ui.icon()` writes, and inherited through <use>. A symbol with another stroke width
+// keeps it; a filled one (no attribute of its own, every shape with its fill) says `stroke="none"`; any other symbol
+// stops the build. The source file stays the designer's (tests/unit/icons.test.mjs); so does the rendering.
+{
+  const f = path.join(OUT, 'assets/icons/ui.svg'), LINE = /^ fill="none" stroke="currentColor" stroke-width="([\d.]+)" stroke-linecap="round" stroke-linejoin="round"$/;
+  const said = fs.readFileSync(path.join(SITE, 'assets/js/core/ui.js'), 'utf8').includes('aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use ');
+  if (!said) { fail('ui.icon() no longer says the line attributes that the build takes off ui.svg'); process.exit(1); }
+  const out = fs.readFileSync(f, 'utf8').replace(/<symbol id="([^"]+)" viewBox="([^"]+)"([^>]*)>([\s\S]*?)<\/symbol>\n?/g, (m, id, vb, at, body) => {
+    const w = LINE.exec(at), shapes = body.match(/<\w+[^>]*>/g) || [];
+    let keep;
+    if (w) keep = w[1] === '1.6' ? '' : ` stroke-width="${w[1]}"`;
+    else if (!at && !/stroke/.test(body) && shapes.every(x => / fill="/.test(x))) keep = ' stroke="none"';
+    else { fail(`ui.svg: the symbol ${id} is neither a line drawing nor a filled one (tools/build.mjs)`); process.exit(1); }
+    return `<symbol id="${id}" viewBox="${vb}"${keep}>${body}</symbol>`;
+  });
+  fs.writeFileSync(f, out);
 }
 if (excluded.length) {
   const idx = readJson(path.join(OUT, 'data/exams/index.json'));
@@ -108,13 +103,14 @@ if (excluded.length) {
 }
 
 // ---------- fonts.css (only faces whose files exist) ----------
-const { css, missing } = fontsCss(path.join(SITE, 'assets/fonts'));
-fs.writeFileSync(path.join(OUT, 'assets/css/fonts.css'), css);
+const { css, missing } = fontsCss(path.join(SITE, 'assets/fonts'), quranFont);
+fs.writeFileSync(path.join(OUT, 'assets/css/fonts.css'), packCss(css));
 if (missing.length) strictWarn(`fonts missing (system fallbacks used): ${missing.join(', ')} — see CONTENT-TODO.md`);
 if (!fs.existsSync(path.join(SITE, 'assets/fonts/LICENSES')) || walk(path.join(SITE, 'assets/fonts/LICENSES')).filter(f => /OFL/i.test(f)).length === 0) strictWarn('assets/fonts/LICENSES/ has no OFL texts (LIC-30)');
+if (quranFont === 'hafs' && !fs.existsSync(path.join(SITE, HAFS_LICENCE))) { fail(`${HAFS_LICENCE} is missing: the font may not ship without its licence (LIC-36)`); problems++; }
 
 // ---------- audio (AUD-40/41) ----------
-const outCfg = { ...cfg, appVersion: version, audio: { ...cfg.audio, enabled: audioOn }, mushaf: { enabled: mushafOn } };
+const outCfg = { ...cfg, appVersion: version, audio: { ...cfg.audio, enabled: audioOn }, mushaf: { enabled: mushafOn }, quranFont };
 if (mushafOn) {
   fs.mkdirSync(path.join(OUT, 'assets/mushaf'), { recursive: true }); let bytes = 0;
   for (const [f, [, sum, size]] of Object.entries(QPC.files)) {
@@ -206,6 +202,8 @@ const KEPT = [];
     try { const j = JSON.parse(s0); s1 = JSON.stringify(j); if (j?.precache === false && rel.startsWith('data/')) KEPT.push(rel.split(path.sep).join('/')); } catch (e) { fail(`${rel}: not valid JSON (${e.message})`); process.exit(1); }
     if (s1.length < s0.length) { fs.writeFileSync(f, s1); saved += Buffer.byteLength(s0) - Buffer.byteLength(s1); }
   }
+  // (the web manifest is JSON under another name: the same, 2026-12-26)
+  { const f = path.join(OUT, 'manifest.webmanifest'), s0 = fs.readFileSync(f, 'utf8'); fs.writeFileSync(f, JSON.stringify(JSON.parse(s0))); saved += Buffer.byteLength(s0) - fs.statSync(f).size; }
   ok(`JSON minified: ${(saved / MB).toFixed(2)} MB saved`);
 }
 
@@ -218,7 +216,11 @@ const quranLater = rel => { const m = rel.match(/^data\/(?:quran|outlines)\/(\d{
 const ALATER = new Set((readJson(path.join(SITE, 'data/audio/index.json')).collections || []).filter(c => c.precache === false).map(c => 'data/audio/' + c.manifest));
 // OFF-05b: the sharh of a poem marked `sharhPrecache: false` in data/poems.json is kept once read instead (the matn page reads it as it opens)
 const SLATER = new Set(readJson(path.join(SITE, 'data/poems.json')).poems.filter(p => p.sharh && p.sharhPrecache === false).map(p => `data/${p.id}/sharh.json`));
-const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !quranLater(rel) && !ALATER.has(rel) && !SLATER.has(rel) && !KEPT.includes(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && !rel.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d/.test(rel) && rel !== 'data/quran/find.json' && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
+// OFF-02 (2026-12-26): the maskable 512 px icon is named by the web manifest only — the system fetches it itself when
+// the app is installed, online, and keeps its own copy; no page draws it — so it is not in the list (81 KB). The plain
+// 512 px one stays: the lock screen's picture of what is playing is it (core/audio-session.js), offline too.
+const MANIFEST_ONLY = new Set(['assets/icons/icon-512-maskable.png']);
+const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !MANIFEST_ONLY.has(rel) && !(quranFont === 'hafs' && rel === AMIRI_QURAN) && !quranLater(rel) && !ALATER.has(rel) && !SLATER.has(rel) && !KEPT.includes(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && !rel.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d/.test(rel) && rel !== 'data/quran/find.json' && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
 // SOURCE_DATE_EPOCH (set by the deploy workflows to the commit time) makes a re-deploy of the same commit byte-identical (OFF-10).
 const date = (process.env.SOURCE_DATE_EPOCH ? new Date(+process.env.SOURCE_DATE_EPOCH * 1000) : new Date()).toISOString();
 const files0 = walk(OUT).filter(PRE);
@@ -260,9 +262,10 @@ for (const page of walk(path.join(OUT, 'assets/js/pages'))) {
   if (bytes > 150 * 1024) { fail(`${page}: first-party JS ${(bytes / 1024).toFixed(0)} KB > 150 KB`); problems++; }
 }
 const cssBytes = walk(path.join(OUT, 'assets/css')).reduce((a, f) => a + fs.statSync(path.join(OUT, 'assets/css', f)).size, 0);
-// NFR-PERF-03: 44 KB since 2026-12-23 (owner: «نرفع الحد لـ٤٤ كيلو», for the visual redesign VIS-*)
-if (cssBytes > 44 * 1024) { fail(`CSS ${(cssBytes / 1024).toFixed(1)} KB > 44 KB`); problems++; }
-ok(`budgets: CSS ${(cssBytes / 1024).toFixed(1)} KB; JS per page checked`);
+// NFR-PERF-03: 44 KB since 2026-12-23 (owner: «نرفع الحد لـ٤٤ كيلو», for the visual redesign VIS-*); 45 KB since
+// 2026-12-26 (owner, 20:07 Cairo: «١. ماشي», for the controls of «المصحف» beside the pages, MSH-22)
+if (cssBytes > 45 * 1024) { fail(`CSS ${(cssBytes / 1024).toFixed(1)} KB > 45 KB`); problems++; }
+ok(`budgets: CSS ${cssBytes} B of ${45 * 1024}; JS per page checked`);
 
 // ---------- reminders ----------
 // every poem of data/poems.json (MAT-08)

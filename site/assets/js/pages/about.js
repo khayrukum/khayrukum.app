@@ -1,6 +1,7 @@
 // «عن التطبيق» (ABT-01, LIC-01, LIC-11, LIC-21, LIC-30, LIC-32, LIC-33, D-5).
 import { S, CONTACT } from '../core/strings.ar.js';
 import { P } from '../core/strings.pages.ar.js';
+import { fontsHafs } from '../core/strings.about.ar.js';
 import { esc, n, fullDate } from '../core/fmt.js';
 import { getJson, config, build, href } from '../core/base.js';
 import * as ui from '../core/ui.js';
@@ -38,7 +39,7 @@ const A = P.about;
       ${cfg.mushaf?.enabled ? item(A.mushafH, `<p>${esc(A.mushaf)}</p>`) : ''}
       ${item(A.outlinesH, `<p>${esc(A.outlines)} <a href="https://shamela.ws/book/1404" rel="noopener">${esc(A.masaid)}</a></p>`)}
       ${M ? item(A.mokhH, `<p>${esc(A.mokh(M.work, M.publisher, M.source, M.version, up ? fullDate(new Date(up[3], up[2] - 1, up[1])) : n(M.updated)))} <a href="${esc(M.url.replace(/\/$/, ''))}" rel="noopener">${esc(A.mokhLink)}</a></p>`) : ''}
-      ${item(A.fontsH, `<p>${esc(A.fonts)}</p>`)}
+      ${item(A.fontsH, `<p>${esc(cfg.quranFont === 'hafs' ? fontsHafs : A.fonts)}</p>`)}
       ${item(A.licH, `<ul>${A.lic.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p><a href="${esc(cfg.repo || '')}" rel="noopener">${esc(A.repo)}</a></p>`)}
     </section>
     <section class="panel"><h2>${esc(A.contactH)}</h2><p>${esc(A.contact)} <a href="mailto:${CONTACT}">${CONTACT}</a></p><p><a href="${href('privacy/')}">${esc(A.privacyLink)}</a></p></section>

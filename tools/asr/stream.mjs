@@ -1,0 +1,80 @@
+// REC-26: a recitation followed word by word with a model that hears a whole stretch at once (khatma, a CTC model): it is
+// asked again and again about the sound so far, and a word is marked once what follows it has settled it.
+// Pure: no model, no audio file, no DOM (tools/asr/stream-check.mjs runs it; the page could).
+import { compare, skeleton } from '../../site/assets/js/core/recite-check.js';
+
+// seconds. hop: the least time between two passes; window: a longer stretch is cut at a word already marked, `back`
+// marked words before the first one that is not; quiet: silence after the last word heard that settles it too;
+// confirm: passes in a row that must find the same mistake before it is marked. A word heard right is marked at once,
+//   unless there is a doubt about it: an earlier pass heard words beyond its place that did not fit without it. The
+//   model knows the text, and in one pass of many it may write a word that was not said.
+export const LIVE = { hop: 1, window: 8, back: 2, quiet: 0.6, confirm: 2 };
+
+/** Which heard word (its number) each compared word was heard as; -1 when it was not heard. */
+export function places(cmp, heard) {
+  const H = heard.map(skeleton); let j = 0, last = -1, lastText = null;
+  return cmp.map(w => {
+    if (!w.heard) return -1;
+    if (w.heard === lastText && last >= 0 && !w.heard.includes(' ') && H[j] !== w.heard) return last; // two expected words heard as one
+    const first = w.heard.split(' ')[0]; let k = j; while (k < H.length && H[k] !== first) k++;
+    if (k === H.length) return -1;
+    last = k; lastText = w.heard; j = k + w.heard.split(' ').length; return k;
+  });
+}
+
+/**
+ * words: the expected words. → { pass({ heard, times, end }, from, now, over) → [[word, mark, now]] the words settled
+ * by this pass; from: where the next pass should start hearing (s); marks }
+ * heard / times: the words heard and the second each starts at, counted from `from`; end: when the last sound ended;
+ * now: the second of the recitation heard up to; over: the recitation has ended.
+ */
+export function follower(words, opt = {}) {
+  const o = { ...LIVE, ...opt }, marks = words.map(() => null), seen = words.map(() => [null, 0]), doubt = new Set();
+  let base = 0, from = 0;
+  const next = () => { const i = marks.indexOf(null); return i < 0 ? words.length : i; };
+  return {
+    marks,
+    get from() { return from; },
+    pass({ heard, times, end }, now, over = false) {
+      const keep = heard.split(/\s+/).filter(Boolean).map((w, i) => [w, times[i]]).filter(([w]) => skeleton(w));
+      // the last word heard may be half said: it is left out until a word follows it, or silence (else the comparison
+      // glues the half to the word before it)
+      if (!over && now - (from + end) < o.quiet) keep.pop();
+      const H = keep.map(x => x[0]), rest = words.slice(base), out = [];
+      if (!H.length && !over) return out;
+      const c = compare(rest, H.join(' '), !over), at = places(c.words, H), upto = over ? rest.length : c.done;
+      for (let i = next() - base; i < upto; i++) {
+        const g = base + i, m = c.words[i].state; if (marks[g]) continue;
+        const good = m === 'ok' || m === 'near', kind = good ? 'good' : 'bad', s = seen[g];
+        seen[g] = [kind, s[0] === kind ? s[1] + 1 : 1];
+        if (!good) doubt.add(g);
+        if (!over && (!good || doubt.has(g)) && seen[g][1] < o.confirm) break; // the words after it wait: they are judged by their order
+        marks[g] = m === 'ok' ? 'right' : m; out.push([g, marks[g], now]);
+      }
+      // words heard past the last one that fits: was the next word left out?
+      const used = Math.max(-1, ...at.slice(0, c.done)); if (used >= 0 && used < H.length - 1 && base + c.done < words.length) doubt.add(base + c.done);
+      // the sound of words long marked is not heard again
+      const first = next();
+      if (now - from > o.window && first - o.back > base) {
+        for (let b = first - o.back; b > base; b--) { const k = at[b - base]; if (k >= 0 && (c.words[b - base].state === 'ok' || c.words[b - base].state === 'near')) { from += keep[k][1]; base = b; break; } }
+      }
+      return out;
+    }
+  };
+}
+
+/**
+ * The recitation played against a clock: a pass begins when the last one is done and `hop` has gone by, hears the sound
+ * from `f.from` to that moment, and its marks appear when it is done. cost(seconds heard) → seconds it takes.
+ * hear(a, b) → { heard, times, end } of the sound between two moments. → [[word, mark, when it appears]]
+ */
+export async function play(f, secs, hear, cost, hop = LIVE.hop) {
+  const out = []; let t = hop, passes = 0, busy = 0;
+  for (;;) {
+    const now = Math.min(t, secs), over = now >= secs, from = f.from, r = await hear(from, now), c = cost(now - from);
+    passes++; busy += c;
+    for (const [w, m] of f.pass(r, now, over)) out.push([w, m, now + c]);
+    if (over) return { marks: out, passes, busy };
+    t = Math.max(t + hop, now + c);
+  }
+}

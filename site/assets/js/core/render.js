@@ -1,5 +1,5 @@
 // Rendering of items (§4.2) and inline tokens (§4.1) from the corpus — never from typed copies (EX-16).
-import { resolveRef, splitInline, parseRef } from './refs.js';
+import { resolveRef, splitInline, parseRef, joinPauses } from './refs.js';
 import { esc, n } from './fmt.js';
 import { S } from './strings.ar.js';
 
@@ -18,7 +18,7 @@ export function refHtml(ref, corpus, opts = {}) {
   let r;
   try { r = resolveRef(ref, corpus); } catch { return `<span class="muted">${esc(ref)}</span>`; }
   if (r.kind === 'q') {
-    const body = r.parts.map(p => esc(p.text) + (p.full && (opts.verseNums ?? true) ? ' ' + vnum(p.n) : '')).join(' ');
+    const body = r.parts.map(p => esc(joinPauses(p.text)) + (p.full && (opts.verseNums ?? true) ? ' ' + vnum(p.n) : '')).join(' ');
     return `<span class="frag qf" lang="ar">${body}</span>`;
   }
   const rn = reviewNote(corpus, r.ref.bayt, r.ref.poem);

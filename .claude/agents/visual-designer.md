@@ -24,7 +24,7 @@ How you work:
    motif and where it may appear, icon set — drawn by you as SVG, no copyrighted marks, the app icon and splash).
    Show it: 2–3 mockup HTML pages of the key screens (hub, a reading page, the player) in `docs/design/` with
    screenshots, before/after.
-4. Spec for the developer: CSS tokens and components, what to remove, and the cost — the CSS budget is 44 KB (owner, 2026-12-23) and nearly
+4. Spec for the developer: CSS tokens and components, what to remove, and the cost — the CSS budget is 45 KB (owner, 2026-12-26) and nearly
    full, JS 150 KB per page, precache 2 MB: say what each change costs in bytes and what can be dropped to pay for it;
    if a budget must grow, say so as a question for the owner.
 Report: the review's top findings, the direction in a few lines, the files you made, and questions for the owner as

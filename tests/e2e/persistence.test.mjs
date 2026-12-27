@@ -120,10 +120,12 @@ test('offline after the first visit: every page, reloads and URL variants work; 
   const list = JSON.parse(/const PRECACHE = (\[.*?\]);/s.exec(sw)[1]).map(e => e.url);
   const walk = (d, a = []) => { for (const f of fs.readdirSync(d)) { const x = path.join(d, f); fs.statSync(x).isDirectory() ? walk(x, a) : a.push(path.relative(DIST, x)); } return a; };
   const QPRE = new Set(JSON.parse(fs.readFileSync(path.join(DIST, 'data/quran/source.json'), 'utf8')).precache);
-  const KEPT = JSON.parse(/const KEPT = new Set\((\[.*?\])\);/.exec(sw)[1]); assert.deepEqual(KEPT, ['data/review.json'], 'the owner\'s list only: every reader\'s file is precached');
+  const KEPT = JSON.parse(/const KEPT = new Set\((\[.*?\])\);/.exec(sw)[1]); assert.deepEqual(KEPT, ['data/jazariyya/makharij.json', 'data/plan/baqarah.json', 'data/review.json'], 'the owner\'s list, the retired plan file that no page reads (DATA-30) and the drawings of a sharh that is itself kept once read (DATA-70) only: every other reader\'s file is precached');
+  const HAFS = JSON.parse(fs.readFileSync(path.join(DIST, 'config.json'), 'utf8')).quranFont === 'hafs';   // DEP-12: the Quran face of this build
   const SLATER = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/poems.json'), 'utf8')).poems.filter(p => p.sharh && p.sharhPrecache === false).map(p => `data/${p.id}/sharh.json`));
-  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/') && !f.startsWith('data/tafsir/') && !f.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d\d\.json$/.test(f) && f !== 'data/quran/find.json' /* FRE-01: kept once read */ && !SLATER.has(f) /* OFF-05b: a poem's sharh marked `sharhPrecache: false` */ && !KEPT.includes(f) /* OFF-05d: a data file that says `"precache": false` */ && !(/^data\/quran\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(11, 14))) && !(/^data\/outlines\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(14, 17)))); // licence texts are documents; the tafsir (TAF-02), the suras outside the recitation collections (PLN-20) and their outlines (OFF-32) are kept on first use
-  assert.deepEqual(notPre.sort(), ['CNAME', '_headers', 'robots.txt', 'sw.js'], 'everything a page can request is precached');
+  const notPre = walk(DIST).filter(f => !list.includes(f) && !f.startsWith('assets/fonts/LICENSES/') && !f.startsWith('data/tafsir/') && !f.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d\d\.json$/.test(f) && f !== 'data/quran/find.json' /* FRE-01: kept once read */ && !(HAFS && f === 'assets/fonts/amiri-quran-400.woff2') /* OFF-35: shipped, for a Hafs file that fails */ && !SLATER.has(f) /* OFF-05b: a poem's sharh marked `sharhPrecache: false` */ && !KEPT.includes(f) /* OFF-05d: a data file that says `"precache": false` */ && !(/^data\/quran\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(11, 14))) && !(/^data\/outlines\/\d{3}\.json$/.test(f) && !QPRE.has(+f.slice(14, 17)))); // licence texts are documents; the tafsir (TAF-02), the suras outside the recitation collections (PLN-20) and their outlines (OFF-32) are kept on first use
+  // (OFF-02, 2026-12-26: the maskable icon is named by the manifest alone — the system fetches it when the app is installed; no page draws it)
+  assert.deepEqual(notPre.sort(), ['CNAME', '_headers', 'assets/icons/icon-512-maskable.png', 'robots.txt', 'sw.js'], 'everything a page can request is precached');
   assert.ok(fs.existsSync(path.join(DIST, 'data/tafsir/muyassar/001.json')), 'the tafsir is in the build');
   assert.equal(walk(DIST).filter(f => /\.(mp3|mp4|m4a|ogg|wav|opus|aac|flac)$/i.test(f)).length, 0, 'no audio file in dist (AUD-40)');
 
@@ -174,7 +176,8 @@ test('IA-05: a directory URL without the trailing slash ends in «/» also when 
 });
 
 test('every Quran fragment the exam pages render is an exact substring of a Tanzil verse (LIC-02, EX-16; EX-33 compares with other suras)', async () => {
-  const tz = loadTanzil(); const verses = [...tz.verses.values()];
+  // DATA-68: the one thing the drawing changes is the blank before a pause sign, which is not drawn
+  const tz = loadTanzil(); const verses = [...tz.verses.values()].map(v => v.replace(/ (?=[\u06D6-\u06DC]+(?: |$))/g, ''));
   const { ctx, p } = await launch(profile());
   let n = 0; const bad = [];
   for (const id of ['baqarah-1', 'baqarah-2', 'tuhfa']) {

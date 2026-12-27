@@ -18,7 +18,8 @@ Status on 2026-11-07, branch `v1`. Items are ordered by what blocks the first re
 
 ## 1. Fonts (NFR-TYP-01, NFR-PERF-05, LIC-30) — done
 
-The fonts are in `site/assets/fonts/` with their OFL texts in `LICENSES/`. They were taken unmodified from
+The fonts are in `site/assets/fonts/` with their licence texts in `LICENSES/` (the King Fahd Complex's Hafs font, not
+OFL, has its own notes there: LIC-36; before «انشر», ask the owner again about the web-packed file). The OFL fonts were taken unmodified from
 github.com/google/fonts (`ofl/ibmplexsansarabic`, `ofl/amiri`, `ofl/amiriquran`) and only re-wrapped
 as WOFF2 (same glyphs, same names). Headings use IBM Plex Sans Arabic (Reem Kufi was dropped: hard to read at small sizes).
 Since 2026-12-23 (VIS-02) the two «Amiri» files are subsets: `tools/fonts/subset-amiri.py` cuts the files as distributed

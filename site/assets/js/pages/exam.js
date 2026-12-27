@@ -9,7 +9,7 @@ import * as audio from '../core/audio.js';
 import { collection } from '../core/audio-cache.js';
 import { loadIndex, loadMeta, loadPoems } from '../core/load.js';
 import { loadExam, loadCorpus, poemOf, answerNumbers, answerRefs, suraRubs } from '../core/content.js';
-import { baytRef } from '../core/refs.js';
+import { baytRef, joinPauses } from '../core/refs.js';
 import { getType, isGradable } from '../core/registry.js';
 import { inlineHtml, inlineText, itemHtml, itemText, refHtml, refText, baytNumbers, promptHtml } from '../core/render.js';
 import { grade as writeGrade, newSession, makeSnap } from '../core/grading.js';
@@ -323,7 +323,8 @@ function slipLines() {
   for (const r of ex.rounds) for (const q of roundQs(r.id)) {
     const g = st.grades[q.id]; if (g !== 'mid' && g !== 'bad') continue;
     const words = (q.prompt || []).map(it => itemText(it, corpus)).join(' ').replace(/…/g, '').trim().split(/\s+/).slice(0, 5).join(' ').replace(/(\s[\u06D6-\u06ED]+)+$/u, '');
-    out.push({ g, q, text: E.slipLine(S.grades[g], r.title, unit(), answerNumbers(q).map(n).join('، '), words) });
+    const shown = joinPauses(words); // DATA-68: display only
+    out.push({ g, q, text: E.slipLine(S.grades[g], r.title, unit(), answerNumbers(q).map(n).join('، '), shown) });
   }
   return out;
 }

@@ -11,6 +11,9 @@ Standing requirements from the owner — they apply to every change:
    feature against §7.0 at phone width before it ships. The reader must understand the site's map (NFR-FEEL-09: hub
    ordered by task, one name per thing, related pages linked); a separate review agent checks usability before a
    release (NFR-FEEL-10). The map is in README.md.
+   Pages of the same kind («المصحف» and every matn's page; the exams; the players) behave the same — same gesture,
+   same layout rule; change one, change the others in the same piece of work or record the exception (NFR-FEEL-11,
+   owner 2026-12-27: «خليك دايما كونسيستنت»).
 2. **Everything works offline.**
 3. **All user-facing text is Modern Standard Arabic (فصحى)**, never dialect.
 4. **Quran text only from Tanzil** (`data/source/`), referenced by `[[q:sura:aya:words]]`, never typed by hand.

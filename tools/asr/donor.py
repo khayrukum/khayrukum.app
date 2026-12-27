@@ -1,11 +1,13 @@
 """REC-25: the word put in place of another (case `sub` of tools/asr/bench.py) is another word: a word replaced by
 itself is recited right, and no judge can catch it."""
-import unicodedata
+import re
+
+SAME = {'\u0670': '\u0627', '\u0671': '\u0627', '\u0623': '\u0627', '\u0625': '\u0627', '\u0622': '\u0627', '\u0649': '\u064a', '\u0629': '\u0647', '\u0624': '\u0648', '\u0626': '\u064a', '\u0621': ''}
 
 
 def bare(w):
-    """The letters alone: no vowels or marks, one form of alif — what core/recite-check.js compares."""
-    return ''.join('ا' if c in 'ٱأإآ' else c for c in w if not unicodedata.combining(c) and c != 'ـ')
+    """What core/recite-check.js compares: its skeleton(), letter for letter (TST-149 holds the two together)."""
+    return re.sub('[^\u0621-\u063f\u0641-\u064a]', '', ''.join(SAME.get(c, c) for c in w))
 
 
 def other_word(words, j, word):

@@ -89,7 +89,6 @@ p { margin: 0; }
 }
 a.chip { color: inherit; text-decoration: none; }
 .chip[aria-pressed=true], #echoBtn[data-on] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.chip.bad[aria-pressed=true] { background: var(--bad); border-color: var(--bad); color: var(--surface); }
 .chip .sub { font-size: 0.8rem; opacity: 0.85; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block-end: 0.15rem; }
@@ -124,7 +123,7 @@ a.chip { color: inherit; text-decoration: none; }
 .bayt.both .h + .h { align-self: flex-end; margin-inline-start: 2.5rem; text-align: end; }
 @media (min-width: 37.5em) { .bayt.both { flex-direction: row; flex-wrap: wrap; } .bayt.both .h { flex: 1 1 0; min-inline-size: 0; } .bayt.both .h + .h { align-self: auto; margin-inline-start: 0; text-align: start; } }
 .frag { font-family: var(--f-bayt); font-size: 1.2rem; }
-.frag.qf { font-family: var(--f-quran); font-size: 1.375rem; line-height: var(--lh-q); }
+.frag.qf { font: 400 1.375rem/var(--lh-q) var(--f-quran); }
 .dots { color: var(--muted); }
 .note { color: var(--muted); font-size: 0.95rem; font-family: var(--f-body); }
 
@@ -171,7 +170,6 @@ svg.i { flex: none; inline-size: 1.35rem; block-size: 1.35rem; }
 .install > b { flex: 1; font-weight: 500; }
 .prg { display: flex; align-items: center; gap: 0.5rem; margin-block-start: 0.25rem; font-size: 0.85rem; color: var(--accent); font-variant-numeric: tabular-nums; flex-wrap: wrap; }
 .bar { flex: 1 1 4rem; max-inline-size: 9rem; block-size: 0.35rem; border-radius: 0.2rem; background: var(--line-soft); overflow: hidden; display: block; }
-.bar > i { display: block; block-size: 100%; background: var(--accent); inline-size: var(--w, 0%); }
 .soon { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 0.6rem 0.9rem; color: var(--muted); font-size: 0.95rem; }
 .install ol { flex-basis: 100%; margin: 0; padding-inline-start: 1.2rem; list-style: arabic-indic; }
 
@@ -247,7 +245,7 @@ details[open].sum { padding-block-end: 1rem; }
 .q.hz { gap: 0.5rem; scroll-margin-block: 4rem 6rem; }
 .hz-empty { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 0.75rem 1rem; color: var(--muted); margin: 0; }
 .hz-run { margin: 0; font-size: 0.9rem; color: var(--muted); border-inline-start: 0.2rem solid var(--gold); padding-inline-start: 0.5rem; }
-.hz-run .qf { font-family: var(--f-quran); font-size: 1.1rem; }
+.hz-run .qf { font: 400 1.1rem/var(--lh-q) var(--f-quran); }
 .linkbtn { background: none; border: 0; color: var(--accent); font: inherit; font-size: 0.9rem; cursor: pointer; padding: 0.3rem 0; text-decoration: underline; min-block-size: 2.25rem; text-align: start; }
 .hz-two { display: flex; gap: 0.5rem; flex-wrap: wrap; } .hz-two > * { flex: 1 1 8rem; }
 .hz-grp { display: flex; flex-direction: column; gap: 0.4rem; border-block-start: var(--ls); padding-block-start: 0.5rem; }
@@ -255,7 +253,7 @@ details[open].sum { padding-block-end: 1rem; }
 .hz-cell { aspect-ratio: 1; border-radius: 0.35rem; border: var(--l1); background: var(--surface); color: var(--muted); font: inherit; font-size: 0.66rem; padding: 0; font-variant-numeric: tabular-nums; }
 .hz-strong { background: var(--ok); border-color: var(--ok); color: var(--accent-ink); }
 .hz-mid { background: var(--mid); border-color: var(--mid); color: var(--surface); }
-.hz-weak { background: var(--bad); border-color: var(--bad); color: var(--surface); }
+.hz-weak, .chip.bad[aria-pressed=true] { background: var(--bad); border-color: var(--bad); color: var(--surface); }
 .hz-near { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .hz-new { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
 .hz-bar { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 6; background: var(--surface); border-block-start: var(--l1); padding: 0.6rem max(1rem, var(--sr)) calc(0.6rem + var(--sb)) max(1rem, var(--sl)); }
@@ -270,7 +268,11 @@ body:has(.hz-bar:not([hidden])) .wrap { padding-block-end: 5rem; }
 .task.checked .main { color: var(--muted); text-decoration: line-through; }
 .task .main.qf { font-family: var(--f-quran); font-size: 1.375rem; line-height: var(--lh-q); }
 .legend { display: flex; gap: 0.9rem; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); }
-.legend i { display: inline-block; inline-size: 0.65rem; block-size: 0.65rem; border-radius: 0.2rem; margin-inline-end: 0.3rem; border: var(--l1); }
+/* MSH-10: the strength mark of the map's legend and of a page of «المصحف»: full, half, low (near: an outline) — read
+   without its colour; the edge is the level's own (hz-*) */
+.legend i, .mu-pl { display: inline-block; inline-size: 0.75rem; block-size: 0.75rem; border-radius: 0.2rem; margin-inline-end: 0.3rem; border-style: solid; border-width: 1px; }
+.hz-mid:empty { background: linear-gradient(0deg, var(--mid) 50%, #0000 0); }
+.hz-weak:empty { background: linear-gradient(0deg, var(--bad) 25%, #0000 0); }
 .addrow { display: flex; gap: 0.5rem; }
 .addrow input { flex: 1 1 auto; min-inline-size: 0; }
 input[type=text], input[type=search], input[type=number], select, textarea { color: var(--ink); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 0.5rem; padding: 0.45rem 0.6rem; min-block-size: 2.75rem; max-inline-size: 100%; }
@@ -308,7 +310,7 @@ details[open].panel > summary::after { content: "－"; }
 .stack-bar { display: flex; block-size: 0.6rem; border-radius: 0.3rem; overflow: hidden; background: var(--line-soft); flex: 1 1 6rem; min-inline-size: 4rem; }
 .stack-bar i { display: block; block-size: 100%; inline-size: var(--w, 0%); }
 .stack-bar i.ok, .sw.ok { background: var(--ok); } .stack-bar i.mid, .sw.mid { background: var(--mid); } .stack-bar i.bad, .sw.bad { background: var(--bad); }
-.sw { display: inline-block; inline-size: 0.7rem; block-size: 0.7rem; border-radius: 0.2rem; margin-inline-end: 0.3rem; }
+.sw { display: inline-block; inline-size: 0.7rem; block-size: 0.7rem; border-radius: 0.2rem; margin-inline-end: 0.3rem; border-color: var(--line); }
 .trow { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 .trow .lbl { flex: 0 1 11rem; min-inline-size: 0; }
 .rv { border-block-start: var(--ls); padding-block-start: 0.6rem; display: flex; flex-direction: column; gap: 0.3rem; }
@@ -360,7 +362,7 @@ details[open].panel > summary::after { content: "－"; }
 
 /* ---------- settings ---------- */
 .prog { block-size: 0.5rem; border-radius: 0.25rem; background: var(--line-soft); overflow: hidden; }
-.prog > i { display: block; block-size: 100%; background: var(--accent); inline-size: var(--w, 0%); }
+.bar > i, .prog > i { display: block; block-size: 100%; background: var(--accent); inline-size: var(--w, 0%); }
 .kv { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
 .notice { font-family: ui-monospace, monospace; font-size: 0.8rem; white-space: pre-wrap; direction: ltr; text-align: start; background: var(--bg); border: var(--ls); border-radius: 0.5rem; padding: 0.6rem; overflow-wrap: anywhere; }
 
@@ -399,10 +401,11 @@ details.more > summary { cursor: pointer; color: var(--accent); min-block-size: 
 .fl { font: inherit; color: var(--accent); background: none; border: 0; padding: 0 0.15rem; min-inline-size: 1.6rem; border-radius: 0.4rem; cursor: pointer; }
 button.fl:hover { background: var(--accent-soft); }
 .fl.open { color: var(--ink); cursor: default; }
-.fl-mark { color: var(--gold); font-size: 1.2rem; }
+.fl-mark { color: var(--gold); }
+.fl-line > .fl-mark { font-size: 1.2rem; }
 
 /* «الإخفاء التدريجي» */
-.hd { font-size: 1.45rem; line-height: 2.2; }
+.hd { font-size: 1.45rem; }
 .hw { font: inherit; color: transparent; background: none; border: 0; border-block-end: 2px dotted var(--muted); padding: 0; cursor: pointer; user-select: none; }
 button.hw:hover { background: var(--accent-soft); }
 
@@ -437,12 +440,12 @@ button.ord-i { min-block-size: 3rem; }
 .st-taf { flex: none; max-block-size: 36vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; inline-size: 100%; max-inline-size: 46rem; margin: 0.25rem auto 0.5rem; padding: 0.5rem 0.25rem 0; border-block-start: var(--l1); font: 400 clamp(0.95rem, 2.7vw, 1.1rem) / 1.8 var(--f-body); text-align: center; color: var(--ink); }
 .st-taf[hidden] { display: none; }
 .st-taf small { display: block; color: var(--muted); font-size: 0.72rem; line-height: 1.4; }
-.st-taf p{margin:.25rem 0}.st-ex{list-style:none;margin:0;padding:0}.st-ex li{margin:.5rem 0}.st-ex .qf{display:block;font-family:var(--f-quran);font-size:1.6rem;line-height:2.2}
+.st-taf p{margin:.25rem 0}.st-ex{list-style:none;margin:0;padding:0}.st-ex li{margin:.5rem 0}.st-ex .qf{display:block;font:400 1.6rem/var(--lh-q) var(--f-quran)}
 @media (max-height: 30rem) { .st-taf { max-block-size: 32vh; line-height: 1.6; } }
 .st-big { display: none; position: absolute; inset: 0; margin: auto; z-index: 3; inline-size: 8.25rem; block-size: 8.25rem; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 3.2rem; box-shadow: 0 0.4rem 2rem rgb(0 0 0 / 0.25); }
 .stage.ready .st-big { display: block; }
 .stage.ready .st-body { opacity: 0.35; }
-/* STG-24: the controls float over the text, so the text has the whole screen while they are hidden */
+/* STG-24: the controls have their own row under the text, kept while they are hidden, so the text never jumps */
 .st-top .st-b { position: absolute; inset-block-start: max(0.25rem, var(--st)); inset-inline-end: 0.5rem; z-index: 2; }
 .st-ctx { font-family: var(--f-display); color: var(--ink); }
 .st-body { flex: 1 1 0; min-block-size: 0; display: grid; place-items: center; overflow: hidden; }
@@ -465,14 +468,13 @@ button.ord-i { min-block-size: 3rem; }
 .st-text .vnum { color: var(--gold); font-size: 0.75em; white-space: nowrap; }
 .st-bar { block-size: 0.2rem; border-radius: 0.1rem; background: var(--line-soft); overflow: hidden; }
 .st-bar > i { display: block; block-size: 100%; inline-size: var(--w, 0%); background: var(--accent); }
-.st-ctl { position: absolute; inset-inline: 0.75rem; inset-block-end: calc(max(0.75rem, var(--sb)) + 3.25rem); z-index: 2; display: flex; justify-content: center; align-items: center; gap: 0.75rem; padding: 0.5rem; border-radius: 1rem; background: var(--bg); box-shadow: 0 0.1rem 1rem rgb(0 0 0 / 0.25); }
+.st-ctl { display: flex; justify-content: center; align-items: center; gap: 0.75rem; }
 .st-b { flex: none; inline-size: 3rem; block-size: 3rem; border-radius: 50%; border: var(--l1); background: var(--surface); font-size: 1.1rem; }
 .st-b.pp { inline-size: 3.75rem; block-size: 3.75rem; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-size: 1.4rem; }
 .st-b[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .stage .fade { transition: opacity 0.2s; }
 .stage.idle .fade { opacity: 0; pointer-events: none; }
 @media (orientation: landscape) and (max-height: 32em) {
-  .st-ctl { padding: 0.35rem; }
   .st-b, .st-b.pp { inline-size: 2.75rem; block-size: 2.75rem; }
 }
 :has(.nowbar) [data-read], #rangeP { scroll-margin-block-start: 17.5rem; }
@@ -504,48 +506,56 @@ button.ord-i { min-block-size: 3rem; }
 .mt-h{display:flex;align-items:center;gap:.7em;margin:0;font:600 .82em/1.9 var(--f-display);color:var(--accent);white-space:nowrap}
 .mt-h::before,.mt-h::after{content:"";flex:1;block-size:1px;background:var(--gold)}
 .mt-t{text-align:center;font-family:var(--f-display);line-height:1.6}.mt-t b{font-size:1.4em}
-.mt-nav{justify-content:space-between;flex-wrap:nowrap}
-.mt-imm{overflow:hidden;--nb:var(--sb);--nt:var(--st)}.mt-imm .mt-nav,.mt-imm .mu-fr,.mt-imm #mtSh{transition:opacity .3s}.mt-idle .mt-nav,.mt-idle .mu-fr,.mt-idle #mtSh{opacity:0;pointer-events:none}.mt-imm .mt-sp{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;align-items:safe center;padding:var(--nt) 0 var(--nb)}
-.mt-imm .mt-nav,.mt-imm #mtSh{position:fixed;inset-inline:0;inset-block-end:0;z-index:41;margin:0;padding:.4rem max(.6rem,var(--sl)) calc(.4rem + var(--sb));background:var(--bg)}
-.mt-sh.mt-imm .mt-sp{padding-block-end:calc(var(--nb) + 46vh)}.mt-imm #mtSh{inset-block-end:var(--bb,0px);padding-block:0;max-block-size:45vh;overflow-y:auto}
+/* MSH-22: one slim strip at the foot — signs without boxes, the page in words; a status line, when there is one, above them */
+.mt-nav{justify-content:space-between;gap:0;border-block-start:1px solid var(--leaf)}.mt-nav .btn{padding:0 .5rem;min-block-size:2.75rem;white-space:nowrap}.mt-nav .muted{flex:1;min-inline-size:0;padding-inline:.4rem;font-size:.8rem;line-height:1.35;max-block-size:2.75rem;overflow:hidden}#muFrS{flex:0 0 100%;order:-1;max-block-size:none;text-align:center}.mt-nav .btn:disabled{pointer-events:none}
+#mtBox>.row{position:sticky;top:0;z-index:1;block-size:0;margin-block-end:-.75rem;align-items:start}#mtBox>.frag{padding-inline:2.9rem}
+.mt-imm{overflow:hidden;--nb:var(--sb)}.mt-imm .mt-nav,.mt-imm #mtSh{transition:opacity .3s}.mt-idle .mt-nav,.mt-idle #mtSh{opacity:0;pointer-events:none}.mt-imm .mt-sp{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;align-items:safe center;padding:var(--st) 0 var(--nb)}
+.mt-imm .mt-nav,.mt-imm #mtSh{position:fixed;inset-inline:0;inset-block-end:0;z-index:41;margin:0;padding:0 max(.6rem,var(--sl)) var(--sb);background:var(--bg)}
+.mt-sh.mt-imm .mt-sp,.mu-open.mt-imm .mt-sp{padding-block-end:calc(var(--nb) + 46vh)}.mt-imm #mtSh{inset-block-end:var(--bb,0px);padding-block:0;block-size:40vh;overflow-y:auto}
 /* the place of the pages is kept while their lines and font come in, so the page buttons do not drop (NFR-FEEL-03) */
 .mt-sp:empty::before{content:'';flex:1 1 0;aspect-ratio:.64}
 @media (min-width:47.5em),(min-aspect-ratio:11/10){.mt-pg.alt{display:flex}.mt-sp:empty::before{aspect-ratio:1.28}}
-@media (min-width:47.5em) and (min-height:43.75em){.mt-pg{max-inline-size:calc((100dvh - 15rem)*.64)}.mt-imm .mt-pg{max-inline-size:calc((100dvh - .2rem - var(--nt) - var(--nb))*.64)}.mt-sp:empty::before{max-inline-size:calc((100dvh - 15rem)*1.28)}}
+@media (min-width:47.5em) and (min-height:43.75em){.mt-pg{max-inline-size:calc((100dvh - 15rem)*.64)}.mt-imm .mt-pg{max-inline-size:calc((100dvh - .2rem - var(--st) - var(--nb))*.64)}.mt-sp:empty::before{max-inline-size:calc((100dvh - 15rem)*1.28)}}
 /* VIS-01: the frame's rule (--f2) is quieter at night (#2f7468, F8); the words beside it are in the accent, which reads in both themes (AA) */
 .mu{--pa:#fbf5df;--pe:#e4d9b4;--fr:#b8975a;--f2:#2c7a73;--bd:#dcebe2;--qi:#0b0b0b;--hl:#f1dc9c;--pa:light-dark(#fbf5df,#1b211e);--pe:light-dark(#e4d9b4,#2c332f);--fr:light-dark(#b8975a,#8a7244);--f2:light-dark(#2c7a73,#2f7468);--bd:light-dark(#dcebe2,#1d3731);--qi:light-dark(#0b0b0b,#ece7d8);--hl:light-dark(#f1dc9c,#3d3420)}
 .mu .mt-pg{padding:calc(var(--pw,22rem)*.042) calc(var(--pw,22rem)*.055) calc(var(--pw,22rem)*.02);border-radius:.3rem}
 .mu .r{padding-inline-start:max(calc(var(--pw,22rem)*.125),3.1rem);background:linear-gradient(to left,var(--pa) 92%,var(--pe))}
 .mu .l{padding-inline-end:max(calc(var(--pw,22rem)*.125),3.1rem);background:linear-gradient(to right,var(--pa) 92%,var(--pe))}
 .mu .ph{font-family:var(--f-quran);color:var(--accent);margin-block-end:.9rem}
-.mu-ln{flex:1;display:flex;flex-direction:column;justify-content:space-between;min-block-size:0;container-type:inline-size;border:.06rem solid var(--fr);padding:2.5% 3% 3.5%;outline:.19rem solid var(--f2);outline-offset:.12rem;box-shadow:0 0 0 .44rem var(--pa),0 0 0 .5rem var(--fr);margin-block-end:.9rem}
+.mu-ln{flex:1;display:flex;flex-direction:column;justify-content:space-between;min-block-size:0;container-type:inline-size;border:.06rem solid var(--fr);padding:calc(2.5% + var(--qf)*.2) 3% 3.5%;outline:.19rem solid var(--f2);outline-offset:.12rem;box-shadow:0 0 0 .44rem var(--pa),0 0 0 .5rem var(--fr);margin-block-end:.9rem}
 .mu-l{position:relative;font-size:var(--qf);line-height:1.05;white-space:nowrap;text-align:justify;text-align-last:justify;color:var(--qi)}
 .mu-l.c,.mu-b{text-align:center;text-align-last:center}.meas .mu-l{text-align-last:start}.meas .mu-r{display:none}
 .mu-l .w{font-family:var(--pf),serif;cursor:pointer;border-radius:.25rem}.mu-l .on{background:var(--hl)}.mu-l .hr{background:var(--bd)}.mu-l .hw{color:var(--accent)}
 .qz-res{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;text-align:start;inline-size:100%}
-.mu-fr{flex-wrap:nowrap;align-items:center;gap:.6rem}.mu-fr .meter,.echo-turn .meter{flex:0 0 4.5rem;margin:0}.mu-fr .small{flex:1;min-inline-size:0}
-.mt-imm .mu-fr{position:fixed;inset-inline:0;inset-block-start:0;z-index:41;margin:0;background:var(--bg);padding:calc(.3rem + var(--st)) .6rem .3rem}
+.mt-nav .meter,.echo-turn .meter{flex:0 0 4.5rem;margin:0}
 .mu-free .mu-l .w{color:transparent;cursor:default}.mu-free .mu-b,.mu-free:not(.mu-at) .mu-h,.mu-free:not(.mu-at) .ph{visibility:hidden}
 .mu-free .mu-l .fo{color:var(--qi)}.mu-free .mu-l .fn{color:var(--mid)}.mu-free .mu-l .fw{color:var(--bad);text-decoration:underline wavy}.mu-free .mu-l .fm{color:var(--muted);text-decoration:line-through}.mu-free .mu-l .fb{color:var(--qi);opacity:.5}
-.mu-free #muPlay{display:none}.mu-frv .skip{color:var(--muted)}.mu-frv{display:flex;flex-wrap:wrap;gap:.4rem}.mu-frv .ok{border-color:var(--ok);color:var(--ok)}.mu-frv .mid{border-color:var(--mid);color:var(--mid)}.mu-frv .bad{border-color:var(--bad);color:var(--bad)}
+.mu-free #muPlay,.mu-free #muInfo{display:none}.mu-frv .skip{color:var(--muted)}.mu-frv{display:flex;flex-wrap:wrap;gap:.4rem}.mu-frv .ok{border-color:var(--ok);color:var(--ok)}.mu-frv .mid{border-color:var(--mid);color:var(--mid)}.mu-frv .bad{border-color:var(--bad);color:var(--bad)}
 .mu-taf{overscroll-behavior:contain;position:fixed;inset-inline:0;inset-block-end:0;z-index:42;block-size:40vh;overflow-y:auto;background:var(--surface);border-block-start:var(--l1);padding:.6rem max(.9rem,var(--sl)) calc(.6rem + var(--sb));display:flex;flex-direction:column;gap:.4rem}.mu-taf[hidden]{display:none}.mu-taf .row{justify-content:space-between;flex-wrap:nowrap}.mu-taf p{margin:0;line-height:1.9}
-.mu-open #app{padding-block-end:42vh}.mu-open .w{scroll-margin-block-end:44vh}.mt-imm .mu-taf{inset-block-end:calc(4.7rem + var(--sb));padding-block-end:.6rem}.mu-open.mt-imm .mt-sp{padding-block-end:calc(var(--nb) + 46vh)}.mu-open.mt-imm .w{scroll-margin-block-end:calc(46vh + 5rem + var(--sb))}
+.mu-open #app{padding-block-end:42vh}.mu-open .w{scroll-margin-block-end:44vh}.mt-imm .mu-taf{inset-block-end:var(--bb);padding-block-end:.6rem}.mu-open.mt-imm .w{scroll-margin-block-end:calc(46vh + 5rem + var(--sb))}
 .mu-b{font-family:qpcB,serif}
-.mu-h{display:flex;align-items:center;justify-content:space-between;block-size:calc(var(--qf)*1.35);border:.06rem solid var(--fr);outline:.12rem solid var(--f2);outline-offset:.06rem;background:linear-gradient(to right,var(--bd),var(--pa) 30%,var(--pa) 70%,var(--bd));padding-inline:.5em;font-size:calc(var(--qf)*.42);color:var(--accent);white-space:nowrap}
-.mu-h b{font:400 3.6em/1 surahs;color:var(--qi)}
-.mu-r{position:absolute;inset-block-start:50%;inset-inline-end:calc(100% + 3cqw + 1.05rem);transform:translateY(-50%);inline-size:max(1.6rem,7cqw);display:flex;flex-direction:column;align-items:center;font:max(.47rem,1.75cqw)/1.15 var(--f-body);color:var(--accent);text-align:center;white-space:normal;border:.06rem solid var(--fr);border-radius:62rem;background:var(--bd);padding:.5em .15em .6em}
+.mu-h{display:flex;align-items:center;justify-content:space-between;block-size:calc(var(--qf)*1.85);border:.06rem solid var(--fr);outline:.12rem solid var(--f2);outline-offset:.06rem;background:linear-gradient(to right,var(--bd),var(--pa) 30%,var(--pa) 70%,var(--bd));padding-inline:.5em;font-size:calc(var(--qf)*.42);color:var(--accent);white-space:nowrap}
+.mu-h b{font:400 3.4em/1 surahs;color:var(--qi);position:relative;inset-block-start:.17em}
+.mu-r{position:absolute;inset-block-start:50%;inset-inline-end:calc(100% + 3cqw + 1.05rem);transform:translateY(-50%);inline-size:max(1.95rem,7cqw);display:flex;flex-direction:column;align-items:center;font:max(.45rem,1.75cqw)/1.6 var(--f-body);color:var(--accent);text-align:center;white-space:nowrap;border:.06rem solid var(--fr);border-radius:.8rem;background:var(--bd);padding:.4em 0 .5em}
 .mu .l .mu-r{inset-inline:calc(100% + 3cqw + 1.05rem) auto}
-.mu-r b{font:400 1.7em/1 var(--f-quran);color:var(--fr)}.mu-r i{font-style:normal;font-weight:600}
-.mu-pl{border-radius:62rem;padding:0 .6em;font-size:.75rem}.mu-nav{flex-wrap:nowrap}.mu-nav>*{flex:1 1 0;min-inline-size:0}
-@media (max-width:47.49em) and (max-aspect-ratio:11/10){.mt-imm .mt-pg,.mt-imm .mt-sp:empty::before{aspect-ratio:auto;min-block-size:calc(100dvh - var(--nt) - var(--nb))}.mt-imm .mt-sp{align-items:stretch}}
+.mu-r b{font:400 1.7em/1.4 var(--f-quran);color:var(--fr)}.mu-r i{font-style:normal;font-weight:600}
+.mu-nav{flex-wrap:nowrap}.mu-nav>*{flex:1 1 0;min-inline-size:0}
+@media (max-width:47.49em) and (max-aspect-ratio:11/10){.mt-imm .mt-pg,.mt-imm .mt-sp:empty::before{aspect-ratio:auto;min-block-size:calc(100dvh - var(--st) - var(--nb))}.mt-imm .mt-sp{align-items:stretch}}
 /* NFR-FEEL-03: the footer is not drawn under an empty page and then pushed down when the page comes (a layout shift of 0.1–0.2 on opening) */
 #main:empty + #footer { display: none; }
 @media (min-width:64em){html{font-size:112.5%}.hub-w{max-inline-size:62rem}.hub-w #main{display:grid;grid-template-columns:1fr 1fr;gap:1rem 1.25rem;align-items:start}.hub-w #main>:not(.sec){grid-column:1/-1}.lift{inline-size:100%;max-inline-size:40rem;margin-inline:auto}.plate.lifted{padding-block-end:4rem}.mt-wide #head{display:none}.mt-wide .go{position:absolute;top:.7rem;inset-inline-end:1rem}:not(.mt-imm)>.mt-wide .mt-pg{max-inline-size:calc((100dvh - 11.5rem)*.64)}}
 @media (min-width:90em){html{font-size:125%}}
 /* MSH-19: on a phone held upright the page buttons stay at the foot of the screen */
-@media (max-width:47.49em) and (max-aspect-ratio:11/10){.mt-nav{position:sticky;inset-block-end:0;z-index:5;background:var(--bg);padding-block:.4rem calc(.4rem + var(--sb))}}
+@media (max-width:47.49em) and (max-aspect-ratio:11/10){.mt-nav{position:sticky;inset-block-end:0;z-index:5;background:var(--bg);padding-block:0 var(--sb)}}
+/* MSH-22 (owner 2026-12-26: «ج حلوة بالعرض»): «المصحف» in «ملء الشاشة» with room beside the two faces (a phone held
+   sideways) — round buttons at the sides, the page in a chip; nothing lies over the pages. The strip itself is 0 high. */
+@media (min-aspect-ratio:8/5) and (max-height:31.24em){.mt-imm .mt-nav{inset-block:0 auto;block-size:0;padding:0;border:0}.mt-imm .mt-nav>*{position:fixed;inset-inline-start:max(.75rem,var(--sr))}
+.mt-imm .mt-nav .btn:not(.on){inline-size:2.75rem;padding:0;border-radius:50%;border-color:var(--line-strong);background:var(--surface);box-shadow:0 .06rem .25rem rgb(0 0 0/.18)}
+.mt-imm #muNext,.mt-imm #mtNext,.mt-imm #muPlay.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#muFree,#muFrM,#muPlay,#muNext,#mtNext{inset-inline:auto max(.75rem,var(--sl))}#muHome,#mtHome,#muFree{top:max(.75rem,var(--st))}#muFull,#mtFull{top:calc(4rem + var(--st))}#muPrev,#mtPrev,#muNext,#mtNext{top:calc(50% - 1.375rem)}#muFrM{top:calc(3.75rem + var(--st));inline-size:4.5rem}#muPlay,#muInfo,#mtInfo,#muFrS{bottom:max(.75rem,var(--sb))}
+#muFrS:not(:empty)+#muInfo{display:none}.mt-imm .mt-nav .muted:not(:empty){max-inline-size:max(4.5rem,50vw - 64dvh - 1rem - max(var(--sl),var(--sr)));border:1px solid var(--line);background:var(--surface);border-radius:1.4rem;padding:.3rem .5rem}}
 .swh{position:absolute;inset-block-end:100%;inset-inline:0;margin:0 auto .5rem;inline-size:max-content}
 /* NFR-PERF-01: the footer is not drawn under a round still to come and then pushed down (CLS on a wide screen) */
 #qs:empty,#qs:has(>[role=status]:only-child){min-block-size:100vh}
-.mt-imm .go{display:none}
+.mt-imm .go,.mt-imm #mtRev{display:none}
 #speedBtn,#echoBtn{inline-size:4.5rem;padding-inline:.25rem;white-space:nowrap;justify-content:center}#echoBtn{inline-size:7.25rem}@container (max-width:18.25em){#speedBtn{inline-size:4rem}#echoBtn{inline-size:2.75rem}#echoBtn span,.speeds small{display:none}.speeds .chip,#loop{padding-inline:.45rem}}
