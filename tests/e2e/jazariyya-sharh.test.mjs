@@ -46,6 +46,7 @@ test('CNT-06, MTN-09: a tap on each of the 109 abyat opens its own box, whole, i
         assert.equal(d.wide, false, at + ': nothing wider than the box');
         assert.ok(d.top >= -1 && d.top < d.vh - 40, `${at}: the box is in view (top ${d.top})`);
         seen.push(b);
+        await p.keyboard.press('Escape');   // (MTN-12: a tap with the sharh open only closes it, so it is closed first)
       }
       if (await p.isDisabled('#mtNext')) break;
       const was = await p.textContent('#mtInfo'); await p.tap('#mtNext');

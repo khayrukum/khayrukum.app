@@ -344,6 +344,7 @@ test('STG-25/26/28, RNG-20: a tap hides the controls at once (also when paused);
   const memo = p.locator('[data-st="memo"]');
   assert.deepEqual([await memo.innerText(), await memo.getAttribute('aria-pressed')], ['تسميع', 'false']);
   assert.equal(await p.locator('#stText .w.hid').count(), 0);
+  await p.waitForTimeout(400);   // the stage ignores a click for 350 ms after a swipe (core/stage.js); the test used to race it
   await memo.click(); assert.equal(await memo.getAttribute('aria-pressed'), 'true');
   const total = await p.locator('#stText .w:not(.vnum)').count();
   assert.equal(await p.locator('#stText .w.hid').count(), total, 'the whole verse is blurred before it is recited');
@@ -805,6 +806,11 @@ test('MSH-15 (owner 2026-12-10, «نظهر التفسير تحت»): a tap on a 
   const last = await p.evaluate(() => { const ws = document.querySelectorAll('.mt-pg:not(.alt) .w'); return ws[ws.length - 1].dataset.v; });
   const [ls, la] = last.split(':').map(Number);
   assert.equal(ls, 2);
+  // MSH-24 (owner 2026-12-27: «لما ادوس في اي مكان يقفل»): a tap on another verse no longer replaces the sheet, it
+  // only closes it; the next tap opens that verse
+  await p.locator('.mt-pg:not(.alt) .w').last().click();
+  assert.equal(await sheet.isHidden(), true, 'a tap on another verse closes the sheet');
+  assert.equal(await p.locator('.w.on').count(), 0);
   await p.locator('.mt-pg:not(.alt) .w').last().click();
   await p.waitForFunction(t => document.querySelector('#muTaf').textContent.replace(/\s+/g, ' ').includes(t), norm(taf[la - 1]), { timeout: 3000 });
   assert.ok(norm(await sheet.textContent()).includes(norm(taf[la - 1])), `the tafsir of ${last}`);
@@ -825,12 +831,13 @@ test('MSH-15 (owner 2026-12-10, «نظهر التفسير تحت»): a tap on a 
   // 5b: turning the page with the sheet open closes the sheet
   await p.locator('.mt-pg:not(.alt) .w').first().click();
   await sheet.waitFor({ state: 'visible' });
-  await p.click('#muNext'); await p.waitForSelector('.mt-pg:not(.alt)[data-p="4"]');
+  // (turned by the arrow key: since MSH-24 a tap on «الصفحة التالية» with the sheet open only closes it)
+  await p.keyboard.press('ArrowLeft'); await p.waitForSelector('.mt-pg:not(.alt)[data-p="4"]');
   // a turn inside a spread (3 → 4): the verse is on the hidden facing page only, the sheet closes
   assert.equal(await sheet.isHidden(), true, 'a page turn inside a spread closes the sheet');
-  await p.locator('.mt-pg:not(.alt) .w').first().click(); // page 4 (replaces the open sheet)
+  await p.locator('.mt-pg:not(.alt) .w').first().click(); // page 4
   await sheet.waitFor({ state: 'visible' });
-  await p.click('#muNext'); await p.waitForSelector('.mt-pg:not(.alt)[data-p="5"]');
+  await p.keyboard.press('ArrowLeft'); await p.waitForSelector('.mt-pg:not(.alt)[data-p="5"]');
   assert.equal(await sheet.isHidden(), true, 'a page turn to another spread closes the sheet');
   assert.ok(!(await open()));
   // 5c: Escape closes it

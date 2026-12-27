@@ -17,3 +17,4 @@ not build it.
 4. Run the unit tests and the e2e files the step touches; when told the tree is free, the full `npm test`.
 Report: pass/fail per acceptance test, defects ranked (blocker / major / minor) with steps to reproduce and evidence
 (screenshot paths in your scratch directory), and what could not be tested here (real iPhone, microphone, lock screen).
+Check NFR-FEEL-11: try the same gesture on every page of the same kind («المصحف», every matn's page) and report any difference.

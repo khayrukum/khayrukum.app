@@ -146,6 +146,9 @@ test('FRE-02/03/04/05: the place is found, the page turned to it, the words appe
   assert.deepEqual(await sheet.locator('[data-fv]').evaluateAll(x => x.map(e => e.dataset.fv)), ['2:255', '2:256'], 'verses recited whole only');
   assert.ok(txt.includes('الآيات المكتملة: ٢ – صحيح ١، متردد ١، خطأ ٠'), 'the counts: ' + txt);
   assert.ok(txt.includes(NOTE), 'the note: ' + txt);
+  // TST-144 e (MSH-24): the result is not a verse's sheet: a tap outside it leaves it («تم» closes it, NFR-FEEL-04)
+  await p.locator('.mt-pg:not(.alt) .ph').click();
+  assert.equal(await sheetOpen(p), true, 'the result stays on a tap outside it');
   // kept (FRE-05): every verse recited whole, under the verse before it — also the first of the stretch (owner 2026-12-12):
   // 2:255 under «2:254», 2:256 under «2:255»; two history events
   await p.waitForFunction(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('quiz:g'); g.onsuccess = () => { q.result.close(); res(!!g.result && Object.keys(g.result).length >= 2); }; }; }), null, { timeout: 5000 });

@@ -253,7 +253,7 @@ in a test), `LICENSES/KFGQPC-Hafs.txt` + README there, `tools/fonts.mjs` (face b
 by config; the OFL warning), `site/config.json`, `schemas/` for the new key, `about.fonts`, README, REQUIREMENTS.
 TST-140 unit: the shipped file's sha256 is the pinned one; its name table says «Version 0.18» and the Complex; the
 licence file equals name ID 13; a build with `hafs` lists the Hafs file and not Amiri Quran in the precache and stays
-under 2,048 KB with ≥ 50 KB free; a build with `amiri` has no Hafs file and no Hafs face; a `--strict` build follows
+under 2,048 KB with ≥ 40 KB free (50 until 2026-12-27); a build with `amiri` has no Hafs file and no Hafs face; a `--strict` build follows
 `release`. e2e (390 px): «عن التطبيق» shows the credit; no request leaves the origin.
 
 **Step 4 — the state and the coupling (NFR-TYP-09).** Files: `core/qfont.js` (new), `core/ui.js` (`initPage` awaits

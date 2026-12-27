@@ -7,7 +7,7 @@ export const M = {
   prev: 'الصفحة السابقة', next: 'الصفحة التالية', page: p => `صفحة ${p}`,
   oneShort: p => `ص ${p}`, two: (a, b) => `ص ${a}–${b}`, right: 'الوجه الأيمن', left: 'الوجه الأيسر',
   full: 'ملء الشاشة', exit: 'صغّر العرض', goTest: s => `اختبار ${s}`, goListen: s => `▶ الاستماع إلى ${s}`,   // HUB-13
-  bayt: k => `البيت ${k}`, sep: ' – ', star: ' ۞ ',
+  shClose: 'إغلاق الشرح', x: '×', bayt: k => `البيت ${k}`, baytAt: (k, p) => `البيت ${k} – ص ${p}`, sep: ' – ', star: ' ۞ ',
   // OFF-05b: a sharh that is not precached and was never read on this device, asked for with no network (as the tafsir's words, MU.tafFail)
   sharhFail: 'تعذّر تحميل الشرح. تحقّق من الاتصال، ثم المس البيت مرة أخرى.',
   // LIC-34: the line under a bayt — the other word of the second edition and the word of our text it stands for (`ed`: the edition's short name, from the data), or
