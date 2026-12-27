@@ -10,7 +10,7 @@ import { config, href } from '../core/base.js';
 import { audioIndex } from '../core/audio-cache.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
-import { immBars, swipeHint, sign, tapOut, holdPlace, letGo, faceRoom, between, resized, said, WIDE, SQUAT, AUTO, SIDE } from '../core/imm.js';
+import { immBars, swipeHint, sign, tapOut, spot, faceRoom, between, resized, said, holds, boxed, WIDE, SQUAT, AUTO, SIDE } from '../core/imm.js';
 import * as platform from '../core/platform.js';
 import { paginate, pageOfBayt, typeSize, noted } from '../core/matn-logic.js';
 import { go as to } from '../core/go.js';
@@ -50,9 +50,9 @@ const P = SR.poem || SR;
   const mark = pend.length ? `<p class="muted small center" id="mtRev">${esc(pend.length === Object.keys(T.abyat).length ? M.pendingAll : runs.length > 3 ? M.pendingCount(n(pend.length)) : M.pendingSome(runs.map(([a, b]) => n(a) + (b > a ? M.dash + n(b) : '')).join(M.listSep)))}</p>` : '';
   main.innerHTML = `<div class="field"><select id="mtCh" aria-label="${esc(M.chapter)}">${T.chapters.map(c => `<option value="${c.n}">${esc(M.chOpt(n(c.n), c.name))}</option>`).join('')}</select></div>${mark}
     <div class="mt-sp" id="mtSp"></div>
+    <div id="mtSh" class="mu-taf" role="region" aria-label="${esc(M.shTitle)}" hidden></div>
     <nav class="go row" aria-label="${esc(S.go.label)}">${pm.exam ? `<a class="btn small" href="${to.poem(pm.id).test()}">${esc(M.goTest(pm.short))}</a>` : ''}${heard ? `<a class="btn small" href="${to.poem(pm.id).listen()}" data-k="listen">${esc(M.goListen(pm.short))}</a>` : ''}</nav>
-    <div class="row mt-nav"><a class="btn quiet" id="mtHome" href="${href('')}" hidden></a><button type="button" class="btn quiet" id="mtPrev"></button><span class="muted" id="mtInfo" aria-live="polite"></span><button type="button" class="btn quiet" id="mtFull"></button><button type="button" class="btn quiet" id="mtNext"></button></div>
-    <div id="mtSh"></div>`;
+    <div class="row mt-nav"><a class="btn quiet" id="mtHome" href="${href('')}" hidden></a><button type="button" class="btn quiet" id="mtPrev"></button><span class="muted" id="mtInfo" aria-live="polite"></span><button type="button" class="btn quiet" id="mtFull"></button><button type="button" class="btn quiet" id="mtNext"></button></div>`;
   const sp = ui.$('#mtSp'), chs = ui.$('#mtCh');
   // MSH-22: the strip's controls are signs, the same as in «المصحف»; each has its name
   sign(ui.$('#mtHome'), 'i-home', S.titles.hub); sign(ui.$('#mtPrev'), 'i-back', M.prev); sign(ui.$('#mtNext'), 'i-fwd', M.next);
@@ -74,17 +74,20 @@ const P = SR.poem || SR;
   function figure() {
     const gs = figs(sel), $p = ui.$('#mtX'); mkStop?.(); mkStop = null; if (!gs.length || !$p) return;
     const box = document.createElement('div'); box.id = 'mtMk'; box.className = 'stack'; $p.after(box);
-    mkStop = mount(box, { ...mk, groups: gs, t: M.mk, still: ui.glide() === 'auto', h: full() ? 'clamp(8.5rem,24vh,16rem)' : 'clamp(8.5rem,38vh,20rem)' });
+    mkStop = mount(box, { ...mk, groups: gs, t: M.mk, still: ui.glide() === 'auto', h: 'clamp(8.5rem,24vh,16rem)' });   // (one height: the sharh is the sheet of 40vh everywhere now, MTN-12)
   }
   function sharh() {
     mkStop?.(); mkStop = null;
     foot();
-    const box = ui.$('#mtSh'); document.body.classList.toggle('mt-sh', !!sel);   // MSH-17: the bars stay while the sharh is open
-    box.hidden = !sel;   // (empty, its place between the signs would still be drawn)
+    // the sheet of «المصحف»'s tafsir, by its classes (NFR-FEEL-11, owner 2026-12-27: «خليها متسقة»): the bars stay and
+    // the page gets room under it while it is open
+    const box = ui.$('#mtSh'); document.body.classList.toggle('mu-open', !!sel);
+    box.hidden = !sel;
     if (!sel) { box.innerHTML = ''; return; }
     const x = sh?.abyat?.[sel], b = T.abyat[sel];
     const ex = (x?.ex || []).map(({ ref, w, note }) => { const [s, a] = ref.split(':').map(Number); return `<li><span class="qf">${esc(joinPauses(w))}</span><span class="muted small">${esc(P.exWhere(sh.meta.suras[s - 1].name, n(a)))}${M.sep}${esc(note)}</span></li>`; }).join('');
-    box.innerHTML = `<section class="panel" id="mtBox"><div class="row end"><button type="button" class="btn" id="mtShX" aria-label="${esc(M.shClose)}">${M.x}</button></div><p class="frag center">${esc(b[0])}${M.star}${esc(b[1])}</p><p class="muted small">${esc(M.bayt(n(sel)))}${pending(sel) ? M.sep + esc(S.reviewNote) : ''}${x ? M.sep + esc(S.oursNote) : ''}</p>${x ? `<p id="mtX">${esc(x.m)}</p>${x.src?.length ? `<p class="muted small">${esc(S.source)}: ${x.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(M.sep)}</p>` : ''}${ex ? `<p class="st-exh">${esc(P.examples)}</p><ul class="st-ex">${ex}</ul>` : ''}` : shFail ? `<p class="muted" role="status" id="mtNoSh">${esc(M.sharhFail)}</p>` : ''}</section>`;
+    const notes = [pending(sel) && S.reviewNote, x && S.oursNote].filter(Boolean).join(M.sep);
+    box.innerHTML = `<section id="mtBox"><div class="row"><b>${esc(M.shOf(n(sel)))}</b><button type="button" class="btn" id="mtShX" aria-label="${esc(M.shClose)}">${M.x}</button></div><p class="frag center">${esc(b[0])}${M.star}${esc(b[1])}</p>${notes ? `<p class="muted small">${esc(notes)}</p>` : ''}${x ? `<p id="mtX">${esc(x.m)}</p>${x.src?.length ? `<p class="muted small">${esc(S.source)}: ${x.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(M.sep)}</p>` : ''}${ex ? `<p class="st-exh">${esc(P.examples)}</p><ul class="st-ex">${ex}</ul>` : ''}` : shFail ? `<p class="muted" role="status" id="mtNoSh">${esc(M.sharhFail)}</p>` : ''}</section>`;
     figure();
   }
 
@@ -116,6 +119,8 @@ const P = SR.poem || SR;
     sp.style.setProperty('--qf', size + 'px');
     for (const x of ui.$$('[data-nb]', sp)) x.style.fontSize = matchMedia(SQUAT).matches ? '.8em' : 'max(.8em, .7rem)';   // the line under a bayt: smaller than the poem (sideways too, where it scales with the page)
     for (const b of ui.$$('.mt-b', sp)) ui.$$('.h', b).forEach((h, i) => { const r = half / (ems[b.dataset.b][i] * 1.02); h.style.fontSize = r < 1 ? (r * 100).toFixed(1) + '%' : ''; });
+    // (that was worked out from widths at 100 px: at 9 px a device's hinting can set a line some 5 % wider)
+    holds(sp, '.h', 0.99, over => { for (const [h, share] of over) h.style.fontSize = Math.max(50, (parseFloat(h.style.fontSize) || 100) * 0.98 / share).toFixed(1) + '%'; });
   }
   // what the chip and the chapter list say, and which page button has somewhere to go
   function foot() {
@@ -134,7 +139,6 @@ const P = SR.poem || SR;
   const rv = () => sp.querySelectorAll('.mt-rv').forEach(e => { e.hidden = !document.body.classList.contains('mt-imm'); });
   function render() {
     const p = st.p, r = p % 2 ? p : p - 1, l = r + 1, w = wide();
-    letGo(sp);
     // MTN-12: the sharh closes when no page shown holds its bayt
     if (sel) { const q = pageOfBayt(pages, sel); if (w ? q !== r && q !== l : q !== p) sel = null; }
     // MTN-13: a last page with an odd number keeps its right-hand place, with the place of a page empty beside it
@@ -151,10 +155,10 @@ const P = SR.poem || SR;
   // MTN-12: closed by a tap anywhere else (as «المصحف», MSH-24), «×» or Escape; a focus that was in the box goes back
   // to the bayt's button
   const bayt = b => ui.$(`.mt-b[data-b="${b}"]`, sp);
+  const held = spot(sp, ui.$('.mt-nav'));
   function shut() {
     const at = bayt(sel), had = ui.$('#mtSh').contains(document.activeElement);
-    const close = () => { sel = null; pressed(); sharh(); };
-    if (whole()) close(); else holdPlace(at, sp, ui.$('.mt-nav'), close);
+    held.close(at, () => { sel = null; pressed(); sharh(); });
     if (had) at?.focus({ preventScroll: true });
   }
   // the face of the bayt tapped is the reader's page (as «المصحف», MSH-21), so a phone turned upright keeps its sharh
@@ -162,10 +166,8 @@ const P = SR.poem || SR;
     st.p = q; for (const g of ui.$$('.mt-pg[data-p]', sp)) g.classList.toggle('alt', +g.dataset.p !== q);
     foot();
   };
-  // where the two faces are whole (sideways) closing gives back the whole spread; elsewhere the reader's place is kept
-  const whole = () => matchMedia(SQUAT).matches && full();
-  // (OFF-05b: the tap on its own bayt that the box of a sharh not loaded asks for is left to the pages)
-  tapOut(() => sel, ui.$('#mtSh'), shut, t => shFail && +t.closest?.('.mt-b')?.dataset.b === sel);
+  // (a tap on any bayt is left to the page: another bayt changes the sharh to it, its own closes it or, OFF-05b, asks again)
+  tapOut(() => sel, ui.$('#mtSh'), shut, t => t.closest?.('.mt-b'));
   ui.$('#mtSh').addEventListener('click', e => { if (e.target.closest('#mtShX')) shut(); });
   sp.addEventListener('click', e => {
     const b = e.target.closest('.mt-b'); if (!b) return;
@@ -173,21 +175,14 @@ const P = SR.poem || SR;
     // (the tap is the retry its words promise); any other tap selects or closes as always
     const retry = shFail && sel === +b.dataset.b;
     if (!retry && sel === +b.dataset.b) { shut(); return; }
-    sel = +b.dataset.b; letGo(sp);
+    if (!sel) held.keep();
+    sel = +b.dataset.b;
     pressed();
     const q = pageOfBayt(pages, sel); if (q !== st.p) { mine(q); save(); }
     if (sel && shFail) getSharh();   // asked for again on a tap, once the network may be back
     sharh();
-    const bx = ui.$('#mtBox');   // (upright the strip lies over the view's foot: the box is brought above it)
-    if (bx && !wide()) bx.style.scrollMarginBlockEnd = ui.$('.mt-nav').offsetHeight + 'px';
-    bx?.scrollIntoView({ behavior: ui.glide(), block: 'nearest' }); clear();
+    ui.$('#mtSh').scrollTop = 0; b.scrollIntoView({ block: 'nearest', behavior: ui.glide() });   // clear of the sheet, as the verse
   });
-  // in the layout of «ملء الشاشة» the box lies over the faces' foot: the bayt is scrolled clear of it (as the verse, MSH-15)
-  const clear = (behavior = ui.glide()) => {
-    if (!sel || !full()) return;
-    const d = bayt(sel).getBoundingClientRect().bottom - ui.$('#mtSh').getBoundingClientRect().top + 4;
-    if (d > 4) sp.scrollBy({ top: d, behavior });
-  };
   let x0 = null, y0 = 0;
   sp.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   sp.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx > 0 ? 1 : -1); }, { passive: true });
@@ -207,16 +202,7 @@ const P = SR.poem || SR;
     if (nav.contains(at) && !at.hidden) at.focus({ preventScroll: true });
     between(ui.$('#mtSh'), sd);
   };
-  // on a phone held upright the strip is the last thing on the page, as «المصحف»'s is, so it stays at the foot with a
-  // sharh open; with two faces it stands before the sharh's box, under the faces
-  const place = () => {
-    const nav = ui.$('.mt-nav'), box = ui.$('#mtSh'), last = !wide(), at = document.activeElement;
-    if ((box.nextElementSibling === nav) === last) return;
-    box[last ? 'after' : 'before'](nav);
-    if (nav.contains(at)) at.focus({ preventScroll: true });
-  };
   const lay = () => {
-    place();
     const f = full(), $f = ui.$('#mtFull'); document.body.classList.toggle('mt-imm', f); $f.hidden = auto(); rv(); sign($f, st.imm ? 'i-shrink' : 'i-full', st.imm ? M.exit : M.full); room(); bars();
     immBars(f, ui.$('.mt-nav'), () => { if (auto()) history.back(); else { imm(false); platform.exitFullscreen(); } }, st.imm);
   };
@@ -228,23 +214,23 @@ const P = SR.poem || SR;
   // had scrolled it (the layout in between has nothing to scroll)
   addEventListener('scroll', () => { if (!full() && !document.body.classList.contains('mt-imm')) upY = scrollY; }, { passive: true });
   const turned = () => {
-    letGo(sp);
     const back = auto() !== was && was && !st.imm;
-    if (auto() !== was) { was = !was; lay(); } else { place(); bars(); }
+    if (auto() !== was) { was = !was; lay(); } else bars();
     // (a page turned sideways may have left the other face as his: with a sharh open, the face of its bayt)
     const q = sel && pageOfBayt(pages, sel); if (q && q !== st.p && !wide()) mine(q); else foot();
     fit(); if (back) scrollTo({ top: upY, behavior: 'instant' });
-    if (sel) { bayt(sel).scrollIntoView({ block: 'nearest' }); clear(); }
+    if (sel) bayt(sel).scrollIntoView({ block: 'nearest' });
   };
   matchMedia(SQUAT).addEventListener?.('change', turned);
   resized(turned, () => { bars(); fit(); });   // a height alone: the reader's place stays
   if (T.abyat[hb]) await Promise.resolve(save()).then(() => ui.dropParam('b'), () => {});   // before full screen adds its entry (MSH-18)
   lay(); render();
-  // MTN-05: a link to a bayt, where the box lies over the faces' foot, shows the bayt clear of it, as a tap does
-  const linked = () => { if (sel === hb) clear('instant'); };
+  // MTN-05: a link to a bayt shows the bayt clear of its sheet, as a tap does
+  const linked = () => { if (sel === hb) bayt(sel)?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); };
   linked();
   swipeHint(ui.$('.mt-nav'), M.swipe);
   const refit = () => { ems = null; fit(); }; document.fonts?.ready.then(() => { refit(); linked(); }); document.fonts?.addEventListener?.('loadingdone', refit);
+  boxed(sp, () => requestAnimationFrame(fit));   // not inside the observer: fit() may resize what it watches
   // OFF-05b: read as the page opens, not on the first tap — a sharh outside the precache is then on the device for the
   // next visit offline. One that could not be read says so in the box of a tapped bayt, and is asked for again.
   function getSharh() { return Promise.all([loadPoemSharh(pm.id), loadMeta()]).then(([x, meta]) => { sh = { ...x, meta }; shFail = false; sharh(); }, () => { shFail = true; sharh(); }); }

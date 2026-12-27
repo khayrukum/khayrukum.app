@@ -7,7 +7,7 @@ import { getJson, config, url, href } from '../core/base.js';
 import { loadMeta, loadWordParts, loadWords, loadTafsir } from '../core/load.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
-import { immBars, swipeHint, sign, word, tapOut, holdPlace, letGo, faceRoom, between, resized, said, WIDE, SQUAT, AUTO, SIDE } from '../core/imm.js';
+import { immBars, swipeHint, sign, word, tapOut, spot, faceRoom, between, resized, said, holds, boxed, WIDE, SQUAT, AUTO, SIDE } from '../core/imm.js';
 import * as platform from '../core/platform.js';
 import * as audio from '../core/audio.js';
 import { session } from '../core/audio-session.js';
@@ -117,24 +117,16 @@ const KEY = 'ui:mushaf';
     room();
     const pages = ui.$$('.mt-pg', sp).filter(x => getComputedStyle(x).display !== 'none'); if (!pages.length) return;
     for (const pg of pages) { pg.style.setProperty('--pw', pg.getBoundingClientRect().width + 'px'); const f = ui.$('.mu-ln', pg); f.style.setProperty('--pf', f.dataset.f); }
-    const box = ui.$('.mu-ln', pages[0]), rg = document.createRange(); let size = Math.min(box.clientHeight / 15 / 1.25, 64);
-    sp.classList.add('meas');
-    // measured by where the words are (not `scrollWidth`, which need not count what passes an RTL box on the left),
-    // and again at the size found, until it holds (type need not widen in step with its size); all before a frame is drawn
-    for (let i = 0; i < 4; i++) {
-      sp.style.setProperty('--qf', size + 'px');
-      let worst = 0; for (const ln of ui.$$('.mu-l', sp)) { if (!ln.offsetParent) continue; rg.selectNodeContents(ln); worst = Math.max(worst, rg.getBoundingClientRect().width / (ln.getBoundingClientRect().width || 1)); }
-      if (worst <= 0.985) break;
-      size = size / worst * 0.975;
-    }
-    sp.style.setProperty('--qf', size + 'px'); sp.classList.remove('meas');
+    const box = ui.$('.mu-ln', pages[0]); let size = Math.min(box.clientHeight / 15 / 1.25, 64);
+    const set = () => sp.style.setProperty('--qf', size + 'px');
+    set(); holds(sp, '.mu-l', 0.985, over => { size = size / Math.max(...over.map(x => x[1])) * 0.975; set(); });
   }
   // MSH-21: fitted again whenever what it was measured with changes — a font that arrived after (the words' own, the
   // spaces', the head's), or the faces' box (the browser's bar came or went)
   // (all that asks in one frame is answered by one fit, at the next)
   let due = 0; const refit = () => { due ||= requestAnimationFrame(() => { due = 0; if (ui.$('.mu-l', sp)) fit(); }); };
   document.fonts.addEventListener?.('loadingdone', refit);
-  let box = ''; if (window.ResizeObserver) new ResizeObserver(([e]) => { const b = `${e.contentRect.width}x${e.contentRect.height}`; if (b !== box) { box = b; refit(); } }).observe(sp);
+  boxed(sp, refit);
   // MSH-22: the words between the buttons are never cut: the verse without its page, which the face itself shows
   const named = (v, p) => { const [s, a] = v.split(':'); said(ui.$('#muInfo'), MU.verse(sname(s), n(a), n(p)), MU.verseShort(sname(s), n(a))); };
   const paged = () => { const [r, l] = spreadOf(st.p), w = wide(); ui.$('#muInfo').textContent = w && l ? MU.two(n(r), n(l)) : MU.oneShort(n(w ? r : st.p)); };
@@ -148,7 +140,7 @@ const KEY = 'ui:mushaf';
     ui.$('#muPrev').disabled = (w ? r : st.p) <= 1; ui.$('#muNext').disabled = (w ? l || r : st.p) >= NP;
   }
   async function render() {
-    const p = st.p, [r, l] = spreadOf(p), my = ++turn, ld = ui.$('#muLoad'); letGo(sp);
+    const p = st.p, [r, l] = spreadOf(p), my = ++turn, ld = ui.$('#muLoad');
     const tm = setTimeout(() => { ld.hidden = false; }, 250), got = {};
     await Promise.all([fixed, ...[r, l].filter(Boolean).map(x => ready(x).then(L => { got[x] = L; }, () => {}))]);
     clearTimeout(tm); ld.hidden = true; if (my !== turn) return;
@@ -189,7 +181,7 @@ const KEY = 'ui:mushaf';
   const own = p => { st.p = p; for (const g of ui.$$('.mt-pg', sp)) g.classList.toggle('alt', +g.dataset.p !== p); head(); };
   function pick(v, w) {
     const had = !v && $taf.contains(document.activeElement);
-    if (v) letGo(sp);
+    if (v && $taf.hidden) held.keep();
     sel = v; for (const x of ui.$$('.w', sp)) x.classList.toggle('on', x.dataset.v === sel);
     // MSH-21: the face tapped is the reader's page, so the phone turned upright shows the verse he marked
     const tp = sel && +w.closest('.mt-pg').dataset.p;
@@ -213,10 +205,11 @@ const KEY = 'ui:mushaf';
     loadTafsir(+s).then(t => draw(t.ayat[a - 1] || MU.tafNone, t.ayat[a - 1] ? '' : 'muted'), () => draw(MU.tafFail, 'muted', true));
     $taf.scrollTop = 0; w.scrollIntoView({ block: 'nearest', behavior: ui.glide() });
   }
-  // closed by the reader: his place is kept (where the two faces are whole, sideways, closing gives back the whole spread)
-  const unpick = () => (matchMedia(SQUAT).matches && full() ? pick(null) : holdPlace(shownOn(), sp, ui.$('.mt-nav'), () => pick(null)));
+  // closed by the reader: the page is as it was before the sheet opened
+  const held = spot(sp, ui.$('.mt-nav'));
+  const unpick = () => held.close(shownOn(), () => pick(null));
   // MSH-24: a tap anywhere else closes the tafsir, and nothing more (the result of «التسميع الحر» has no verse: `sel` is null)
-  tapOut(() => sel && !$taf.hidden, $taf, unpick);
+  tapOut(() => sel && !$taf.hidden, $taf, unpick, t => t.closest?.('.w[data-v]'));
   $taf.addEventListener('click', e => { if (e.target.closest('#muTafX')) unpick(); else if (e.target.closest('#muTafR')) { const w = ui.$('.w.on', sp); if (w) pick(sel, w); } });
   let x0 = null, y0 = 0;
   sp.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
@@ -258,7 +251,6 @@ const KEY = 'ui:mushaf';
   // ordinary page is where the reader had scrolled it to before the turn (the layout in between has nothing to scroll)
   addEventListener('scroll', () => { if (!full() && !document.body.classList.contains('mt-imm')) upY = scrollY; }, { passive: true });
   const turned = () => {
-    letGo(sp);
     const back = auto() !== was && was && !st.imm;
     if (auto() !== was) { was = !was; lay(); } else bars();
     const hp = now && !wide() && +ui.$(`.w[data-v="${now}"]`, sp)?.closest('.mt-pg').dataset.p; if (hp && hp !== st.p) own(hp);

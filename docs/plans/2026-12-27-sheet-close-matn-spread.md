@@ -59,7 +59,7 @@ TST-146**. (MSH-16 is unused and stays so.)
    element that is not inside `#muTaf` / `#mtSh` — the page, its margins, the strip or the round signs, the header,
    the links — wherever the sheet stands (see 7). A tap inside the sheet does what it does there («×», «أعد المحاولة»,
    «عن السورة», a source's link) and closes nothing by itself.
-2. Another verse / bayt: **closes only** (default of Q1). Today both pages switch; "anywhere closes" on a page that
+2. Another verse / bayt: **closes only** (default of Q1) — overturned by the owner, see the end. Today both pages switch; "anywhere closes" on a page that
    is nearly all words would otherwise rarely close. The same verse / bayt: closes, as today.
 3. A swipe, the arrow keys, the pickers, `?p=`/`?b=`: turn the page as always (a swipe is not a tap and is not
    swallowed). The sheet **closes when no page shown holds its verse / bayt** — the mushaf's rule today, now the
@@ -222,3 +222,8 @@ coming and going (`100dvh`), the notch side; the size of the type sideways for b
   links**, while the tafsir is a sheet fixed at the foot: **(أ) يبقى كما هو** — default, written as exception 4;
   **(ب) يصير لوحة ثابتة أسفل الشاشة مثل التفسير** (a further step, about +100 B of CSS that the stylesheet may not
   have).
+
+## Decided after the first push (2026-12-27)
+- Q1 → (ب): a tap on another verse or bayt changes the sheet to it (owner 21:30 Cairo, on the trial: «المفروض يغير الشرح للبيت الجديد ميقفلش الشرح خالص»). The lead's default (أ) was wrong.
+- Q2 → (ب): the matn's sharh is the tafsir's fixed sheet (owner 20:26, with three pictures: «خليها متسقة»).
+- The room kept after closing is removed (owner 20:31, a screenshot of an empty half screen).

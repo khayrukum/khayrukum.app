@@ -31,8 +31,9 @@
   وفي «المصحف»: إذا أُمسك الهاتف بالعرض ظهر الوجهان كاملين على الشاشة كلها دائمًا (هيئة «ملء الشاشة»)، وتختفي
   الأزرار بعد لحظات وتعود بنقرة على الصفحة، والسحب يقلّب الصفحة ولا يُظهرها؛ وإذا أُعيد الهاتف قائمًا عادت الصفحة كما
   كانت، برأسها وروابطها.
-  وصفحة المتن («متن التحفة» و«متن المقدمة الجزرية») مثل «المصحف» في ذلك كله: بالعرض صفحتان كاملتان، والنقر خارج
-  التفسير أو الشرح المفتوح يغلقه ولا يفعل غير ذلك.
+  وصفحة المتن («متن التحفة» و«متن المقدمة الجزرية») مثل «المصحف» في ذلك كله: بالعرض صفحتان كاملتان، والنقر على آية أو بيت
+  آخر ينقل التفسير أو الشرح إليه، والنقر في أي مكان آخر خارجه يغلقه ولا يفعل غير ذلك. وشرح البيت يُفتح كما يُفتح تفسير الآية: في لوحة ثابتة أسفل الشاشة،
+  وإذا أُغلقت عادت الصفحة كما كانت.
   وأزرار «المصحف» وصفحة المتن علامات بلا كلمات، لكل علامة اسم واحد يقرؤه قارئ الشاشة: سهمان للصفحة السابقة
   والتالية، وميكروفون لـ«تسميع حر»، ومثلث لـ«تلاوة»، وأربعة أركان لـ«ملء الشاشة / صغّر العرض»؛ ورقم الصفحة مكتوب
   بالكلمات. وهي شريط واحد نحيف أسفل الصفحة؛ وإذا أُمسك الهاتف بالعرض صارت أزرارًا مستديرة على جانبي الصفحتين لا
@@ -89,8 +90,9 @@ mushaf       mushaf/ and matn/ (MTN-13) on a phone held sideways (a short wide v
              «ملء الشاشة»: the two whole faces, the controls beside them, shown on a tap only (MSH-21, MSH-17). The layout
              follows the phone; the saved choice, the page, the marked verse and the history do not. The pickers and
              the links to listen / test / «عن السورة» are reached upright; the hub is one of the sideways controls.
-             A tap outside an open tafsir (mushaf/) or sharh (matn/) closes it and does nothing else (MSH-24, MTN-12).
-             The two pages are one kind and behave alike (NFR-FEEL-11).
+             A tap on another verse / bayt changes the open tafsir (mushaf/) or sharh (matn/) to it; a tap anywhere else outside the sheet closes it and does nothing else (MSH-24, MTN-12). The sharh is the tafsir's sheet at the foot.
+             The two pages are one kind and behave alike (NFR-FEEL-11): the sharh is the same fixed sheet at the foot as
+             the tafsir, and closing either gives the page back as it was.
              A short wide window with a mouse keeps the ordinary page.
 controls     mushaf/ and matn/ (MSH-22): one strip of 45 px at the foot, in and out of «ملء الشاشة» — signs with one
              name each (→ ← the page before / after, a microphone «تسميع حر», a triangle «تلاوة», four corners «ملء

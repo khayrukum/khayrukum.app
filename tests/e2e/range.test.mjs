@@ -806,11 +806,7 @@ test('MSH-15 (owner 2026-12-10, «نظهر التفسير تحت»): a tap on a 
   const last = await p.evaluate(() => { const ws = document.querySelectorAll('.mt-pg:not(.alt) .w'); return ws[ws.length - 1].dataset.v; });
   const [ls, la] = last.split(':').map(Number);
   assert.equal(ls, 2);
-  // MSH-24 (owner 2026-12-27: «لما ادوس في اي مكان يقفل»): a tap on another verse no longer replaces the sheet, it
-  // only closes it; the next tap opens that verse
-  await p.locator('.mt-pg:not(.alt) .w').last().click();
-  assert.equal(await sheet.isHidden(), true, 'a tap on another verse closes the sheet');
-  assert.equal(await p.locator('.w.on').count(), 0);
+  // a tap on another verse changes the sheet to it (MSH-24 as the owner corrected it, 2026-12-27 21:30)
   await p.locator('.mt-pg:not(.alt) .w').last().click();
   await p.waitForFunction(t => document.querySelector('#muTaf').textContent.replace(/\s+/g, ' ').includes(t), norm(taf[la - 1]), { timeout: 3000 });
   assert.ok(norm(await sheet.textContent()).includes(norm(taf[la - 1])), `the tafsir of ${last}`);
