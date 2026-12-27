@@ -7,8 +7,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline, env } from '@huggingface/transformers';
+import { compare } from '../../site/assets/js/core/recite-check.js';
 import { knownScores, plain } from '../../site/assets/js/rec/known.js';
 import { session } from '../../site/assets/js/rec/live.js';
+import { KNOWN_TH } from '../../site/assets/js/core/recite.js';
 
 const [dir, clips] = process.argv.slice(2).filter(a => !a.startsWith('--')); const KNOWN = process.argv.includes('--known'), LIVE = process.argv.includes('--live');
 env.allowRemoteModels = false; env.localModelPath = path.dirname(path.resolve(dir));
@@ -20,10 +22,16 @@ for (const c of cases) {
   const t = Date.now();
   if (LIVE) {
     const hear = async a => (await asr(a, { language: 'arabic', task: 'transcribe' }).catch(() => asr(a))).text;
-    const s = session({ rate: 16000, words: c.expected, hear, known: (a, w) => knownScores(asr, a, w) }), x = read(path.join(clips, c.wav));
-    for (let i = 0; i < x.length; i += 4096) s.push(x.slice(i, i + 4096));
-    const r = await s.end();
-    out.push({ ...c, model: 'js/' + path.basename(dir) + '+live', took: (Date.now() - t) / 1000, heard: r.text, pieces: s.pieces.map(p => +(p.audio.length / 16000).toFixed(1)), ...(r.known ? { known: { diac: r.known } } : {}) });
+    // REC-26: `shown` — each mark and the second of the recitation it appears at, were a piece heard in no time
+    const NAME = { o: 'right', n: 'near', w: 'wrong', m: 'missing' }, shown = [], last = []; let now = 0, parts = 0;
+    const show = (l, kn) => l.forEach((m, i) => { const v = NAME[(m === 'w' || m === 'm') && kn?.[i]?.[1] >= KNOWN_TH ? 'n' : m]; if (last[i] !== v) { last[i] = v; shown.push([i, v, now]); } });
+    const x = read(path.join(clips, c.wav)), s = session({ rate: 16000, words: c.expected, hear, known: (a, w) => knownScores(asr, a, w), onPart: p => { parts++; show([...p.marks], p.known); } });
+    for (let i = 0; i < x.length; i += 4096) {
+      s.push(x.slice(i, i + 4096)); now = Math.min(x.length, i + 4096) / 16000;
+      while (parts < s.pieces.length) await new Promise(r => setTimeout(r, 2));
+    }
+    const r = await s.end(); show(compare(c.expected, r.text).words.map(w => w.state[0]), r.known);
+    out.push({ ...c, model: 'js/' + path.basename(dir) + '+live', took: (Date.now() - t) / 1000, heard: r.text, shown, pieces: s.pieces.map(p => +(p.audio.length / 16000).toFixed(1)), ...(r.known ? { known: { diac: r.known } } : {}) });
     continue;
   }
   // PLN-21: longer than the model's 30 s window → in windows, as the page's worker does
