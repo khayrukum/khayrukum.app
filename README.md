@@ -65,7 +65,8 @@ links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= 
              the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa; any other poem of data/poems.json the same way:
              matn/?m=<id> ↔ exam/?id=<id> ↔ range/?m=<id> (go.poem(id), MAT-08, MTN-10) — only the ones it has:
              matn/?m=jazariyya «متن المقدمة الجزرية» has its sharh (CNT-06; not precached: read when the page opens and
-             kept from then on, OFF-05b) and its exam exam/?id=jazariyya (EX-43; a family of the random exam with its
+             kept from then on, OFF-05b; abyat 9–19
+             carry the moving drawing of the makharij, MTN-14, `core/makhraj.js`) and its exam exam/?id=jazariyya (EX-43; a family of the random exam with its
              18 chapters, RND-12; «سجلي» under «المقدمة الجزرية»), no recitation (LIC-34)
 random       «الاختبار العشوائي» (2026-12-25, RND-14…18): the Quran is one material, «القرآن الكريم», asked over any span of
              the mushaf — chosen with the picker of «اختبار أي مدى» (one module, core/span-pick.js: same kinds, same

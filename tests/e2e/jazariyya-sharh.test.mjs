@@ -33,8 +33,8 @@ test('CNT-06, MTN-09: a tap on each of the 109 abyat opens its own box, whole, i
           const box = document.querySelector('#mtBox'), r = box.getBoundingClientRect();
           return { text: box.innerText, m: box.querySelectorAll(':scope > p')[2].textContent, top: r.top, vh: innerHeight,
             // against the 320 px of the phone itself, not `innerWidth` (which grows with a page that has grown wider)
-            wide: document.documentElement.scrollWidth > 320 || r.right > 320 || r.left < 0 || [...box.querySelectorAll('*')].some(e => { const x = e.getBoundingClientRect(); return x.left < r.left - 1 || x.right > r.right + 1; }),
-            links: [...box.querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('href'), a.target, a.rel]),
+            wide: document.documentElement.scrollWidth > 320 || r.right > 320 || r.left < 0 || [...box.querySelectorAll('*:not(#mtMk *)')].some(e => { const x = e.getBoundingClientRect(); return x.left < r.left - 1 || x.right > r.right + 1; }),
+            links: [...box.querySelectorAll(':scope > p a')].map(a => [a.textContent, a.getAttribute('href'), a.target, a.rel]),
             ex: [...box.querySelectorAll('.st-ex .qf')].map(x => x.textContent) };
         });
         const x = SH.abyat[b], at = `bayt ${b}`;

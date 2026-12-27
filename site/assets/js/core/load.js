@@ -16,6 +16,8 @@ export const loadPoems = () => poemsFile().then(j => j.poems);
 export const loadPoemGroups = () => poemsFile().then(j => j.groups || []);
 export const loadPoem = (id = 'tuhfa') => once('poem:' + id, () => getJson(`data/${id}/abyat.json`));
 export const loadPoemSharh = (id = 'tuhfa') => once('sharh:' + id, () => getJson(`data/${id}/sharh.json`));
+// DATA-70: the drawings of the makharij in a poem's sharh (`makharij: true` in poems.json); kept once read, as that sharh
+export const loadPoemMakharij = id => once('makharij:' + id, () => getJson(`data/${id}/makharij.json`));
 export const loadQuran = (sura = 2) => once('q' + sura, () => getJson(`data/quran/${String(sura).padStart(3, '0')}.json`));
 // TAF-01; absent for a sura not imported yet
 export const loadTafsir = sura => once('taf' + sura, () => getJson(`data/tafsir/muyassar/${String(sura).padStart(3, '0')}.json`));

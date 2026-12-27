@@ -5,7 +5,7 @@ import { M } from '../core/strings.matn.ar.js';
 import { SR } from '../core/strings.range.ar.js';
 import { esc, n } from '../core/fmt.js';
 import { joinPauses } from '../core/refs.js';
-import { loadPoems, loadPoem, loadPoemSharh, loadMeta } from '../core/load.js';
+import { loadPoems, loadPoem, loadPoemSharh, loadPoemMakharij, loadMeta } from '../core/load.js';
 import { config, href } from '../core/base.js';
 import { audioIndex } from '../core/audio-cache.js';
 import * as store from '../core/store.js';
@@ -14,6 +14,7 @@ import { immBars, swipeHint, sign, tapOut, holdPlace, letGo, faceRoom, between, 
 import * as platform from '../core/platform.js';
 import { paginate, pageOfBayt, typeSize, noted } from '../core/matn-logic.js';
 import { go as to } from '../core/go.js';
+import { mount } from '../core/makhraj.js';
 
 const P = SR.poem || SR;
 
@@ -31,7 +32,7 @@ const P = SR.poem || SR;
   const heard = !!(await config()).audio?.enabled && !!(await audioIndex().catch(() => null))?.collections.some(c => c.id === pm.id);
   document.title = PT; ui.$('#title').textContent = PT;
   const st = { p: 1, imm: false, ...((await store.get(KEY)) || {}) };
-  let sel = null, sh = null, shFail = false, ems = null, picked = 0; let wasFull = false;
+  let mk = null, mkStop = null, sel = null, sh = null, shFail = false, ems = null, picked = 0; let wasFull = false;
   const hb = +Q.get('b');
   if (T.abyat[hb]) { st.p = pageOfBayt(pages, hb); sel = hb; }
   if (!(st.p >= 1 && st.p <= NP)) st.p = 1;
@@ -67,14 +68,24 @@ const P = SR.poem || SR;
   };
   const page = (p, alt) => `<section class="mt-pg${alt ? ' alt' : ''}" data-p="${p}" aria-label="${esc(M.page(n(p)) + M.sep + (p % 2 ? M.right : M.left))}"><div class="ph"><span>${esc(chOf(p).short || chOf(p).name)}</span><span>${esc(pm.title)}</span></div><div class="rows">${pages[p - 1].map(row).join('')}</div><div class="muted small center">${n(p)}${pages[p - 1].some(x => x[0] === 'b' && pending(x[1])) ? `<span class="mt-rv" hidden>${esc(M.sep + S.reviewNote)}</span>` : ''}</div></section>`;   // DATA-17: where the line above the pages is not shown, the page says it
 
+  // MTN-14: the makharij that the bayt names; the first bayt of the chapter, which counts them, has them all
+  const figs = b => { const gs = mk?.groups || [], c = T.chapters.find(x => gs[0] && gs[0].abyat[0] >= x.from && gs[0].abyat[0] <= x.to); return b === c?.from ? gs : gs.filter(x => x.abyat.includes(b)); };
+  // (put after the explanation, so that drawings which come later than the sharh leave the box, its scroll and the focus alone)
+  function figure() {
+    const gs = figs(sel), $p = ui.$('#mtX'); mkStop?.(); mkStop = null; if (!gs.length || !$p) return;
+    const box = document.createElement('div'); box.id = 'mtMk'; box.className = 'stack'; $p.after(box);
+    mkStop = mount(box, { ...mk, groups: gs, t: M.mk, still: ui.glide() === 'auto', h: full() ? 'clamp(8.5rem,24vh,16rem)' : 'clamp(8.5rem,38vh,20rem)' });
+  }
   function sharh() {
+    mkStop?.(); mkStop = null;
     foot();
     const box = ui.$('#mtSh'); document.body.classList.toggle('mt-sh', !!sel);   // MSH-17: the bars stay while the sharh is open
     box.hidden = !sel;   // (empty, its place between the signs would still be drawn)
     if (!sel) { box.innerHTML = ''; return; }
     const x = sh?.abyat?.[sel], b = T.abyat[sel];
     const ex = (x?.ex || []).map(({ ref, w, note }) => { const [s, a] = ref.split(':').map(Number); return `<li><span class="qf">${esc(joinPauses(w))}</span><span class="muted small">${esc(P.exWhere(sh.meta.suras[s - 1].name, n(a)))}${M.sep}${esc(note)}</span></li>`; }).join('');
-    box.innerHTML = `<section class="panel" id="mtBox"><div class="row end"><button type="button" class="btn" id="mtShX" aria-label="${esc(M.shClose)}">${M.x}</button></div><p class="frag center">${esc(b[0])}${M.star}${esc(b[1])}</p><p class="muted small">${esc(M.bayt(n(sel)))}${pending(sel) ? M.sep + esc(S.reviewNote) : ''}${x ? M.sep + esc(S.oursNote) : ''}</p>${x ? `<p>${esc(x.m)}</p>${x.src?.length ? `<p class="muted small">${esc(S.source)}: ${x.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(M.sep)}</p>` : ''}${ex ? `<p class="st-exh">${esc(P.examples)}</p><ul class="st-ex">${ex}</ul>` : ''}` : shFail ? `<p class="muted" role="status" id="mtNoSh">${esc(M.sharhFail)}</p>` : ''}</section>`;
+    box.innerHTML = `<section class="panel" id="mtBox"><div class="row end"><button type="button" class="btn" id="mtShX" aria-label="${esc(M.shClose)}">${M.x}</button></div><p class="frag center">${esc(b[0])}${M.star}${esc(b[1])}</p><p class="muted small">${esc(M.bayt(n(sel)))}${pending(sel) ? M.sep + esc(S.reviewNote) : ''}${x ? M.sep + esc(S.oursNote) : ''}</p>${x ? `<p id="mtX">${esc(x.m)}</p>${x.src?.length ? `<p class="muted small">${esc(S.source)}: ${x.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(M.sep)}</p>` : ''}${ex ? `<p class="st-exh">${esc(P.examples)}</p><ul class="st-ex">${ex}</ul>` : ''}` : shFail ? `<p class="muted" role="status" id="mtNoSh">${esc(M.sharhFail)}</p>` : ''}</section>`;
+    figure();
   }
 
   // MTN-04: one type size for the whole poem; the few longest hemistichs are set a little smaller, so that every
@@ -180,7 +191,7 @@ const P = SR.poem || SR;
   let x0 = null, y0 = 0;
   sp.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   sp.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx > 0 ? 1 : -1); }, { passive: true });
-  addEventListener('keydown', e => { if (e.key === 'Escape' && sel) { shut(); return; } if (e.target.closest('select,input')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && sel) { shut(); return; } if (e.target.closest('select,input,#mtMk')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
   // MTN-07: «ملء الشاشة» is the whole screen, as «وضع العرض»: only the pages and the page buttons, and the browser's
   // own full screen where it has one. MTN-13 (as «المصحف», MSH-21, MSH-22): a phone held sideways is in that layout
   // whatever was chosen, without the button; its history entry belongs to the choice alone
@@ -237,5 +248,8 @@ const P = SR.poem || SR;
   // OFF-05b: read as the page opens, not on the first tap — a sharh outside the precache is then on the device for the
   // next visit offline. One that could not be read says so in the box of a tapped bayt, and is asked for again.
   function getSharh() { return Promise.all([loadPoemSharh(pm.id), loadMeta()]).then(([x, meta]) => { sh = { ...x, meta }; shFail = false; sharh(); }, () => { shFail = true; sharh(); }); }
+  // MTN-14: the drawings come on their own; without them the sharh is what it was
+  const getMakharij = () => loadPoemMakharij(pm.id).then(x => { mk = x; figure(); }, () => {});
+  if (pm.makharij) { getMakharij(); addEventListener('online', () => { if (!mk) getMakharij(); }); }
   if (pm.sharh) { getSharh(); addEventListener('online', () => { if (shFail) getSharh(); }); }
 })();
