@@ -8,6 +8,40 @@
 // While «التسميع الحر» or the tafsir is open they stay, and the page keeps the room above the strip (measured).
 import * as store from './store.js';
 import { icon } from './ui.js';
+// The two faces of «المصحف» and of a matn's page, the same by the same rules (NFR-FEEL-11, MSH-21, MTN-13): two are
+// shown in a view WIDE; SQUAT is a view too short for a page (a phone held sideways, a short wide window); AUTO is such
+// a phone, always in the layout of «ملء الشاشة»; SIDE has room for the controls beside the faces (MSH-22).
+export const WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', SQUAT = '(min-aspect-ratio:11/10) and (max-height:31.24em)',
+  AUTO = SQUAT + ' and (pointer:coarse)', SIDE = '(min-aspect-ratio:8/5) and (max-height:31.24em)';
+/** In a SQUAT view the faces are fitted to the height between the phone's own margins and centred; in «ملء الشاشة»
+ * (`full`) that is the screen. Cleared on every other view. Set here: the stylesheet is at its budget. */
+export function faceRoom(sp, full) {
+  const q = matchMedia(SQUAT).matches, h = '(100dvh - var(--st) - var(--sb))', s = sp.style;
+  s.blockSize = q && !full ? `calc${h}` : ''; s.alignItems = q && !full ? 'center' : ''; s.paddingLeft = q && full ? 'var(--sl)' : ''; s.paddingRight = q && full ? 'var(--sr)' : '';
+  for (const pg of sp.querySelectorAll('.mt-pg')) pg.style.maxInlineSize = q ? `calc(${h}*.64)` : '';
+  return q;
+}
+/** A sheet over the two faces' full width (`on`: the signs stand beside them), and never over a sign. */
+export function between(el, on) {
+  const t = el.style, v = on ? '.9rem' : '';
+  // (the faces are centred between the phone's own margins: `faceRoom`)
+  const edge = (to, side) => `max(50vw - (100dvh - var(--st) - var(--sb))*.64 ${to} (var(--sl) - var(--sr))/2, max(.75rem,var(${side})) + 4.5rem)`;
+  t.left = on ? edge('+', '--sl') : ''; t.right = on ? edge('-', '--sr') : ''; t.paddingInline = v; t.paddingBlockEnd = on ? 'calc(.6rem + var(--sb))' : ''; t.borderInline = on ? 'var(--l1)' : '';
+}
+/** A resize, in two kinds: `all` when the width or the number of faces changed (a turn, a window made narrower);
+ * `part` for a height alone — a phone browser's own bar coming or going while the reader scrolls, which must move
+ * nothing. */
+export function resized(all, part) {
+  const key = () => document.documentElement.clientWidth + ' ' + matchMedia(WIDE).matches;
+  let was = key(), t = 0;
+  addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { const k = key(), same = k === was; was = k; (same ? part : all)(); }, 120); });
+}
+/** The strip's words, never cut (MSH-22): what would not fit in its two lines is said short (beside the faces the chip
+ * has its own padding under the words: two lines there are whole). */
+export function said(el, whole, short) {
+  el.textContent = whole;
+  if (el.scrollHeight > el.clientHeight + 1 + parseFloat(getComputedStyle(el).paddingBottom)) el.textContent = short;
+}
 /** MSH-22: a control shown by its sign — the icon, and its name for a screen reader and a pointer that rests on it. */
 export function sign(b, id, name) {
   const k = id + name; if (b._k === k) return;   // (asked at every tick of a recitation: drawn again only when it changes)
@@ -22,6 +56,45 @@ export async function swipeHint(nav, text) {
   store.set('ui:swipeHint', 1);
   const h = document.createElement('button'); h.type = 'button'; h.className = 'btn primary swh'; h.textContent = `${text} \u00d7`;
   h.onclick = () => h.remove(); nav.append(h);
+}
+/** MSH-24, MTN-12 (owner 2026-12-27): while `open()`, a tap anywhere outside `box` closes it and does nothing else —
+ * no page turn, button, link, verse or bayt. `pass(target)`: a tap left alone. A click no pointer made (`detail` 0:
+ * the keyboard, a screen reader) is no such tap, nor is one whose pointer went down inside `box` (a mouse that selected
+ * its text and was let go outside). Call it before `immBars`, so it hears the click first. */
+export function tapOut(open, box, close, pass) {
+  // (iOS Safari makes no click on plain text for a listener on `document` alone)
+  for (const x of document.body.children) x.addEventListener('click', () => {});
+  let from = null;
+  document.addEventListener('pointerdown', e => { from = e.target; }, true);
+  document.addEventListener('click', e => {
+    if (!e.detail || !open() || box.contains(e.target) || box.contains(from) || pass?.(e.target)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); close();
+  }, true);
+}
+/** MSH-24, MTN-12 (NFR-FEEL: nothing lost): `close()` a sheet without losing the reader's place. `el` (the verse or
+ * the bayt it was of) in view stays where it is on the screen: the room the sheet or its box took is kept until he
+ * scrolls back (`letGo`). Out of view, it is brought in, at once. `sp`: the faces' place; `nav`: the strip at the foot. */
+export function holdPlace(el, sp, nav, close) {
+  if (!el?.getClientRects().length) return close();
+  const own = getComputedStyle(sp).position === 'fixed';   // («ملء الشاشة»: the faces' place scrolls, not the document)
+  const over = /fixed|sticky/.test(getComputedStyle(nav).position) ? nav.offsetHeight : 0;
+  const b = el.getBoundingClientRect(), seen = b.top >= 0 && b.bottom <= innerHeight - over;
+  if (seen) { if (own) sp.style.paddingBlockEnd = getComputedStyle(sp).paddingBottom; else document.documentElement.style.minBlockSize = scrollY + innerHeight + 'px'; }
+  close();
+  if (!seen) { el.style.scrollMarginBlockEnd = over + 'px'; el.scrollIntoView({ block: 'nearest', behavior: 'instant' }); el.style.scrollMarginBlockEnd = ''; return; }
+  // (after `immBars` has answered the sheet's class, which may change the faces' height in «ملء الشاشة»)
+  queueMicrotask(() => {
+    const d = el.getBoundingClientRect().top - b.top;
+    if (own) { sp.scrollTop += d; if (!sp.scrollTop) letGo(sp); else sp.addEventListener('scroll', trim); }
+    else { scrollBy({ top: d, behavior: 'instant' }); addEventListener('scroll', trim); trim(); }
+  });
+}
+/** The room `holdPlace` kept, given back: by the scroll that no longer needs it, a sheet opened, a turn. */
+export function letGo(sp) { sp.style.paddingBlockEnd = ''; document.documentElement.style.minBlockSize = ''; sp.removeEventListener('scroll', trim); removeEventListener('scroll', trim); }
+function trim(e) {
+  const sp = e?.currentTarget, h = document.documentElement.style;
+  if (sp instanceof Element) { if (!sp.scrollTop) letGo(sp); return; }
+  h.minBlockSize = scrollY ? Math.min(parseFloat(h.minBlockSize), scrollY + innerHeight) + 'px' : '';
 }
 const ACT = 'button, a, .w, input, select, textarea, label, summary, [role=button], [data-b], [data-bayt]';
 const IDLE_MS = 3000, TAP_MS = 700, TAP_PX = 20;   // (a page turns after 50 px: a tap is well under it)

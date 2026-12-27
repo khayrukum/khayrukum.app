@@ -559,31 +559,41 @@ test('TST-132 d (MSH-22, NFR-FEEL-03): sideways with the phone\'s foot margin �
   assert.deepEqual(p.errors, []);
 });
 
-test('TST-132 e (MSH-22): «متن تحفة الأطفال» — the same strip of signs, upright and sideways; it turns the page, enters and leaves «ملء الشاشة» as before', async () => {
-  for (const [W, H] of [[390, 844], [844, 390]]) {
-    const p = await page({ width: W, height: H }, { touch: true, noFs: true }); await p.goto(BASE + 'matn/'); await p.waitForSelector('.mt-b'); await p.waitForTimeout(400); await p.locator('.swh').click().catch(() => {});
-    const at = `${W}×${H}`, wide = W > H;
-    for (const full of [false, true]) {
-      if (full) { await p.click('#mtFull'); await p.waitForFunction(() => document.body.classList.contains('mt-imm')); await p.waitForTimeout(300); }
-      const cs = await controls(p), h = await p.$eval('.mt-nav', x => x.getBoundingClientRect().height);
-      assert.deepEqual(cs.map(c => [c.id, c.name, c.sign, c.tag === 'SPAN' ? '' : c.text, c.fixed]), [['mtPrev', 'الصفحة السابقة', 'i-back', '', false], ['mtInfo', null, null, '', false], ['mtFull', full ? 'صغّر العرض' : 'ملء الشاشة', full ? 'i-shrink' : 'i-full', '', false], ['mtNext', 'الصفحة التالية', 'i-fwd', '', false]], `${at}${full ? ', «ملء الشاشة»' : ''}: three signs with their names and the page in words — a strip, also sideways`);
-      assert.ok(Math.abs(h - 45) < 0.6, `${at}: the strip is 45 px (${h})`);
-      for (const c of cs) if (c.tag !== 'SPAN') { assert.ok(c.w >= 43.9 && c.h >= 43.9, `${at}: ${c.id} is ${c.w}×${c.h}`); assert.equal(c.title, c.name); }
-      assert.equal(cs[1].text, wide ? 'ص ١–٢' : 'ص ١');
-      // (owner 2026-12-27: «اه شيلها من التحفة») the number alone under each page; the side is in the page's name, for a screen reader
-      assert.deepEqual(await p.$$eval('.mt-pg > :last-child', ls => ls.map(x => x.textContent.trim())), ['١', '٢'], at);
-      assert.deepEqual(await p.$$eval('.mt-pg', ls => ls.map(x => x.getAttribute('aria-label'))), ['صفحة ١ – الوجه الأيمن', 'صفحة ٢ – الوجه الأيسر'], at);
-    }
-    // in «ملء الشاشة»: the page after and back by the signs, by a swipe's own keys, and out by the sign
-    assert.deepEqual(await p.evaluate(() => [document.querySelector('#mtPrev').disabled, document.querySelector('#mtNext').disabled]), [true, false]);
-    await p.click('#mtNext'); assert.equal(await p.textContent('#mtInfo'), wide ? 'ص ٣–٤' : 'ص ٢');
-    await p.click('#mtPrev'); assert.equal(await p.textContent('#mtInfo'), wide ? 'ص ١–٢' : 'ص ١');
-    await idle(p); await p.waitForTimeout(400); assert.equal(await p.$eval('.mt-nav', x => getComputedStyle(x).opacity), '0');
-    await p.keyboard.press('Tab'); assert.equal(await cls(p, 'mt-idle'), false, at + ': a key brings the strip back');
-    await p.click('#mtFull'); await p.waitForFunction(() => !document.body.classList.contains('mt-imm') && !history.state?.imm);
-    assert.equal(await p.getAttribute('#mtFull', 'aria-label'), 'ملء الشاشة');
-    assert.deepEqual(p.errors, []);
+test('TST-132 e (MSH-22): «متن تحفة الأطفال» — the strip of signs upright, the signs beside the pages sideways (MTN-13); it turns the page, enters and leaves «ملء الشاشة» as before', async () => {
+  // upright, outside and in «ملء الشاشة»
+  const p = await page({ width: 390, height: 844 }, { touch: true, noFs: true }); await p.goto(BASE + 'matn/'); await p.waitForSelector('.mt-b'); await p.waitForTimeout(400); await p.locator('.swh').click().catch(() => {});
+  for (const full of [false, true]) {
+    const at = full ? '390×844, «ملء الشاشة»' : '390×844';
+    if (full) { await p.click('#mtFull'); await p.waitForFunction(() => document.body.classList.contains('mt-imm')); await p.waitForTimeout(300); }
+    const cs = await controls(p), h = await p.$eval('.mt-nav', x => x.getBoundingClientRect().height);
+    assert.deepEqual(cs.map(c => [c.id, c.name, c.sign, c.tag === 'SPAN' ? '' : c.text, c.fixed]), [['mtPrev', 'الصفحة السابقة', 'i-back', '', false], ['mtInfo', null, null, '', false], ['mtFull', full ? 'صغّر العرض' : 'ملء الشاشة', full ? 'i-shrink' : 'i-full', '', false], ['mtNext', 'الصفحة التالية', 'i-fwd', '', false]], `${at}: three signs with their names and the page in words — a strip`);
+    assert.ok(Math.abs(h - 45) < 0.6, `${at}: the strip is 45 px (${h})`);
+    for (const c of cs) if (c.tag !== 'SPAN') { assert.ok(c.w >= 43.9 && c.h >= 43.9, `${at}: ${c.id} is ${c.w}×${c.h}`); assert.equal(c.title, c.name); }
+    assert.equal(cs[1].text, 'ص ١');
+    // (owner 2026-12-27: «اه شيلها من التحفة») the number alone under each page; the side is in the page's name, for a screen reader
+    assert.deepEqual(await p.$$eval('.mt-pg > :last-child', ls => ls.map(x => x.textContent.trim())), ['١', '٢'], at);
+    assert.deepEqual(await p.$$eval('.mt-pg', ls => ls.map(x => x.getAttribute('aria-label'))), ['صفحة ١ – الوجه الأيمن', 'صفحة ٢ – الوجه الأيسر'], at);
   }
+  // in «ملء الشاشة»: the page after and back by the signs, by a swipe's own keys, and out by the sign
+  assert.deepEqual(await p.evaluate(() => [document.querySelector('#mtPrev').disabled, document.querySelector('#mtNext').disabled]), [true, false]);
+  await p.click('#mtNext'); assert.equal(await p.textContent('#mtInfo'), 'ص ٢');
+  await p.click('#mtPrev'); assert.equal(await p.textContent('#mtInfo'), 'ص ١');
+  await idle(p); await p.waitForTimeout(400); assert.equal(await p.$eval('.mt-nav', x => getComputedStyle(x).opacity), '0');
+  await p.keyboard.press('Tab'); assert.equal(await cls(p, 'mt-idle'), false, 'a key brings the strip back');
+  await p.click('#mtFull'); await p.waitForFunction(() => !document.body.classList.contains('mt-imm') && !history.state?.imm);
+  assert.equal(await p.getAttribute('#mtFull', 'aria-label'), 'ملء الشاشة');
+  assert.deepEqual(p.errors, []);
+  // sideways (MTN-13, TST-145): as «المصحف» — no strip, the signs beside the pages, no «ملء الشاشة»
+  const side = await page({ width: 844, height: 390 }, { touch: true, noFs: true }); await side.goto(BASE + 'matn/'); await side.waitForSelector('.mt-b'); await side.waitForTimeout(400);
+  const cs = await controls(side);
+  assert.deepEqual(cs.map(c => [c.id, c.name, c.sign, c.tag === 'SPAN' ? '' : c.text, c.fixed]), [['mtHome', 'خيركم من تعلّمه', 'i-home', '', true], ['mtPrev', 'الصفحة السابقة', 'i-back', '', true], ['mtInfo', null, null, '', true], ['mtNext', 'الصفحة التالية', 'i-fwd', '', true]]);
+  assert.equal(await side.$eval('.mt-nav', x => x.getBoundingClientRect().height), 0); assert.equal(cs[2].text, 'ص ١–٢');
+  assert.deepEqual(await side.$$eval('.mt-pg > :last-child', ls => ls.map(x => x.textContent.trim())), ['١', '٢']);
+  assert.deepEqual(await side.$$eval('.mt-pg', ls => ls.map(x => x.getAttribute('aria-label'))), ['صفحة ١ – الوجه الأيمن', 'صفحة ٢ – الوجه الأيسر']);
+  await side.click('#mtNext'); assert.equal(await side.textContent('#mtInfo'), 'ص ٣–٤'); await side.click('#mtPrev'); assert.equal(await side.textContent('#mtInfo'), 'ص ١–٢');
+  await idle(side); await side.waitForTimeout(400); assert.equal(await side.$eval('.mt-nav', x => getComputedStyle(x).opacity), '0');
+  await side.keyboard.press('Tab'); assert.equal(await cls(side, 'mt-idle'), false, 'a key brings the signs back');
+  assert.deepEqual(side.errors, []);
 });
 
 test('TST-132 f (MSH-21, MSH-22): the ordinary page upright is where the reader had scrolled it to after a turn sideways and back; a short wide window with a mouse, in «ملء الشاشة», has the signs beside the pages with «صغّر العرض» among them', async () => {

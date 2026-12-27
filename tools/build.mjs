@@ -3,15 +3,17 @@
 // build.json and fonts.css; enforce budgets (OFF-05, NFR-PERF-03); apply the audio switch (AUD-40/41).
 //
 //   node tools/build.mjs [--out dist] [--audio on|off|auto] [--audio-dir local-audio] [--version 1.0.0] [--strict]
+//                        [--quran-font hafs|amiri]
 //
 // --audio-dir  where the audio of each collection lives (default site/audio): tuhfa/{bayt,chapter}/*.mp3, tuhfa/full.mp3,
 //              minshawi/*.mp4. Never committed. A collection whose files are absent is left out of the build.
+// --quran-font the Quran face instead of config.json `quranFont` (DEP-12: `release` with --strict, else `trial`)
 // --strict     fail on warnings that a release must not have (missing Quran text, missing fonts).
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, SITE, readJson, tryJson, sha256, walk, ok, warn, fail } from './lib/util.mjs';
 import { guard } from './lib/precache.mjs';
-import { fontsCss } from './fonts.mjs';
+import { fontsCss, FACES, HAFS } from './fonts.mjs';
 import { packJs } from './lib/pack-js.mjs';
 
 const argv = process.argv.slice(2);
@@ -30,6 +32,12 @@ const audioOn = audioFlag === 'auto' ? anyAudio() : audioFlag ? audioFlag === 'o
 const mushafDir = path.resolve(ROOT, opt('--mushaf', local.mushafDir || 'local-mushaf'));
 const QPC = readJson(path.join(ROOT, 'tools/mushaf/qpc2.json'));
 const mushafOn = Object.keys(QPC.files).every(f => fs.existsSync(path.join(mushafDir, f)));
+// DEP-12, OFF-35: which Quran face this build has. «hafs»: the Complex's face is declared and its file precached,
+// «Amiri Quran» is shipped but not precached. «amiri»: no face, file or licence text of the Complex's font at all.
+const quranFont = opt('--quran-font', cfg.quranFont?.[STRICT ? 'release' : 'trial']);
+if (!['hafs', 'amiri'].includes(quranFont)) { fail(`quranFont is «${quranFont}»: hafs or amiri (config.json, DEP-12)`); process.exit(1); }
+const HAFS_LICENCE = 'assets/fonts/LICENSES/KFGQPC-Hafs.txt';
+const AMIRI_QURAN = 'assets/fonts/' + FACES.find(f => f[0] === 'Amiri Quran')[2];
 const version = opt('--version', process.env.APP_VERSION || cfg.appVersion);
 const MB = 1048576;
 let problems = 0;
@@ -60,7 +68,7 @@ if (excluded.length) {
 // space around `{ } ; ,` and after `:` goes. Selectors, values and their order stay as written.
 const packCss = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/ ?([{};,]) ?/g, '$1').replace(/: /g, ':').replace(/;}/g, '}').replace(/ > /g, '>').replace(/([ :(,])0\.(\d)/g, '$1.$2').trim() + '\n';
 const SKIP = rel => rel === 'sw.template.js' || rel === 'config.local.json' || rel.startsWith('audio/') || (!audioOn && rel.startsWith('data/audio/'))
-  || rel === 'assets/css/fonts.css' || rel.endsWith('.DS_Store');
+  || rel === 'assets/css/fonts.css' || rel.endsWith('.DS_Store') || (quranFont !== 'hafs' && (rel === 'assets/fonts/' + HAFS[2] || rel === HAFS_LICENCE));
 for (const rel of walk(SITE)) {
   if (SKIP(rel)) continue;
   const dst = path.join(OUT, rel);
@@ -95,13 +103,14 @@ if (excluded.length) {
 }
 
 // ---------- fonts.css (only faces whose files exist) ----------
-const { css, missing } = fontsCss(path.join(SITE, 'assets/fonts'));
+const { css, missing } = fontsCss(path.join(SITE, 'assets/fonts'), quranFont);
 fs.writeFileSync(path.join(OUT, 'assets/css/fonts.css'), packCss(css));
 if (missing.length) strictWarn(`fonts missing (system fallbacks used): ${missing.join(', ')} — see CONTENT-TODO.md`);
 if (!fs.existsSync(path.join(SITE, 'assets/fonts/LICENSES')) || walk(path.join(SITE, 'assets/fonts/LICENSES')).filter(f => /OFL/i.test(f)).length === 0) strictWarn('assets/fonts/LICENSES/ has no OFL texts (LIC-30)');
+if (quranFont === 'hafs' && !fs.existsSync(path.join(SITE, HAFS_LICENCE))) { fail(`${HAFS_LICENCE} is missing: the font may not ship without its licence (LIC-36)`); problems++; }
 
 // ---------- audio (AUD-40/41) ----------
-const outCfg = { ...cfg, appVersion: version, audio: { ...cfg.audio, enabled: audioOn }, mushaf: { enabled: mushafOn } };
+const outCfg = { ...cfg, appVersion: version, audio: { ...cfg.audio, enabled: audioOn }, mushaf: { enabled: mushafOn }, quranFont };
 if (mushafOn) {
   fs.mkdirSync(path.join(OUT, 'assets/mushaf'), { recursive: true }); let bytes = 0;
   for (const [f, [, sum, size]] of Object.entries(QPC.files)) {
@@ -211,7 +220,7 @@ const SLATER = new Set(readJson(path.join(SITE, 'data/poems.json')).poems.filter
 // the app is installed, online, and keeps its own copy; no page draws it — so it is not in the list (81 KB). The plain
 // 512 px one stays: the lock screen's picture of what is playing is it (core/audio-session.js), offline too.
 const MANIFEST_ONLY = new Set(['assets/icons/icon-512-maskable.png']);
-const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !MANIFEST_ONLY.has(rel) && !quranLater(rel) && !ALATER.has(rel) && !SLATER.has(rel) && !KEPT.includes(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && !rel.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d/.test(rel) && rel !== 'data/quran/find.json' && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
+const PRE = rel => /\.(html|css|js|json|webmanifest|png|svg|woff2)$/.test(rel) && !MANIFEST_ONLY.has(rel) && !(quranFont === 'hafs' && rel === AMIRI_QURAN) && !quranLater(rel) && !ALATER.has(rel) && !SLATER.has(rel) && !KEPT.includes(rel) && !rel.startsWith('audio/') && !rel.startsWith('data/tafsir/') && !rel.startsWith('data/audio/words/') && !rel.startsWith('models/') && !rel.startsWith('assets/asr/') && !rel.startsWith('assets/mushaf/') && !/^data\/mushaf\/l\d/.test(rel) && rel !== 'data/quran/find.json' && rel !== 'sw.js' && !rel.startsWith('assets/fonts/LICENSES');
 // SOURCE_DATE_EPOCH (set by the deploy workflows to the commit time) makes a re-deploy of the same commit byte-identical (OFF-10).
 const date = (process.env.SOURCE_DATE_EPOCH ? new Date(+process.env.SOURCE_DATE_EPOCH * 1000) : new Date()).toISOString();
 const files0 = walk(OUT).filter(PRE);

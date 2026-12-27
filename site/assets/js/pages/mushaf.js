@@ -7,7 +7,7 @@ import { getJson, config, url, href } from '../core/base.js';
 import { loadMeta, loadWordParts, loadWords, loadTafsir } from '../core/load.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
-import { immBars, swipeHint, sign, word } from '../core/imm.js';
+import { immBars, swipeHint, sign, word, tapOut, holdPlace, letGo, faceRoom, between, resized, said, WIDE, SQUAT, AUTO, SIDE } from '../core/imm.js';
 import * as platform from '../core/platform.js';
 import * as audio from '../core/audio.js';
 import { session } from '../core/audio-session.js';
@@ -25,7 +25,7 @@ import { NP, chunkOf, juzOfPage, pageOfJuz, spreadOf, hizbOf, suraOfPage } from 
 
 // read before the address is made canonical (IA-01)
 const QUERY = new URLSearchParams(location.search);
-const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', SQUAT = '(min-aspect-ratio:11/10) and (max-height:31.24em)', AUTO = SQUAT + ' and (pointer:coarse)', SIDE = '(min-aspect-ratio:8/5) and (max-height:31.24em)';
+const KEY = 'ui:mushaf';
 
 (async () => {
   await ui.initPage({ notes: ['quran'], keep: ['p'] });
@@ -95,20 +95,16 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
       <div class="muted small center">${n(p)} ${badge(p)}</div></section>`;
   }
   // MSH-21 (owner 2026-12-26, 18:25: «انا عايز اشوف المصحف كله في الشاشة», 18:27: «بالعرض يبان الصفحتين كلهم»):
-  // in a view wider than tall and too short for a page (a phone held sideways) the two faces are shown whole, fitted
-  // to the height between the phone's own margins and centred; fit() then sizes the type. In «ملء الشاشة» that is
-  // the screen (always, on a phone: `full()`); in a short wide window with a mouse, outside «ملء الشاشة», the faces
-  // have that height too, centred in it, and their place is kept before they come (NFR-FEEL-03).
-  // Set here, not in the stylesheet (it is at its budget); cleared upright and on a taller view.
+  // in a view wider than tall and too short for a page (a phone held sideways) the two faces are shown whole
+  // (`faceRoom`, shared with the matn's page); fit() then sizes the type. In a short wide window with a mouse, outside
+  // «ملء الشاشة», the faces have that height too, and their place is kept before they come (NFR-FEEL-03).
   function room() {
-    const q = matchMedia(SQUAT).matches, f = full(), h = '(100dvh - var(--st) - var(--sb))', s = sp.style;
-    s.blockSize = q && !f ? `calc${h}` : ''; s.alignItems = q && !f ? 'center' : ''; s.paddingLeft = q && f ? 'var(--sl)' : ''; s.paddingRight = q && f ? 'var(--sr)' : '';
+    const q = faceRoom(sp, full());
     // MSH-21 (owner 2026-12-26, 23:13: «كمان الفراغ الكبير حوالين الصفحتين ده ممكن يقل ولا بلاش؟»): the paper's margins and
     // the head and foot rows are as small as still reads, so the frame has the height; the foot is one line (both
     // frames end alike); the side margins leave the frame's outer rules and the rub' note whole
     for (const pg of ui.$$('.mt-pg', sp)) {
       const right = pg.classList.contains('r'), [hd, fr, ft] = pg.children, v = x => (q ? x : '');
-      pg.style.maxInlineSize = v(`calc(${h}*.64)`);
       pg.style.padding = v(right ? '2px 2.7rem 2px 9px' : '2px 9px 2px 2.7rem');
       hd.style.lineHeight = v('1.35'); hd.style.marginBlockEnd = v('15px');
       fr.style.marginBlockEnd = v('9px'); fr.style.paddingInline = v('4px');
@@ -139,11 +135,8 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
   let due = 0; const refit = () => { due ||= requestAnimationFrame(() => { due = 0; if (ui.$('.mu-l', sp)) fit(); }); };
   document.fonts.addEventListener?.('loadingdone', refit);
   let box = ''; if (window.ResizeObserver) new ResizeObserver(([e]) => { const b = `${e.contentRect.width}x${e.contentRect.height}`; if (b !== box) { box = b; refit(); } }).observe(sp);
-  // MSH-22: the words between the buttons are never cut — what would not fit in the two lines there (a narrow phone
-  // with every button, a long sura name) is said short: the verse without its page, which the face itself shows
-  // (beside the pages the chip has its own padding under the words: two lines there are whole)
-  const put = (whole, short) => { const $i = ui.$('#muInfo'); $i.textContent = whole; if ($i.scrollHeight > $i.clientHeight + 1 + parseFloat(getComputedStyle($i).paddingBottom)) $i.textContent = short; };
-  const named = (v, p) => { const [s, a] = v.split(':'); put(MU.verse(sname(s), n(a), n(p)), MU.verseShort(sname(s), n(a))); };
+  // MSH-22: the words between the buttons are never cut: the verse without its page, which the face itself shows
+  const named = (v, p) => { const [s, a] = v.split(':'); said(ui.$('#muInfo'), MU.verse(sname(s), n(a), n(p)), MU.verseShort(sname(s), n(a))); };
   const paged = () => { const [r, l] = spreadOf(st.p), w = wide(); ui.$('#muInfo').textContent = w && l ? MU.two(n(r), n(l)) : MU.oneShort(n(w ? r : st.p)); };
   const $taf = ui.$('#muTaf');
   const shownOn = () => ui.$$('.w.on', sp).find(x => x.offsetParent); // on a face that is shown (a narrow screen shows one of the two)
@@ -155,7 +148,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
     ui.$('#muPrev').disabled = (w ? r : st.p) <= 1; ui.$('#muNext').disabled = (w ? l || r : st.p) >= NP;
   }
   async function render() {
-    const p = st.p, [r, l] = spreadOf(p), my = ++turn, ld = ui.$('#muLoad');
+    const p = st.p, [r, l] = spreadOf(p), my = ++turn, ld = ui.$('#muLoad'); letGo(sp);
     const tm = setTimeout(() => { ld.hidden = false; }, 250), got = {};
     await Promise.all([fixed, ...[r, l].filter(Boolean).map(x => ready(x).then(L => { got[x] = L; }, () => {}))]);
     clearTimeout(tm); ld.hidden = true; if (my !== turn) return;
@@ -188,13 +181,15 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
   sp.addEventListener('click', e => {
     if (e.target.closest('[data-retry]')) { render(); return; }
     const w = e.target.closest('.w'); if (!w || free) return; // FRE-03: no word is picked (nor its tafsir read) in «التسميع الحر»
-    pick(sel === w.dataset.v && !$taf.hidden ? null : w.dataset.v, w); // a verse marked by the hand-over opens at its first tap
+    if (sel === w.dataset.v && !$taf.hidden) unpick(); else pick(w.dataset.v, w); // a verse marked by the hand-over opens at its first tap
   });
   // MSH-15: the marked verse's tafsir (التفسير الميسر, as imported) in a sheet at the foot of the screen; the page
   // gets room under it, so the verse tapped is never left behind the sheet
   // one of the two faces shown becomes the reader's page (nothing is drawn again)
   const own = p => { st.p = p; for (const g of ui.$$('.mt-pg', sp)) g.classList.toggle('alt', +g.dataset.p !== p); head(); };
   function pick(v, w) {
+    const had = !v && $taf.contains(document.activeElement);
+    if (v) letGo(sp);
     sel = v; for (const x of ui.$$('.w', sp)) x.classList.toggle('on', x.dataset.v === sel);
     // MSH-21: the face tapped is the reader's page, so the phone turned upright shows the verse he marked
     const tp = sel && +w.closest('.mt-pg').dataset.p;
@@ -202,17 +197,31 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
     const [s, a] = (sel || '').split(':');
     if (sel) named(sel, w.closest('.mt-pg').dataset.p); else paged(); links();
     // the room under the page goes with the sheet (owner 2026-12-12: no empty room left under the page)
-    $taf.hidden = !sel; document.body.classList.toggle('mu-open', !!sel); if (!sel) return;
+    $taf.hidden = !sel; document.body.classList.toggle('mu-open', !!sel);
+    if (!sel) {
+      // MSH-24: the focus that was in the sheet goes to the faces' place (a word takes none). Focusable only while it
+      // has it: a tap on the paper must not focus it, which would count for a key and swallow MSH-17's waking tap
+      // (and it has a role and a name while it has it, so a screen reader says where it is)
+      if (had) {
+        for (const [k, x] of [['tabindex', -1], ['role', 'group'], ['aria-label', MU.faces]]) sp.setAttribute(k, x);
+        sp.focus({ preventScroll: true }); sp.addEventListener('blur', () => { for (const k of ['tabindex', 'role', 'aria-label']) sp.removeAttribute(k); }, { once: true });
+      }
+      return;
+    }
     const draw = (text, cls = '', again) => { if (sel !== v) return; $taf.innerHTML = `<div class="row"><b>${esc(MU.tafOf(sname(s), n(a)))}</b><button type="button" class="btn" id="muTafX" aria-label="${esc(MU.tafClose)}">${MU.x}</button></div><p class="${cls}" aria-live="polite">${esc(text)}</p>${again ? `<button type="button" class="btn" id="muTafR">${esc(MU.retry)}</button>` : ''}<p class="muted small">${esc(MU.tafBy)}</p><div class="row">${aboutLink(s, sname(s))}</div>`; };
     draw(MU.tafLoading, 'muted');
     loadTafsir(+s).then(t => draw(t.ayat[a - 1] || MU.tafNone, t.ayat[a - 1] ? '' : 'muted'), () => draw(MU.tafFail, 'muted', true));
     $taf.scrollTop = 0; w.scrollIntoView({ block: 'nearest', behavior: ui.glide() });
   }
-  $taf.addEventListener('click', e => { if (e.target.closest('#muTafX')) pick(null); else if (e.target.closest('#muTafR')) { const w = ui.$('.w.on', sp); if (w) pick(sel, w); } });
+  // closed by the reader: his place is kept (where the two faces are whole, sideways, closing gives back the whole spread)
+  const unpick = () => (matchMedia(SQUAT).matches && full() ? pick(null) : holdPlace(shownOn(), sp, ui.$('.mt-nav'), () => pick(null)));
+  // MSH-24: a tap anywhere else closes the tafsir, and nothing more (the result of «التسميع الحر» has no verse: `sel` is null)
+  tapOut(() => sel && !$taf.hidden, $taf, unpick);
+  $taf.addEventListener('click', e => { if (e.target.closest('#muTafX')) unpick(); else if (e.target.closest('#muTafR')) { const w = ui.$('.w.on', sp); if (w) pick(sel, w); } });
   let x0 = null, y0 = 0;
   sp.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   sp.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx > 0 ? 1 : -1); }, { passive: true });
-  addEventListener('keydown', e => { if (e.key === 'Escape' && sel) { pick(null); return; } if (e.target.closest('select,input')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && sel) { unpick(); return; } if (e.target.closest('select,input')) return; if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
   // MSH-09: «ملء الشاشة» is the whole screen, as «وضع العرض»
   let wasFull = false;
   // MSH-21: the layout of «ملء الشاشة» is on when the reader chose it or the phone lies sideways. Sideways the button
@@ -234,8 +243,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
     if (nav.contains(at) && !at.hidden) at.focus({ preventScroll: true });
     // (a long message — a refused microphone, with what the browser said — stays under the page button above it and is scrolled)
     const m = ui.$('#muFrS').style; m.maxBlockSize = sd ? 'calc(50dvh - 2.25rem - max(.75rem,var(--sb)))' : ''; m.overflowY = sd ? 'auto' : '';
-    const t = $taf.style, v = sd ? '.9rem' : '';
-    t.insetInline = sd ? 'calc(50vw - 64dvh + .7rem + max(var(--sl),var(--sr)))' : ''; t.paddingInline = v; t.paddingBlockEnd = sd ? 'calc(.6rem + var(--sb))' : ''; t.borderInline = sd ? 'var(--l1)' : '';
+    between($taf, sd);
   };
   const lay = () => {
     const f = full(), $f = ui.$('#muFull'); document.body.classList.toggle('mt-imm', f); $f.hidden = auto(); sign($f, st.imm ? 'i-shrink' : 'i-full', st.imm ? MU.exit : MU.full); room(); bars();
@@ -250,6 +258,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
   // ordinary page is where the reader had scrolled it to before the turn (the layout in between has nothing to scroll)
   addEventListener('scroll', () => { if (!full() && !document.body.classList.contains('mt-imm')) upY = scrollY; }, { passive: true });
   const turned = () => {
+    letGo(sp);
     const back = auto() !== was && was && !st.imm;
     if (auto() !== was) { was = !was; lay(); } else bars();
     const hp = now && !wide() && +ui.$(`.w[data-v="${now}"]`, sp)?.closest('.mt-pg').dataset.p; if (hp && hp !== st.p) own(hp);
@@ -257,7 +266,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
     if (!$taf.hidden) shownOn()?.scrollIntoView({ block: 'nearest' });
   };
   matchMedia(SQUAT).addEventListener?.('change', turned);
-  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(turned, 120); });
+  resized(turned, () => { bars(); fit(); });   // a height alone: the reader's place stays
   // saved first: a tab closed in between still has its link; dropped before full screen adds its entry (MSH-18)
   if (hp >= 1 && hp <= NP) await Promise.resolve(save()).then(() => ui.dropParam('p'), () => {});
   lay(); await render();

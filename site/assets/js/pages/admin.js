@@ -4,7 +4,7 @@ import { S } from '../core/strings.ar.js';
 import { AD } from '../core/strings.admin.ar.js';
 import { esc, n } from '../core/fmt.js';
 import { getJson, config, url } from '../core/base.js';
-import { loadQuran, loadMeta, loadPoem, loadPoems } from '../core/load.js';
+import { loadQuran, loadMeta, loadPoem, loadPoems, loadPoemMakharij } from '../core/load.js';
 import { M as MT } from '../core/strings.matn.ar.js';
 import { noted } from '../core/matn-logic.js';
 import { loadCorpus } from '../core/content.js';
@@ -46,7 +46,9 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
   const sname = s => meta.suras[s - 1].name;
   const label = k => (k.startsWith('bas') ? `${AD.basmala}${AD.sep}${sname(+k.slice(3))}` : k.includes(':') ? AD.verse(sname(+k.split(':')[0]), n(+k.split(':')[1])) : k);
   const vid = v => `verse ${v[0]} ${v[1]}`;
-  const total = R.verses.length + withSharh.reduce((k, pm) => k + Object.keys(texts0[pm.id].abyat).length, 0) + R.tips.length + firsts.reduce((k, x) => k + x.first.length, 0) + (R.exams || []).reduce((k, x) => k + x.tips.length, 0);
+  // ADM-09: the drawings of the makharij, one by one, each beside its bayt
+  const figs = (await Promise.all(list.filter(pm => pm.makharij).map(pm => loadPoemMakharij(pm.id).then(d => ({ pm, groups: d.review === 'unreviewed' ? d.groups : [] }), () => null)))).filter(Boolean);
+  const total = figs.reduce((k, x) => k + x.groups.length, 0) + R.verses.length + withSharh.reduce((k, pm) => k + Object.keys(texts0[pm.id].abyat).length, 0) + R.tips.length + firsts.reduce((k, x) => k + x.first.length, 0) + (R.exams || []).reduce((k, x) => k + x.tips.length, 0);
 
   const verdict = (id, opts) => `<div class="row" role="group">${opts.map(([v, t]) => `<button type="button" class="chip" data-v="${v}" aria-pressed="${st[id]?.v === v}">${esc(t)}</button>`).join('')}</div>
     <input type="text" data-note placeholder="${esc(AD.notePh)}" aria-label="${esc(AD.note)}" value="${esc(st[id]?.note || '')}">`;
@@ -81,6 +83,7 @@ const shown = v => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v));   // on 
       <details id="more"${first.length ? '' : ' open'}><summary>${esc(AD.rest(n(rest.length)))}</summary><div class="stack" id="restBox">${first.length ? '' : rest.map(verse).join('')}</div></details></section>
     ${firsts.map(({ pm, T, first, notes }) => `<section class="stack" data-text="${esc(pm.id)}"><h2>${esc(AD.secM(pm.title))}</h2><p class="muted small">${esc(AD.secMsub)}</p>${first.map(b => { const ed = T.source?.edition?.second?.short || ''; return `<div class="panel stack" data-id="matn ${esc(pm.id)} ${b}"><a href="${mlink(pm, b)}">${esc(AD.bayt(n(+b)))}</a><p class="frag center">${esc(T.abyat[b][0])}${MT.star}${esc(T.abyat[b][1])}</p>${noted(T, b) ? `<p class="muted small">${esc(noted(T, b) === 'a' ? MT.added(ed) : T.variants[b].map(v => MT.variant(v.text, v.at, ed)).join(AD.sep))}</p>` : ''}${notes?.[b] ? `<p class="small" data-rn>${esc(notes[b])}</p>` : ''}${verdict(`matn ${pm.id} ${b}`, [['ok', AD.good], ['note', AD.hasNote]])}</div>`; }).join('')}</section>`).join('')}
     ${withSharh.map(pm => `<section class="stack"><h2>${esc(AD.secS(pm.short))}</h2><p class="muted small">${esc(AD.secSsub)}</p>${Object.keys(texts0[pm.id].abyat).map(b => `<div class="panel stack" data-id="${sid(pm, b)}"><a href="${mlink(pm, b)}">${esc(AD.bayt(n(+b)))}</a>${verdict(sid(pm, b), [['ok', AD.good], ['note', AD.hasNote]])}</div>`).join('')}</section>`).join('')}
+    ${figs.map(({ pm, groups }) => `<section class="stack" data-figs="${esc(pm.id)}"><h2>${esc(AD.secF(pm.short))}</h2><p class="muted small">${esc(AD.secFsub)}</p>${groups.map(g => `<div class="panel stack" data-id="makhraj ${esc(pm.id)} ${esc(g.id)}"><a href="${mlink(pm, g.abyat[0])}">${esc(g.name + AD.sep + g.letters.map(l => l.ch).join(' '))}</a>${verdict(`makhraj ${pm.id} ${g.id}`, [['ok', AD.good], ['note', AD.hasNote]])}</div>`).join('')}</section>`).join('')}
     ${xtips.map(x => `<section class="stack" data-xtips="${esc(x.id)}"><h2>${esc(AD.secX(x.pm.title))}</h2><p class="muted small">${esc(AD.secXsub)}</p>${x.tips.map(xtip).join('')}</section>`).join('')}
     <section class="stack"><h2>${esc(AD.secT)}</h2><p class="muted small">${esc(AD.secTsub)}</p>${R.tips.map(tip).join('')}</section>`;
   ui.$('#more').addEventListener('toggle', () => { const b = ui.$('#restBox'); if (!b.innerHTML) { b.innerHTML = rest.map(verse).join(''); texts(b); } }, { once: true });

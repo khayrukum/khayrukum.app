@@ -2,7 +2,7 @@
 export const MU = {
   pageTitle: 'المصحف',
   swipe: 'اسحب لتقليب الصفحة', sura: 'السورة', juzSel: 'الجزء', pageSel: 'الصفحة', suOpt: (k, name) => `${k} – ${name}`, juz: j => `الجزء ${j}`,
-  prev: 'الصفحة السابقة', next: 'الصفحة التالية', page: p => `صفحة ${p}`,
+  faces: 'صفحات المصحف', prev: 'الصفحة السابقة', next: 'الصفحة التالية', page: p => `صفحة ${p}`,
   two: (a, b) => `ص ${a}–${b}`, right: 'الوجه الأيمن', left: 'الوجه الأيسر',
   verse: (name, a, p) => `${name} ${a} – ص ${p}`, verseShort: (name, a) => `${name} ${a}`, oneShort: p => `ص ${p}`,
   full: 'ملء الشاشة', exit: 'صغّر العرض', sep: ' – ',
