@@ -12,6 +12,7 @@ import path from 'node:path';
 import { ROOT, SITE, readJson, tryJson, sha256, walk, ok, warn, fail } from './lib/util.mjs';
 import { guard } from './lib/precache.mjs';
 import { fontsCss } from './fonts.mjs';
+import { packJs } from './lib/pack-js.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
@@ -54,40 +55,7 @@ if (excluded.length) {
 }
 
 // ---------- copy ----------
-// Shipped JS drops whole-line comments (`// …` lines and `/** … */` blocks that start and end on their own lines).
-// So are blank lines and the indentation of a line of code (v2.6.2, v2.7: pages grew to their budget). Nothing else changes: code,
-// strings and line structure stay as written, so errors still point at readable code.
-// Lines inside a template literal are never touched (a running count of backticks tells where we are).
-// A comment at the end of a line of code goes too (v2.7.1), when a scan of the line finds `//` outside any string,
-// template literal or regular expression; a line that opens or closes a template literal is left whole.
-function tailComment(line) {
-  if (line.includes('`')) return line;
-  let q = null, re = false, cls = false, prev = '';
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; }
-    if (re) { if (c === '\\') i++; else if (cls) { if (c === ']') cls = false; } else if (c === '[') cls = true; else if (c === '/') re = false; continue; }
-    if (c === '"' || c === "'") { q = c; prev = c; continue; }
-    if (c === '/' && line[i + 1] === '/') return line.slice(0, i).replace(/\s+$/, '');
-    if (c === '/' && line[i + 1] !== '*' && (!prev || '(,=:[!&|?{};+-*%<>~^'.includes(prev) || /\b(return|typeof|case|in|of)$/.test(line.slice(0, i).trimEnd()))) { re = true; continue; }
-    if (!/\s/.test(c)) prev = c;
-  }
-  return line;
-}
-function stripComments(src) {
-  const out = []; let inDoc = false, inTpl = false;
-  for (const line of src.split('\n')) {
-    if (inDoc) { if (/\*\/\s*$/.test(line)) inDoc = false; continue; }
-    if (!inTpl && /^\s*\/\//.test(line)) continue;
-    if (!inTpl && /^\s*\/\*/.test(line)) { if (!/\*\/\s*$/.test(line)) inDoc = true; continue; }
-    if (!inTpl && !line.trim()) continue;
-    // indentation before code means nothing to the browser; inside a template literal a line is left as written
-    out.push(inTpl ? line : tailComment(line.replace(/^[ \t]+/, '')));
-    const ticks = (line.replace(/\\./g, '').match(/`/g) || []).length;
-    if (ticks % 2) inTpl = !inTpl;
-  }
-  return out.join('\n');
-}
+// Shipped JS: comments, blank lines, indentation and the spaces next to punctuation go (tools/lib/pack-js.mjs).
 // Shipped CSS (v2.9, the stylesheet reached its budget): comments go, runs of white space become one space, and the
 // space around `{ } ; ,` and after `:` goes. Selectors, values and their order stay as written.
 const packCss = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/ ?([{};,]) ?/g, '$1').replace(/: /g, ':').replace(/;}/g, '}').replace(/ > /g, '>').replace(/([ :(,])0\.(\d)/g, '$1.$2').trim() + '\n';
@@ -97,7 +65,7 @@ for (const rel of walk(SITE)) {
   if (SKIP(rel)) continue;
   const dst = path.join(OUT, rel);
   fs.mkdirSync(path.dirname(dst), { recursive: true });
-  if (rel.startsWith('assets/js/') && rel.endsWith('.js')) fs.writeFileSync(dst, stripComments(fs.readFileSync(path.join(SITE, rel), 'utf8')));
+  if (rel.startsWith('assets/js/') && rel.endsWith('.js')) fs.writeFileSync(dst, packJs(fs.readFileSync(path.join(SITE, rel), 'utf8')));
   else if (rel.startsWith('assets/css/') && rel.endsWith('.css')) fs.writeFileSync(dst, packCss(fs.readFileSync(path.join(SITE, rel), 'utf8')));
   else fs.copyFileSync(path.join(SITE, rel), dst);
 }
@@ -128,7 +96,7 @@ if (excluded.length) {
 
 // ---------- fonts.css (only faces whose files exist) ----------
 const { css, missing } = fontsCss(path.join(SITE, 'assets/fonts'));
-fs.writeFileSync(path.join(OUT, 'assets/css/fonts.css'), css);
+fs.writeFileSync(path.join(OUT, 'assets/css/fonts.css'), packCss(css));
 if (missing.length) strictWarn(`fonts missing (system fallbacks used): ${missing.join(', ')} — see CONTENT-TODO.md`);
 if (!fs.existsSync(path.join(SITE, 'assets/fonts/LICENSES')) || walk(path.join(SITE, 'assets/fonts/LICENSES')).filter(f => /OFL/i.test(f)).length === 0) strictWarn('assets/fonts/LICENSES/ has no OFL texts (LIC-30)');
 

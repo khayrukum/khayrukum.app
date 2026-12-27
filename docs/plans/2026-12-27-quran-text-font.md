@@ -5,6 +5,23 @@ build of this tree into a temporary folder and from scripts run on the files in 
 quoted from `/home/claude/fontcmp/report.md`, `report2.md` and `/home/claude/overlap/report.md` and was not redone.
 KB = 1,024 B throughout.
 
+> **Step 0 is done (2026-12-27) and overrides 0.18 wherever this plan names it.** The font is **version 2.2**
+> («KFGQPC HAFS Uthmanic Script», 297,700 B, sha256 `aa68bffc…23f145`; `spa5k/tawqit@eaf21f8`,
+> `demo/public/fonts/UthmanicHafs_V22.ttf`; still signed, `DSIG` present). A second public copy
+> (`nuqayah/qpc-fonts@8a4f39d`, sha256 `a6e59510…e179f8`) has the same glyph and layout tables; only `name`, `head`
+> and the signature differ. The Complex's new site does not list this font, so there is no official hash to compare.
+> - The Complex's own 2.2 text writes **no tatweel under a dagger alef** (compared word by word with ours). So the
+>   mapping also drops U+0640 before U+0670 (DATA-69).
+> - Verses with marks touching: today's Amiri Quran 1,996 inside a word; 0.18 with the first swap 74 (12 inside a
+>   word); 2.2 with the first swap 255; **2.2 with the tatweel dropped 5** (9:61, 11:59, 18:18, 57:20 inside a word;
+>   5:3 between two words). No two lines touch; the text is 4 % shorter than today.
+> - **The string no longer keeps its length.** Words keep their number and order. Whatever cuts or indexes drawn
+>   text by character must cut the source first and map after. The copy listener widens to whole words.
+> - WOFF2: no published WOFF2 of 2.2 found; packing the TTF gives 107 KB (glyphs unchanged, `DSIG` lost). With Amiri
+>   Quran (62 KB) out of the precache it fits. D1 is therefore: packed by us (107 KB, offline from the first visit)
+>   or the signed file as it is (298 KB, outside the precache).
+> - In TST-140 the pinned version is «Version 2.2»; the known verses for the scanner are the five above.
+
 ## 1. Goal, in the owner's words
 
 - 2026-12-27 01:02 (Cairo), with a screenshot of «وضع العرض» on 2:76: **«علامة المد كانت ساعات بتدخل في علامات التشكيل …
@@ -40,9 +57,10 @@ KB = 1,024 B throughout.
   **It has no** U+FD3E/FD3F (﴿ ﴾), U+2026 (…), « », U+25CC, Latin letters. **Arabic-Indic digits alone are drawn as
   the verse-end medallion with the number inside** (one ligature glyph, as the Complex's text writes a verse end:
   no-break space + digits); U+06DD + digits draws two medallions.
-- The swap (section 3.1) is one character for one character: **the string keeps its length and every index**; it is
+- The swap (section 3.1) is one character for one character, except the dropped tatweel (step 0): **words keep their
+  number and order, characters do not keep their index**; it is
   local to a word; it commutes with `joinPauses`; forward then back is the source in 6,236 of 6,236 verses and in
-  every single word; it changes 6,041 verses (the iqlab rule: 339 places in 321 verses). U+06EB occurs in Tanzil only
+  every single word; it changes 6,068 verses (the iqlab rule: 339 places in 321 verses). U+06EB occurs in Tanzil only
   at 12:11 and U+06E3 only at 52:37, so the forward map needs no verse key; the way back can be told by the letters
   around (meem + fatha before U+06EC; sad before and fatha after U+06DC) — proven over the whole file.
 - 52:37 and 12:11 after the swap are drawn by ligatures the font has for exactly these sequences (the seen comes out
@@ -68,18 +86,19 @@ together; room in two JS graphs and in the stylesheet; the verse-end number's lo
 | U+06E3 | U+06DC | 52:37 only |
 
 - `toHafs(text)` — one `replace` with one table; `fromHafs(text)` — its exact inverse. Nothing else is touched: pause
-  signs, tatweel, yeh, hamza and closed tanween stay Tanzil's (report2: the fuller rule set is not reversible).
+  signs, any other tatweel, yeh, hamza and closed tanween stay Tanzil's (report2: the fuller rule set is not reversible).
 - `qdraw(text) = hafsOn ? toHafs(joinPauses(text)) : joinPauses(text)` in a new small module `core/qfont.js`, which
   also holds the state (3.2) and the copy listener. `joinPauses` keeps its meaning.
 - **Applied only where an element in the Quran face is written**, by the code that writes it. Text drawn in the UI face
   (history snapshots, slip lines) and every string that is stored, compared, counted, timed, searched, copied by a
   button or sent to the recognizer stays the source. Saved snapshots are never mapped when written.
 - Fragments: because the map is per character and per word, `[[q:s:a:from-to]]`, word spans (`data-w`), hidden words,
-  order cards and openings are mapped after they are cut from the source; no index moves. «أوائل الحروف» shows bare
+  order cards and openings are mapped after they are cut from the source; no word index moves. «أوائل الحروف» shows bare
   letters (`firstLetter`): nothing to map there; its opened words and pause signs go through `qdraw`.
 - Copy and share: the buttons already copy source strings. A hand selection gives the screen's characters, so
   `qfont.js` listens to `copy` on the document and, when the selection touches an element in the Hafs face, puts
-  `fromHafs(selection)` on the clipboard as plain text. (iOS «مشاركة» / «بحث» from the selection menu bypass the event:
+  the selection on the clipboard as plain text, widened to whole words, with `fromHafs` run **only on the parts inside
+  elements in the Hafs face** (on our own فصحى text it would turn a sukun into the round zero). (iOS «مشاركة» / «بحث» from the selection menu bypass the event:
   section 5.)
 - Screen readers hear the drawn characters: sukun becomes a sign a voice may not know (silent either way); in the 339
   iqlab places tanween is heard as a short vowel. No hidden duplicate text in this piece of work (it would double
@@ -168,7 +187,7 @@ us inside. If he ever wants certainty, a written request to the Complex is the w
 Credit on «عن التطبيق» (فصحى), replacing `about.fonts`:
 > «نص القرآن الكريم خارج صفحة «المصحف» مكتوب بخط «حفص» العثماني من إعداد مجمع الملك فهد لطباعة المصحف الشريف، وهو
 > للمجمع وحده، يُوزَّع مجانًا ولا يُباع ولا يُعدَّل، وملفّه هنا كما نُشر. والنص نفسه نص «تنزيل»، وتُعرَض بضع علامات منه
-> بالرمز الذي ينتظره هذا الخط (السكون، والصفر المستدير، والتنوين قبل الميم الصغيرة، وموضعان في يوسف ١١ والطور ٣٧)، دون
+> بالرمز الذي ينتظره هذا الخط (السكون، والصفر المستدير، والتنوين قبل الميم الصغيرة، وموضعان في يوسف ١١ والطور ٣٧)، ولا تُرسم الشرطة التي تحمل الألف الخنجرية كما في نص المجمع، دون
 > تغيير في النص المحفوظ. وباقي الخطوط: «IBM Plex Sans Arabic» و«Amiri» و«Amiri Quran» برخصة SIL Open Font License.
 > ونصوص الرخص مرفقة مع التطبيق.»
 
@@ -178,8 +197,9 @@ Credit on «عن التطبيق» (فصحى), replacing `about.fonts`:
 > page fonts, and every word of it is checked by `tools/mushaf/import_site.py` to stand for a Tanzil word.
 > (b) (owner decision, 2026-12-27 10:44, after «مش عايز اضبط حاجة مانيوال .. عايز خط جاهز متراجع»: «أ») every other page
 > draws the Tanzil text in the Complex's «KFGQPC HAFS Uthmanic Script» font. That font expects the Complex's encoding,
-> so **at display time only** one function (`toHafs`, `core/refs.js`) shows five of Tanzil's signs by the code the font
-> draws correctly: sukun, the round zero, tanween before a small meem, and one sign each in 12:11 and 52:37. The
+> so **at display time only** one function (`toHafs`, `core/refs.js`) shows some of Tanzil's signs by the code the font
+> draws correctly: sukun, the round zero, tanween before a small meem, and one sign each in 12:11 and 52:37; and it
+> leaves out the tatweel under a dagger alef, as the Complex's own text does. The
 > function has an exact inverse, tested over all 6,236 verses. Stored text, references, word indexes, timings, what a
 > recitation is compared with, search and copy stay Tanzil's characters. The mapped characters are never shown in
 > another font, nor Tanzil's own in this one. The Complex's own text is not used.
@@ -211,12 +231,13 @@ Files: whatever the developer measures as cheapest (shared strings, repeated mar
 **Step 2 — the mapping, pure (DATA-69).** Files: `core/refs.js` (`toHafs`, `fromHafs`), REQUIREMENTS.
 TST-139 `tests/unit/hafs-map.test.mjs`, over `data/source/quran-uthmani.txt`:
 a) `fromHafs(toHafs(v)) === v` for all 6,236 verses, for every word alone, and for `joinPauses(v)`;
-b) the same with the two one-offs checked by reference: 12:11 and 52:37 change exactly one character each, and
+b) the same with the two one-offs checked by reference: the sign in 12:11 and in 52:37 is drawn by its one other code, and
    U+06EB / U+06E3 occur nowhere else in the source (so a new Tanzil file that breaks this fails here);
-c) `toHafs(v).length === v.length`; `toHafs(joinPauses(v)) === joinPauses(toHafs(v))`;
+c) the length differs only by the 5,924 dropped tatweels; `toHafs(joinPauses(v)) === joinPauses(toHafs(v))`;
 d) after `toHafs` no verse holds U+06DF, U+06EB, U+06E3 or tanween before a small meem; the source holds no U+06E1;
 e) `isMarkToken`, `isPause`, `wordCount`, `wordIndex` give the same answers on a mapped verse as on the source;
-f) counts pinned: 6,041 verses changed, 339 iqlab places in 321 verses.
+f) counts pinned: 6,092 lines of the file (6,068 verses) changed, 339 iqlab places in 321 verses;
+g) every verse is drawn exactly as a table written again in the test says.
 
 **Step 3 — the font, the licence, the switch (LIC-36, DEP-12, OFF-35).** Files: `site/assets/fonts/kfgqpc-hafs-18.woff2`
 (as fetched from the pinned commit, sha256 checked by a small `tools/fonts/fetch-hafs.mjs` or committed with the hash
