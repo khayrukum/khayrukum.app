@@ -178,4 +178,7 @@ QuranEnc.com (https://quranenc.com/ar/browse/arabic_mokhtasar), version V1.0.0 (
 terms (kept in `data/source/mokhtasar/aims.json`): no change, addition or deletion; credit to the publisher and to
 QuranEnc.com; the version number shown; new versions followed. Only the one line «من مقاصد السورة» of each sura is
 shown, byte for byte (`tools/import-sura-info.mjs`, CNT-05, LIC-33); check QuranEnc for a new version before a release.
-Fonts: SIL OFL. Other content: © the project, all rights reserved.
+Fonts: SIL OFL, except the King Fahd Complex's. «KFGQPC HAFS Uthmanic Script», version 2.2
+(`site/assets/fonts/kfgqpc-hafs-22.woff2`, the Quran face of a build whose `quranFont` in `site/config.json` is `hafs`:
+trial `hafs`, release `amiri`) is free to use, copy and distribute, never to be sold or modified; its licence is in
+`site/assets/fonts/LICENSES/KFGQPC-Hafs.txt` and its source in the README beside it (LIC-36, DEP-12). Other content: © the project, all rights reserved.

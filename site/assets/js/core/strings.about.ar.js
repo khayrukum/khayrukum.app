@@ -1,0 +1,4 @@
+// «عن التطبيق» alone: text too long for the strings that other pages load too.
+/** LIC-36: the credit of a build whose Quran face is the King Fahd Complex's Hafs font (config.json `quranFont`, DEP-12);
+ *  a build with «Amiri Quran» says `P.about.fonts`. */
+export const fontsHafs = 'نص القرآن الكريم خارج صفحة «المصحف» مكتوب بخط «حفص» العثماني من إعداد مجمع الملك فهد لطباعة المصحف الشريف، وهو للمجمع وحده، يُوزَّع مجانًا ولا يُباع ولا يُعدَّل، وحُزِم للويب دون تغيير في حروفه. والنص نفسه نص «تنزيل»، وتُعرَض بضع علامات منه بالرمز الذي ينتظره هذا الخط (السكون، والصفر المستدير، والتنوين قبل الميم الصغيرة، وموضعان في يوسف ١١ والطور ٣٧)، ولا تُرسم الشرطة التي تحمل الألف الخنجرية كما في نص المجمع، دون تغيير في النص المحفوظ. وباقي الخطوط: «IBM Plex Sans Arabic» و«Amiri» و«Amiri Quran» برخصة SIL Open Font License. ونصوص الرخص مرفقة مع التطبيق.';
