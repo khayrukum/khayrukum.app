@@ -16,7 +16,7 @@ import { grade as writeGrade, newSession, makeSnap } from '../core/grading.js';
 import { buildPool, orderSet, shuffle, numberChoices, pickBalanced, quranPool, spanOf, inBaqarah, take } from '../core/random-logic.js';
 import { span, ord, unitOf } from '../core/span-logic.js';
 import { pickHtml, pick, spanLabel } from '../core/span-pick.js';
-import { baytRef } from '../core/refs.js';
+import { baytRef, joinPauses } from '../core/refs.js';
 import { dueNow, askable } from '../core/srs.js';
 import { live } from '../core/stats.js';
 import * as rc from '../core/rec-card.js';
@@ -241,7 +241,7 @@ function results() {
   const c = { ok: 0, mid: 0, bad: 0 }; cur.grades.forEach(g => g && c[g]++);
   const bad = cur.set.map((id, k) => ({ q: resolveQ(id), g: cur.grades[k] })).filter(x => x.q && (x.g === 'mid' || x.g === 'bad'));
   return `<section class="panel"><h2>${esc(DUE ? R.dueDoneH : R.done)}</h2><p>${esc(R.counts(n(c.ok), n(c.mid), n(c.bad)))}</p>
-    ${bad.length ? `<h3>${esc(R.reviewThese)}</h3><ul class="slips">${bad.map(x => `<li><span class="who-tag${x.g === 'mid' ? ' m' : ''}">${esc(S.grades[x.g])}</span><span>${esc(x.q.src === 'quran' ? vname([x.q.sura, x.q.aya]) + ' – ' : (exams.find(e => e.entry.id === x.q.src)?.entry.short || '') + ': ')}${esc(x.q.ask ? inlineText(x.q.ask, corpus) : (x.q.prompt || []).map(it => itemText(it, corpus)).join(' ').slice(0, 80))}</span></li>`).join('')}</ul>` : `<p>${esc(R.noMistakes)}</p>`}
+    ${bad.length ? `<h3>${esc(R.reviewThese)}</h3><ul class="slips">${bad.map(x => `<li><span class="who-tag${x.g === 'mid' ? ' m' : ''}">${esc(S.grades[x.g])}</span><span>${esc(x.q.src === 'quran' ? vname([x.q.sura, x.q.aya]) + ' – ' : (exams.find(e => e.entry.id === x.q.src)?.entry.short || '') + ': ')}${esc(x.q.ask ? inlineText(x.q.ask, corpus) : joinPauses((x.q.prompt || []).map(it => itemText(it, corpus)).join(' ').slice(0, 80)))}</span></li>`).join('')}</ul>` : `<p>${esc(R.noMistakes)}</p>`}
     ${DUE ? `<p class="muted">${esc(R.dueDone)}</p>` : ''}
     <div class="row">${DUE ? `<a class="btn primary" href="${href('')}">${esc(S.home)}</a>` : `${BT}btn primary" id="newSet2">${esc(R.newSet)}</button>`}${BT}btn" id="again">${esc(R.restartReview)}</button><a class="btn" href="${href('history/')}">${esc(R.historyLink)}</a></div></section>`;
 }

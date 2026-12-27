@@ -11,7 +11,7 @@ import { loadExam, loadCorpus, poemOf } from '../core/content.js';
 import { go } from '../core/go.js';
 import { getType } from '../core/registry.js';
 import { inlineHtml, refHtml } from '../core/render.js';
-import { parseRef } from '../core/refs.js';
+import { parseRef, joinPauses } from '../core/refs.js';
 import { live, tiles, strengths, needsReview, byType, byDay } from '../core/stats.js';
 
 const H = P.history;
@@ -42,7 +42,7 @@ function reviewItem(r) {
     body = `${q.ask ? `<div class="ask">${inlineHtml(q.ask, corpus)}</div>` : ''}${t.render(q, { corpus })}<div class="ans">${t.answerView(q, { corpus })}</div>`;
   } else {
     const s = e.snap || {};
-    body = `${s.ask ? `<div class="ask">${esc(s.ask)}</div>` : ''}${s.prompt ? `<div>${esc(s.prompt)}</div>` : ''}${s.answer ? `<div class="ans"><div class="al"><span class="ref">${esc(refsText(s.answerRefs))}</span><span class="tx">${!v && /random-number/.test(r.qid) && s.answerRefs?.[0] ? refHtml(s.answerRefs[0], corpus) : esc(s.answer)}</span></div></div>` : ''}`;
+    body = `${s.ask ? `<div class="ask">${esc(joinPauses(s.ask))}</div>` : ''}${s.prompt ? `<div>${esc(joinPauses(s.prompt))}</div>` : ''}${s.answer ? `<div class="ans"><div class="al"><span class="ref">${esc(refsText(s.answerRefs))}</span><span class="tx">${!v && /random-number/.test(r.qid) && s.answerRefs?.[0] ? refHtml(s.answerRefs[0], corpus) : esc(joinPauses(s.answer))}</span></div></div>` : ''}`;
   }
   const link = q && !old ? ` – <a href="${href(`exam/?id=${encodeURIComponent(e.src)}#q=${encodeURIComponent(r.qid)}`)}">${esc(H.open)}</a>` : vp ? ` – <a href="${go.test(vp)}">${esc(H.practice(n(vp)))}</a>` : '';
   return `<div class="rv"><div class="qtags"><span class="qtag">${esc(srcName(e.src))}</span><span class="qtag alt">${esc(typeName(e.type, e.src))}</span>${old ? `<span class="qtag">${esc(H.old)}</span>` : ''}${getType(e.type)?.choice ? `<span class="qtag">${esc(H.auto)}</span>` : ''}</div>
@@ -75,7 +75,7 @@ async function render() {
   }
   h += '</section>';
   const days = byDay(ev);
-  h += `<section class="panel"><h2>${esc(H.full)}</h2>${days.map((d, i) => `<details class="daygroup"${i === 0 ? ' open' : ''}><summary><b>${esc(fullDate(d.t))}</b><span class="muted small">${esc(H.dayHead(n(d.events.length), npct(d.ok, d.events.length)))}</span></summary>${d.events.map(e => { const s = e.snap || {}; const line = (s.ask || s.prompt || '').slice(0, 70); return `<div class="evline"><span class="gl ${e.g}">${esc(S.grades[e.g])}</span><span class="muted">${esc(time(e.t))}</span><span>${esc(srcName(e.src))} – ${esc(typeName(e.type, e.src))}</span><span class="grow">${esc(line)}</span></div>`; }).join('')}</details>`).join('')}</section>`;
+  h += `<section class="panel"><h2>${esc(H.full)}</h2>${days.map((d, i) => `<details class="daygroup"${i === 0 ? ' open' : ''}><summary><b>${esc(fullDate(d.t))}</b><span class="muted small">${esc(H.dayHead(n(d.events.length), npct(d.ok, d.events.length)))}</span></summary>${d.events.map(e => { const s = e.snap || {}; const line = joinPauses((s.ask || s.prompt || '').slice(0, 70)); return `<div class="evline"><span class="gl ${e.g}">${esc(S.grades[e.g])}</span><span class="muted">${esc(time(e.t))}</span><span>${esc(srcName(e.src))} – ${esc(typeName(e.type, e.src))}</span><span class="grow">${esc(line)}</span></div>`; }).join('')}</details>`).join('')}</section>`;
   h += `<div class="row"><button type="button" class="btn" id="copy">${esc(H.copy)}</button><button type="button" class="btn danger" id="clear">${esc(H.clear)}</button></div><div id="clearBox"></div>`;
   main.innerHTML = h;
   main.querySelectorAll('[data-w]').forEach(i => i.style.setProperty('--w', (+i.dataset.w).toFixed(1) + '%')); // CSSOM only (NFR-PRV-04)

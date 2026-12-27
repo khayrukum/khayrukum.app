@@ -7,6 +7,15 @@ const MARK_ONLY = /^[ۖ-ۭ‌‍]+$/u;
 /** True when a token is made only of Quranic annotation marks (not a word, DATA-01). */
 export function isMarkToken(tok) { return MARK_ONLY.test(tok); }
 
+// DATA-68 — display only: Tanzil writes a pause sign (U+06D6–U+06DC) after a space, and drawn so it floats over the
+// blank. It is drawn with the word before it, as in the printed mushaf. Counting, indexes and comparison keep the source.
+const PAUSE = /^[\u06D6-\u06DC]+$/;
+export const isPause = tok => PAUSE.test(tok);
+export const joinPauses = text => text.replace(/ (?=[\u06D6-\u06DC]+(?: |$))/g, '');
+/** The pause signs that follow token `i` of [{ word }] (letterTokens), and whether token `i` is drawn with an earlier one. */
+export const pausesAfter = (ts, i) => { let s = ''; while (ts[i + 1] && isPause(ts[i + 1].word)) s += ts[++i].word; return s; };
+export const pauseJoined = (ts, i) => i > 0 && isPause(ts[i].word);
+
 /** Split a stored text (Uthmani verse or hemistich) into tokens on spaces, without changing bytes. */
 export function tokens(text) { return text.split(' ').filter(t => t.length > 0); }
 

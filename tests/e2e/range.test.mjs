@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { createServer } from '../../tools/serve.mjs';
 import { makeSite, ROOT, VERSE, LEAD, PAUSE, BAYT, WORDS_1_2 } from '../lib/media-fixture.mjs';
 import { SR } from '../../site/assets/js/core/strings.range.ar.js';
+import { joinPauses } from '../../site/assets/js/core/refs.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -299,14 +300,13 @@ test('STG-27/29: landscape and small screens — a verse too long for one screen
     const on = [...t.querySelectorAll('.w.on')].map(x => x.getBoundingClientRect());
     return { scroll: b.classList.contains('scroll'), wide: t.scrollWidth <= b.clientWidth + 1, over: b.scrollHeight > b.clientHeight, top: b.scrollTop, px: parseFloat(getComputedStyle(t).fontSize),
       shown: [...t.querySelectorAll('.w:not(.vnum)')].map(x => x.textContent.replace(/\u00A0/g, '')), on: on.length, onIn: on.length > 0 && on[0].top >= br.top - 1 && on[0].top < br.bottom,
-      split: [...t.querySelectorAll('.w.mk')].filter(m => Math.abs(m.getBoundingClientRect().top - m.previousElementSibling.getBoundingClientRect().top) > m.getBoundingClientRect().height / 2).length, marks: t.querySelectorAll('.w.mk').length };
+      loose: /(^|[ \u00A0])[\u06D6-\u06DC]/.test(t.textContent), marks: (t.textContent.match(/[\u06D6-\u06DC]/g) || []).length };
   });
   const a = await state();
   assert.ok(a.scroll && a.over && a.wide, 'the verse scrolls, nothing is cut sideways'); assert.ok(a.px >= 22 - 0.01, `Quran type stays ≥ 1.375 rem (${a.px}px)`);
   assert.equal(a.top, 0, 'it opens at the start of the verse');
-  assert.equal(a.shown.join(' '), Q2.ayat[24], 'the whole verse is there');
-  assert.ok(a.marks > 0 && a.split === 0, 'every pause mark is on the line of its word');
-  assert.equal(await p.locator('#stText').evaluate(t => /<span class="w mk[^>]*>&nbsp;/.test(t.innerHTML)), true, 'a no-break space ties the mark to the word');
+  assert.equal(a.shown.join(' '), joinPauses(Q2.ayat[24]), 'the whole verse is there');
+  assert.ok(a.marks > 0 && !a.loose, 'DATA-68: every pause mark is part of its word, so it cannot leave it');
   // the second half of the verse comes into view once the recitation gets there
   await p.click('[data-st="toggle"]'); await playing(p);
   await au(p, (x, t) => { x.currentTime = t; }, start(19) + VERSE / 2 + 0.2);

@@ -64,12 +64,15 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
   const fixed = Promise.all([face('qpcB', 'bsml.ttf'), face('surahs', 'surahs.ttf')]).catch(() => {});
   const ready = p => Promise.all([font(p), linesOf(p)]).then(([, l]) => l);
 
+  // MSH-10 (owner 2026-12-26, 23:11: «يحتاج اليك دي مقسومة اتنين .. خليها ايكونات احسن بدل الكلام»): the mark of the
+  // map's legend («خطة الحفظ», PLN-14), full, half or low — never words that break; its name is said and shown on hover
   const badge = p => {
     const x = plan?.pages?.[p]; if (!x || x.t === 'new') return '';
-    const k = x.t === 'near' ? 'mid' : strength(x, T);
-    return `<span class="mu-pl hz-${k}">${esc(x.t === 'near' ? H.track.near : H.strNow[k])}</span>`;
+    const k = x.t === 'near' ? 'near' : strength(x, T), t = esc(x.t === 'near' ? H.track.near : H.strNow[k]);
+    return `<span class="mu-pl hz-${k}" role="img" aria-label="${t}" title="${t}"></span>`;
   };
-  const rub = r => { const [h, q] = hizbOf(r); return `<span class="mu-r"><b>${MU.star}</b>${q ? esc(MU.rubShort[q]) + '<br>' : ''}${esc(MU.hizb)}<i>${n(h)}</i></span>`; };
+  const rubName = r => { const [h, q] = hizbOf(r); return MU.rubName(q, n(h)); };
+  const rub = r => { const [h, q] = hizbOf(r); return `<span class="mu-r" title="${esc(rubName(r))}"><b>${MU.star}</b><span>${esc(q ? MU.rubShort[q] : MU.hizb)}</span><i>${esc(q ? MU.hizb + ' ' : '')}${n(h)}</i></span>`; };
   // MSH-14: a word's number in its verse; an item of the print that stands for two words (four in the whole print) covers both
   let count = {};
   const heard = (i, c) => i <= nowW && nowW < i + c;
@@ -86,10 +89,10 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
   function page(p, alt) {
     const L = lines[p], right = p % 2 === 1, [s0, a0] = meta.pages[p - 1];
     count = {}; // MSH-14: a word's number in its verse (every page of this print ends with a verse)
-    return `<section class="mt-pg ${right ? 'r' : 'l'}${alt ? ' alt' : ''}" data-p="${p}" aria-label="${esc(MU.page(n(p)) + MU.sep + MU.verse(sname(s0), n(a0), n(p)))}">
+    return `<section class="mt-pg ${right ? 'r' : 'l'}${alt ? ' alt' : ''}" data-p="${p}" aria-label="${esc(MU.page(n(p)) + MU.sep + (right ? MU.right : MU.left) + MU.sep + MU.verseShort(sname(s0), n(a0)) + (L || []).map((l, li) => RUB[p + ':' + li]).filter(Boolean).map(r => MU.sep + rubName(r)).join(''))}">
       <div class="ph"><span>${esc(sname(L ? suraOfPage(L) : s0))}</span><span>${esc(MU.juz(n(juzOfPage(meta, p))))}</span></div>
       <div class="mu-ln" data-f="qpc${p}" aria-hidden="${!!L}">${L ? L.map((l, li) => line(l, p, li)).join('') : `<p class="muted small center">${esc(MU.noFont)} <button type="button" class="btn small" data-retry>${esc(MU.retry)}</button></p>`}</div>
-      <div class="muted small center">${esc(right ? MU.right : MU.left)}${MU.sep}${n(p)} ${badge(p)}</div></section>`;
+      <div class="muted small center">${n(p)} ${badge(p)}</div></section>`;
   }
   // MSH-21 (owner 2026-12-26, 18:25: «انا عايز اشوف المصحف كله في الشاشة», 18:27: «بالعرض يبان الصفحتين كلهم»):
   // in a view wider than tall and too short for a page (a phone held sideways) the two faces are shown whole, fitted
@@ -100,28 +103,48 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
   function room() {
     const q = matchMedia(SQUAT).matches, f = full(), h = '(100dvh - var(--st) - var(--sb))', s = sp.style;
     s.blockSize = q && !f ? `calc${h}` : ''; s.alignItems = q && !f ? 'center' : ''; s.paddingLeft = q && f ? 'var(--sl)' : ''; s.paddingRight = q && f ? 'var(--sr)' : '';
-    for (const pg of ui.$$('.mt-pg', sp)) pg.style.maxInlineSize = q ? `calc(${h}*.64)` : '';
+    // MSH-21 (owner 2026-12-26, 23:13: «كمان الفراغ الكبير حوالين الصفحتين ده ممكن يقل ولا بلاش؟»): the paper's margins and
+    // the head and foot rows are as small as still reads, so the frame has the height; the foot is one line (both
+    // frames end alike); the side margins leave the frame's outer rules and the rub' note whole
+    for (const pg of ui.$$('.mt-pg', sp)) {
+      const right = pg.classList.contains('r'), [hd, fr, ft] = pg.children, v = x => (q ? x : '');
+      pg.style.maxInlineSize = v(`calc(${h}*.64)`);
+      pg.style.padding = v(right ? '2px 2.7rem 2px 9px' : '2px 9px 2px 2.7rem');
+      hd.style.lineHeight = v('1.35'); hd.style.marginBlockEnd = v('15px');
+      fr.style.marginBlockEnd = v('9px'); fr.style.paddingInline = v('4px');
+      ft.style.lineHeight = v('1.25'); ft.style.whiteSpace = v('nowrap');
+      for (const r of ui.$$('.mu-r', fr)) r.style[right ? 'insetInlineEnd' : 'insetInlineStart'] = v('calc(100% + .5rem + 7px)');
+    }
   }
   // one type size for the spread: the widest line of either page fits its frame
   function fit() {
     room();
     const pages = ui.$$('.mt-pg', sp).filter(x => getComputedStyle(x).display !== 'none'); if (!pages.length) return;
     for (const pg of pages) { pg.style.setProperty('--pw', pg.getBoundingClientRect().width + 'px'); const f = ui.$('.mu-ln', pg); f.style.setProperty('--pf', f.dataset.f); }
-    const box = ui.$('.mu-ln', pages[0]); let size = Math.min(box.clientHeight / 15 / 1.25, 64);
-    sp.style.setProperty('--qf', size + 'px'); sp.classList.add('meas');
-    let worst = 0; for (const ln of ui.$$('.mu-l', sp)) { if (!ln.offsetParent) continue; worst = Math.max(worst, ln.scrollWidth / (ln.clientWidth || 1)); }
-    sp.classList.remove('meas');
-    if (worst > 0.985) size = size / worst * 0.975;
-    sp.style.setProperty('--qf', size + 'px');
+    const box = ui.$('.mu-ln', pages[0]), rg = document.createRange(); let size = Math.min(box.clientHeight / 15 / 1.25, 64);
+    sp.classList.add('meas');
+    // measured by where the words are (not `scrollWidth`, which need not count what passes an RTL box on the left),
+    // and again at the size found, until it holds (type need not widen in step with its size); all before a frame is drawn
+    for (let i = 0; i < 4; i++) {
+      sp.style.setProperty('--qf', size + 'px');
+      let worst = 0; for (const ln of ui.$$('.mu-l', sp)) { if (!ln.offsetParent) continue; rg.selectNodeContents(ln); worst = Math.max(worst, rg.getBoundingClientRect().width / (ln.getBoundingClientRect().width || 1)); }
+      if (worst <= 0.985) break;
+      size = size / worst * 0.975;
+    }
+    sp.style.setProperty('--qf', size + 'px'); sp.classList.remove('meas');
   }
+  // MSH-21: fitted again whenever what it was measured with changes — a font that arrived after (the words' own, the
+  // spaces', the head's), or the faces' box (the browser's bar came or went)
+  // (all that asks in one frame is answered by one fit, at the next)
+  let due = 0; const refit = () => { due ||= requestAnimationFrame(() => { due = 0; if (ui.$('.mu-l', sp)) fit(); }); };
+  document.fonts.addEventListener?.('loadingdone', refit);
+  let box = ''; if (window.ResizeObserver) new ResizeObserver(([e]) => { const b = `${e.contentRect.width}x${e.contentRect.height}`; if (b !== box) { box = b; refit(); } }).observe(sp);
   // MSH-22: the words between the buttons are never cut — what would not fit in the two lines there (a narrow phone
-  // with every button, a long sura name, a page of three figures) is said short: the verse without its page, the page
-  // without its side, both of which the face itself shows
+  // with every button, a long sura name) is said short: the verse without its page, which the face itself shows
   // (beside the pages the chip has its own padding under the words: two lines there are whole)
   const put = (whole, short) => { const $i = ui.$('#muInfo'); $i.textContent = whole; if ($i.scrollHeight > $i.clientHeight + 1 + parseFloat(getComputedStyle($i).paddingBottom)) $i.textContent = short; };
   const named = (v, p) => { const [s, a] = v.split(':'); put(MU.verse(sname(s), n(a), n(p)), MU.verseShort(sname(s), n(a))); };
-  const paged = () => put(info(), wide() ? info() : MU.oneShort(n(st.p)));
-  const info = () => { const [r, l] = spreadOf(st.p), w = wide(); return w ? (l ? MU.two(n(r), n(l)) : MU.one(n(r), MU.right)) : MU.one(n(st.p), st.p % 2 ? MU.right : MU.left); };
+  const paged = () => { const [r, l] = spreadOf(st.p), w = wide(); ui.$('#muInfo').textContent = w && l ? MU.two(n(r), n(l)) : MU.oneShort(n(w ? r : st.p)); };
   const $taf = ui.$('#muTaf');
   const shownOn = () => ui.$$('.w.on', sp).find(x => x.offsetParent); // on a face that is shown (a narrow screen shows one of the two)
   const head = () => { const p = st.p; $su.value = lines[p] ? suraOfPage(lines[p]) : meta.pages[p - 1][0]; $jz.value = juzOfPage(meta, p); $pg.value = n(p); };
@@ -155,7 +178,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
     ui.$('#muGo').outerHTML = goRow(a, w ? l || r : st.p, 'mushaf', s, sname(s)).replace('<nav ', '<nav id="muGo" ');
   }
   const save = () => store.set(KEY, { p: st.p, imm: st.imm });
-  const go = p => { ui.$('.swh')?.remove(); st.p = Math.max(1, Math.min(NP, p)); save(); return render(); };
+  const go = p => { ui.$('.swh')?.remove(); if (!free) ui.$('#muFrS').textContent = ''; /* a failure said is over with the page */ st.p = Math.max(1, Math.min(NP, p)); save(); return render(); };
   const step = d => go(wide() ? spreadOf(st.p)[0] + 2 * d : st.p + d);
   ui.$('#muNext').onclick = () => step(1); ui.$('#muPrev').onclick = () => step(-1);
   $su.onchange = () => go(idx.sura[$su.value - 1]);
@@ -253,7 +276,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
     // (fetched at open; the index is built at the first recitation, not at every opening of the page)
     const data = () => (idx ? Promise.resolve() : getJson('data/quran/find.json').then(j => { idx ||= makeIndex(j); }));
     getJson('data/quran/find.json').catch(() => {});
-    $btn.hidden = false;
+    $btn.hidden = false; foot(); // (the words between the buttons have less room now, MSH-22)
     const paint = () => { for (const x of ui.$$('.w', sp)) { const m = fmark(x.dataset.v, +x.dataset.i, +x.dataset.n || 1); x.className = x.className.replace(/ f[onwmb]\b/, '') + (m ? ' f' + m : ''); } };
     const shown = p => { const [r, l] = spreadOf(st.p); return wide() ? p === r || p === l : p === st.p; };
     const show = async g => { const [s, a] = idx.vs[idx.vOf(g)], p = pgOf([s, a]); if (shown(p)) paint(); else await go(p); return [s, a, p]; };
@@ -370,7 +393,7 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
   audio.useSession(session); store.get('ui:tail').then(v => audio.setTail(v)).catch(() => {});
   // (the range handed over by the listening page, still to be heard: the sign filled)
   const btn = () => { const s = audio.state(), on = mine(s) && s.playing, g = !!given && !on; sign($play, on ? 'i-pause' : 'i-play', on ? MU.pause : given ? MU.resume : MU.play); $play.classList.toggle('primary', g); $play.classList.toggle('quiet', !g); };
-  $play.hidden = false; btn();
+  $play.hidden = false; btn(); foot();
   if (given?.at) { sel = given.at.join(':'); go(pageOf(given.at)); }
   function start() {
     let from, to, at, loop = false;

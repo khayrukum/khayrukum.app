@@ -5,7 +5,7 @@ export const M = {
   pageTitle: 'متن تحفة الأطفال', titleOf: t => `متن ${t}`,
   swipe: 'اسحب لتقليب الصفحة', chapter: 'الباب', chOpt: (k, name) => `${k} – ${name}`,
   prev: 'الصفحة السابقة', next: 'الصفحة التالية', page: p => `صفحة ${p}`,
-  one: (p, side) => `ص ${p} – ${side}`, two: (a, b) => `ص ${a}–${b}`, right: 'الوجه الأيمن', left: 'الوجه الأيسر',
+  oneShort: p => `ص ${p}`, two: (a, b) => `ص ${a}–${b}`, right: 'الوجه الأيمن', left: 'الوجه الأيسر',
   full: 'ملء الشاشة', exit: 'صغّر العرض', goTest: s => `اختبار ${s}`, goListen: s => `▶ الاستماع إلى ${s}`,   // HUB-13
   bayt: k => `البيت ${k}`, sep: ' – ', star: ' ۞ ',
   // OFF-05b: a sharh that is not precached and was never read on this device, asked for with no network (as the tafsir's words, MU.tafFail)

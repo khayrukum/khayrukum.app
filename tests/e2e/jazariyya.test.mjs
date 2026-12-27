@@ -59,11 +59,11 @@ test('LIC-34, MTN-10: the whole poem page by page — 109 abyat byte for byte, t
   assert.equal(await p.locator('#mtCh option').count(), 18);
   const all = [], heads = [];
   for (let k = 1; k <= PAGES.length; k++) {
-    assert.equal(await p.textContent('#mtInfo'), M.one(n(k), k % 2 ? M.right : M.left));
+    assert.equal(await p.textContent('#mtInfo'), M.oneShort(n(k)));
     all.push(...await shown(p)); heads.push(...await p.$$eval('.mt-pg:not(.alt) .mt-h', xs => xs.map(x => x.textContent)));
     assert.ok(await p.evaluate(() => { const r = document.querySelector('.mt-pg:not(.alt) .rows'); return r.scrollHeight <= r.clientHeight + 1; }), `page ${k}: the rows fit the page`);
     await noSideScroll(p, 'page ' + k);
-    if (k < PAGES.length) { await p.click('#mtNext'); await p.waitForFunction(t => document.querySelector('#mtInfo').textContent !== t, M.one(n(k), k % 2 ? M.right : M.left)); }
+    if (k < PAGES.length) { await p.click('#mtNext'); await p.waitForFunction(t => document.querySelector('#mtInfo').textContent !== t, M.oneShort(n(k))); }
   }
   assert.equal(await p.isDisabled('#mtNext'), true, 'the last page');
   assert.deepEqual(all, Object.entries(T.abyat).map(([k, b]) => [+k, ...b]), 'every bayt once, in order, as the data has it');
@@ -168,13 +168,13 @@ test('LIC-34, OFF-02a, MTN-08: after one visit the poem opens offline, a reload 
   await ctx.setOffline(true);
   await p.goto(BASE + U); await p.waitForSelector('.mt-b');
   assert.equal(await p.title(), NAME); assert.deepEqual((await shown(p))[0], [1, ...T.abyat[1]]);
-  await p.click('#mtNext'); await p.click('#mtNext'); await p.waitForFunction(t => document.querySelector('#mtInfo').textContent === t, M.one('٣', M.right));
+  await p.click('#mtNext'); await p.click('#mtNext'); await p.waitForFunction(t => document.querySelector('#mtInfo').textContent === t, M.oneShort('٣'));
   await p.waitForTimeout(400);   // the place is written
   await p.reload(); await p.waitForSelector('.mt-pg:not(.alt) .mt-b');
-  assert.equal(await p.textContent('#mtInfo'), M.one('٣', M.right), 'the page left, after a reload offline'); assert.ok(p.url().endsWith(U));
+  assert.equal(await p.textContent('#mtInfo'), M.oneShort('٣'), 'the page left, after a reload offline'); assert.ok(p.url().endsWith(U));
   assert.deepEqual((await lines(p)).map(l => l[0]), [27], 'with its line');
   // its place is its own: the Tuhfa opens at its first page
-  await p.goto(BASE + 'matn/'); await p.waitForSelector('.mt-b'); assert.equal(await p.textContent('#mtInfo'), M.one('١', M.right)); assert.equal(await p.title(), M.pageTitle);
+  await p.goto(BASE + 'matn/'); await p.waitForSelector('.mt-b'); assert.equal(await p.textContent('#mtInfo'), M.oneShort('١')); assert.equal(await p.title(), M.pageTitle);
   await p.goto(BASE); await p.waitForSelector('#main a.card');
   assert.equal(await p.textContent('#main a.card[href$="matn/?m=jazariyya"] .t b'), NAME);
   assert.deepEqual(real(p.errors), [], 'nothing but the browser\'s own line for the sharh it could not fetch offline (OFF-05b: never read on this device)');
@@ -419,7 +419,7 @@ test('CNT-06, OFF-05b: never opened and offline — a tapped bayt shows the bayt
     assert.ok(await p.evaluate(() => { const r = document.querySelector('#mtNoSh').getBoundingClientRect(), bx = document.querySelector('#mtBox').getBoundingClientRect(); return r.left >= bx.left && r.right <= bx.right; }));
     // still offline: another tap asks again and says the same; the page turns as ever
     await p.evaluate(() => scrollTo(0, 0)); await p.click('.mt-pg:not(.alt) .mt-b[data-b="3"]'); await p.waitForFunction(t => document.querySelector('#mtBox .frag')?.textContent.includes(t), T.abyat[3][0]); await p.waitForSelector('#mtNoSh');
-    await p.click('#mtNext'); await p.waitForFunction(t => document.querySelector('#mtInfo').textContent === t, M.one('٢', M.left));
+    await p.click('#mtNext'); await p.waitForFunction(t => document.querySelector('#mtInfo').textContent === t, M.oneShort('٢'));
     // the network is back: the next tap brings the explanation (and it is kept: offline again, it is still there)
     await ctx.setOffline(false);
     const b = +(await p.getAttribute('.mt-pg:not(.alt) .mt-b', 'data-b'));
