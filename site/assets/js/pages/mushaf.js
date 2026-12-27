@@ -110,10 +110,10 @@ const KEY = 'ui:mushaf', WIDE = '(min-width:47.5em),(min-aspect-ratio:11/10)', S
       const right = pg.classList.contains('r'), [hd, fr, ft] = pg.children, v = x => (q ? x : '');
       pg.style.maxInlineSize = v(`calc(${h}*.64)`);
       pg.style.padding = v(right ? '2px 2.7rem 2px 9px' : '2px 9px 2px 2.7rem');
-      hd.style.lineHeight = v('1.35'); hd.style.marginBlockEnd = v('13px');
-      fr.style.marginBlockEnd = v('9px'); fr.style.paddingInline = v('3px');
+      hd.style.lineHeight = v('1.35'); hd.style.marginBlockEnd = v('15px');
+      fr.style.marginBlockEnd = v('9px'); fr.style.paddingInline = v('4px');
       ft.style.lineHeight = v('1.25'); ft.style.whiteSpace = v('nowrap');
-      for (const r of ui.$$('.mu-r', fr)) r.style[right ? 'insetInlineEnd' : 'insetInlineStart'] = v('calc(100% + .5rem + 6px)');
+      for (const r of ui.$$('.mu-r', fr)) r.style[right ? 'insetInlineEnd' : 'insetInlineStart'] = v('calc(100% + .5rem + 7px)');
     }
   }
   // one type size for the spread: the widest line of either page fits its frame

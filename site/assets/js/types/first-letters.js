@@ -2,19 +2,22 @@
 // Generated in the exam's drill round (not stored in the exam data); shown again in «وِرد اليوم» and the history.
 import { makeType } from './generic.js';
 import { answerLines } from '../core/render.js';
-import { letterTokens, baytRef } from '../core/refs.js';
+import { letterTokens, baytRef, pausesAfter, pauseJoined } from '../core/refs.js';
 import { esc } from '../core/fmt.js';
 
 export const lettersRef = q => (q.kind === 'tuhfa' ? baytRef(q.number, q.poem) : `2:${q.number}`);
 /** Letters line(s). open: set of revealed word indexes (per hemistich offset), all: reveal everything. */
 export function lettersHtml(parts, kind, { open = {}, all = false, tap = false } = {}) {
   let k = 0;
-  return parts.map(text => `<div class="fl-line">${letterTokens(text, kind === 'tuhfa' ? 't' : 'q').map(t => {
+  return parts.map(text => `<div class="fl-line">${letterTokens(text, kind === 'tuhfa' ? 't' : 'q').map((t, j, ts) => {
     const i = k++; const shown = all || open[i];
+    // DATA-68: a pause sign stands in the item of the word before it
+    if (pauseJoined(ts, j)) return '';
+    const p = pausesAfter(ts, j), sign = p && `<span class="fl-mark">${esc(p)}</span>`;
     if (t.mark) return `<span class="fl-mark">${esc(t.word)}</span>`;
     const inner = shown ? esc(t.word) : esc(t.letter);
-    return tap && !shown ? `<button type="button" class="fl" data-flw="${i}" aria-label="${esc(t.letter)}">${inner}</button>` : `<span class="fl${shown ? ' open' : ''}">${inner}</span>`;
-  }).join(' ')}</div>`).join('');
+    return tap && !shown ? `<button type="button" class="fl" data-flw="${i}" aria-label="${esc(t.letter)}">${inner}${sign}</button>` : `<span class="fl${shown ? ' open' : ''}">${inner}${sign}</span>`;
+  }).filter(Boolean).join(' ')}</div>`).join('');
 }
 export default makeType('first-letters', { exam: false, random: true }, {
   render(q, ctx) {

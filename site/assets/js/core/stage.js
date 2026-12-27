@@ -12,6 +12,7 @@ import { SST } from './strings.stage.ar.js';
 import { esc } from './fmt.js';
 import * as platform from './platform.js';
 import * as store from './store.js';
+import { isPause } from './refs.js';
 
 const T = SST;
 // rem — Quran never below NFR-TYP-02
@@ -33,9 +34,10 @@ function build() {
   <button type="button" class="st-big" data-st="big" aria-label="${esc(T.play)}">▶</button>
   <div class="st-body" id="stBody"><div class="st-text" id="stText" lang="ar"></div></div>
   <div class="st-taf" id="stTaf" lang="ar" hidden><small>${esc(T.tafsirBy)}</small><div></div></div>
-  <div class="st-bot"><div class="st-sub"><span id="stNum"></span></div>
-    <div class="st-bar" aria-hidden="true"><i></i></div>
-    <div class="st-ctl fade"><button type="button" class="st-b" data-st="prev" aria-label="${esc(T.prev)}">→</button><button type="button" class="st-b pp" data-st="toggle" aria-label="${esc(T.play)}">▶</button><button type="button" class="st-b" data-st="next" aria-label="${esc(T.next)}">←</button><button type="button" class="st-b" data-st="loop" aria-pressed="false" aria-label="${esc(T.loop)}">↻</button></div></div>`;
+  <div class="st-bot">
+    <div class="st-ctl fade"><button type="button" class="st-b" data-st="prev" aria-label="${esc(T.prev)}">→</button><button type="button" class="st-b pp" data-st="toggle" aria-label="${esc(T.play)}">▶</button><button type="button" class="st-b" data-st="next" aria-label="${esc(T.next)}">←</button><button type="button" class="st-b" data-st="loop" aria-pressed="false" aria-label="${esc(T.loop)}">↻</button></div>
+    <div class="st-sub"><span id="stNum"></span></div>
+    <div class="st-bar" aria-hidden="true"><i></i></div></div>`;
   return el;
 }
 
@@ -126,7 +128,9 @@ function wake() { if (!root) return; root.classList.remove('idle'); clearTimeout
 function sleep() { if (!root) return; clearTimeout(idleTimer); root.classList.add('idle'); }
 
 // ---------- content ----------
-// STG-29: a pause mark carries a no-break space, so it never leaves its word
+// DATA-68 / STG-29: a pause sign is part of the text of the word before it (no blank, no line break between); what else
+// is not a word (۞, ۩) keeps a no-break space
+const drawn = words => words.reduce((out, x) => { if (!x.w && out.length && isPause(x.t)) out[out.length - 1].t += x.t; else out.push({ ...x }); return out; }, []);
 const wordHtml = x => `<span class="${x.w ? 'w' : 'w mk'}${memo ? ' hid' : ''}"${x.w ? ` data-w="${x.w}"` : ''}>${x.w ? '' : '\u00A0'}${esc(x.t)}</span>`;
 
 /** Show a verse, a bayt or a label. The same `id` again changes nothing. */
@@ -138,7 +142,7 @@ export function show(v) {
   root.dataset.kind = v.kind;
   $('#stCtx').textContent = v.ctx || ''; $('#stNum').textContent = v.num || '';
   const tx = $('#stText');
-  if (v.kind === 'q') tx.innerHTML = v.words.map((x, i) => (i && x.w ? ' ' : '') + wordHtml(x)).join('') + (v.vnum ? `\u00A0<span class="w vnum" data-w="${v.words.reduce((m, x) => Math.max(m, x.w || 0), 0)}v">${esc(v.vnum)}</span>` : '');
+  if (v.kind === 'q') tx.innerHTML = drawn(v.words).map((x, i) => (i && x.w ? ' ' : '') + wordHtml(x)).join('') + (v.vnum ? `\u00A0<span class="w vnum" data-w="${v.words.reduce((m, x) => Math.max(m, x.w || 0), 0)}v">${esc(v.vnum)}</span>` : '');
   else if (v.kind === 't') {
     // a bayt: every word of both hemistichs, numbered through
     let k = 0; v.words = []; const hem = h => h.split(' ').filter(Boolean).map(t => { v.words.push({ t, w: ++k }); return `<span class="w" data-w="${k}">${esc(t)}</span>`; }).join(' ');

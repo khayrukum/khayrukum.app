@@ -4,6 +4,7 @@ import { S } from '../core/strings.ar.js';
 import { M } from '../core/strings.matn.ar.js';
 import { SR } from '../core/strings.range.ar.js';
 import { esc, n } from '../core/fmt.js';
+import { joinPauses } from '../core/refs.js';
 import { loadPoems, loadPoem, loadPoemSharh, loadMeta } from '../core/load.js';
 import { config } from '../core/base.js';
 import { audioIndex } from '../core/audio-cache.js';
@@ -69,7 +70,7 @@ const P = SR.poem || SR;
     const box = ui.$('#mtSh'); document.body.classList.toggle('mt-sh', !!sel);   // MSH-17: the bars stay while the sharh is open
     if (!sel) { box.innerHTML = ''; return; }
     const x = sh?.abyat?.[sel], b = T.abyat[sel];
-    const ex = (x?.ex || []).map(({ ref, w, note }) => { const [s, a] = ref.split(':').map(Number); return `<li><span class="qf">${esc(w)}</span><span class="muted small">${esc(P.exWhere(sh.meta.suras[s - 1].name, n(a)))}${M.sep}${esc(note)}</span></li>`; }).join('');
+    const ex = (x?.ex || []).map(({ ref, w, note }) => { const [s, a] = ref.split(':').map(Number); return `<li><span class="qf">${esc(joinPauses(w))}</span><span class="muted small">${esc(P.exWhere(sh.meta.suras[s - 1].name, n(a)))}${M.sep}${esc(note)}</span></li>`; }).join('');
     box.innerHTML = `<section class="panel" id="mtBox"><p class="frag center">${esc(b[0])}${M.star}${esc(b[1])}</p><p class="muted small">${esc(M.bayt(n(sel)))}${pending(sel) ? M.sep + esc(S.reviewNote) : ''}${x ? M.sep + esc(S.oursNote) : ''}</p>${x ? `<p>${esc(x.m)}</p>${x.src?.length ? `<p class="muted small">${esc(S.source)}: ${x.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(M.sep)}</p>` : ''}${ex ? `<p class="st-exh">${esc(P.examples)}</p><ul class="st-ex">${ex}</ul>` : ''}` : shFail ? `<p class="muted" role="status" id="mtNoSh">${esc(M.sharhFail)}</p>` : ''}</section>`;
   }
 
