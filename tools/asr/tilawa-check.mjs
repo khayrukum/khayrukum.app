@@ -6,9 +6,11 @@
 //         its notes go to `pron` for tools/asr/pron-score.mjs.
 // Only Quran clips are followed: one verse (key «s:a») or verses in order («s:a-b», tools/asr/real-sets.py); the Tuhfa
 // is not in Tilawa's reference and is left out. --shard i/n: a part of the clips, to run several side by side.
+// REC-25: with @tilawa/core 3 (Tilawa v6: one tier, `lite`, its verifier always on) the rows are named tilawa-v6.
 // Telemetry is off (NFR-PRV-01); the model comes from tilawa.dev into TILAWA_CACHE_DIR, checked against its sha256.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { createTilawa } from '@tilawa/core/node';
 import { isMarkToken } from '../../site/assets/js/core/refs.js';
 
@@ -16,8 +18,9 @@ const args = process.argv.slice(2), clips = args.find((a, i) => !a.startsWith('-
 const TIER = args.includes('--tier') ? args[args.indexOf('--tier') + 1] : 'lite', PRON = args.includes('--pron');
 // --min <c>: the policy's minConfidence (default 0.6): how sure it must be before it confirms a mistake
 const MIN = args.includes('--min') ? +args[args.indexOf('--min') + 1] : null;
-const tilawa = await createTilawa({ tier: TIER, telemetry: false, threads: 2, ...(PRON ? {} : { wordVerifier: false }), cacheDir: process.env.TILAWA_CACHE_DIR || '.tilawa' });
-if (PRON && !tilawa.model?.wordVerifier) throw new Error('the word verifier of «Pronunciation Mode» did not load');
+const V6 = +createRequire(import.meta.url)('@tilawa/core/package.json').version.split('.')[0] >= 3;
+const tilawa = await createTilawa({ tier: TIER, telemetry: false, threads: 2, ...(PRON || V6 ? {} : { wordVerifier: false }), cacheDir: process.env.TILAWA_CACHE_DIR || '.tilawa' });
+if (PRON && !(V6 ? tilawa.model?.verifier : tilawa.model?.wordVerifier)) throw new Error('the word verifier of «Pronunciation Mode» did not load');
 const [SI, SN] = (args.includes('--shard') ? args[args.indexOf('--shard') + 1] : '0/1').split('/').map(Number);
 const cases = JSON.parse(fs.readFileSync(path.join(clips, 'cases.json'), 'utf8')).filter((_, i) => i % SN === SI);
 const words = (s, a) => JSON.parse(fs.readFileSync(new URL(`../../site/data/quran/${String(s).padStart(3, '0')}.json`, import.meta.url), 'utf8')).ayat[a - 1].split(' ').filter(w => w && !isMarkToken(w)).length;
@@ -41,7 +44,7 @@ for (const c of cases) {
     else if (i >= 0) pron.push({ i, cls: e.errorClass });
   }
   const locked = ev.find(e => e.type === 'position');
-  out.push({ ...c, model: `tilawa/${TIER}${PRON ? '+pron' : ''}${MIN != null ? '@' + MIN : ''}`, took: (Date.now() - t) / 1000, heard: '', marks, added, pron, raw, lockedMs: locked?.timeMs ?? null, ...(locked ? {} : { unheard: true }) });   // never followed: not «clean» (score.mjs)
+  out.push({ ...c, model: `tilawa${V6 ? '-v6' : ''}/${TIER}${PRON ? '+pron' : ''}${MIN != null ? '@' + MIN : ''}`, took: (Date.now() - t) / 1000, heard: '', marks, added, pron, raw, lockedMs: locked?.timeMs ?? null, ...(locked ? {} : { unheard: true }) });   // never followed: not «clean» (score.mjs)
   session.dispose();
 }
 await tilawa.dispose();
