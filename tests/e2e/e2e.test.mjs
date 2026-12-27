@@ -145,6 +145,7 @@ test('mushaf: a page in its own font, two faces, sura / juz\' / page, a verse ma
   assert.equal(await p.evaluate(() => [...document.querySelectorAll('.mt-pg:not(.alt) .mu-l')].every(l => l.scrollWidth <= l.clientWidth + 1) && document.documentElement.scrollWidth <= innerWidth), true, 'no line is cut');
   await p.locator('.mt-pg[data-p="121"] .w').first().click();
   assert.match(await p.textContent('#muInfo'), /المائدة ٧٨ – ص ١٢١/); assert.ok(await p.locator('.w.on').count() > 3);
+  await p.keyboard.press('Escape');   // (MSH-24: a tap with the tafsir open only closes it, so it is closed first)
   await p.click('#muNext'); await p.waitForSelector('.mt-pg[data-p="122"]:not(.alt) .w'); assert.equal(await p.textContent('#muInfo'), 'ص ١٢٢'); assert.match(await p.getAttribute('.mt-pg[data-p="122"]', 'aria-label'), /الوجه الأيسر/);
   await p.selectOption('#muJz', '30'); await p.waitForSelector('.mt-pg[data-p="582"]:not(.alt) .mu-r'); assert.match(await p.textContent('.mt-pg[data-p="582"] .mu-r'), /الحزب\s*٥٩/);
   await p.selectOption('#muSu', '114'); await p.waitForSelector('.mt-pg[data-p="604"]:not(.alt) .w'); assert.equal(await p.isDisabled('#muNext'), true);
@@ -199,6 +200,7 @@ test('MSH-17 (owner 2026-12-21): «ملء الشاشة» of the poem — the bar
   assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-idle'))), 'the bars stay while the sharh is open');
   assert.equal(await p.$eval('#mtSh', x => getComputedStyle(x).opacity), '1');
   assert.ok(await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.mt-sp')).paddingBlockEnd) > innerHeight * 0.4), 'the page has room under it for the sheet');
+  await p.keyboard.press('Escape');   // (MTN-12: a tap with the sharh open only closes it, so it is closed first)
   await p.click('#mtFull'); assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-imm'))));
   await p.waitForTimeout(3600); assert.ok(!(await p.evaluate(() => document.body.classList.contains('mt-idle'))), 'never idle out of full screen');
   assert.deepEqual(p.errors, []);
@@ -218,6 +220,7 @@ test('matn: the whole poem in fixed pages, the explanation of a bayt, the page k
   await p.click('.mt-b[data-b="6"]'); await p.waitForSelector('#mtBox .st-ex li');
   assert.match(await p.textContent('#mtBox'), /البيت ٦ – من إعداد الموقع – لم يُراجَع بعد/);
   assert.equal(await p.getAttribute('.mt-b[data-b="6"]', 'aria-pressed'), 'true');
+  await p.keyboard.press('Escape');   // (MTN-12: a tap with the sharh open only closes it, so it is closed first)
   await p.click('#mtNext'); assert.equal(await p.textContent('#mtInfo'), 'ص ٢'); assert.equal(await p.getAttribute('.mt-pg[data-p="2"]', 'aria-label'), 'صفحة ٢ – الوجه الأيسر');
   assert.equal(await p.locator('.mt-pg:not(.alt) .mt-b').first().getAttribute('data-b'), '10');
   await p.selectOption('#mtCh', '10'); assert.match(await p.textContent('#mtInfo'), /ص ٦/);

@@ -10,6 +10,7 @@ import { BACKUP_SCHEMA } from '../site/assets/js/core/backup.js';
 import { wordCount } from '../site/assets/js/core/refs.js';
 import { convert, tanzilTexts } from './audio/recitation.mjs';
 import { poemFiles } from './lib/poems.mjs';
+import { checkMakharij } from './lib/makharij.mjs';
 
 let errors = 0;
 const E = m => { fail(m); errors++; };
@@ -89,6 +90,10 @@ for (const p of poemList?.poems || []) {
   if (!poemList.groups.some(g => g.id === p.group)) E(`data/poems.json: ${p.id}.group "${p.group}" is not one of groups`);
   if (T.title !== p.title) E(`data/poems.json: ${p.id}.title differs from ${F.rel.abyat}`);
   if (p.sharh !== fs.existsSync(F.sharhOut)) E(`data/poems.json: ${p.id}.sharh is ${p.sharh}, ${F.rel.sharhOut} ${p.sharh ? 'is missing' : 'exists'}`);
+  // DATA-70: the drawings of the makharij
+  const mkFile = `data/${p.id}/makharij.json`, mkHas = fs.existsSync(path.join(SITE, mkFile));
+  if (!!p.makharij !== mkHas) E(`data/poems.json: ${p.id}.makharij is ${!!p.makharij}, ${mkFile} ${mkHas ? 'exists' : 'is missing'}`);
+  else if (mkHas) { const d = check(mkFile, 'poem-makharij'); if (d) { if (d.id !== p.id) E(`${mkFile}: id is not ${p.id}`); checkMakharij(d, T).forEach(x => E(`${mkFile}: ${x}`)); } }
   const ex = idx?.exams.find(e => e.id === p.id);
   if (p.exam !== !!(ex && ex.status === 'published')) E(`data/poems.json: ${p.id}.exam is ${p.exam}, the exam index ${ex ? `has it as ${ex.status}` : 'has no exam of that id'}`);
   const pend = Object.entries(T.review).filter(([, v]) => v !== 'verified').map(([k]) => k);

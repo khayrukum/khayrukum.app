@@ -193,6 +193,7 @@ over a phone / cut word caught / replaced word caught:
 | Tasmee + khatma | 79 % / 56 % / 93 % / 93 % | 43 % / 11 % / 96 % / 94 % | 90 % / 75 % / 90 % / 88 % |
 | Tasmee + tajweed-v2 | 36 % / 16 % / 90 % / 92 % | 13 % / 5 % / 75 % / 74 % | 69 % / 46 % / 98 % / 86 % |
 | Tasmee + whisper-base | 52 % / 39 % / 92 % / 93 % | 21 % / 5 % / 94 % / 98 % | 84 % / 59 % / 93 % / 93 % |
+| whisper-base + khatma, the same run | 87 % / 75 % / 92 % / 90 % | 62 % / 13 % / 92 % / 92 % | 97 % / 92 % / 88 % / 88 % |
 | khatma + tajweed-v2 (as above) | 93 % / 69 % / 92 % / 87 % | 62 % / 33 % / 74 % / 70 % | 95 % / 90 % / 88 % / 79 % |
 
 | judge, the Quran | alone | with khatma | with whisper-base |
@@ -205,9 +206,11 @@ over a phone / cut word caught / replaced word caught:
   `r2`, so nearly every bayt has a false mark, and the high «caught» says little: it marks too much. Its model was trained on Quran recitation
   only, and it writes other sounds than those recited. The table is not the cause: the same code gives its published table, sound for sound, on 300 verses.
 - **Beside khatma it leaves fewer correct abyat clean than tajweed-v2 does**, on the three voices and over a phone, though it lets fewer changed
-  words through, above all on `r1`. khatma + tajweed-v2 stays the pair for the Tuhfa.
+  words through, above all on `r1`. So Tasmee does not join the two pairs to be compared on the trial page:
+  khatma + tajweed-v2, ahead on the reference recitation and on `r1` over a phone, and whisper-base + khatma, ahead on `r2`.
 - **On the Quran neither is ahead of the page's Whisper.** Tilawa v6 gives no false mark in 248 clips, but misses nearly half of the replaced words
-  (v3 caught 65–66 % of the cut and 50–53 % of the replaced). Tasmee catches more, with false marks over a phone (90 %).
+  (v3 caught 65–66 % of the cut and 50–53 % of the replaced). Tasmee catches more, but over a phone only 90 % of the correct verses stay
+  without a false mark.
 - **Fast**: on the runner Tasmee takes 0.03–0.04 × real time and Tilawa v6 0.05–0.06 (in Python and Node, not in a page).
 - In the bench a replaced word could be the same word again, which nobody can catch. It had not happened in any clip measured before, and no longer can (`donor.py`).
 - Cautions: the reference recitation may be in the training data of both (they name large public collections); cut and replaced words are made, and the phone simulated.

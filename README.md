@@ -31,6 +31,8 @@
   وفي «المصحف»: إذا أُمسك الهاتف بالعرض ظهر الوجهان كاملين على الشاشة كلها دائمًا (هيئة «ملء الشاشة»)، وتختفي
   الأزرار بعد لحظات وتعود بنقرة على الصفحة، والسحب يقلّب الصفحة ولا يُظهرها؛ وإذا أُعيد الهاتف قائمًا عادت الصفحة كما
   كانت، برأسها وروابطها.
+  وصفحة المتن («متن التحفة» و«متن المقدمة الجزرية») مثل «المصحف» في ذلك كله: بالعرض صفحتان كاملتان، والنقر خارج
+  التفسير أو الشرح المفتوح يغلقه ولا يفعل غير ذلك.
   وأزرار «المصحف» وصفحة المتن علامات بلا كلمات، لكل علامة اسم واحد يقرؤه قارئ الشاشة: سهمان للصفحة السابقة
   والتالية، وميكروفون لـ«تسميع حر»، ومثلث لـ«تلاوة»، وأربعة أركان لـ«ملء الشاشة / صغّر العرض»؛ ورقم الصفحة مكتوب
   بالكلمات. وهي شريط واحد نحيف أسفل الصفحة؛ وإذا أُمسك الهاتف بالعرض صارت أزرارًا مستديرة على جانبي الصفحتين لا
@@ -63,7 +65,8 @@ links        core/go.js: a stretch of mushaf pages → range/?m=quran&u=P&a=&b= 
              the Tuhfa's matn ↔ exam ↔ range/?m=tuhfa; any other poem of data/poems.json the same way:
              matn/?m=<id> ↔ exam/?id=<id> ↔ range/?m=<id> (go.poem(id), MAT-08, MTN-10) — only the ones it has:
              matn/?m=jazariyya «متن المقدمة الجزرية» has its sharh (CNT-06; not precached: read when the page opens and
-             kept from then on, OFF-05b) and its exam exam/?id=jazariyya (EX-43; a family of the random exam with its
+             kept from then on, OFF-05b; abyat 9–19
+             carry the moving drawing of the makharij, MTN-14, `core/makhraj.js`) and its exam exam/?id=jazariyya (EX-43; a family of the random exam with its
              18 chapters, RND-12; «سجلي» under «المقدمة الجزرية»), no recitation (LIC-34)
 random       «الاختبار العشوائي» (2026-12-25, RND-14…18): the Quran is one material, «القرآن الكريم», asked over any span of
              the mushaf — chosen with the picker of «اختبار أي مدى» (one module, core/span-pick.js: same kinds, same
@@ -82,15 +85,17 @@ budget       every build prints and checks the precache the full build would hav
              once read instead (OFF-05d: the owner's review list), the first page ever keeps what it read once the
              worker has it — a read still on its way too (OFF-05e) — and such a file, like a kept sharh, is asked of
              the network first, the kept copy answering offline (OFF-05f)
-mushaf       mushaf/ on a phone held sideways (a short wide view with a coarse first pointer) is always in the layout of
+mushaf       mushaf/ and matn/ (MTN-13) on a phone held sideways (a short wide view with a coarse first pointer) is always in the layout of
              «ملء الشاشة»: the two whole faces, the controls beside them, shown on a tap only (MSH-21, MSH-17). The layout
              follows the phone; the saved choice, the page, the marked verse and the history do not. The pickers and
              the links to listen / test / «عن السورة» are reached upright; the hub is one of the sideways controls.
+             A tap outside an open tafsir (mushaf/) or sharh (matn/) closes it and does nothing else (MSH-24, MTN-12).
+             The two pages are one kind and behave alike (NFR-FEEL-11).
              A short wide window with a mouse keeps the ordinary page.
 controls     mushaf/ and matn/ (MSH-22): one strip of 45 px at the foot, in and out of «ملء الشاشة» — signs with one
              name each (→ ← the page before / after, a microphone «تسميع حر», a triangle «تلاوة», four corners «ملء
              الشاشة / صغّر العرض»), the page in words; «انتهيت» stays a word while «التسميع الحر» listens. On a phone
-             held sideways, in mushaf/, the same signs are round buttons beside the two pages (nothing over a page),
+             held sideways, in mushaf/ and matn/, the same signs are round buttons beside the two pages (nothing over a page),
              with a house that leads to the hub. The stylesheet's limit is 45 KB since then (NFR-PERF-03).
 offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page (and the outlines, OFF-32)
 outlines     «قبل أن تبدأ» of «اختبار أي مدى» is there for every span: a fold per sura (QZ-21), holding «من مقاصد السورة»
@@ -178,4 +183,7 @@ QuranEnc.com (https://quranenc.com/ar/browse/arabic_mokhtasar), version V1.0.0 (
 terms (kept in `data/source/mokhtasar/aims.json`): no change, addition or deletion; credit to the publisher and to
 QuranEnc.com; the version number shown; new versions followed. Only the one line «من مقاصد السورة» of each sura is
 shown, byte for byte (`tools/import-sura-info.mjs`, CNT-05, LIC-33); check QuranEnc for a new version before a release.
-Fonts: SIL OFL. Other content: © the project, all rights reserved.
+Fonts: SIL OFL, except the King Fahd Complex's. «KFGQPC HAFS Uthmanic Script», version 2.2
+(`site/assets/fonts/kfgqpc-hafs-22.woff2`, the Quran face of a build whose `quranFont` in `site/config.json` is `hafs`:
+trial `hafs`, release `amiri`) is free to use, copy and distribute, never to be sold or modified; its licence is in
+`site/assets/fonts/LICENSES/KFGQPC-Hafs.txt` and its source in the README beside it (LIC-36, DEP-12). Other content: © the project, all rights reserved.

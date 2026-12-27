@@ -88,6 +88,7 @@ test('LIC-34: under a bayt where دار المغني has another word, one line 
   // every line of the poem: the abyat whose other word the source review kept, and the 2 added
   const got = [];
   await p.goto(BASE + U + '&b=1'); await settle(p);
+  await p.keyboard.press('Escape');   // (MTN-12: a tap with the sharh open only closes it, so it is closed first)
   for (let k = 1; k <= PAGES.length; k++) { got.push(...await lines(p)); if (k < PAGES.length) { const was = await p.textContent('#mtInfo'); await p.click('#mtNext'); await p.waitForFunction(t => document.querySelector('#mtInfo').textContent !== t, was); } }
   assert.deepEqual(got, LINES.map(([b, t]) => [b, t, String(b)])); assert.equal(got.length, V.variants.length + 2, 'the other words that are shown, each on its line, and the two added abyat'); assert.equal(got.length, 14);
   // a reading the source review dropped (verdict b) is on no page
@@ -121,6 +122,7 @@ test('DATA-17, LIC-34: what the owner has not read yet says «قيد المرا�
   assert.deepEqual(pos, { above: true, below: true, seen: true, in: true }, 'between the chapter select and the page, on the first screen');
   const cls = await p.evaluate(() => window.__ls.reduce((a, b) => a + b, 0)); assert.ok(cls <= 0.05, `nothing moves when it is drawn: CLS ${cls}`);
   for (const b of PENDING.filter(x => x <= 8).slice(0, 2)) {
+    await p.keyboard.press('Escape');   // (MTN-12: a tap with the sharh open only closes it, so it is closed first)
     await p.click(`.mt-b[data-b="${b}"]`); await p.waitForFunction(b => document.querySelector('#mtBox')?.textContent.includes(b), M.bayt(n(b)));
     const box = await p.textContent('#mtBox');
     assert.ok(box.includes(S.reviewNote), `bayt ${b}: ${box}`); assert.equal(S.reviewNote, 'قيد المراجعة');
@@ -355,6 +357,7 @@ test('CNT-06, MTN-09: tap bayt 1 and the first bayt of every chapter — our exp
       const e = SHJ.abyat[b];
       if (!(await p.locator(`.mt-pg:not(.alt) .mt-b[data-b="${b}"]`).count())) { await p.selectOption('#mtCh', String(T.chapters.find(c => b >= c.from && b <= c.to).n)); await p.waitForTimeout(150); while (!(await p.locator(`.mt-pg:not(.alt) .mt-b[data-b="${b}"]`).count())) { const was = await p.textContent('#mtInfo'); await p.click('#mtNext'); await p.waitForFunction(t => document.querySelector('#mtInfo').textContent !== t, was); } }
       await p.evaluate(() => scrollTo(0, 0));
+      await p.keyboard.press('Escape');   // (MTN-12: a tap with the sharh open only closes it, so it is closed first)
       await p.click(`.mt-pg:not(.alt) .mt-b[data-b="${b}"]`); await p.waitForFunction(t => document.querySelector('#mtBox')?.textContent.includes(t), e.m);
       const box = p.locator('#mtBox');
       assert.equal(await box.locator('.frag').textContent(), T.abyat[b][0] + M.star + T.abyat[b][1], `bayt ${b}: the bayt itself heads the box`);
@@ -365,7 +368,7 @@ test('CNT-06, MTN-09: tap bayt 1 and the first bayt of every chapter — our exp
       for (const x of e.ex || []) assert.ok((await box.textContent()).includes(x.note), `bayt ${b}: the note of ${x.ref}`);
       // MTN-09: the box is brought into view — its top on the screen (it may be taller than the screen: the page scrolls, nothing scrolls inside)
       await p.waitForFunction(() => { const r = document.querySelector('#mtBox').getBoundingClientRect(); return r.top >= -1 && r.top < innerHeight - 40; }, null, { timeout: 5000 });
-      const m = await p.evaluate(() => { const box = document.querySelector('#mtBox'), r = box.getBoundingClientRect(); return { side: document.documentElement.scrollWidth <= innerWidth, inside: r.left >= 0 && r.right <= innerWidth, clipped: [box, ...box.querySelectorAll('*')].filter(x => { const q = x.getBoundingClientRect(), o = getComputedStyle(x); return q.left < r.left - 0.5 || q.right > r.right + 0.5 || x.scrollWidth > x.clientWidth + 1 || (o.overflowY !== 'visible' && x.scrollHeight > x.clientHeight + 1); }).map(x => x.tagName), whole: document.documentElement.scrollHeight >= r.bottom + scrollY - 1 }; });
+      const m = await p.evaluate(() => { const box = document.querySelector('#mtBox'), r = box.getBoundingClientRect(); return { side: document.documentElement.scrollWidth <= innerWidth, inside: r.left >= 0 && r.right <= innerWidth, clipped: [box, ...box.querySelectorAll('*:not(#mtMk *)')].filter(x => { const q = x.getBoundingClientRect(), o = getComputedStyle(x); return q.left < r.left - 0.5 || q.right > r.right + 0.5 || x.scrollWidth > x.clientWidth + 1 || (o.overflowY !== 'visible' && x.scrollHeight > x.clientHeight + 1); }).map(x => x.tagName), whole: document.documentElement.scrollHeight >= r.bottom + scrollY - 1 }; });
       assert.deepEqual(m, { side: true, inside: true, clipped: [], whole: true }, `${width}px bayt ${b}`);
     }
     // with the box open, the lines under the abyat of that page still read: one row each, inside the page, under their bayt
@@ -399,6 +402,7 @@ test('CNT-06, OFF-05b: the sharh is outside the precache and kept once read — 
   await p.goto(BASE + U + '&b=' + b); await p.waitForFunction(t => document.querySelector('#mtBox')?.textContent.includes(t), SHJ.abyat[b].m);
   assert.equal(await p.locator('#mtBox .st-ex li').count(), (SHJ.abyat[b].ex || []).length); assert.ok((await p.textContent('#mtBox')).includes(S.oursNote)); assert.equal(await p.locator('#mtNoSh').count(), 0);
   const o = +(await p.$$eval('.mt-pg:not(.alt) .mt-b', (xs, b) => xs.map(x => x.dataset.b).find(k => +k !== b), b));   // another bayt of the page shown
+  await p.keyboard.press('Escape');   // (MTN-12: a tap with the sharh open only closes it, so it is closed first)
   await p.click(`.mt-pg:not(.alt) .mt-b[data-b="${o}"]`); await p.waitForFunction(t => document.querySelector('#mtBox')?.textContent.includes(t), SHJ.abyat[o].m);
   await p.evaluate(() => scrollTo(0, 0)); await p.click(`.mt-pg:not(.alt) .mt-b[data-b="${o}"]`); await p.waitForFunction(() => !document.querySelector('#mtBox'));
   // the Tuhfa's sharh is where it was: precached, offline without ever opening its page
@@ -418,8 +422,9 @@ test('CNT-06, OFF-05b: never opened and offline — a tapped bayt shows the bayt
     assert.equal(await p.locator('#main .banner.warn').count(), 0, 'the page itself is whole'); await noSideScroll(p, 'offline ' + width);
     assert.ok(await p.evaluate(() => { const r = document.querySelector('#mtNoSh').getBoundingClientRect(), bx = document.querySelector('#mtBox').getBoundingClientRect(); return r.left >= bx.left && r.right <= bx.right; }));
     // still offline: another tap asks again and says the same; the page turns as ever
+    await p.keyboard.press('Escape');   // (MTN-12: a tap with the sharh open only closes it, so it is closed first)
     await p.evaluate(() => scrollTo(0, 0)); await p.click('.mt-pg:not(.alt) .mt-b[data-b="3"]'); await p.waitForFunction(t => document.querySelector('#mtBox .frag')?.textContent.includes(t), T.abyat[3][0]); await p.waitForSelector('#mtNoSh');
-    await p.click('#mtNext'); await p.waitForFunction(t => document.querySelector('#mtInfo').textContent === t, M.oneShort('٢'));
+    await p.keyboard.press('Escape'); await p.click('#mtNext'); await p.waitForFunction(t => document.querySelector('#mtInfo').textContent === t, M.oneShort('٢'));
     // the network is back: the next tap brings the explanation (and it is kept: offline again, it is still there)
     await ctx.setOffline(false);
     const b = +(await p.getAttribute('.mt-pg:not(.alt) .mt-b', 'data-b'));

@@ -83,6 +83,7 @@ test('MTN-10: «matn/», «matn/?m=tuhfa» and an unknown poem draw the same pag
   assert.deepEqual(await p.$$eval('#main nav.go a', xs => xs.map(x => [x.textContent, new URL(x.href).pathname + new URL(x.href).search])), [[M.goTest('التحفة'), '/exam/?id=tuhfa'], ...(HEARD ? [[M.goListen('التحفة'), '/range/?m=tuhfa']] : [])], 'its exam, and its listening page when the build holds its recitation (HUB-16)');
   assert.equal(M.goTest('التحفة'), 'اختبار التحفة'); assert.equal(M.goListen('التحفة'), '▶ الاستماع إلى التحفة'); assert.equal(M.titleOf('تحفة الأطفال'), M.pageTitle);
   // the place is kept where it always was
+  await p.keyboard.press('Escape');   // (MTN-12: a tap with the sharh open only closes it, so it is closed first)
   await p.click('#mtNext'); await p.waitForTimeout(200);
   assert.equal((await kv(p, 'ui:matn')).p, 2); assert.equal(await kv(p, 'ui:matn:tuhfa') ?? null, null);
   await p.goto(BASE + 'matn/?m=tuhfa'); await settle(p);
@@ -116,6 +117,7 @@ test('MTN-10, MAT-08: a second poem is data — its matn page, its sharh, its ow
   await p.waitForTimeout(700);   // the glide
   assert.ok(await p.evaluate(() => { const r = document.querySelector('#mtBox').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), 'the sharh is in view (MTN-09)');
   // bayt 4 is under review in this poem (bayt 4 of the Tuhfa is not)
+  await p.keyboard.press('Escape');   // (MTN-12: a tap with the sharh open only closes it, so it is closed first)
   await p.click('.mt-b[data-b="4"]'); await p.waitForFunction(t => document.querySelector('#mtBox')?.textContent.includes(t), SH.abyat[4].m);
   assert.ok((await p.textContent('#mtBox')).includes(S.reviewNote)); assert.ok((await p.textContent('#mtBox .frag')).includes(T.abyat[4][0]), 'the box is bayt 4 of this poem');
   await noSideScroll(p);

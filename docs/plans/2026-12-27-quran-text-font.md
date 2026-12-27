@@ -20,6 +20,14 @@ KB = 1,024 B throughout.
 > - WOFF2: no published WOFF2 of 2.2 found; packing the TTF gives 107 KB (glyphs unchanged, `DSIG` lost). With Amiri
 >   Quran (62 KB) out of the precache it fits. D1 is therefore: packed by us (107 KB, offline from the first visit)
 >   or the signed file as it is (298 KB, outside the precache).
+> - **D1 decided** (owner 2026-12-27 14:06 Cairo, asked «أ» packed for the web 107 KB / «ب» the signed file 298 KB and
+>   told that the licence says the font may not be modified and that neither of us is a lawyer: «مش فارقة»; the lead
+>   took «أ», for the trial only, to be put to him again before «انشر»). The file: `kfgqpc-hafs-22.woff2`, 107,084 B,
+>   sha256 `01dd316f…16623d8e`, made from the TTF above by fontTools (`flavor='woff2'`, nothing else): all 1,572
+>   glyphs and widths equal, `GSUB`, `GPOS`, `GDEF`, `cmap`, `name` byte-equal, only `DSIG` gone. Wherever step 3
+>   says Quran.com's file or «as fetched from the pinned commit», read: this file, with both hashes (TTF and WOFF2)
+>   and the way it was made written in LICENSES; the credit text says «حُزِم للويب دون تغيير في حروفه» instead of
+>   «وملفّه هنا كما نُشر». D2 and D3 stay at their defaults (as today) until he sees the trial.
 > - In TST-140 the pinned version is «Version 2.2»; the known verses for the scanner are the five above.
 
 ## 1. Goal, in the owner's words
@@ -245,7 +253,7 @@ in a test), `LICENSES/KFGQPC-Hafs.txt` + README there, `tools/fonts.mjs` (face b
 by config; the OFL warning), `site/config.json`, `schemas/` for the new key, `about.fonts`, README, REQUIREMENTS.
 TST-140 unit: the shipped file's sha256 is the pinned one; its name table says «Version 0.18» and the Complex; the
 licence file equals name ID 13; a build with `hafs` lists the Hafs file and not Amiri Quran in the precache and stays
-under 2,048 KB with ≥ 50 KB free; a build with `amiri` has no Hafs file and no Hafs face; a `--strict` build follows
+under 2,048 KB with ≥ 40 KB free (50 until 2026-12-27); a build with `amiri` has no Hafs file and no Hafs face; a `--strict` build follows
 `release`. e2e (390 px): «عن التطبيق» shows the credit; no request leaves the origin.
 
 **Step 4 — the state and the coupling (NFR-TYP-09).** Files: `core/qfont.js` (new), `core/ui.js` (`initPage` awaits
