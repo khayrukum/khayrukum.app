@@ -115,7 +115,7 @@ test('«أوائل الحروف»: first letters only, tap reveals a word, a non
   await p.click('.rt[data-round="first-letters"]'); await p.click('[data-act="drillMore"]'); await p.waitForSelector('#qs article.drill');
   const letters = await p.locator('#qs button.fl').allInnerTexts();
   const least = await p.locator('#qs .qtag').innerText() === 'آية ١' ? 1 : 3; // the deck is shuffled: 2:1 is one word
-  assert.ok(letters.length >= least && letters.every(x => [...x].length === 1), 'one letter per word: ' + JSON.stringify(letters.slice(0, 12)));
+  assert.ok(letters.length >= least && letters.every(x => /^\p{L}[\u06D6-\u06DC]*$/u.test(x)), 'one letter per word, with its pause sign where it has one (DATA-68): ' + JSON.stringify(letters.slice(0, 12)));
   await p.locator('#qs button.fl').first().click(); await p.waitForTimeout(80);
   assert.ok([...(await p.locator('#qs .fl.open').first().innerText())].length > 1, 'the tapped letter shows its whole word');
   const first = await p.locator('#qs .qtag').innerText();
