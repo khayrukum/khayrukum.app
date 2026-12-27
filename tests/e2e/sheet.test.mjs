@@ -80,7 +80,7 @@ const pg = p => p.$eval('#muPg', x => x.value);
 const faces = p => p.evaluate(() => [...document.querySelectorAll('.mt-pg .mu-ln')].filter(x => x.offsetParent).map(x => { const b = x.getBoundingClientRect(); return [b.left, b.width, b.height].map(Math.round).join(); }));
 
 for (const [W, H, full] of SIZES) {
-  test(`TST-144 a, f, g (MSH-24): «المصحف» ${name(W, H, full)} — a tap on the paper, on another verse or on the same one closes the tafsir and nothing more; a tap inside it closes nothing`, async () => {
+  test(`TST-144 a, f, g (MSH-24): «المصحف» ${name(W, H, full)} — a tap on the paper or on the same verse closes the tafsir and nothing more, a tap on another verse changes the sheet to it; a tap inside it closes nothing`, async () => {
     const p = await mushaf(W, H, full), at = name(W, H, full), f0 = await faces(p);
     await openAt(p);
     await tap(p, '#muTaf p[aria-live]'); assert.equal(await shut(p), false, at + ': a tap on the sheet\'s text closes nothing');
@@ -88,8 +88,11 @@ for (const [W, H, full] of SIZES) {
     assert.equal(await cls(p, 'mt-idle'), false, at + ': the controls are shown after the closing tap');
     assert.deepEqual(await faces(p), f0, at + ': the faces do not move (NFR-FEEL-03)');
     await openAt(p); p.asked.length = 0;
-    await tap(p, word(113)); await isShut(p, at + ': another verse');
-    await p.waitForTimeout(300); assert.deepEqual(p.asked, [], at + ': its tafsir is not asked for');
+    // owner 2026-12-27 21:30 Cairo, on the trial: «لما ادوس على ايه او بيت بتقفل الشرح ليه؟ المفروض يغير الشرح للبيت الجديد ميقفلش الشرح خالص»
+    await tap(p, word(113)); await p.waitForTimeout(300);
+    assert.deepEqual([await shut(p), await p.$$eval('.w.on', xs => [...new Set(xs.map(x => x.dataset.v.split(':')[0]))])], [false, ['113']], at + ': another verse — the sheet stays and is that verse\'s');
+    assert.match(await p.textContent('#muTaf b'), /الفلق/, at + ': the sheet\'s head names the new verse\'s sura');
+    await tap(p, '.mt-pg .ph'); await isShut(p, at + ': the paper, after the change');
     await openAt(p); await tap(p, '.mt-pg .w.on'); await isShut(p, at + ': the same verse');
     assert.equal(await pg(p), '٦٠٤'); assert.deepEqual(p.errors, []);
   });
@@ -139,17 +142,20 @@ async function matn(W, H, full, url = 'matn/') {
 const BAYT = b => `.mt-b[data-b="${b}"]`;
 const pressed = p => p.$$eval('.mt-b[aria-pressed=true]', xs => xs.map(x => +x.dataset.b));
 const openBayt = async (p, b = 2) => { await tap(p, BAYT(b)); await p.waitForSelector('#mtBox'); await p.waitForTimeout(200); };
-const noBox = async (p, why) => { assert.equal(await p.locator('#mtBox').count(), 0, why); assert.deepEqual(await pressed(p), [], why); assert.equal(await cls(p, 'mt-sh'), false, why); };
+const noBox = async (p, why) => { assert.equal(await p.locator('#mtBox').count(), 0, why); assert.deepEqual(await pressed(p), [], why); assert.equal(await cls(p, 'mu-open'), false, why); };   // (the class of «المصحف»'s sheet: the matn's is the same sheet since 2026-12-27)
 const info = p => p.textContent('#mtInfo');
 
 for (const url of ['matn/', 'matn/?m=jazariyya']) for (const [W, H, full] of SIZES) {
   const at = `${url} ${name(W, H, full)}`;
-  test(`TST-144 h, i (MTN-12): ${at} — a tap on the paper, another bayt, the same one, a button or a link closes the sharh and nothing more`, async () => {
+  test(`TST-144 h, i (MTN-12): ${at} — a tap on the paper, the same bayt, a button or a link closes the sharh and nothing more; another bayt changes the sharh to it`, async () => {
     const p = await matn(W, H, full, url), here = p.url(), i0 = await info(p);
     await openBayt(p);
     await tap(p, '#mtBox .frag'); assert.equal(await p.locator('#mtBox').count(), 1, at + ': a tap inside closes nothing');
     await tap(p, '.mt-pg:not(.alt) .ph'); await noBox(p, at + ': the paper');
-    await openBayt(p); await tap(p, BAYT(3)); await noBox(p, at + ': another bayt');
+    await openBayt(p); await tap(p, BAYT(3)); await p.waitForTimeout(300);
+    assert.deepEqual([await p.locator('#mtBox').count(), await pressed(p), await cls(p, 'mu-open')], [1, [3], true], at + ': another bayt — the sheet stays and is that bayt\'s');
+    assert.match(await p.textContent('#mtSh'), /البيت ٣/, at + ': the sheet names bayt 3');
+    await tap(p, '.mt-pg:not(.alt) .ph'); await noBox(p, at + ': the paper, after the change');
     await openBayt(p); await tap(p, BAYT(2)); await noBox(p, at + ': the same bayt');
     await openBayt(p); await tap(p, '#mtNext'); await noBox(p, at + ': the page button'); assert.equal(await info(p), i0, at + ': no page turned');
     const link = full || W > H ? null : '#main nav.go a';   // (sideways the links are reached upright, MTN-13)
@@ -180,7 +186,7 @@ for (const url of ['matn/', 'matn/?m=jazariyya']) for (const [W, H, full] of SIZ
   });
 }
 
-test('TST-144 n (MTN-12, OFF-05b): the box of a sharh that did not come keeps its retry tap on its own bayt; every other tap closes it; «×» fits at 320 px', async () => {
+test('TST-144 n (MTN-12, OFF-05b): the box of a sharh that did not come keeps its retry tap on its own bayt; a tap on another bayt changes it, every other tap closes it; «×» fits at 320 px', async () => {
   for (const W of [320, 390]) {
     const p = await page(W, 844); let asked = 0;
     await p.context().route('**/data/jazariyya/sharh.json', r => { asked++; return r.abort(); });
@@ -189,7 +195,8 @@ test('TST-144 n (MTN-12, OFF-05b): the box of a sharh that did not come keeps it
     const was = asked; await tap(p, BAYT(2)); await p.waitForTimeout(300);
     assert.ok(asked > was, 'asked again'); assert.equal(await p.locator('#mtBox').count(), 1, 'the box stays'); assert.deepEqual(await pressed(p), [2]);
     assert.ok(await p.evaluate(w => document.documentElement.scrollWidth <= w, W), 'no sideways scroll at ' + W);
-    await tap(p, BAYT(3)); await noBox(p, 'another bayt');
+    await tap(p, BAYT(3)); await p.waitForTimeout(300); assert.deepEqual([await p.locator('#mtBox').count(), await pressed(p)], [1, [3]], 'another bayt changes the box to it');
+    await tap(p, '.mt-pg:not(.alt) .ph'); await noBox(p, 'the paper');
     await openBayt(p); await tap(p, '.mt-pg:not(.alt) .ph'); await noBox(p, 'the paper');
     assert.deepEqual(p.errors, []);
   }
@@ -242,6 +249,8 @@ test('TST-144 (MSH-24, MTN-12): a tap on a disabled page button closes the sheet
     const p = await matn(W, H, full), at = `matn ${name(W, H, full)}`;
     await openBayt(p); assert.equal(await p.$eval('#mtPrev', x => x.disabled), true, at);
     const c = await p.$eval('#mtPrev', x => { const b = x.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
+    // (the matn's sharh is the tafsir's sheet since 2026-12-27: upright it lies over the strip too)
+    if (await p.evaluate(c => !!document.elementFromPoint(...c).closest('#mtSh'), c)) continue;
     await drag(p, c, c); await noBox(p, at); tried++;
   }
   assert.ok(tried >= 6, 'cases where the button can be tapped: ' + tried);
@@ -271,7 +280,9 @@ test('TST-144 (MTN-12, MSH-03): matn — the face of the bayt tapped is the read
   }
 });
 
-test('TST-144 (NFR-FEEL; MSH-24, MTN-12): closing loses no place — the verse or bayt in view stays where it is; out of view, it is brought in', async () => {
+// (until 2026-12-27 the room a sheet took was kept after it closed; the owner: «لما بدوس فا اي مكان عشان الشرح يقفل
+// بيحصل كده» — an empty half of a screen. Now the page goes back to how it was, TST-144 q; here only: in view)
+test('TST-144 (NFR-FEEL; MSH-24, MTN-12): closing leaves the verse or bayt in view', async () => {
   // the Tuhfa's bayt 8, read through its sharh to the foot, then a tap in the margin
   {
     const p = await matn(390, 844, false); await openBayt(p, 8);
@@ -284,14 +295,46 @@ test('TST-144 (NFR-FEEL; MSH-24, MTN-12): closing loses no place — the verse o
     const p = await make(), at = `${kind} ${name(W, H, full)}`; await open1(p); await p.waitForTimeout(600);
     // as far down as still shows it whole
     await p.evaluate(s => { const x = [...document.querySelectorAll(s)].find(e => e.getClientRects().length), sp = document.querySelector('.mt-sp'), own = getComputedStyle(sp).position === 'fixed'; (own ? sp : window).scrollBy({ top: x.getBoundingClientRect().top - 40, behavior: 'instant' }); }, item);
-    await p.waitForTimeout(200); const a = await vis(p, item);
+    await p.waitForTimeout(200);
     await p.keyboard.press('Escape'); await p.waitForTimeout(400);
     const z = await vis(p, item);
     assert.ok(z.t >= -0.5 && z.b <= z.H, `${at}: in view (${JSON.stringify(z)})`);
-    if (a.t >= 0 && a.b <= a.H - 45) assert.ok(Math.abs(z.t - a.t) <= 2, `${at}: it did not move (${a.t} → ${z.t})`);
     assert.deepEqual(p.errors, []);
   }
 });
+
+// TST-144 q (owner 2026-12-27, his phone: after the closing tap the lower half of the screen was empty — no link, no
+// strip): after a close by any means the page is as it was before the sheet opened
+const shape = (p, item) => p.evaluate(s => {
+  const x = [...document.querySelectorAll(s)].find(e => e.getClientRects().length).getBoundingClientRect(), n = document.querySelector('.mt-nav').getBoundingClientRect();
+  const app = document.querySelector('#app'), f = document.querySelector('#footer').getBoundingClientRect(), d = document.documentElement;
+  return { h: d.scrollHeight, y: scrollY, nav: [Math.round(n.top), Math.round(n.bottom)], navSeen: n.top >= 0 && n.bottom <= innerHeight + 0.5,
+    blank: Math.round(d.scrollHeight - scrollY - f.bottom - parseFloat(getComputedStyle(app).paddingBottom)), seen: x.top >= -0.5 && x.top < innerHeight };
+}, item);
+for (const [kind, make, item, x] of [
+  ['matn', () => matn(390, 844, false), BAYT(3), '#mtShX'],
+  ['matn jazariyya', () => matn(390, 844, false, 'matn/?m=jazariyya'), BAYT(3), '#mtShX'],
+  ['«المصحف»', () => mushaf(390, 844, false), word(112), '#muTafX'],
+]) {
+  test(`TST-144 q (MSH-24, MTN-12, NFR-FEEL): ${kind} — closed by a tap outside, «×» or Escape, the page is as before: no blank left, the strip and the links in place`, async () => {
+    const p = await make(), sheet = kind.startsWith('matn') ? '#mtSh' : '#muTaf';
+    for (const how of ['tap', 'x', 'Escape']) for (const [from, while_] of [[0, 0], [0, 250], [120, 250], [120, -120]]) {
+      const why = `${kind}, ${how}, scrolled ${from} before and ${while_} while open`;
+      await p.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), from); await p.waitForTimeout(100);
+      const at = await point(p, item), was = await shape(p, item);
+      await drag(p, at, at); await p.waitForSelector(sheet + ':not([hidden])'); await p.waitForTimeout(250);
+      const h = await p.evaluate(() => document.documentElement.scrollHeight);
+      assert.ok(h > was.h && h <= was.h + 0.42 * 844 + 2, `${why}: while open longer only by the room under the sheet (${was.h} → ${h})`);
+      await p.evaluate(d => scrollBy({ top: d, behavior: 'instant' }), while_); await p.waitForTimeout(100);
+      if (how === 'tap') await drag(p, [6, 120], [6, 120]); else if (how === 'x') await tap(p, x); else await p.keyboard.press('Escape');
+      await p.waitForTimeout(300);
+      assert.equal(await p.locator(sheet + ':not([hidden])').count(), 0, why);
+      assert.deepEqual(await shape(p, item), was, why);
+      assert.ok(was.blank <= 8 && was.seen && was.navSeen, `${why}: ${JSON.stringify(was)}`);
+    }
+    assert.deepEqual(p.errors, []);
+  });
+}
 
 test('TST-144 d (MSH-24, NFR-A11Y): the faces\' place that takes the focus after «×» is a named group, only while it has it', async () => {
   const p = await mushaf(390, 844, false);
@@ -301,12 +344,12 @@ test('TST-144 d (MSH-24, NFR-A11Y): the faces\' place that takes the focus after
   await p.evaluate(() => document.activeElement.blur()); assert.deepEqual(await a(), [null, null, null]);
 });
 
-test('TST-144 (MSH-24, MTN-12): «×» stands beside the first line and stays while the sharh scrolls; 44 px to the finger', async () => {
+test('TST-144 (MSH-24, MTN-12): «×» stands beside the title of its sheet and stays while the sharh scrolls; 44 px to the finger', async () => {
   for (const [W, H, full] of SIZES) {
     const p = await matn(W, H, full), at = name(W, H, full); await openBayt(p, 8); await p.waitForTimeout(600);
-    const q = () => p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), x = r('#mtShX'), f = r('#mtBox .frag'), sh = r('#mtSh'), e = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return { x: [x.left, x.top, x.width, x.height, x.bottom], f: [f.top, f.bottom], sh: [sh.top, sh.bottom], hit: e?.closest('#mtShX') != null, text: (() => { const g = document.createRange(); g.selectNodeContents(document.querySelector('#mtBox .frag')); return Math.min(...[...g.getClientRects()].map(c => c.left)); })() }; });
-    const a = await q();
-    assert.ok(a.x[2] >= 44 && a.x[3] >= 44, at); assert.ok(a.x[1] < a.f[1] && a.x[4] > a.f[0], `${at}: beside the first line ${JSON.stringify(a)}`);
+    const q = () => p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), x = r('#mtShX'), f = r('#mtBox b'), sh = r('#mtSh'), e = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return { x: [x.left, x.top, x.width, x.height, x.bottom], f: [f.top, f.bottom], sh: [sh.top, sh.bottom], hit: e?.closest('#mtShX') != null, text: (() => { const g = document.createRange(); g.selectNodeContents(document.querySelector('#mtBox b')); return Math.min(...[...g.getClientRects()].map(c => c.left)); })() }; });
+    const a = await q();   // (the title and «×» in one row, as the tafsir's: the matn's sheet is that sheet since 2026-12-27)
+    assert.ok(a.x[2] >= 44 && a.x[3] >= 44, at); assert.ok(a.x[1] < a.f[1] && a.x[4] > a.f[0], `${at}: beside the title ${JSON.stringify(a)}`);
     assert.ok(a.text >= a.x[0] + a.x[2] - 0.5, `${at}: over none of its words`);
     await p.evaluate(() => { const sh = document.querySelector('#mtSh'); if (getComputedStyle(sh).position === 'fixed') sh.scrollTop = 120; else scrollBy({ top: document.querySelector('#mtShX').getBoundingClientRect().top + 120, behavior: 'instant' }); });
     await p.waitForTimeout(200); const b = await q();

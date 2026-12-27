@@ -33,8 +33,8 @@ afterEach(async () => { for (const c of open) await c.close().catch(() => {}); o
 after(async () => { await browser?.close(); srv?.close(); if (TMP) fs.rmSync(TMP, { recursive: true, force: true }); });
 
 /** `fx`: the fixture poem in the site's data, its abyat repeated to `fx` of them in one chapter. */
-async function page(width, height, { touch = true, inset = null, fx = 0 } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block', reducedMotion: 'reduce' }); open.add(ctx);
+async function page(width, height, { touch = true, inset = null, fx = 0, on = browser } = {}) {
+  const ctx = await on.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block', reducedMotion: 'reduce' }); open.add(ctx);
   if (fx) {
     const line = json(path.join(FX, 'site/data/poems.json')).poems[0], one = Object.values(T.abyat);
     const data = fx === true ? T : { ...T, review: {}, variants: {}, abyat: Object.fromEntries(Array.from({ length: fx }, (_, i) => [i + 1, one[i % one.length]])), chapters: [{ ...T.chapters[0], n: 1, from: 1, to: fx }] };
@@ -162,7 +162,7 @@ for (const url of POEMS) {
       assert.deepEqual([m.over, m.foot], [[], H], at + ': at the foot, over no sign');
       const edge = await p.$eval('#mtSh', x => { const b = x.getBoundingClientRect(); return [b.left, b.right, b.height]; });
       assert.ok(edge[0] <= Math.min(...was.pgs.map(g => g.l)) + 0.5 && edge[1] >= Math.max(...was.pgs.map(g => g.r)) - 0.5 && Math.abs(edge[2] - 0.4 * H) < 1, `${at}: the sharh covers the two pages' width, 40vh high (${edge})`); assert.ok(m.bayt <= m.top + 0.5 && m.x >= 44, `${at}: the bayt (${m.bayt}) is clear of the sharh (${m.top})`);
-      await drag(p, [W / 2, 20], [W / 2, 20]); assert.equal(await p.locator('#mtBox').count(), 0, at); await p.waitForTimeout(200);
+      await tap(p, '#mtNext'); assert.equal(await p.locator('#mtBox').count(), 0, at);   // on a sign, which the closing tap does not press: a tap on a bayt would change the sharh to it (owner 2026-12-27 21:30), and the pages' heads have scrolled away await p.waitForTimeout(200);
       const z = await boxes(p); whole(z, at + ', closed', p.inset); assert.deepEqual(z.pgs, was.pgs);
       assert.equal(await p.$eval('#mtSh', x => x.getClientRects().length), 0, at + ': nothing of the box is left');
       assert.deepEqual(p.errors, []);
@@ -244,3 +244,34 @@ test('TST-145 j (DATA-17, MTN-13): where the line above the pages is not shown, 
   const tuhfa = await page(844, 390); await go(tuhfa, 'matn/');
   assert.deepEqual(await marks(tuhfa), ['', ''], 'a verified poem says nothing');
 });
+
+// TST-145 k (MTN-13; 2026-12-27): another machine's text rendering. On GitHub's runner the Tuhfa sideways had cut
+// hemistichs that this container did not show: at 9 px a font's hinting sets a line some 5 % wider than the same line
+// measured at 100 px and scaled down, and the fit had 2 % to spare. Two ways to see it anywhere: a browser with full
+// hinting (the runner's widths), and the hemistichs alone drawn 3 % and 6 % wider than any measure made elsewhere
+// (`font-size-adjust`; .4325 is Amiri's own x-height share, so .4455 and .4585 are those shares larger)
+for (const [how, adjust, args] of [['full hinting', 0, ['--font-render-hinting=full']], ['3 % wider', 0.4455, []], ['6 % wider', 0.4585, []]]) {
+  test(`TST-145 k (MTN-13): ${how} — no hemistich is wider than its place, on any spread of either poem`, async () => {
+    const on = await chromium.launch({ args });
+    try {
+      for (const url of POEMS) for (const [W, H] of [[844, 390], [667, 375], [932, 430]]) {
+        const p = await page(W, H, { on });
+        if (adjust) await p.context().route('**/assets/css/app.css', async r => { const x = await r.fetch(); r.fulfill({ response: x, body: await x.text() + `.mt-b .h{font-size-adjust:${adjust}}` }); });
+        await go(p, url); const at = `${how}, ${url} ${W}×${H}`;
+        if (adjust) {
+          const wider = await p.$eval('.mt-b .h', h => { const c = h.cloneNode(true); c.style.cssText = 'position:absolute;width:max-content;font-size:100px'; h.parentElement.append(c); const a = c.getBoundingClientRect().width; c.style.fontSizeAdjust = 'none'; const z = c.getBoundingClientRect().width; c.remove(); return a / z; });
+          assert.ok(wider > (adjust > 0.45 ? 1.05 : 1.025), `${at}: the stand-in does widen (${wider.toFixed(3)})`);
+        }
+        for (let k = 1; k < 9; k++) {
+          const b = await boxes(p); whole(b, `${at}, spread ${k}`, p.inset);
+          const worst = await p.$$eval('.mt-b .h', hs => Math.max(...hs.filter(h => h.offsetParent).map(h => { h.style.textAlignLast = 'start'; const g = document.createRange(); g.selectNodeContents(h); const w = g.getBoundingClientRect().width - h.getBoundingClientRect().width; h.style.textAlignLast = ''; return w; })));
+          assert.ok(worst <= 0.25, `${at}, spread ${k}: a hemistich is ${worst.toFixed(2)}px wider than its place`);
+          if (await p.$eval('#mtNext', x => x.disabled)) break;
+          await p.evaluate(() => document.querySelector('#mtNext').click()); await p.waitForTimeout(150);
+        }
+        assert.deepEqual(p.errors, []);
+        await p.context().close();
+      }
+    } finally { await on.close(); }
+  });
+}

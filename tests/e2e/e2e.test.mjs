@@ -218,7 +218,7 @@ test('matn: the whole poem in fixed pages, the explanation of a bayt, the page k
   assert.ok([...a, ...b].every(x => x[1]), 'no hemistich is cut');
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await p.click('.mt-b[data-b="6"]'); await p.waitForSelector('#mtBox .st-ex li');
-  assert.match(await p.textContent('#mtBox'), /البيت ٦ – من إعداد الموقع – لم يُراجَع بعد/);
+  assert.match(await p.textContent('#mtBox'), /^شرح البيت ٦[\s\S]*من إعداد الموقع – لم يُراجَع بعد/);   // (the sheet's head names the bayt, as the tafsir's names the verse)
   assert.equal(await p.getAttribute('.mt-b[data-b="6"]', 'aria-pressed'), 'true');
   await p.keyboard.press('Escape');   // (MTN-12: a tap with the sharh open only closes it, so it is closed first)
   await p.click('#mtNext'); assert.equal(await p.textContent('#mtInfo'), 'ص ٢'); assert.equal(await p.getAttribute('.mt-pg[data-p="2"]', 'aria-label'), 'صفحة ٢ – الوجه الأيسر');

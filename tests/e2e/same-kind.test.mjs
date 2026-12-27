@@ -3,7 +3,8 @@
 // (390×844) and sideways (844×390). Each row must give what is expected AND the same on both pages. A new row is added
 // whenever one of the two pages gets a gesture or a layout rule. Recorded exceptions, not rows here: (1) the matn has
 // no «تسميع حر» and no «تلاوة» sign; (2) the result of «التسميع الحر» closes by its button only; (3) the retry tap of
-// OFF-05b; (4) where the matn's sharh stands outside «ملء الشاشة» upright.
+// OFF-05b. (A fourth, where the matn's sharh stood outside «ملء الشاشة», is gone: owner 2026-12-27 20:26,
+// «خليها متسقة» — it is the sheet of the tafsir.)
 // Real touches (CDP). «المصحف» gets a stand-in font. Needs dist/ (npm run build), or KH_DIST = a scratch build.
 import { test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -86,8 +87,8 @@ const chip = p => p.evaluate(p.K.chip);
 const first = p => p.evaluate(p.K.page);
 const marked = p => p.evaluate(() => document.querySelectorAll('.w.on, .mt-b[aria-pressed=true]').length > 0);
 const openIt = async p => { if (await isOpen(p)) return; await tap(p, p.K.item); await p.waitForFunction(p.K.isOpen); await p.waitForTimeout(300); };
-/** The page button lies under its page's sheet («المصحف» upright, its sheet fixed over the strip; the matn's sharh is in
- * the page's flow there: exception 4). Such a row is not compared; «ملء الشاشة», sideways, has the buttons clear. */
+/** The page button lies under its page's sheet (upright outside «ملء الشاشة», on both pages alike: a row for that stands
+ * in UPRIGHT). Such a row has nothing to tap there; «ملء الشاشة» and sideways have the buttons clear. */
 const under = (p, id) => p.evaluate(([id, s]) => { const b = document.querySelector(id).getBoundingClientRect(); return !!document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest(s); }, [id, p.K.sheet]);
 const UNDER = 'under the sheet';
 const state = async p => ({ open: await isOpen(p), marked: await marked(p) });
@@ -101,7 +102,7 @@ const ROWS = [
   ['a tap inside the sheet closes nothing', async p => { await openIt(p); await tap(p, p.K.sheet + ' p'); return state(p); }, { open: true, marked: true }],
   ['a tap on the paper closes, and turns nothing', async p => { await openIt(p); const a = await first(p); await tap(p, '.mt-pg:not(.alt) .ph'); return { ...await state(p), turned: await first(p) !== a }; }, { ...SHUT, turned: false }],
   ['the same verse / bayt again closes', async p => { await openIt(p); await tap(p, p.K.item); return state(p); }, SHUT],
-  ['another verse / bayt closes and opens nothing', async p => { await openIt(p); await tap(p, p.K.other); return state(p); }, SHUT],
+  ['another verse / bayt changes the sheet to it: open, that one marked, the first not', async p => { await openIt(p); await tap(p, p.K.other); await p.waitForTimeout(300); return { ...await state(p), on: await p.evaluate(([a, b]) => [a, b].map(s => { const x = document.querySelector(s); return x.classList.contains('on') || x.getAttribute('aria-pressed') === 'true'; }), [p.K.item, p.K.other]) }; }, { open: true, marked: true, on: [false, true] }],
   ['Escape closes', async p => { await openIt(p); await p.keyboard.press('Escape'); await p.waitForTimeout(250); return state(p); }, SHUT],
   ['«×»: named, 44 px, at the top of the sheet on the same side', async p => {
     await openIt(p);
@@ -134,7 +135,19 @@ const ROWS = [
   ['nothing scrolls sideways', async p => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true],
 ];
 
+/** Where an open sheet stands, and how tall it may grow. */
+const place = async p => p.$eval(p.K.sheet, x => { const b = x.getBoundingClientRect(), s = getComputedStyle(x); const long = document.createElement('div'); long.style.cssText = 'block-size:2000px;flex:none'; x.append(long); const tallest = Math.round(x.getBoundingClientRect().height); long.remove();
+  return { position: s.position, left: Math.round(b.left), right: Math.round(b.right), bottom: Math.round(b.bottom), tallest, z: s.zIndex, padding: s.padding }; });
+
 const UPRIGHT = [
+  ['the sheet: fixed at the foot, the screen\'s width, 40 % of its height at most', async p => { await fresh(p); await openIt(p); await p.waitForTimeout(400); const m = await place(p); await p.keyboard.press('Escape'); return m; },
+    { position: 'fixed', left: 0, right: 390, bottom: 844, tallest: 338, z: '42', padding: '9.6px 14.4px' }],
+  ['the strip is under the open sheet', async p => { await fresh(p); await openIt(p); const u = [await under(p, `#${p.K.p}Next`), await under(p, `#${p.K.p}Full`)]; await p.keyboard.press('Escape'); return u; }, [true, true]],
+  ['closed, the page is as before: its height, the scroll, the strip', async p => {
+    await fresh(p); const read = () => p.evaluate(() => [document.documentElement.scrollHeight, scrollY, Math.round(document.querySelector('.mt-nav').getBoundingClientRect().top)]);
+    const at = await point(p, p.K.item), a = await read(); await drag(p, at, at); await p.waitForTimeout(300); if (!await p.evaluate(p.K.isOpen)) return 'FAILED: the sheet did not open'; await p.evaluate(() => scrollBy(0, 200)); await drag(p, [6, 100], [6, 100]); await p.waitForTimeout(300);
+    return isDeepStrictEqual(await read(), a);
+  }, true],
   ['one strip at the foot, 45 px', async p => { await fresh(p); return p.$eval('.mt-nav', x => { const b = x.getBoundingClientRect(); return { h: Math.round(b.height), foot: Math.round(innerHeight - b.bottom) }; }); }, { h: 45, foot: 0 }],
   ['the strip\'s signs, in order (without «تلاوة» and «تسميع»)', async p => p.$$eval('.mt-nav > button, .mt-nav > a', xs => xs.filter(x => x.getClientRects().length && !/^mu(Play|Free)$/.test(x.id)).map(x => x.getAttribute('aria-label'))), ['الصفحة السابقة', 'ملء الشاشة', 'الصفحة التالية']],
   ['«ملء الشاشة»: in, the signs fade, a tap wakes them and turns nothing, «رجوع» out', async p => {
@@ -151,8 +164,7 @@ const UPRIGHT = [
   }, { ...SHUT, turned: false }],
   ['«ملء الشاشة»: where the sheet stands (edges, foot, greatest height)', async p => {
     await fresh(p); await tapAt(p, `#${p.K.p}Full`); await p.waitForTimeout(300); await openIt(p); await p.waitForTimeout(400);
-    const m = await p.$eval(p.K.sheet, x => { const b = x.getBoundingClientRect(), s = getComputedStyle(x); const long = document.createElement('div'); long.style.cssText = 'block-size:2000px;flex:none'; x.append(long); const tallest = Math.round(x.getBoundingClientRect().height); long.remove();
-      return { position: s.position, left: Math.round(b.left), right: Math.round(b.right), bottom: Math.round(b.bottom), tallest }; });
+    const m = await place(p);
     await p.keyboard.press('Escape'); await tapAt(p, `#${p.K.p}Full`); await p.waitForTimeout(400); return m;
   }, null],
 ];
@@ -169,8 +181,7 @@ const SIDEWAYS = [
   }, { faded: true, woke: true, turned: false }],
   ['where the sheet stands (edges, foot, greatest height)', async p => {
     await fresh(p); await openIt(p); await p.waitForTimeout(400);
-    const m = await p.$eval(p.K.sheet, x => { const b = x.getBoundingClientRect(), s = getComputedStyle(x); const long = document.createElement('div'); long.style.cssText = 'block-size:2000px;flex:none'; x.append(long); const tallest = Math.round(x.getBoundingClientRect().height); long.remove();
-      return { position: s.position, left: Math.round(b.left), right: Math.round(b.right), bottom: Math.round(b.bottom), tallest }; });
+    const m = await place(p);
     await p.keyboard.press('Escape'); return m;
   }, null],
 ];
@@ -191,10 +202,10 @@ for (const [W, H, more] of [[390, 844, UPRIGHT], [844, 390, SIDEWAYS]]) for (con
     const rows = [...ROWS, ...more];
     const a = await run(MUSHAF, W, H, rows), b = await run(matnOf(url), W, H, rows), wrong = [];
     rows.forEach(([name, , want], i) => {
-      // a result is held against `want` even when the other page cannot be asked (its strip is under its sheet); a row that could not run is wrong
+      // a row that could not run is wrong; so is one where only one page's strip is under its sheet
       const got = [a[i], b[i]].filter(x => x !== UNDER), failed = got.some(x => typeof x === 'string' && x.startsWith('FAILED'));
       const bad = failed || (want !== null && got.some(x => !isDeepStrictEqual(x, want)));
-      if (bad || (got.length === 2 && !isDeepStrictEqual(a[i], b[i]))) wrong.push(`${name}\n    «المصحف»: ${JSON.stringify(a[i])}\n    matn: ${JSON.stringify(b[i])}${want === null ? '' : `\n    expected: ${JSON.stringify(want)}`}`);
+      if (bad || !isDeepStrictEqual(a[i], b[i])) wrong.push(`${name}\n    «المصحف»: ${JSON.stringify(a[i])}\n    matn: ${JSON.stringify(b[i])}${want === null ? '' : `\n    expected: ${JSON.stringify(want)}`}`);
     });
     assert.equal(wrong.length, 0, `${wrong.length} of ${rows.length} rows:\n  ` + wrong.join('\n  '));
     assert.deepEqual([a.errors, b.errors], [[], []]);
