@@ -67,7 +67,8 @@ self.onmessage = async ({ data: m }) => {
     try { await load(m.model, m.single); post({ type: 'ready' }); } catch (e) { loading = null; post({ type: 'error', message: String(e?.message || e) }); }
   } else if (m.type === 'start') {
     const t = performance.now();
-    const hear = async a => { await load(m.model); const o = { language: 'arabic', task: 'transcribe' }; return (await asr(a, o).catch(() => asr(a))).text; };
+    const c = { max_new_tokens: 440 }; // REC-27: with the 4 it starts from, under the decoder's 448 places
+    const hear = async a => (await load(m.model), await asr(a, { ...c, language: 'arabic', task: 'transcribe' }).catch(() => asr(a, c))).text;
     live.set(m.id, { t, s: session({ rate: m.rate, words: m.words || [], hear, known: (a, w) => knownScores(asr, a, w), onPart: p => post({ type: 'part', id: m.id, ...p }) }) });
   } else if (m.type === 'pcm') live.get(m.id)?.s.push(m.x);
   else if (m.type === 'drop') { live.get(m.id)?.s.pieces.splice(0); live.delete(m.id); } // nothing more of it is heard

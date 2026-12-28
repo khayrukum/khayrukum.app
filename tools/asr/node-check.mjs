@@ -17,12 +17,13 @@ env.allowRemoteModels = false; env.localModelPath = path.dirname(path.resolve(di
 const asr = await pipeline('automatic-speech-recognition', path.basename(dir), { dtype: 'q8' });
 const cases = JSON.parse(fs.readFileSync(path.join(clips, 'cases.json'), 'utf8'));
 const read = f => { const b = fs.readFileSync(f); const n = (b.length - 44) / 2; const x = new Float32Array(n); for (let i = 0; i < n; i++) x[i] = b.readInt16LE(44 + 2 * i) / 32768; return x; };
+const CAP = { max_new_tokens: 440 }; // REC-27: as the page's worker
 const out = [];
 for (const c of cases) {
   const t = Date.now();
   if (LIVE) {
     let broke = null; // live.js keeps an error for end(): the wait below must see it
-    const hear = async a => { try { return (await asr(a, { language: 'arabic', task: 'transcribe' }).catch(() => asr(a))).text; } catch (e) { broke = e; throw e; } };
+    const hear = async a => { try { return (await asr(a, { language: 'arabic', task: 'transcribe', ...CAP }).catch(() => asr(a, CAP))).text; } catch (e) { broke = e; throw e; } };
     // REC-26: `shown` — each mark and the second of the recitation it appears at, were a piece heard in no time
     const NAME = { o: 'right', n: 'near', w: 'wrong', m: 'missing' }, shown = [], last = []; let now = 0, parts = 0;
     const show = (l, kn) => l.forEach((m, i) => { const v = NAME[(m === 'w' || m === 'm') && kn?.[i]?.[1] >= KNOWN_TH ? 'n' : m]; if (last[i] !== v) { last[i] = v; shown.push([i, v, now]); } });
@@ -39,7 +40,7 @@ for (const c of cases) {
   }
   // PLN-21: longer than the model's 30 s window → in windows, as the page's worker does
   const long = c.secs > 30 ? { chunk_length_s: 30, stride_length_s: 5 } : {};
-  const r = await asr(read(path.join(clips, c.wav)), { language: 'arabic', task: 'transcribe', ...long }).catch(() => asr(read(path.join(clips, c.wav)), long));
+  const r = await asr(read(path.join(clips, c.wav)), { language: 'arabic', task: 'transcribe', ...CAP, ...long }).catch(() => asr(read(path.join(clips, c.wav)), { ...CAP, ...long }));
   const row = { ...c, model: 'js/' + path.basename(dir), took: (Date.now() - t) / 1000, heard: r.text.trim() };
   if (KNOWN && c.secs <= 30) row.known = { diac: await knownScores(asr, read(path.join(clips, c.wav)), c.expected), plain: await knownScores(asr, read(path.join(clips, c.wav)), c.expected.map(plain)) };
   out.push(row);
