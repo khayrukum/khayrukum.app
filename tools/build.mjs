@@ -67,6 +67,11 @@ if (excluded.length) {
 // Shipped CSS (v2.9, the stylesheet reached its budget): comments go, runs of white space become one space, and the
 // space around `{ } ; ,` and after `:` goes. Selectors, values and their order stay as written.
 const packCss = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/ ?([{};,]) ?/g, '$1').replace(/: /g, ':').replace(/;}/g, '}').replace(/ > /g, '>').replace(/([ :(,])0\.(\d)/g, '$1.$2').trim() + '\n';
+// Shipped HTML: the line breaks between the tags of <head> go (they mean nothing there; 19 pages, and the precache was
+// at its floor). OFF-35, NFR-TYP-09: a «hafs» build preloads the Hafs file where the source preloads «Amiri Quran»,
+// which it only fetches when the Hafs file fails
+const packHtml = src => (quranFont === 'hafs' ? src.replace(AMIRI_QURAN, 'assets/fonts/' + HAFS[2]) : src)
+  .replace(/>\n(?=<(?:meta|title|link|script|\/head))/g, '>');
 const SKIP = rel => rel === 'sw.template.js' || rel === 'config.local.json' || rel.startsWith('audio/') || (!audioOn && rel.startsWith('data/audio/'))
   || rel === 'assets/css/fonts.css' || rel.endsWith('.DS_Store') || (quranFont !== 'hafs' && (rel === 'assets/fonts/' + HAFS[2] || rel === HAFS_LICENCE));
 for (const rel of walk(SITE)) {
@@ -75,6 +80,7 @@ for (const rel of walk(SITE)) {
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   if (rel.startsWith('assets/js/') && rel.endsWith('.js')) fs.writeFileSync(dst, packJs(fs.readFileSync(path.join(SITE, rel), 'utf8')));
   else if (rel.startsWith('assets/css/') && rel.endsWith('.css')) fs.writeFileSync(dst, packCss(fs.readFileSync(path.join(SITE, rel), 'utf8')));
+  else if (rel.endsWith('.html')) fs.writeFileSync(dst, packHtml(fs.readFileSync(path.join(SITE, rel), 'utf8')));
   else fs.copyFileSync(path.join(SITE, rel), dst);
 }
 // OFF-05 (2026-12-26, the precache was 0.5 KB from its limit): the icon file is shipped without what every line

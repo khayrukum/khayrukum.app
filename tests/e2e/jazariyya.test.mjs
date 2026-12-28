@@ -17,6 +17,7 @@ import { P } from '../../site/assets/js/core/strings.pages.ar.js';
 import { AD } from '../../site/assets/js/core/strings.admin.ar.js';
 import { paginate } from '../../site/assets/js/core/matn-logic.js';
 import { SR } from '../../site/assets/js/core/strings.range.ar.js';
+import { sourceOf } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -351,7 +352,7 @@ test('CNT-06, MTN-09: tap bayt 1 and the first bayt of every chapter — our exp
     const { p } = await page(width);
     await p.goto(BASE + U); await settle(p); await p.evaluate(() => document.fonts.ready);
     // the font of a Quran example in the Tuhfa's box: the Jazariyya's examples are set in the same one
-    await p.goto(BASE + 'matn/?b=6'); await p.waitForSelector('#mtBox .st-ex .qf'); const quranFont = await p.$eval('#mtBox .st-ex .qf', x => getComputedStyle(x).fontFamily); assert.match(quranFont, /Amiri Quran/);
+    await p.goto(BASE + 'matn/?b=6'); await p.waitForSelector('#mtBox .st-ex .qf'); const quranFont = await p.$eval('#mtBox .st-ex .qf', x => getComputedStyle(x).fontFamily); assert.match(quranFont, sourceOf(DIST)('\u06E1') === '\u0652' ? /^"KFGQPC Hafs"/ : /^"Amiri Quran"/);
     await p.goto(BASE + U); await settle(p);
     for (const b of picks) {
       const e = SHJ.abyat[b];
@@ -365,7 +366,7 @@ test('CNT-06, MTN-09: tap bayt 1 and the first bayt of every chapter — our exp
       assert.equal(await box.locator('b').textContent(), M.shOf(n(b)), `bayt ${b}: named at the head of the sheet`);
       assert.equal(await box.locator('p:nth-of-type(3)').textContent(), e.m, `bayt ${b}: the explanation, as the data has it`);
       assert.deepEqual(await box.locator('a[target=_blank]').evaluateAll(xs => xs.map(x => [x.textContent, x.href, x.rel])), e.src.map(([t, u]) => [t, u, 'noopener']), `bayt ${b}: its source links`);
-      assert.deepEqual(await box.locator('.st-ex li').evaluateAll(xs => xs.map(x => [x.querySelector('.qf').textContent, getComputedStyle(x.querySelector('.qf')).fontFamily])), (e.ex || []).map(x => [x.w, quranFont]), `bayt ${b}: its examples, the Tanzil words in the Quran font`);
+      assert.deepEqual((await box.locator('.st-ex li').evaluateAll(xs => xs.map(x => [x.querySelector('.qf').textContent, getComputedStyle(x.querySelector('.qf')).fontFamily]))).map(([t, f]) => [sourceOf(DIST)(t), f]), (e.ex || []).map(x => [x.w, quranFont]), `bayt ${b}: its examples, the Tanzil words in the Quran font`);
       for (const x of e.ex || []) assert.ok((await box.textContent()).includes(x.note), `bayt ${b}: the note of ${x.ref}`);
       // MTN-09: the sharh is on the screen. Since 2026-12-27 it is the sheet of the tafsir (owner: «خليها متسقة»): fixed at
       // the foot and scrolled inside itself to its end, not laid out in the page

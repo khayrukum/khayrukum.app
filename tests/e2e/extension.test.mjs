@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { createServer } from '../../tools/serve.mjs';
 import { quranPool } from '../../site/assets/js/core/random-logic.js';
 import { span } from '../../site/assets/js/core/span-logic.js';
+import { sourceOf } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -65,7 +66,7 @@ test('TST-30: a published baqarah-3 fixture opens as an exam, and appears in the
   assert.equal(await p.locator('article.q').count(), 2);
   await p.locator('[data-open]').first().click();
   const verse76 = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/quran/002.json'), 'utf8')).ayat[75];
-  assert.ok((await p.locator('.ans .frag.qf').first().innerText()).includes(verse76.split(' ').slice(0, 3).join(' ')), 'answer shows 2:76 from the corpus');
+  assert.ok(sourceOf(tmp)(await p.locator('.ans .frag.qf').first().innerText()).includes(verse76.split(' ').slice(0, 3).join(' ')), 'answer shows 2:76 from the corpus');
   await p.locator('button.g.bad').first().click(); await p.waitForTimeout(200);
   assert.match(await p.textContent('#score'), /✗ ١ – من ٣ أسئلة/);
 

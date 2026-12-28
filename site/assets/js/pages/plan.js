@@ -9,7 +9,8 @@ import * as ui from '../core/ui.js';
 import * as rc from '../core/rec-card.js';
 import { SREC } from '../core/strings.rec.ar.js';
 import { loadMeta, loadQuran } from '../core/load.js';
-import { tokens, isMarkToken, joinPauses } from '../core/refs.js';
+import { tokens, isMarkToken } from '../core/refs.js';
+import { qdraw } from '../core/qfont.js';
 import * as L from '../core/hifz-logic.js';
 import { gradeOfPage } from '../core/recite-page.js';
 import { goRow } from '../core/go.js';
@@ -40,11 +41,11 @@ function opening(p, k = 5) {
   for (const [x, a] of versesOf(p)) {
     const t = verse(x, a); if (t == null) return '';
     if (out.length) out.push(H.sep);
-    for (const w of tokens(t)) { out.push(w); if (!isMarkToken(w) && ++c >= k) return joinPauses(out.join(' ')) + ' …'; }
+    for (const w of tokens(t)) { out.push(w); if (!isMarkToken(w) && ++c >= k) return qdraw(out.join(' ')) + ' …'; }
   }
-  return joinPauses(out.join(' '));
+  return qdraw(out.join(' '));
 }
-function lastOpening(p) { const v = tbl[p - 1].to; const t = verse(...v); if (t == null) return ''; const w = tokens(t); return joinPauses(w.slice(0, 4).join(' ')) + (w.length > 4 ? ' …' : ''); }
+function lastOpening(p) { const v = tbl[p - 1].to; const t = verse(...v); if (t == null) return ''; const w = tokens(t); return qdraw(w.slice(0, 4).join(' ')) + (w.length > 4 ? ' …' : ''); }
 /** PLN-21: the words recited for a page (no pause signs), or null while its text is missing. */
 function words(p) { const out = []; for (const [x, a] of versesOf(p)) { const t = verse(x, a); if (t == null) return null; out.push(...tokens(t).filter(w => !isMarkToken(w))); } return out; }
 /** The suras of these pages are fetched (and so kept for offline use, PLN-20) before they are shown. */

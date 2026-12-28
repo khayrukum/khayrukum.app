@@ -20,6 +20,7 @@ import { MU } from '../../site/assets/js/core/strings.mushaf.ar.js';
 import { P } from '../../site/assets/js/core/strings.pages.ar.js';
 import { n } from '../../site/assets/js/core/fmt.js';
 import { pageOf } from '../../site/assets/js/core/pages.js';
+import { sourceOf } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -180,7 +181,7 @@ test('SUR-01, SUR-03, SUR-05: the list changes the sura in place — no reload, 
   // rule 4: a quotation inside an item is the sura's own text, drawn by reference
   const q = await p.$$eval('#suOut li .qf', e => e.map(x => x.textContent));
   assert.ok(q.length > 0); const text = json('data/quran/002.json').ayat.join(' ');
-  for (const t of q) assert.ok(text.includes(t), t);
+  for (const t of q.map(sourceOf(DIST))) assert.ok(text.includes(t), t);
   assert.ok(!(await p.textContent('#suOut')).includes('[['), 'no unresolved reference');
   assert.ok(await noSideways(p)); assert.equal(await offEdge(p, '#suOut *'), 0);
   // scrolled a little, the list still in view; a short sura is chosen: the list does not move

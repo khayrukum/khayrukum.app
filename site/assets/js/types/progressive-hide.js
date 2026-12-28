@@ -1,7 +1,7 @@
 // «الإخفاء التدريجي»: the verse/bayt is read in full, then hidden a quarter at a time (the first word stays)
 // while the reader recites it after each step. Generated in the exam's drill round; shown fully hidden in «وِرد اليوم».
 import { makeType } from './generic.js';
-import { answerLines } from '../core/render.js';
+import { answerLines, qdraw } from '../core/render.js';
 import { letterTokens, baytRef, pausesAfter, pauseJoined } from '../core/refs.js';
 import { shuffle } from '../core/choices.js';
 import { esc } from '../core/fmt.js';
@@ -17,13 +17,14 @@ export function hideHtml(parts, kind, num, { stage = STAGES, peek = {}, tap = fa
   const lines = parts.map(text => letterTokens(text, kind === 'tuhfa' ? 't' : 'q'));
   const hidden = hiddenAt(lines.reduce((a, l) => a + l.filter(t => !t.mark).length, 0), num, stage);
   let w = 0, k = 0;
-  return lines.map(l => `<div class="fl-line">${l.map((t, j) => {
+  const pm = kind === 'tuhfa', d = pm ? String : qdraw;   // NFR-TYP-09, as «أوائل الحروف»
+  return lines.map(l => `<div class="fl-line${pm ? ' pm' : ''}">${l.map((t, j) => {
     const i = k++; if (pauseJoined(l, j)) return ''; // DATA-68: a pause sign stands in the item of the word before it
     const p = pausesAfter(l, j), sign = p && `<span class="fl-mark">${esc(p)}</span>`;
     if (t.mark) return `<span class="fl-mark">${esc(t.word)}${sign}</span>`;
-    const hid = hidden.has(w++) && !peek[i];
-    if (!hid) return `<span class="hw-open">${esc(t.word)}${sign}</span>`;
-    return tap ? `<button type="button" class="hw" data-hw="${i}" aria-label="…">${esc(t.word)}${sign}</button>` : `<span class="hw">${esc(t.word)}${sign}</span>`;
+    const hid = hidden.has(w++) && !peek[i], x = esc(d(t.word)) + sign;
+    if (!hid) return `<span class="hw-open">${x}</span>`;
+    return tap ? `<button type="button" class="hw" data-hw="${i}" aria-label="…">${x}</button>` : `<span class="hw">${x}</span>`;
   }).filter(Boolean).join(' ')}</div>`).join('');
 }
 export default makeType('progressive-hide', { exam: false, random: true }, {

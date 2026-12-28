@@ -10,11 +10,13 @@ import { QZ } from '../../site/assets/js/core/strings.quiz.ar.js';
 import { P } from '../../site/assets/js/core/strings.pages.ar.js';
 import { n } from '../../site/assets/js/core/fmt.js';
 import { KINDS, count, unit, span, verses, unitOf } from '../../site/assets/js/core/span-logic.js';
+import { sourceOf } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const DIST = process.env.KH_DIST || path.join(ROOT, 'dist');   // KH_DIST: a scratch build
+const src = t => (drawn ||= sourceOf(DIST))(t); let drawn;
 let browser, srv, BASE;
 
 before(async () => {
@@ -119,7 +121,7 @@ test('QZ-04 «complete after the verse»: batch, reveal, total and prompt text',
     const v = l[+cid.slice(2)], k = K[v[0]][v[1] - 1], toks = suraText(v[0])[v[1] - 1].split(' ').filter(t => t && !/^[ۖ-ۭ]+$/.test(t));
     if (!(k > 0 && k <= toks.length)) continue;
     const want = squash(toks.slice(-k).join(' '));
-    const got = squash(await p.locator('#' + cid + ' .prompt').textContent());
+    const got = squash(src(await p.locator('#' + cid + ' .prompt').textContent()));
     assert.ok(got.includes(want), `${cid}: prompt holds the last ${k} words`);
     checked++;
   }
@@ -248,7 +250,7 @@ test('QZ-09 spans across suras: juz 30, and the last verse of sura 1', async () 
   await s1.p.click(`#q-${i} [data-open]`); await s1.p.waitForTimeout(200);
   const ans = await s1.p.locator(`#q-${i} .ans`).textContent();
   assert.ok(ans.includes(QZ.newSura(name(2))), 'new sura label');
-  assert.ok(squash(ans).includes(squash(suraText(2)[0])), 'answer is verse 2:1');
+  assert.ok(squash(src(ans)).includes(squash(suraText(2)[0])), 'answer is verse 2:1');
   assert.deepEqual(s1.p.errors, []);
   await ctx.close(); await s1.ctx.close();
 });

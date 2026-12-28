@@ -106,7 +106,8 @@ export async function initPage(opts = {}) {
     foot.innerHTML = `<div class="notes" id="notes"></div><nav class="foot" aria-label="${esc(S.site)}"><a href="${href('settings/')}">${icon('i-settings')}${esc(S.footer.settings)}</a><a href="${href('about/')}">${esc(S.footer.about)}</a><a href="${href('privacy/')}">${esc(S.footer.privacy)}</a></nav>`;
     notesEl = $('#notes'); notesKinds = opts.notes || []; notesPoem = opts.poem || ''; renderNotes();
   }
-  const persistent = await store.ready(); at = 2;
+  // NFR-TYP-09: a page that draws Quran text decides its face before it draws (core/qfont.js)
+  const [persistent] = await Promise.all([store.ready(), opts.quran === false || globalThis.khQf?.()]); at = 2;
   if (!persistent) { const w = document.createElement('div'); w.className = 'banner warn'; w.setAttribute('role', 'alert'); w.textContent = S.storageBlocked; place(w); }
   // OFF-24 offline banner
   const ob = document.createElement('div'); ob.className = 'banner offline'; ob.setAttribute('role', 'status'); ob.textContent = S.offline; ob.hidden = navigator.onLine !== false;

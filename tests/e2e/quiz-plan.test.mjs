@@ -10,11 +10,13 @@ import { n } from '../../site/assets/js/core/fmt.js';
 import { QZ } from '../../site/assets/js/core/strings.quiz.ar.js';
 import { SH } from '../../site/assets/js/core/strings.hub.ar.js';
 import { start as planStart, today, plan as planOf, rollDay } from '../../site/assets/js/core/hifz-logic.js';
+import { sourceOf } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const DIST = process.env.KH_DIST || path.join(ROOT, 'dist');   // KH_DIST: a scratch build
+const src = t => (drawn ||= sourceOf(DIST))(t); let drawn;
 let browser, srv, BASE;
 
 before(async () => {
@@ -169,10 +171,10 @@ test('QZ-17: the review asks «أكمل بعد الآية» and «ما رقمه�
   const tags = (await p.$$eval('#rq .qtag', x => x.map(y => y.textContent.trim())));
   assert.equal(tags[0], 'سورة يس', 'the source tag names the verse\'s sura (RND-16)'); assert.equal(tags[1], QZ.rounds.next);
   const last3 = squash(words(36, 12).slice(-3).join(' '));
-  assert.ok(squash(await p.textContent('#rq .prompt')).includes(last3), 'the prompt shows the end of 36:12');
+  assert.ok(squash(src(await p.textContent('#rq .prompt'))).includes(last3), 'the prompt shows the end of 36:12');
   assert.equal(await p.locator('#rq .ans').count(), 0);
   await p.click('#reveal'); await p.waitForTimeout(200);
-  const ans = squash(await p.textContent('#rq .ans'));
+  const ans = squash(src(await p.textContent('#rq .ans')));
   assert.ok(ans.includes(squash(words(36, 13).join(' '))), 'the answer shows 36:13: ' + ans.slice(0, 80));
   await p.click('[data-g="ok"]'); await p.waitForTimeout(500);
   await until(p, () => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('quiz:g'); g.onsuccess = () => { q.result.close(); res(g.result?.['36:12'] === 'ok'); }; }; }));
@@ -185,7 +187,7 @@ test('QZ-17: the review asks «أكمل بعد الآية» and «ما رقمه�
   await p.click('#next'); await p.waitForTimeout(400);
   const tags2 = (await p.$$eval('#rq .qtag', x => x.map(y => y.textContent.trim())));
   assert.equal(tags2[0], 'سورة الملك'); assert.equal(tags2[1], QZ.rounds.which);
-  assert.ok(squash(await p.textContent('#rq .prompt')).includes(squash(words(67, 3).join(' '))), 'the prompt shows 67:3');
+  assert.ok(squash(src(await p.textContent('#rq .prompt'))).includes(squash(words(67, 3).join(' '))), 'the prompt shows 67:3');
   const picks = await p.$$eval('[data-pick]', b => b.map(x => +x.dataset.pick));
   assert.ok(picks.includes(3), 'the choices hold 3: ' + picks);
   await p.click('[data-pick="3"]'); await p.waitForTimeout(500);

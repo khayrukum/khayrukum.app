@@ -13,6 +13,7 @@ import { esc } from './fmt.js';
 import * as platform from './platform.js';
 import * as store from './store.js';
 import { isPause } from './refs.js';
+import { qdraw } from './qfont.js';
 
 const T = SST;
 // rem — Quran never below NFR-TYP-02
@@ -131,7 +132,7 @@ function sleep() { if (!root) return; clearTimeout(idleTimer); root.classList.ad
 // DATA-68 / STG-29: a pause sign is part of the text of the word before it (no blank, no line break between); what else
 // is not a word (۞, ۩) keeps a no-break space
 const drawn = words => words.reduce((out, x) => { if (!x.w && out.length && isPause(x.t)) out[out.length - 1].t += x.t; else out.push({ ...x }); return out; }, []);
-const wordHtml = x => `<span class="${x.w ? 'w' : 'w mk'}${memo ? ' hid' : ''}"${x.w ? ` data-w="${x.w}"` : ''}>${x.w ? '' : '\u00A0'}${esc(x.t)}</span>`;
+const wordHtml = x => `<span class="${x.w ? 'w' : 'w mk'}${memo ? ' hid' : ''}"${x.w ? ` data-w="${x.w}"` : ''}>${x.w ? '' : '\u00A0'}${esc(qdraw(x.t))}</span>`;
 
 /** Show a verse, a bayt or a label. The same `id` again changes nothing. */
 export function show(v) {

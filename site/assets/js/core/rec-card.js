@@ -4,7 +4,7 @@ import { SREC } from './strings.rec.ar.js';
 import { esc, n } from './fmt.js';
 import * as ui from './ui.js';
 import * as rec from './recite.js';
-import { refText } from './render.js';
+import { refText, qdraw } from './render.js';
 import { tokens, isMarkToken } from './refs.js';
 
 export const available = rec.available;
@@ -36,7 +36,7 @@ const say = () => { const m = ui.$('#recMsg'); if (m) m.textContent = msg(); };
 // the page cannot grant itself the microphone once it was refused: where to allow it, by browser
 const micHow = () => { const u = navigator.userAgent, H = SREC.micHow; return /CriOS/.test(u) ? H.crios : /iPhone|iPad/.test(u) ? H.ios : H.other; };
 
-const part = (ws, s) => [...s].map((c, i) => `<span class="rw ${c}">${esc(ws[i] || '')}</span>`).join(' ');
+const part = (ws, s) => [...s].map((c, i) => `<span class="rw ${c}">${esc(qdraw(ws[i] || ''))}</span>`).join(' ');
 
 export function html(id, ws, R) {
   const L = SREC; const me = live?.id === id;
@@ -44,7 +44,7 @@ export function html(id, ws, R) {
   if (me) h += `<p class="muted small" id="recMsg" aria-live="polite">${esc(msg())}</p>${live.phase === 'rec' ? '<div class="meter"><span id="recLvl"></span></div>' : ''}<p class="rec-w" id="recLive">${part(ws, live.s || '')}</p>`;
   // REC-05: a word's mark can be changed by tapping it (right → near → wrong → missing → right); the grade follows
   // REC-11: the result folds when the reader goes on to anything else, and opens again by a tap on its line
-  else if (R?.s) h += `<details class="rec-d" data-recd="${esc(id)}"${folded.has(id) ? '' : ' open'}><summary>${esc(L.result)}</summary><p class="rec-w">${R.s.split('').map((c, i) => `<button type="button" class="rw ${c}" data-rw="${i}" data-for="${esc(id)}" aria-label="${esc(`${ws[i] || ''}: ${L.legend['onwm'.indexOf(c)]}`)}">${esc(ws[i] || '')}</button>`).join(' ')}</p><p class="muted small">${esc(L.tapHint)}</p><p class="small rec-key">${L.legend.map((x, i) => `<span class="rw ${'onwm'[i]}">${esc(x)}</span>`).join(' – ')}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p></details>`;
+  else if (R?.s) h += `<details class="rec-d" data-recd="${esc(id)}"${folded.has(id) ? '' : ' open'}><summary>${esc(L.result)}</summary><p class="rec-w">${R.s.split('').map((c, i) => `<button type="button" class="rw ${c}" data-rw="${i}" data-for="${esc(id)}" aria-label="${esc(`${ws[i] || ''}: ${L.legend['onwm'.indexOf(c)]}`)}">${esc(qdraw(ws[i] || ''))}</button>`).join(' ')}</p><p class="muted small">${esc(L.tapHint)}</p><p class="small rec-key">${L.legend.map((x, i) => `<span class="rw ${'onwm'[i]}">${esc(x)}</span>`).join(' – ')}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p></details>`;
   if (R?.err && !me) h += `<p class="small" role="alert">${esc(R.err)}</p>`;
   return h + `<button type="button" class="btn mic${me && live.phase === 'rec' ? ' on' : ''}" data-rec="${esc(id)}"${me && live.phase !== 'rec' ? ' disabled' : ''}>${esc(me && live.phase === 'rec' ? L.stop : R?.s ? L.again : L.go)}</button></div>`;
 }

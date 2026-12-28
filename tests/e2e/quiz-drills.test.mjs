@@ -12,11 +12,13 @@ import { n } from '../../site/assets/js/core/fmt.js';
 import { span, verses, unitOf } from '../../site/assets/js/core/span-logic.js';
 import { pageOf } from '../../site/assets/js/core/pages.js';
 import { SPAN, windows } from '../../site/assets/js/types/order-verses.js';
+import { sourceOf } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const DIST = process.env.KH_DIST || path.join(ROOT, 'dist');   // KH_DIST: a scratch build
+const src = t => (drawn ||= sourceOf(DIST))(t); let drawn;
 let browser, srv, BASE;
 
 before(async () => {
@@ -61,7 +63,7 @@ const reload = async p => { await p.waitForTimeout(300); await openQ(p); };
 // text comparison: whitespace removed; when the page decorates the text, pause marks (U+06D6..U+06ED) are dropped too
 const ws = s => s.replace(/\s+/g, '');
 const loose = s => s.replace(/[\sۖ-ۭ]/g, '');
-const same = (a, b) => ws(a) === ws(b) || loose(a) === loose(b);
+const same = (a, b) => { a = src(a); return ws(a) === ws(b) || loose(a) === loose(b); };   // `a` is as drawn
 // which verse of `list` (of the sura named `suraN`, when known) has this text
 function identify(text, list, suraN) {
   const c = list.filter(v => (suraN == null || v[0] === suraN) && same(text, ayat(v[0])[v[1] - 1]));

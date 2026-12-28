@@ -9,6 +9,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createServer } from '../../tools/serve.mjs';
 import { loadTanzil } from '../lib/tanzil.mjs';
+import { sourceOf } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -186,12 +187,12 @@ test('every Quran fragment the exam pages render is an exact substring of a Tanz
       await p.click(`.rt[data-round="${round}"]`);
       await p.evaluate(() => { for (;;) { const b = document.querySelector('#qs [data-open][aria-expanded="false"]'); if (!b) break; b.click(); } });
       const frags = await p.$$eval('.frag.qf', els => els.map(e => { const c = e.cloneNode(true); c.querySelectorAll('.vnum').forEach(v => v.remove()); return c.textContent.trim(); }));
-      for (const f of frags) { n++; if (!verses.some(v => v.includes(f))) bad.push(`${id}/${round}: «${f.slice(0, 60)}»`); }
+      for (const f of frags.map(sourceOf(DIST))) { n++; if (!verses.some(v => v.includes(f))) bad.push(`${id}/${round}: «${f.slice(0, 60)}»`); }
     }
   }
   await p.goto(BASE + 'plan/'); await settle(p); await p.click('[data-quick="s2"]'); await p.click('[data-act="begin"]'); await p.waitForSelector('.q.hz');
   // PLN: a page's opening runs across short verses (joined by ۝) and ends with «…»
-  for (const f of await p.$$eval('.q.hz .frag.qf, .hz-run .qf', els => els.map(e => e.textContent.trim()))) for (const part of f.replace(/ …$/, '').split(' ۝ ')) { n++; if (!verses.some(v => v.includes(part))) bad.push('plan: ' + part); }
+  for (const f of (await p.$$eval('.q.hz .frag.qf, .hz-run .qf', els => els.map(e => e.textContent.trim()))).map(sourceOf(DIST))) for (const part of f.replace(/ …$/, '').split(' ۝ ')) { n++; if (!verses.some(v => v.includes(part))) bad.push('plan: ' + part); }
   console.log(`# rendered Quran fragments checked: ${n}`);
   assert.ok(n > 400, 'fragments found: ' + n);
   assert.deepEqual(bad, []);

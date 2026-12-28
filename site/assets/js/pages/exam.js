@@ -17,7 +17,7 @@ import { attemptTally } from '../core/stats.js';
 import { numberChoices, shuffle } from '../core/choices.js';
 import { lettersHtml } from '../types/first-letters.js';
 import { hideHtml, STAGES } from '../types/progressive-hide.js';
-import { SPAN, windows, shownOrder, opening, openWords } from '../types/order-verses.js';
+import { SPAN, windows, shownOrder, opening, openWords, card } from '../types/order-verses.js';
 import { pageOf } from '../core/pages.js';
 import * as rc from '../core/rec-card.js';
 import * as aa from '../core/answer-audio.js';
@@ -217,7 +217,7 @@ function orderRound() {
   h += `${DV}ask">${esc(t ? E.orAskT : E.orAsk)}</div>${DV}ord">${shown.map(x => {
     const pos = d.picked.indexOf(x);
     const cls = pos < 0 ? '' : done ? (x === start + pos ? ' right' : ' wrong') : ' on';
-    return `${BT}ord-i${cls}" data-ord="${x}"${pos >= 0 ? ' aria-pressed="true"' : ''}${done ? ' disabled' : ''}>${SP}ord-n">${pos >= 0 ? n(pos + 1) : ''}</span>${SP}ord-t">${esc(opening(corpus, ex.kind, x, k))}</span>${done ? `<b class="ord-r">${n(x)}</b>` : ''}${BE}`;
+    return `${BT}ord-i${cls}" data-ord="${x}"${pos >= 0 ? ' aria-pressed="true"' : ''}${done ? ' disabled' : ''}>${SP}ord-n">${pos >= 0 ? n(pos + 1) : ''}</span>${SP}ord-t">${card(corpus, ex.kind, x, k)}</span>${done ? `<b class="ord-r">${n(x)}</b>` : ''}${BE}`;
   }).join('')}</div>`;
   if (done) h += `<p class="banner ${ok ? 'good' : 'warn'}" role="status">${esc(ok ? E.orRight : t ? E.orWrongT : E.orWrong)}</p>${RW}${BP}orNext">${esc(E.drillNext)}${BE}</div>`;
   else if (d.picked.length) h += `${RW}${BT}btn" data-act="orUndo">${esc(E.orUndo)}${BE}</div>`;

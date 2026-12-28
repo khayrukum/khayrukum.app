@@ -13,6 +13,7 @@ import { QZ } from '../../site/assets/js/core/strings.quiz.ar.js';
 import { P } from '../../site/assets/js/core/strings.pages.ar.js';
 import { n } from '../../site/assets/js/core/fmt.js';
 import { KINDS, span, unitOf } from '../../site/assets/js/core/span-logic.js';
+import { sourceOf } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -270,7 +271,7 @@ test('TST-127 d / RND-17: a set in progress whose sura is not on the device is k
   assert.match(await p.textContent('#play .banner'), /تابعتَ من حيث توقفت – ١ من ٤/);
   const now = await kv(p, 'random:current'); assert.deepEqual(now.set, set); assert.deepEqual(now.grades, ['bad', null, null, null]);
   // «رقم عشوائي» of another sura shows that sura's verse
-  await p.click('#reveal'); const t4 = json('data/quran/004.json').ayat[11]; assert.ok((await p.textContent('#rq .ans')).replace(/\s/g, '').includes(t4.replace(/\s/g, '').slice(0, 30)));
+  await p.click('#reveal'); const t4 = json('data/quran/004.json').ayat[11]; assert.ok((sourceOf(DIST)(await p.textContent('#rq .ans'))).replace(/\s/g, '').includes(t4.replace(/\s/g, '').slice(0, 30)));
   // a set that names a question that exists nowhere is still let go, as before (nothing can show it)
   await seed(p, { 'random:current': cur0(['gone/next/01', 'q/2:5/which-number']) }); await go(p); await p.waitForSelector('#rq');
   assert.equal((await kv(p, 'random:current')).set.length, 15);
@@ -306,7 +307,7 @@ test('TST-128 a / RND-18, HIS-12, QZ-17: a missed «رقم عشوائي» of ا�
   await go(p, '').catch(() => {}); await p.waitForSelector('a[href$="random/?due=1"]'); assert.match(await p.textContent('a[href$="random/?due=1"]'), /١/);
   await go(p, 'random/?due=1').catch(() => {}); await p.waitForSelector('#rq');
   assert.deepEqual((await kv(p, 'review:current')).set, ['q/4:36/random-number']); assert.equal((await p.textContent('#rq .bignum')).trim(), '٣٦'); assert.equal((await p.textContent('#rq .qtag')).trim(), R.sura(name(4)));
-  await p.click('#reveal'); assert.ok(squash(await p.textContent('#rq .ans')).includes(squash(text).slice(0, 40)));
+  await p.click('#reveal'); assert.ok(squash(sourceOf(DIST)(await p.textContent('#rq .ans'))).includes(squash(text).slice(0, 40)));
   assert.deepEqual(p.errors, []);
 });
 
@@ -320,12 +321,12 @@ test('TST-128 b / RND-18: ids made before today resolve for ever — a set in pr
   await go(p); await p.waitForSelector('#rq');
   assert.deepEqual((await kv(p, 'random:current')).set, set, 'the set is kept as it was');
   assert.equal((await p.textContent('#rq .ask')).trim(), 'اقرأ الآية رقم ١٢ من سورة البقرة'); assert.equal((await p.textContent('#rq .bignum')).trim(), '١٢'); assert.match(await p.textContent('#rq .qtag'), /الربعان ١–٢/);
-  await p.click('#reveal'); const t12 = json('data/quran/002.json').ayat[11]; assert.ok((await p.textContent('#rq .ans')).replace(/\s/g, '').includes(t12.replace(/\s/g, '').slice(0, 20)));
+  await p.click('#reveal'); const t12 = json('data/quran/002.json').ayat[11]; assert.ok((sourceOf(DIST)(await p.textContent('#rq .ans'))).replace(/\s/g, '').includes(t12.replace(/\s/g, '').slice(0, 20)));
   await p.click('#next'); await p.waitForTimeout(100); assert.match(await p.textContent('#rq .qtag.alt'), /أكمل/); assert.ok((await p.textContent('#rq .prompt, #rq .pr, #rq')).length > 40);
   await p.click('#next'); await p.waitForTimeout(100); assert.equal(await p.locator('#rq .choice').count(), 4); assert.equal(await p.locator('#rq .choice').filter({ hasText: /^٧$/ }).count(), 1);
   await go(p, 'history/'); const all = await p.textContent('#main');
   assert.ok(!all.includes(P.history.old), 'none is «سؤال قديم»'); assert.equal(await p.locator('.rv').count(), 2);
-  assert.ok((await p.locator('.rv').allTextContents()).some(x => x.replace(/\s/g, '').includes(t12.replace(/\s/g, '').slice(0, 20))), 'the old «رقم عشوائي» shows its verse from the text');
+  assert.ok((await p.locator('.rv').allTextContents()).map(sourceOf(DIST)).some(x => x.replace(/\s/g, '').includes(t12.replace(/\s/g, '').slice(0, 20))), 'the old «رقم عشوائي» shows its verse from the text');
   assert.equal(await p.locator('.rv a[href*="exam/?id=baqarah-1"]').count(), 1, 'the written question leads to its exam');
   await go(p, 'random/?due=1'); assert.deepEqual(p.errors, []);
 });

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createServer } from '../../tools/serve.mjs';
 import { ROOT, loadTanzil, resolve, read } from '../lib/tanzil.mjs';
+import { sourceOf } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -41,7 +42,7 @@ test('CNT-06, MTN-09: a tap on each of the 109 abyat opens its own box, whole, i
         assert.equal(d.m, x.m, at);
         assert.deepEqual(d.links, x.src.map(([t, u]) => [t, u, '_blank', 'noopener']), at);
         for (const [, u] of x.src) assert.match(u, /^https:\/\/shamela\.ws\/book\/\d+\/\d+$/, at);
-        assert.deepEqual(d.ex, (x.ex || []).map(e => resolve(e.ref, tz, {}).map(q => q.text).join(' ')), at + ': the Tanzil words');
+        assert.deepEqual(d.ex.map(sourceOf(DIST)), (x.ex || []).map(e => resolve(e.ref, tz, {}).map(q => q.text).join(' ')), at + ': the Tanzil words');
         assert.doesNotMatch(d.text, /\[\[|\]\]|[A-Za-z0-9]|«\s*»|[^\S\n]{2}|[^\S\n][،؛:.؟](?!\.)/, at);
         assert.equal(d.wide, false, at + ': nothing wider than the box');
         assert.ok(d.top >= -1 && d.top < d.vh - 40, `${at}: the box is in view (top ${d.top})`);

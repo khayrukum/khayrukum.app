@@ -11,6 +11,7 @@ import { createServer } from '../../tools/serve.mjs';
 import { makeSite, ROOT, VERSE, LEAD, PAUSE, BAYT, WORDS_1_2 } from '../lib/media-fixture.mjs';
 import { SR } from '../../site/assets/js/core/strings.range.ar.js';
 import { joinPauses } from '../../site/assets/js/core/refs.js';
+import { sourceOf, drawnAs } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -51,7 +52,9 @@ const au = (p, fn, arg) => p.evaluate(`(${fn})(document.querySelector('audio'), 
 const playing = p => p.waitForFunction(() => { const a = document.querySelector('audio'); return a && !a.paused && a.readyState >= 2; }, null, { timeout: 15000 });
 const prefs = p => p.evaluate(() => new Promise(res => { const r = indexedDB.open('khayrukum'); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('range:prefs'); g.onsuccess = () => { r.result.close(); res(g.result); }; }; }));
 const start = i => LEAD + VERSE * i; // start of the i-th entry of a fixture part
-const stageText = p => p.$$eval('#stText .w:not(.vnum):not([hidden])', w => w.map(x => x.textContent.replace(/\u00A0/g, '')).join(' '));
+// the fixture is a copy of site/: its Quran face is site/config.json's trial one (DEP-12)
+const src = sourceOf(path.join(ROOT, 'site')), drawn = drawnAs(path.join(ROOT, 'site'));
+const stageText = async p => src(await p.$$eval('#stText .w:not(.vnum):not([hidden])', w => w.map(x => x.textContent.replace(/\u00A0/g, '')).join(' ')));
 const nowT = (p, re) => p.waitForFunction(s => new RegExp(s).test(document.querySelector('#nowT').textContent), re.source, { timeout: 15000 });
 
 test('RNG-01/03/04: the hub links to the page; only covered units are offered; «من … إلى» stays ordered; the choice survives a reload', async () => {
@@ -238,7 +241,7 @@ test('STG (Quran): opens over the page, shows the verse being recited from the s
   await au(p, (a, t) => { a.currentTime = t; }, start(4) + 0.1);
   await p.waitForFunction(() => document.querySelector('#stNum').textContent === 'آية ٥ – ص ١', null, { timeout: 5000 });
   assert.equal(await stageText(p), Q1.ayat[4]);
-  const words = Q1.ayat[4].split(' ');
+  const words = drawn(Q1.ayat[4]).split(' ');
   // STG-32: one word is marked, the one being heard: the first word of the first phrase, then a word of the second phrase, then its last word
   const half = Math.floor(words.length / 2); const onW = () => p.$$eval('#stText .w.on', w => w.map(x => x.textContent));
   assert.deepEqual(await onW(), [words[0]], 'the first word at the start of the verse');
@@ -248,7 +251,7 @@ test('STG (Quran): opens over the page, shows the verse being recited from the s
   await p.waitForFunction(w => { const on = [...document.querySelectorAll('#stText .w.on')]; return on.length === 1 && on[0].textContent === w; }, words[words.length - 1], { timeout: 5000 });
   // the text fits: no clipping, no scrolling, large type
   const fit = await p.evaluate(() => { const b = document.querySelector('#stBody'), t = document.querySelector('#stText'); return { ok: t.scrollHeight <= b.clientHeight + 1 && t.scrollWidth <= b.clientWidth + 1, px: parseFloat(getComputedStyle(t).fontSize), family: getComputedStyle(t).fontFamily }; });
-  assert.ok(fit.ok && fit.px >= 40, `fits at ${fit.px}px`); assert.match(fit.family, /Amiri Quran/);
+  assert.ok(fit.ok && fit.px >= 40, `fits at ${fit.px}px`); assert.match(fit.family, drawn('\u0652') === '\u06E1' ? /^"KFGQPC Hafs"/ : /^"Amiri Quran"/);
   // NFR-TYP-07: the font's own line (2.45 em), so that marks never fall among the letters of the line above
   assert.ok(await p.evaluate(() => { const c = getComputedStyle(document.querySelector('#stText')); return parseFloat(c.lineHeight) / parseFloat(c.fontSize) >= 2.44; }), 'Quran line height');
   // next / previous verse; the basmala comes from the site's data
@@ -305,7 +308,7 @@ test('STG-27/29: landscape and small screens — a verse too long for one screen
   const a = await state();
   assert.ok(a.scroll && a.over && a.wide, 'the verse scrolls, nothing is cut sideways'); assert.ok(a.px >= 22 - 0.01, `Quran type stays ≥ 1.375 rem (${a.px}px)`);
   assert.equal(a.top, 0, 'it opens at the start of the verse');
-  assert.equal(a.shown.join(' '), joinPauses(Q2.ayat[24]), 'the whole verse is there');
+  assert.equal(src(a.shown.join(' ')), joinPauses(Q2.ayat[24]), 'the whole verse is there');
   assert.ok(a.marks > 0 && !a.loose, 'DATA-68: every pause mark is part of its word, so it cannot leave it');
   // the second half of the verse comes into view once the recitation gets there
   await p.click('[data-st="toggle"]'); await playing(p);
@@ -352,7 +355,7 @@ test('STG-25/26/28, RNG-20: a tap hides the controls at once (also when paused);
   await p.click('[data-st="toggle"]'); await playing(p);
   await au(p, (a, t) => { a.currentTime = t; }, start(4) + VERSE / 2 + 0.2); // verse 5, second phrase
   await p.waitForFunction(() => document.querySelector('#stNum').textContent.startsWith('آية ٥') && document.querySelectorAll('#stText .w.on').length > 0 && document.querySelectorAll('#stText .w:not(.hid):not(.vnum)').length > 0, null, { timeout: 5000 });
-  const words = Q1.ayat[4].split(' ');
+  const words = drawn(Q1.ayat[4]).split(' ');
   assert.deepEqual(await p.$$eval('#stText .w:not(.hid):not(.vnum)', w => w.map(x => x.textContent)), words.slice(0, Math.floor(words.length / 2)), 'what was recited is clear');
   assert.deepEqual(await p.$$eval('#stText .w.hid', w => w.map(x => x.textContent)), words.slice(Math.floor(words.length / 2)), 'the phrase being recited and the rest stay blurred');
   await p.click('[data-st="next"]'); await p.waitForFunction(() => document.querySelector('#stNum').textContent.startsWith('آية ٦'), null, { timeout: 5000 });
@@ -402,7 +405,7 @@ test('STG-35 (owner request 2026-12-04): a bayt that states a rule has examples 
   if ((await p.getAttribute('[data-st="taf"]', 'aria-pressed')) !== 'true') await p.click('[data-st="taf"]');
   await p.waitForSelector('#stTaf .st-ex li');
   assert.equal(await p.locator('#stTaf .st-ex li').count(), sharh[8].ex.length);
-  assert.equal(await p.textContent('#stTaf .st-ex li >> nth=0 >> .qf'), words(sharh[8].ex[0].ref));
+  assert.equal(src(await p.textContent('#stTaf .st-ex li >> nth=0 >> .qf')), words(sharh[8].ex[0].ref));
   assert.match(await p.textContent('#stTaf .st-ex li >> nth=0 >> small'), /^البقرة ٦٢ – /);
   const box = await p.evaluate(() => { const f = document.querySelector('#stTaf'); return { h: f.getBoundingClientRect().height, vh: innerHeight, scroll: f.scrollHeight > f.clientHeight }; });
   assert.ok(box.h <= box.vh * 0.36 + 2, JSON.stringify(box));
@@ -571,7 +574,7 @@ test('STG-34: where word times were measured the marked word follows them, also 
   await p.goto(BASE + 'range/'); await settle(p);
   await p.click('#stageBtn'); await p.waitForSelector('#stText.in');
   await p.click('[data-st="toggle"]'); await playing(p);
-  const words = Q1.ayat[1].split(' ');
+  const words = drawn(Q1.ayat[1]).split(' ');
   const on = () => p.$$eval('#stText .w.on', w => w.map(x => x.textContent));
   for (const [d, w] of WORDS_1_2) {
     await au(p, (a, t) => { a.currentTime = t; }, start(1) + d + 0.15);

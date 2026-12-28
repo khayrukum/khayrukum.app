@@ -14,6 +14,7 @@ import { createServer } from '../../tools/serve.mjs';
 import { M } from '../../site/assets/js/core/strings.matn.ar.js';
 import { S } from '../../site/assets/js/core/strings.ar.js';
 import { SRND as RS } from '../../site/assets/js/core/strings.random.ar.js';
+import { sourceOf } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -112,7 +113,7 @@ test('MTN-10, MAT-08: a second poem is data — its matn page, its sharh, its ow
   await p.click('.mt-b[data-b="1"]'); await p.waitForSelector('#mtBox .st-ex');
   const box = await p.textContent('#mtBox');
   assert.ok(box.includes(SH.abyat[1].m)); assert.ok(box.includes(S.oursNote)); assert.ok(!box.includes(S.reviewNote));
-  assert.equal(await p.textContent('#mtBox .st-ex .qf'), SH.abyat[1].ex[0].w);
+  assert.equal(sourceOf(DIST)(await p.textContent('#mtBox .st-ex .qf')), SH.abyat[1].ex[0].w);
   assert.equal(await p.getAttribute('#mtBox a[target=_blank]', 'href'), 'https://shamela.ws/book/581/51');
   await p.waitForTimeout(700);   // the glide
   assert.ok(await p.evaluate(() => { const r = document.querySelector('#mtBox').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }), 'the sharh is in view (MTN-09)');

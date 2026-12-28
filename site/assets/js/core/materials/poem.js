@@ -4,7 +4,7 @@
 import { S } from '../strings.ar.js';
 import { SR } from '../strings.range.ar.js';
 import { esc, n } from '../fmt.js';
-import { joinPauses } from '../refs.js';
+import { qdraw } from '../qfont.js';
 import { loadPoems, loadPoem, loadPoemSharh, loadMeta, loadWordParts, loadWords } from '../load.js';
 import * as stage from '../stage.js';
 import * as R from '../range-logic.js';
@@ -53,7 +53,7 @@ export async function create(info, col, reciter) {
   let sh = null, shAsked = false;
   function sharhOf(b) {
     const x = sh?.abyat?.[b]; if (!x) return '';
-    const ex = (x.ex || []).map(({ ref, w, note }) => { const [s, a] = ref.split(':').map(Number); return `<li><span class="qf">${esc(joinPauses(w))}</span><small>${esc(P.exWhere(sh.meta.suras[s - 1].name, n(a)))} – ${esc(note)}</small></li>`; }).join('');
+    const ex = (x.ex || []).map(({ ref, w, note }) => { const [s, a] = ref.split(':').map(Number); return `<li><span class="qf">${esc(qdraw(w))}</span><small>${esc(P.exWhere(sh.meta.suras[s - 1].name, n(a)))} – ${esc(note)}</small></li>`; }).join('');
     return `<p>${esc(x.m)}</p>${ex ? `<p class="st-exh">${esc(P.examples)}</p><ul class="st-ex">${ex}</ul>` : ''}`;
   }
   function askSharh() {

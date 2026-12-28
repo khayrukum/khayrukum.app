@@ -20,6 +20,7 @@ import { answerNumbers, normalizeExam } from '../../site/assets/js/core/content.
 import { refText } from '../../site/assets/js/core/render.js';
 import { tokens, isMarkToken } from '../../site/assets/js/core/refs.js';
 import { gradeOf } from '../../site/assets/js/core/recite.js';
+import { sourceOf } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -151,7 +152,7 @@ test('QZ-13 b: reciting the next verse right marks every word right, shows the a
   const words = qWords({ answer: [{ ref: vk(nextOf(v)) }] });
   await recite(p, card);
   assert.equal(await marksOf(card), 'o'.repeat(words.length), 'every word right');
-  assert.deepEqual(await card.locator('.rec-w .rw').allTextContents(), words, 'the words are the next verse');
+  assert.deepEqual((await card.locator('.rec-w .rw').allTextContents()).map(sourceOf(DIST)), words, 'the words are the next verse');
   assert.equal(await card.locator('.ans').count(), 1, 'the answer is revealed');
   assert.equal(await card.locator('[data-v="ok"]').getAttribute('aria-pressed'), 'true');
   assert.match(await card.getAttribute('class'), /\br-ok\b/);

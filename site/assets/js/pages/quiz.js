@@ -22,7 +22,7 @@ import { plan as planToday, rollDay, today } from '../core/hifz-plan.js';
 import { shuffle, numberChoices } from '../core/choices.js';
 import { pageOf } from '../core/pages.js';
 import { goRow } from '../core/go.js';
-import { SPAN, windows, shownOrder, openWords, opening } from '../types/order-verses.js';
+import { SPAN, windows, shownOrder, openWords, opening, card } from '../types/order-verses.js';
 import { KINDS, unit, span, verses, unitOf, surasOf, ord } from '../core/span-logic.js';
 import { spanLabel, pickHtml, pick } from '../core/span-pick.js';
 import { lettersHtml } from '../types/first-letters.js';
@@ -288,7 +288,7 @@ ${DV}choices" role="group" aria-label="${esc(E.drillChoose)}">${numberChoices(v[
   } else if (or) {
     const k = openWords(oc, 'quran', i);
     h += `${DV}ask">${esc(E.orAsk)}</div>${DV}ord">${shownOrder(i, d.seed + (d.tries[i] || 0) - (done ? 1 : 0)).map(x => { const at = d.picked.indexOf(x);
-      return `${BT}ord-i${at < 0 ? '' : done ? (x === i + at ? ' right' : ' wrong') : ' on'}" data-ord="${x}"${at >= 0 ? ' aria-pressed="true"' : ''}${dis}>${SP}ord-n">${at >= 0 ? n(at + 1) : ''}</span>${SP}ord-t">${esc(opening(oc, 'quran', x, k))}</span>${done ? `<b class="ord-r">${n(list[x][1])}</b>` : ''}${BE}`; }).join('')}</div>`;
+      return `${BT}ord-i${at < 0 ? '' : done ? (x === i + at ? ' right' : ' wrong') : ' on'}" data-ord="${x}"${at >= 0 ? ' aria-pressed="true"' : ''}${dis}>${SP}ord-n">${at >= 0 ? n(at + 1) : ''}</span>${SP}ord-t">${card(oc, 'quran', x, k)}</span>${done ? `<b class="ord-r">${n(list[x][1])}</b>` : ''}${BE}`; }).join('')}</div>`;
     if (done) h += `<p class="banner ${g === 'ok' ? 'good' : 'warn'}" role="status">${esc(g === 'ok' ? E.orRight : E.orWrong)}</p>` + next;
     else if (d.picked.length) h += `${RW}${BA}dundo">${esc(E.orUndo)}${BE}</div>`;
   } else {

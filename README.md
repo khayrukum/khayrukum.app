@@ -186,6 +186,7 @@ terms (kept in `data/source/mokhtasar/aims.json`): no change, addition or deleti
 QuranEnc.com; the version number shown; new versions followed. Only the one line «من مقاصد السورة» of each sura is
 shown, byte for byte (`tools/import-sura-info.mjs`, CNT-05, LIC-33); check QuranEnc for a new version before a release.
 Fonts: SIL OFL, except the King Fahd Complex's. «KFGQPC HAFS Uthmanic Script», version 2.2
-(`site/assets/fonts/kfgqpc-hafs-22.woff2`, the Quran face of a build whose `quranFont` in `site/config.json` is `hafs`:
+(`site/assets/fonts/kfgqpc-hafs-22.woff2`, the face of the Quran text outside «المصحف» in a build whose `quranFont` in
+`site/config.json` is `hafs`, with a few signs of the Tanzil text mapped at display time, DATA-69, NFR-TYP-09:
 trial `hafs`, release `amiri`) is free to use, copy and distribute, never to be sold or modified; its licence is in
 `site/assets/fonts/LICENSES/KFGQPC-Hafs.txt` and its source in the README beside it (LIC-36, DEP-12). Other content: © the project, all rights reserved.

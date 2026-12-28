@@ -2,6 +2,7 @@
 // in order and the app checks. Generated in the exam's drill round; in «وِرد اليوم» it is shown and self-graded.
 import { makeType } from './generic.js';
 import { letterTokens } from '../core/refs.js';
+import { qdraw } from '../core/render.js';
 import { shuffle } from '../core/choices.js';
 import { esc, n } from '../core/fmt.js';
 
@@ -37,7 +38,10 @@ export function opening(corpus, kind, num, k = OPEN_WORDS, poem) {
   // (EX-43: a card does not end on the comma, colon or semicolon an edition put on a poem's word)
   return w.slice(0, k).join(' ').replace(/[\u060C\u061B:]+$/, '') + (w.length > k ? ' …' : '');
 }
+/** A card as it is drawn (HTML): a verse in the Quran face (NFR-TYP-09), a bayt in the poems' own («pm»). `opening`
+ *  itself is what is stored. */
+export const card = (corpus, kind, num, k, poem) => { const t = esc(opening(corpus, kind, num, k, poem)); return kind === 'tuhfa' ? `<span class="pm">${t}</span>` : qdraw(t); };
 export default makeType('order-verses', { exam: false, random: true }, {
-  render(q, ctx) { const k = openWords(ctx.corpus, q.kind, q.number, q.poem); return `<ol class="ord" type="I">${shownOrder(q.number, 'srs').map(x => `<li class="ord-i">${esc(opening(ctx.corpus, q.kind, x, k, q.poem))}</li>`).join('')}</ol>`; },
-  answerView(q, ctx) { const k = openWords(ctx.corpus, q.kind, q.number, q.poem); return `<ol class="ord">${Array.from({ length: SPAN }, (_, i) => q.number + i).map(x => `<li class="ord-i"><b>${n(x)}</b> ${esc(opening(ctx.corpus, q.kind, x, k, q.poem))}</li>`).join('')}</ol>`; }
+  render(q, ctx) { const k = openWords(ctx.corpus, q.kind, q.number, q.poem); return `<ol class="ord" type="I">${shownOrder(q.number, 'srs').map(x => `<li class="ord-i">${card(ctx.corpus, q.kind, x, k, q.poem)}</li>`).join('')}</ol>`; },
+  answerView(q, ctx) { const k = openWords(ctx.corpus, q.kind, q.number, q.poem); return `<ol class="ord">${Array.from({ length: SPAN }, (_, i) => q.number + i).map(x => `<li class="ord-i"><b>${n(x)}</b> ${card(ctx.corpus, q.kind, x, k, q.poem)}</li>`).join('')}</ol>`; }
 });

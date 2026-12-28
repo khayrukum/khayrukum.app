@@ -13,11 +13,13 @@ import { n, fullDate } from '../../site/assets/js/core/fmt.js';
 import { span, verses, ord, unitOf, surasOf } from '../../site/assets/js/core/span-logic.js';
 import { answerNumbers, normalizeExam } from '../../site/assets/js/core/content.js';
 import { parseRef } from '../../site/assets/js/core/refs.js';
+import { sourceOf } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const DIST = process.env.KH_DIST || path.join(ROOT, 'dist');
+const src = t => (drawn ||= sourceOf(DIST))(t); let drawn;
 let browser, srv, BASE;
 
 before(async () => {
@@ -461,7 +463,7 @@ test('QZ-19, QZ-21: a span of three suras shows each sura\'s aims above its own 
   assert.equal(got[got.lastIndexOf('aimM') + 1].includes('|'), true, 'sura 80: its sections come right after the line of «المختصر»');
   assert.deepEqual(await p.$$eval(AIM_B + ' a', a => a.map(x => [x.textContent, x.getAttribute('href')])), [[QZ.books.masaid[1], FXAIM[78].src], [QZ.books.basair[1], FXAIM[79].src]]);
   // CNT-04, rule 4: an author's quotation is a reference, resolved from the verses the aim carries (sura 94 is not loaded)
-  assert.equal(await p.textContent('#qs .aim .qf'), json('data/quran/094.json').ayat[0].split(' ').slice(0, 2).join(' '));
+  assert.equal(src(await p.textContent('#qs .aim .qf')), json('data/quran/094.json').ayat[0].split(' ').slice(0, 2).join(' '));
   assert.equal(await p.locator('#qs .aim .muted').count(), 0, 'no unresolved reference');
   assert.equal(await p.locator('#qs p:empty').count(), 0, 'no empty line for sura 80');
   assert.equal(await p.locator(CARD).count(), FX[78].sections.length + FX[79].sections.length + FX[80].sections.length);
