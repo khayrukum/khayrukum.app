@@ -227,7 +227,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: asr-bench-engines, path: 'e-*.json', retention-days: 7 }
   # REC-18: .github/asr-bench-tajweed — a tajweed-aware model (tajweed-v2) and a smaller word model (khatma) beside the
-  # page's Whisper, on the same clips: the Quran parts of the reference recitation, the Tuhfa, and the Tuhfa by two other reciters (REC-24:
+  # page's Whisper (REC-25: and Tasmee Engine, and Tilawa v6 on the Quran), on the same clips: the Quran parts of the reference recitation, the Tuhfa, and the Tuhfa by two other reciters (REC-24:
   # public recordings, fetched here from their source, measured and dropped; tools/asr/tuhfa-readers.py), side by side
   tajweed:
     runs-on: ubuntu-latest
@@ -239,24 +239,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: on
         run: echo "on=$( [ -f .github/asr-bench-tajweed ] && echo 1 )" >> "$GITHUB_OUTPUT"
-      - if: steps.on.outputs.on != ''
-        uses: actions/setup-python@v5
-        with: { python-version: '3.11' }
-      - if: steps.on.outputs.on != ''
-        uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - if: steps.on.outputs.on != ''
-        run: |
-          command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          # quran-transcript: the version current when tajweed-v2 was published (its rule engine reads the text through it)
-          pip install -q numpy scipy onnx==1.24.0 onnxruntime quran-transcript==0.6.4 levenshtein==0.27.1
-          npm install --no-audit --no-fund && npm install --no-save --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.8.1
-          bash tools/asr/tajweed-models.sh new-models
-          python3 tools/asr/tajweed-judge.py --selftest
-          python3 tools/asr/tajweed_text.py new-models/tajweed 300
-      # REC-24: the word times of the other reciters' clips (tools/asr/fa.py), as for REC-14
-      - if: steps.on.outputs.on != '' && startsWith(matrix.source, 'tuhfa-r')
-        run: pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu && python3 tools/asr/bench.py --selftest && python3 tools/asr/tuhfa-readers.py --selftest
+      # the only step with the R2 keys, before anything from outside is installed or run (PR #19)
       - if: steps.on.outputs.on != ''
         name: Fetch the page's model and the reference recitation from R2 (never published)
         env:
@@ -268,10 +251,31 @@ jobs:
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
         run: |
           aws s3 sync s3://khayrukum-audio/models/whisper-base-ar-quran models/whisper-base-ar-quran --only-show-errors
-          case "${{ matrix.source }}" in tuhfa-r*) exit 0 ;; esac   # another reciter: the next step, without the keys
+          case "${{ matrix.source }}" in tuhfa-r*) exit 0 ;; esac   # another reciter: a later step, without the keys
           # the reference recitation's own clips, whatever the other jobs' switches say
           rm -f .github/asr-bench-clips .github/asr-bench-tuhfa; if [ "${{ matrix.source }}" = tuhfa ]; then touch .github/asr-bench-tuhfa; fi
           bash tools/asr/bench-source.sh fetch
+      - if: steps.on.outputs.on != ''
+        uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - if: steps.on.outputs.on != ''
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.on.outputs.on != ''
+        run: |
+          command -v ffmpeg >/dev/null || (sudo rm -f /etc/apt/sources.list.d/microsoft* ; sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          # quran-transcript: the version current when tajweed-v2 was published (its rule engine reads the text through it)
+          pip install -q numpy scipy onnx==1.24.0 onnxruntime quran-transcript==0.6.4 levenshtein==0.27.1
+          npm install --no-audit --no-fund && npm install --no-save --legacy-peer-deps --onnxruntime-node-install-cuda=skip @huggingface/transformers@3.8.1 @tilawa/core@3.0.0
+          # khatma and tajweed-v2 are measured on the page's own runtime: Tilawa's peer range must not bring a newer one (REC-25)
+          node -e 'const v=f=>JSON.parse(require("fs").readFileSync("node_modules/"+f+"/package.json")),a=v("onnxruntime-web").version,b=v("@huggingface/transformers").dependencies["onnxruntime-web"];console.log("onnxruntime-web",a);if(a!==b)throw Error("not the page\u0027s runtime: "+b)'
+          bash tools/asr/tajweed-models.sh new-models
+          python3 tools/asr/tasmee-check.py new-models/tasmee --check
+          python3 tools/asr/tajweed-judge.py --selftest
+          python3 tools/asr/tajweed_text.py new-models/tajweed 300
+      # REC-24: the word times of the other reciters' clips (tools/asr/fa.py), as for REC-14
+      - if: steps.on.outputs.on != '' && startsWith(matrix.source, 'tuhfa-r')
+        run: pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu && python3 tools/asr/bench.py --selftest && python3 tools/asr/tuhfa-readers.py --selftest
       # REC-24: files from outside are fetched, read and cut here, where the R2 keys are not in the environment
       - if: steps.on.outputs.on != ''
         name: Cut the clips (another reciter's public recitation is fetched from its source first; never published)

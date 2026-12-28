@@ -26,6 +26,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'audio', 'align'))
 from wordalign import words_of  # noqa: E402
+from donor import other_word  # noqa: E402  (this folder)
 
 SR = 16000
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
@@ -103,7 +104,7 @@ def derive_cases(items, align, rng, nrng):
         cases.append(dict(base, case='del', k=k, origin='derived', audio=cut_word(x, t, k)))
         others = [d for d in timed if d[0]['reader'] == base['reader'] and d[0]['key'] != base['key']]
         if others:
-            db, dx, du = rng.choice(others); j = rng.randrange(0, len(du) - 1)
+            db, dx, du = rng.choice(others); j = other_word(db['expected'], rng.randrange(0, len(du) - 1), base['expected'][k])
             cases.append(dict(base, case='sub', k=k, origin='derived', donor=f"{db['key']} word {j + 1}", audio=put_word(x, t, k, dx, du, j)))
     return cases, len(timed), untrusted
 
@@ -278,14 +279,14 @@ def tuhfa_cases(folder, rng, nrng):
         pairs = [(ev[j], ev[j + 1]) for j in range(0, len(ev), 2)]
         if [w for _t, w in pairs] != list(range(1, len(ws) + 1)): continue
         pool.append(('t:' + b, ws, pairs, s, e, ci))
-    donors = [(p[0], p[2], p[5]) for p in pool]
+    donors = [(p[0], p[2], p[5], p[1]) for p in pool]
     for key, ws, pairs, start, end, ci in pool:
         W = waves[ci]; clip = lambda t0, t1, W=W: W[int(t0 * SR):int(t1 * SR)]
         full = clip(start, end); k = rng.randrange(1, len(ws) - 1); tk, tk1 = pairs[k][0], pairs[k + 1][0]
         cases.append(dict(part='tuhfa', key=key, case='ok', k=None, expected=ws, audio=full))
         cases.append(dict(part='tuhfa', key=key, case='phone', k=None, expected=ws, audio=phone(full, nrng)))
         cases.append(dict(part='tuhfa', key=key, case='del', k=k, expected=ws, audio=np.concatenate([clip(start, tk), clip(tk1, end)])))
-        dk, dp, dci = rng.choice([d for d in donors if d[0] != key]); j = rng.randrange(0, len(dp) - 1); D = waves[dci]
+        dk, dp, dci, dw = rng.choice([d for d in donors if d[0] != key]); j = other_word(dw[:-1], rng.randrange(0, len(dp) - 1), ws[k]); D = waves[dci]
         cases.append(dict(part='tuhfa', key=key, case='sub', k=k, expected=ws, donor=f'{dk} word {j + 1}',
                           audio=np.concatenate([clip(start, tk), D[int(dp[j][0] * SR):int(dp[j + 1][0] * SR)], clip(tk1, end)])))
     return cases
@@ -387,7 +388,7 @@ def main():
             cases += page_cases(pid, wave, words, verses, item, sura, rng, nrng, a.pages)
             continue
         rng.shuffle(pool)
-        donors = [(p[0], p[2]) for p in pool]
+        donors = [(p[0], p[2], p[1]) for p in pool]
         for key, ws, pairs, start, end in pool[:a.per_part]:
             clip = lambda t0, t1: wave[int(t0 * SR):int(t1 * SR)]
             full = clip(start, end)
@@ -396,8 +397,8 @@ def main():
             cases.append(dict(part=pid, key=key, case='ok', k=None, expected=ws, audio=full))
             cases.append(dict(part=pid, key=key, case='phone', k=None, expected=ws, audio=phone(full, nrng)))
             cases.append(dict(part=pid, key=key, case='del', k=k, expected=ws, audio=np.concatenate([clip(start, tk), clip(tk1, end)])))
-            dk, dp = rng.choice([d for d in donors if d[0] != key])
-            j = rng.randrange(0, len(dp) - 1)
+            dk, dp, dw = rng.choice([d for d in donors if d[0] != key])
+            j = other_word(dw[:-1], rng.randrange(0, len(dp) - 1), ws[k])
             cases.append(dict(part=pid, key=key, case='sub', k=k, expected=ws, donor=f'{dk} word {j + 1}',
                               audio=np.concatenate([clip(start, tk), clip(dp[j][0], dp[j + 1][0]), clip(tk1, end)])))
     print(f'{len(cases)} clips', file=sys.stderr)
