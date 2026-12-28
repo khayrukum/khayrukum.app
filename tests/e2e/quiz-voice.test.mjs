@@ -20,6 +20,7 @@ import { answerNumbers, normalizeExam } from '../../site/assets/js/core/content.
 import { refText } from '../../site/assets/js/core/render.js';
 import { tokens, isMarkToken } from '../../site/assets/js/core/refs.js';
 import { gradeOf } from '../../site/assets/js/core/recite.js';
+import { n } from '../../site/assets/js/core/fmt.js';
 import { sourceOf } from '../lib/drawn.mjs';
 
 const require = createRequire(import.meta.url);
@@ -205,6 +206,25 @@ test('QZ-13 c: a word recited wrong is marked, the grade is not ok, a tap on the
 
 // QZ-22: the rounds come shuffled; a test that finds a card by its place in the exams' own order chooses «بالترتيب» first
 const inOrder = async p => { if (await p.locator('[data-sort="1"][aria-pressed="false"]').count()) { await p.click('[data-sort="1"]'); await p.waitForTimeout(150); } };
+test('REC-28: a part not heard on a card of this page: the same marks and line, no grade (NFR-FEEL-11)', async () => {
+  await withWorker(REC, `self.onmessage = ({ data: m }) => {
+    if (m.type === 'load') self.postMessage({ type: 'ready' });
+    if (m.type === 'start') self.W = m.words;
+    if (m.type === 'end') self.postMessage({ type: 'heard', id: m.id, text: self.W.slice(1).map(w => w.replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]/g, '').replace(/ٱ/g, 'ا')).join(' '), lost: [0], ms: 5 });
+  };`, async () => {
+    const { p } = await page();
+    await openQuiz(p, BASER);
+    const { card } = await firstCard(p);
+    await recite(p, card);
+    assert.match(await marksOf(card), /^uo*$/);
+    assert.match(await card.locator('.rec-w .rw.u').getAttribute('aria-label'), new RegExp(SREC.legend[4] + '$'));
+    assert.equal(await card.locator('[role="alert"]').textContent(), SREC.lost(n(1)));
+    assert.equal(await card.locator('[data-v][aria-pressed="true"]').count(), 0, 'no grade');
+    assert.equal(await card.locator('.rec-key .rw').count(), 5);
+    assert.deepEqual(p.errors, []);
+  });
+});
+
 // ---- 2. written questions
 
 test('QZ-13 d: a written question whose answer is text has the microphone; a right recitation grades it in the exam\'s own state, and the exam page shows it', async () => {

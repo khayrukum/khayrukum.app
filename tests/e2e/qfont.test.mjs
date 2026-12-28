@@ -5,6 +5,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createServer } from '../../tools/serve.mjs';
@@ -239,4 +240,29 @@ test('TST-142 (a, c): «وضع العرض», «أوائل الحروف» opened 
     assert.ok(HW.has(split((await p.textContent('#qs .fls .fl.open')).replace(/[\u06D6-\u06DC]/g, ''))[0]), 'the opened word is the mapped word');
     assert.deepEqual(p.errors, []); await ctx.close();
   } finally { s2.close(); site.cleanup(); }
+});
+
+// REC-28: the result with a part not heard is Quran text too (NFR-TYP-09); a copy of the build with a stand-in model
+test('TST-142: a recitation result with words «لم تُسمَع» is in the Hafs face, mapped', { skip }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayrukum-qfont-rec-')); let s, mic;
+  try {
+    fs.cpSync(DIST, dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'data/asr.json'), JSON.stringify({ model: 'test', bytes: 1000 }));
+    fs.writeFileSync(path.join(dir, 'assets/js/rec/worker.js'), `self.onmessage = ({ data: m }) => {
+      if (m.type === 'load') self.postMessage({ type: 'ready' });
+      if (m.type === 'start') self.W = m.words;
+      if (m.type === 'end') self.postMessage({ type: 'heard', id: m.id, text: self.W.slice(2).join(' '), lost: [0, 1], holes: [0], ms: 5 });
+    };`);
+    s = createServer(dir); await new Promise(r => s.listen(0, r));
+    mic = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+    const ctx = await mic.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', permissions: ['microphone'] });
+    const p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.goto(`http://localhost:${s.address().port}/exam/?id=baqarah-1`); await p.waitForLoadState('networkidle');
+    await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
+    await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor(); await p.waitForTimeout(1200);
+    await card.locator('[data-rec]').click(); await card.locator('.rec-w .rw.u').first().waitFor({ timeout: 10000 });
+    assert.ok(await card.locator('.rec-w .rw.u').first().evaluate(e => getComputedStyle(e).fontFamily.startsWith('"KFGQPC')), 'the unheard word is in the Hafs face');
+    assert.ok((await census(p, 'a result with a part not heard')) > 0);
+    assert.deepEqual(errors, []);
+  } finally { await mic?.close(); s?.close(); s?.closeAllConnections?.(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

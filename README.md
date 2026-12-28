@@ -99,6 +99,7 @@ controls     mushaf/ and matn/ (MSH-22): one strip of 45 px at the foot, in and 
              الشاشة / صغّر العرض»), the page in words; «انتهيت» stays a word while «التسميع الحر» listens. On a phone
              held sideways, in mushaf/ and matn/, the same signs are round buttons beside the two pages (nothing over a page),
              with a house that leads to the hub. The stylesheet's limit is 45 KB since then (NFR-PERF-03).
+voice        a piece of a recitation that could not be heard: its words «لم تُسمَع», no grade for its verse / answer / page (REC-28, FRE-09).
 offline      Settings «احفظ المصحف كله» (core/offline-pack.js, OFF-30) keeps every sura and mushaf page (and the outlines, OFF-32)
 outlines     «قبل أن تبدأ» of «اختبار أي مدى» is there for every span: a fold per sura (QZ-21), holding «من مقاصد السورة»
              from «المختصر في التفسير» with its credit (QuranEnc.com, the version; data/sura-info.json, precached, OFF-33),

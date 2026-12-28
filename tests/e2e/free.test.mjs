@@ -5,6 +5,7 @@ import { test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createServer } from '../../tools/serve.mjs';
@@ -27,13 +28,14 @@ const stand = fs.readFileSync(path.join(ROOT, 'site/assets/fonts/amiri-400.woff2
 const FREE = 'تسميع حر', STOP = 'انتهيت', AGAIN = 'سمّع مرة أخرى', NOTE = 'يُحفظ في «اختبار أي مدى» والسجل تقدير كل آية قُرئت كاملة';
 
 let srvC, srvD, BASEC, BASED, browser, browserDeny; const open = new Set();
-// pieces: [{ at: number of pcm blocks heard so far (about 85 ms each), text }]
-const workerSrc = pieces => `const P = ${JSON.stringify(pieces)}; let id = 0, n = 0;
+// pieces: [{ at: number of pcm blocks heard so far (about 85 ms each), text, lost: the model failed on it (REC-28) }]
+// end: 'error' — the last call fails
+const workerSrc = (pieces, end = 'heard') => `const P = ${JSON.stringify(pieces)}; let id = 0, n = 0;
 self.onmessage = ({ data: m }) => {
   if (m.type === 'load') self.postMessage({ type: 'ready' });
   else if (m.type === 'start') { id = m.id; n = 0; }
-  else if (m.type === 'pcm') { n++; for (const p of P) if (p.at === n) self.postMessage({ type: 'part', id, marks: '', known: [], text: p.text }); }
-  else if (m.type === 'end') self.postMessage({ type: 'heard', id: m.id, text: '', ms: 5 });
+  else if (m.type === 'pcm') { n++; for (const p of P) if (p.at === n) self.postMessage({ type: 'part', id, marks: '', known: [], text: p.text || '', lost: p.lost }); }
+  else if (m.type === 'end') self.postMessage({ type: '${end}', id: m.id, message: 'out of memory', text: '', ms: 5 });
 };`;
 
 before(async () => {
@@ -52,9 +54,9 @@ afterEach(async () => { for (const c of open) await c.close().catch(() => {}); o
 after(async () => { await browser?.close(); await browserDeny?.close(); srvC?.close(); srvD?.close(); fs.rmSync(COPY, { recursive: true, force: true }); });
 
 // a mushaf page with the stand-in worker hearing `pieces`; `seed` runs in the page before anything else (IndexedDB)
-async function mk(pieces, { br = browser, mic = true, seed = null, url = BASEC, touch = false } = {}) {
+async function mk(pieces, { br = browser, mic = true, seed = null, url = BASEC, touch = false, end } = {}) {
   const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block', ...(mic ? { permissions: ['microphone'] } : {}) }); open.add(ctx);
-  await ctx.route('**/assets/js/rec/worker.js', r => r.fulfill({ body: workerSrc(pieces), contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp' } })); // a worker of an isolated page must carry COEP (REC-16)
+  await ctx.route('**/assets/js/rec/worker.js', r => r.fulfill({ body: workerSrc(pieces, end), contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp' } })); // a worker of an isolated page must carry COEP (REC-16)
   await ctx.route('**/config.json', async r => { const x = await (await r.fetch()).json(); x.mushaf = { ...(x.mushaf || {}), enabled: true }; r.fulfill({ json: x }); });
   await ctx.route('**/assets/mushaf/*', r => r.fulfill({ body: stand, contentType: 'font/woff2' }));
   await ctx.route('**/data/mushaf/*', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'site/data/mushaf', r.request().url().split('/').pop().split('?')[0])), contentType: 'application/json' }));
@@ -184,12 +186,18 @@ test('FRE-02/03/04/05: the place is found, the page turned to it, the words appe
   assert.deepEqual(F, []);
 });
 
+// «خطة الحفظ» with page PG in it, written before the page's own script runs
+function planSeed(PG) {
+  const T = today(), state = planStart({ groups: [{ pages: [PG], str: 'strong' }], preset: 'normal', min: 40, nw: 2, sday: 0, partner: false, anchor: null }, T);
+  const seed = { arg: state, fn: st => { const r = indexedDB.open('khayrukum', 1); r.onupgradeneeded = () => { const db = r.result; db.createObjectStore('kv'); const ev = db.createObjectStore('events', { keyPath: 'id' }); ev.createIndex('t', 't'); ev.createIndex('qid', 'qid'); ev.createIndex('src', 'src'); }; r.onsuccess = () => { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put(st, 'plan:hifz'); tx.oncomplete = () => r.result.close(); }; } };
+  return seed;
+}
+
 test('FRE-05 plan: every verse of a page of «خطة الحفظ» recited → a review by voice, the page graded in the plan', async () => {
   const F = [], PG = 604, vs = []; // the verses of the page, from the metadata
   for (let s = 112; s <= 114; s++) for (let a = 1; a <= META.suras[s - 1].ayas; a++) vs.push([s, a]);
   assert.deepEqual(META.pages[PG - 1], [112, 1]);
-  const T = today(), state = planStart({ groups: [{ pages: [PG], str: 'strong' }], preset: 'normal', min: 40, nw: 2, sday: 0, partner: false, anchor: null }, T);
-  const seed = { arg: state, fn: st => { const r = indexedDB.open('khayrukum', 1); r.onupgradeneeded = () => { const db = r.result; db.createObjectStore('kv'); const ev = db.createObjectStore('events', { keyPath: 'id' }); ev.createIndex('t', 't'); ev.createIndex('qid', 'qid'); ev.createIndex('src', 'src'); }; r.onsuccess = () => { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put(st, 'plan:hifz'); tx.oncomplete = () => r.result.close(); }; } };
+  const seed = planSeed(PG);
   const bySura = s => vs.filter(v => v[0] === s).map(v => vt(v[0], v[1])).join(' ');
   const { p } = await mk([{ at: 8, text: ISTI + ' ' + bySura(112) }, { at: 30, text: bySura(113) }, { at: 52, text: bySura(114) }], { seed });
   await p.goto(BASEC + 'mushaf/?p=' + PG); await p.waitForSelector('.mt-pg:not(.alt) .w'); await p.waitForSelector('#muFree', { state: 'visible' });
@@ -335,4 +343,158 @@ test('MSH-22 with FRE-06: sideways 667×375 — after a refused microphone and a
   await p.click('#muFree'); await p.waitForFunction(() => document.body.classList.contains('mu-free') && !document.querySelector('#muFrS').textContent.includes('لم أتعرّف'));
   const l = await look(p); assert.equal(l.chip, false); assert.ok(l.S.shown && l.on);
   assert.deepEqual(p.errors, []);
+});
+
+// ---------- FRE-09 (REC-28; TST-154): a piece the model failed on — its words «لم تُسمَع», no grade for their verse ----------
+const UNHEARD = 'لم تُسمَع', LINE = 'لم يُسمع جزء', SOME = 'لم يُسمع جزء من تلاوتك.', line = k => `${LINE} (كلماته: ${ar(k)}). أعد تسميعه.`;
+const ar = k => String(k).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const gradeKeys = async p => Object.keys((await kv(p, 'quiz:g')) || {}).sort();
+const kept = p => p.waitForFunction(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('quiz:g'); g.onsuccess = () => { q.result.close(); res(!!g.result && Object.keys(g.result).length >= 1); }; }; }), null, { timeout: 5000 });
+const qids = async p => (await events(p)).filter(e => !e.deleted).map(e => e.qid).sort();
+// every text the status line has said
+const listen = p => p.evaluate(() => { window.said = []; new MutationObserver(() => window.said.push(document.querySelector('#muFrS').textContent)).observe(document.querySelector('#muFrS'), { childList: true, characterData: true, subtree: true }); });
+async function recite(pieces, pg, until, opt) {
+  const m = await mk(pieces, opt), { p } = m;
+  await p.goto(BASEC + 'mushaf/?p=' + pg); await p.waitForSelector('.mt-pg:not(.alt) .w'); await p.waitForSelector('#muFree', { state: 'visible' }); await listen(p);
+  await p.click('#muFree');
+  await p.waitForSelector(until, { state: 'attached', timeout: 20000 }).catch(async e => { console.log('STATUS', await status(p), p.errors); throw e; });
+  await p.waitForTimeout(opt?.wait || 1200);   // (the pieces after the one waited for, when they add nothing to see)
+  await p.click('#muFree');
+  await p.waitForSelector('#muTaf:not([hidden])', { timeout: 15000 });
+  return m;
+}
+const words = async (p, v) => (await colour(p)).filter(x => x.v === v);
+const faces = p => p.$$eval('.mt-pg', x => x.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }));
+// the sheet as the reader has it: inside the screen, nothing wider than the screen
+const fitsIn = p => p.evaluate(() => { const r = document.querySelector('#muTaf').getBoundingClientRect(); return r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 && r.height > 80 && document.documentElement.scrollWidth <= innerWidth; });
+const MIDDLE = [{ at: 8, text: ISTI + ' ' + vt(2, 255) }, { at: 35, lost: true }, { at: 62, text: vt(2, 257) }];
+async function checkMiddle(p) {
+  const sheet = p.locator('#muTaf'), n256 = vw(2, 256).length;
+  assert.equal((await sheet.locator('[role=alert]').textContent()).trim(), line(n256));
+  const b = sheet.locator('[data-fv="2:256"]');
+  assert.ok((await b.textContent()).endsWith('– ' + UNHEARD), await b.textContent());
+  assert.match(await b.getAttribute('class'), /\bg skip\b/);
+  assert.ok((await sheet.textContent()).includes('الآيات المكتملة: ٢ – صحيح ٢، متردد ٠، خطأ ٠'));
+  assert.ok(!(await sheet.textContent()).includes('لم تُقرأ'), 'nothing is called not recited');
+  // keys: the verse before each graded one — 2:255 under 2:254, 2:257 under 2:256; nothing for 2:256 itself (under 2:255)
+  await kept(p);
+  assert.deepEqual(await gradeKeys(p), ['2:254', '2:256']);
+  assert.deepEqual(await qids(p), ['q/2:254/next', 'q/2:256/next']);
+  await b.click(); await p.waitForFunction(q => document.querySelector('.mt-pg:not(.alt)')?.dataset.p === String(q), pgOf(2, 256));
+  const w = await words(p, '2:256');
+  assert.ok(w.length === n256 && w.every(x => / fb fu\b/.test(x.cls) && !x.clear), 'shown, light: ' + w.map(x => x.cls).join('|'));
+  assert.equal(await p.locator('.mt-pg .w.fm, .mt-pg .w.fw').count(), 0, 'no word of it is missing or wrong');
+  assert.equal(await p.$eval('.w[data-v="2:256"]', x => getComputedStyle(x).opacity), '0.5');
+}
+
+test('FRE-09: a piece lost in the middle — «لم تُسمَع», the line with the count, the other verses kept; the same sideways; «سمّع مرة أخرى»', async () => {
+  const { p } = await recite(MIDDLE, 42, '.w[data-v="2:257"].fo');
+  assert.ok((await p.evaluate(() => window.said)).includes('لم يُسمع آخر مقطع. أكمل.'), 'said while reciting');
+  const at = await faces(p);
+  assert.ok(await fitsIn(p));
+  await checkMiddle(p);
+  // turned sideways and back: the sheet, the marks; the faces as they were
+  await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(600);
+  assert.ok(await fitsIn(p), 'the sheet fits sideways');
+  assert.ok((await p.textContent('#muTaf [role=alert]')).startsWith(LINE));
+  assert.ok(await p.locator('.w[data-v="2:256"].fu').count());
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(600);
+  assert.equal((await faces(p)).length, at.length);
+  assert.equal(await name(p), AGAIN);
+  await p.click('#muFree');
+  assert.equal(await p.locator('#muTaf').isHidden(), true); assert.equal(await name(p), STOP);
+  assert.equal(await p.locator('.w.fu').count(), 0, 'a new recitation: the marks of the last one are gone');
+  assert.deepEqual(p.errors, []);
+});
+
+test('FRE-09: the first piece lost — the place from the next one, no word left «not heard»: the line without a count; nothing «لم تُقرأ»', async () => {
+  const { p } = await recite([{ at: 8, lost: true }, { at: 35, text: vt(2, 256) }], 42, '.w[data-v="2:256"].fo');
+  assert.equal((await p.textContent('#muTaf [role=alert]')).trim(), SOME);
+  assert.equal(await p.locator('.w.fm, .w.fu, .w.fw').count(), 0);
+  await kept(p); assert.deepEqual(await gradeKeys(p), ['2:255']);
+  assert.deepEqual(p.errors, []);
+});
+
+test('FRE-09: the end fails after the place was found — the rest of the verse «لم تُسمَع», it has no grade, the line', async () => {
+  const k = 5, w256 = vw(2, 256);
+  const { p } = await recite([{ at: 8, text: ISTI + ' ' + vt(2, 255) }, { at: 35, text: w256.slice(0, k).join(' ') }], 42, '.w[data-v="2:256"].fo', { end: 'error' });
+  assert.equal((await p.textContent('#muTaf [role=alert]')).trim(), line(w256.length - k));
+  assert.ok((await p.textContent('#muTaf [data-fv="2:256"]')).endsWith('– ' + UNHEARD));
+  assert.equal(await p.locator('.w.fm').count(), 0);
+  assert.equal(await p.locator('.w[data-v="2:256"].fu').count(), w256.length - k);
+  assert.equal(await p.locator('.w[data-v="2:256"].fo').count(), k);
+  await kept(p); assert.deepEqual(await gradeKeys(p), ['2:254']);
+  assert.deepEqual(p.errors, []);
+});
+
+test('FRE-09: the lost part recited again — every verse graded, so no line about it', async () => {
+  const { p } = await recite([...MIDDLE, { at: 89, text: vt(2, 256) }, { at: 116, text: vt(2, 257) }], 42, '.w[data-v="2:256"].fo');
+  await p.waitForSelector('#muTaf [data-fv="2:256"]');
+  assert.equal(await p.locator('#muTaf [role=alert]').count(), 0, await p.textContent('#muTaf'));
+  assert.equal(await p.locator('#muTaf [data-fv].skip').count(), 0);
+  assert.equal(await p.locator('.w.fu').count(), 0);
+  assert.deepEqual(p.errors, []);
+});
+
+test('FRE-09: a loss at a verse end, and a far jump after a loss: the line without a count, nothing wrong, no «not heard»', async () => {
+  const a = await recite([{ at: 8, text: ISTI + ' ' + vt(2, 255) }, { at: 35, lost: true }], 42, '.w[data-v="2:255"].fo', { wait: 4000 });
+  assert.equal((await a.p.textContent('#muTaf [role=alert]')).trim(), SOME);
+  assert.equal(await a.p.locator('.w.fu, .w.fm, .w.fw').count(), 0);
+  const b = await recite([{ at: 8, text: ISTI + ' ' + [203, 204, 205].map(x => vt(2, x)).join(' ') }, { at: 35, lost: true }, { at: 62, text: [1, 2, 3].map(x => vt(67, x)).join(' ') }], 32, '.w[data-v="2:205"].fo', { wait: 6500 });
+  assert.equal((await b.p.textContent('#muTaf [role=alert]')).trim(), SOME);
+  assert.deepEqual(await b.p.locator('#muTaf [data-fv]').evaluateAll(x => x.map(e => e.dataset.fv)), ['2:203', '2:204', '2:205']);
+  assert.equal(await b.p.locator('.w.fu, .w.fm, .w.fw').count(), 0);
+  assert.deepEqual([...a.p.errors, ...b.p.errors], []);
+});
+
+test('FRE-09: every piece lost — «تعذّر التصحيح», the mushaf back, nothing kept', async () => {
+  const { p } = await mk([{ at: 8, lost: true }, { at: 20, lost: true }], { end: 'error' });
+  await p.goto(BASEC + 'mushaf/?p=42'); await p.waitForSelector('.mt-pg:not(.alt) .w'); await p.waitForSelector('#muFree', { state: 'visible' });
+  await p.click('#muFree'); await p.waitForTimeout(2800); await p.click('#muFree');
+  await p.waitForFunction(() => document.querySelector('#muFrS').textContent.startsWith('تعذّر التصحيح. أعد المحاولة.') && !document.body.classList.contains('mu-free'), null, { timeout: 15000 });
+  assert.equal(await p.locator('#muTaf').isHidden(), true); assert.equal(await name(p), FREE);
+  assert.ok((await colour(p)).every(x => !x.clear));
+  assert.equal(await kv(p, 'quiz:g'), undefined); assert.deepEqual(await qids(p), []);
+  assert.deepEqual(p.errors, []);
+});
+
+test('FRE-09 with PLN-21: a page of the plan recited but for one lost piece is not reviewed; its heard verses are kept', async () => {
+  const PG = 604, sura = s => Array.from({ length: META.suras[s - 1].ayas }, (_, i) => vt(s, i + 1)).join(' ');
+  const { p } = await recite([{ at: 8, text: ISTI + ' ' + sura(112) }, { at: 35, lost: true }, { at: 62, text: sura(114) }], PG, '.w[data-v="114:6"].fo', { seed: planSeed(PG) });
+  const txt = await p.textContent('#muTaf');
+  assert.ok(!txt.includes('حُسبت مراجعةً') && txt.includes(LINE), txt);
+  assert.deepEqual(await p.locator('#muTaf [data-fv].skip').evaluateAll(x => x.map(e => e.dataset.fv)), Array.from({ length: META.suras[112].ayas }, (_, i) => '113:' + (i + 1)));
+  await kept(p); await p.waitForTimeout(500);
+  assert.equal((await qids(p)).length, META.suras[111].ayas + META.suras[113].ayas);
+  const st = await kv(p, 'plan:hifz');
+  assert.equal(st.day?.g?.[PG], undefined); assert.ok(!(st.log || []).some(x => x.p === PG && x.src === 'voice'));
+  assert.deepEqual(p.errors, []);
+});
+
+test('FRE-09 offline: after one visit (the model stood in) the lost piece reads the same', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayrukum-free-off-')); let srv;
+  try {
+    fs.cpSync(COPY, dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'assets/js/rec/worker.js'), workerSrc(MIDDLE));
+    fs.mkdirSync(path.join(dir, 'assets/mushaf'), { recursive: true });
+    for (const f of ['bsml.ttf', 'surahs.ttf', ...[39, 40, 41, 42, 43, 44, 45].map(n => `p0${n}.woff2`)]) fs.writeFileSync(path.join(dir, 'assets/mushaf', f), stand);
+    // the precache is checked by hash: the files stood in above are listed as they now are (and data/asr.json, which a
+    // build with the model lists)
+    const sha = f => createHash('sha256').update(fs.readFileSync(path.join(dir, f))).digest('hex');
+    fs.writeFileSync(path.join(dir, 'sw.js'), fs.readFileSync(path.join(dir, 'sw.js'), 'utf8').replace(/const PRECACHE = (\[.*?\]);/, (_, list) => {
+      const all = JSON.parse(list).filter(e => e.url !== 'data/asr.json').concat({ url: 'data/asr.json' });
+      return `const PRECACHE = ${JSON.stringify(all.map(e => ({ ...e, sha256: sha(e.url) })))};`;
+    }));
+    srv = createServer(dir); await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/`;
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] }); open.add(ctx);
+    const p = await ctx.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
+    await p.goto(base + 'mushaf/?p=42'); await p.evaluate(() => navigator.serviceWorker.ready);
+    await p.reload(); await p.waitForSelector('.mt-pg:not(.alt) .w'); await p.waitForSelector('#muFree', { state: 'visible' });
+    await p.waitForFunction(async () => !!(await caches.match(new URL('../data/quran/find.json', location.href).href)), null, { timeout: 15000 });
+    await ctx.setOffline(true); await p.reload(); await p.waitForSelector('.mt-pg:not(.alt) .w'); await p.waitForSelector('#muFree', { state: 'visible' });
+    await p.click('#muFree'); await p.waitForSelector('.w[data-v="2:257"].fo', { state: 'attached', timeout: 20000 });
+    await p.click('#muFree'); await p.waitForSelector('#muTaf:not([hidden])', { timeout: 15000 });
+    await checkMiddle(p);
+    assert.deepEqual(p.errors, []);
+  } finally { srv?.close(); srv?.closeAllConnections?.(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

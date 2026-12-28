@@ -38,8 +38,13 @@ export const OK = 0.12, NEAR = 0.34, JOIN = 0.15;
  * → { words: [{ w, state: 'ok'|'near'|'wrong'|'missing', heard }], extra: [heard words that fit nowhere], score 0…1 }
  * A heard word may stand for two expected words and the other way round (the recogniser joins and splits freely).
  * `open`: see `done` below. `tight`: see «one expected word heard as two» below.
+ * `hole` (REC-28, rec/live.js): the places among the heard words where sound was not heard — expected words are passed
+ * over there for less, so that what was heard after it finds its own words: almost nothing while `open`; 0.6 of a word
+ * in the whole comparison (what a surplus word costs; measured on 1,774 losses), the words after the last one heard too (else what was heard would be moved to the end), so
+ * that a heard word is neither carried far into the gap nor dropped for one skipped after it. Each word gets `j`, the
+ * place of what was heard as it.
  */
-export function compare(expected, heardText, open, tight) {
+export function compare(expected, heardText, open, tight, hole) {
   const E = expected.map(skeleton), H = heardText.split(/\s+/).map(skeleton).filter(Boolean);
   const n = E.length, m = H.length, MISS = 1, EXTRA = 0.6;
   const D = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(Infinity)), B = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(null));
@@ -47,7 +52,7 @@ export function compare(expected, heardText, open, tight) {
   for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
     const d = D[i][j]; if (d === Infinity) continue;
     const go = (i2, j2, c, how) => { if (d + c < D[i2][j2]) { D[i2][j2] = d + c; B[i2][j2] = [i, j, how, c]; } };
-    if (i < n) go(i + 1, j, MISS, 'miss');
+    if (i < n) go(i + 1, j, hole?.size && (hole.has(j) || (!open && j === m)) ? (open ? 0.001 : EXTRA) : MISS, 'miss');
     if (j < m) go(i, j + 1, EXTRA, 'extra');
     // `tight`: a heard word that is not the expected one costs more as that word than as a surplus word — unrelated
     // words are often 0.5–0.7 apart, and words repeated at the end of a piece were taken for the words to come
@@ -70,8 +75,27 @@ export function compare(expected, heardText, open, tight) {
     else if (how === 'one') words[pi] = { w: expected[pi], state: state(c), heard: H[pj] };
     else if (how === 'two-one') { const s = state((c - 0.05) / 2); words[pi] = { w: expected[pi], state: s, heard: H[pj] }; words[pi + 1] = { w: expected[pi + 1], state: s, heard: H[pj] }; }
     else if (how === 'one-two') words[pi] = { w: expected[pi], state: state(c - 0.05), heard: H[pj] + ' ' + H[pj + 1] };
+    for (let k = pi; k < i; k++) words[k].j = pj;
     i = pi; j = pj;
   }
   const good = words.filter(x => x.state === 'ok' || x.state === 'near').length;
   return { words, extra, done, score: n ? good / n : 0 };
+}
+
+/**
+ * REC-28: the places of the matched words of a comparison, and the last of them that a lost span can follow: a lone
+ * last one, words unmatched before it, may be a word of the span misheard. → index of an expected word, or -1
+ */
+export const matched = c => c.words.flatMap((x, i) => ('on'.includes(x.state[0]) ? [i] : []));
+export function before(c, m) {
+  const a = m.at(-1) ?? -1; if (a < 0) return a;
+  const i = m.findIndex(k => c.words[k].j === c.words[a].j);
+  return m[i] > 0 && m[i - 1] !== m[i] - 1 ? (m[i - 1] ?? -1) : a;
+}
+
+/** REC-28: how many words at the head of `w` are words said again: the last ones of `prev`, or its own next ones. */
+export function again(w, prev) {
+  const same = (x, n) => w.slice(0, n).every((y, i) => y === x[i]);
+  let r = Math.min(4, w.length); while (r && !(r <= prev.length && same(prev.slice(-r), r)) && !same(w.slice(r), r)) r--;
+  return r;
 }

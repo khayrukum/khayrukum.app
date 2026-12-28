@@ -196,7 +196,7 @@ function questionView() {
   const N = cur.set.length; const i = cur.idx; const q = resolveQ(cur.set[i]);
   const e = q && exams.find(x => x.entry.id === q.src); const t = q && getType(q.type);
   const round = e?.rounds.find(r => r.id === q.type);
-  const g = cur.grades[i] || '';
+  const g = rc.mine(cur.rec?.[q?.id], cur.grades[i] || '');
   let h = '';
   if (resumedNote && !DUE && q) h += `<p class="banner">${esc(R.resumed(n(cur.grades.filter(Boolean).length), n(N)))}</p>`;
   if (cur.part) h += cur.part > 1 ? `<div class="banner" role="alert">${esc(R.noQuran)} ${retryBtn()}</div>` : `<p class="muted small" role="note">${esc(R.part)}</p>`;
@@ -270,7 +270,7 @@ function bind() {
     else if (b.id === 'newSet' || b.id === 'newSet2') { await newSet(); return; }
     else if (b.id === 'reveal') { revealed = !revealed; render(); ui.$('#reveal')?.focus(); return; }
     else if (d.g) {
-      const q = Q(); const prev = cur.grades[cur.idx]; const g = prev === d.g ? null : d.g;
+      const q = Q(); const g = rc.pick(recHost(q), cur.grades[cur.idx], d.g);
       await setGrade(q, g); ui.$(`[data-g="${d.g}"]`)?.focus();
       return;
     }

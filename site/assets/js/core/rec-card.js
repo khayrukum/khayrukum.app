@@ -44,10 +44,18 @@ export function html(id, ws, R) {
   if (me) h += `<p class="muted small" id="recMsg" aria-live="polite">${esc(msg())}</p>${live.phase === 'rec' ? '<div class="meter"><span id="recLvl"></span></div>' : ''}<p class="rec-w" id="recLive">${part(ws, live.s || '')}</p>`;
   // REC-05: a word's mark can be changed by tapping it (right → near → wrong → missing → right); the grade follows
   // REC-11: the result folds when the reader goes on to anything else, and opens again by a tap on its line
-  else if (R?.s) h += `<details class="rec-d" data-recd="${esc(id)}"${folded.has(id) ? '' : ' open'}><summary>${esc(L.result)}</summary><p class="rec-w">${R.s.split('').map((c, i) => `<button type="button" class="rw ${c}" data-rw="${i}" data-for="${esc(id)}" aria-label="${esc(`${ws[i] || ''}: ${L.legend['onwm'.indexOf(c)]}`)}">${esc(qdraw(ws[i] || ''))}</button>`).join(' ')}</p><p class="muted small">${esc(L.tapHint)}</p><p class="small rec-key">${L.legend.map((x, i) => `<span class="rw ${'onwm'[i]}">${esc(x)}</span>`).join(' – ')}</p><p class="muted small">${esc(L.heard)} ${esc(R.heard || '')}</p></details>`;
+  else if (R?.s) h += `<details class="rec-d" data-recd="${esc(id)}"${folded.has(id) ? '' : ' open'}><summary>${esc(L.result)}</summary><p class="rec-w">${R.s.split('').map((c, i) => `<button type="button" class="rw ${c}" data-rw="${i}" data-for="${esc(id)}" aria-label="${esc(`${ws[i] || ''}: ${L.legend['onwmu'.indexOf(c)]}`)}">${esc(qdraw(ws[i] || ''))}</button>`).join(' ')}</p><p class="muted small">${esc(L.tapHint)}</p><p class="small rec-key">${L.legend.slice(0, R.s.includes('u') ? 5 : 4).map((x, i) => `<span class="rw ${'onwmu'[i]}">${esc(x)}</span>`).join(' – ')}</p>${R.heard ? `<p class="muted small">${esc(L.heard)} ${esc(R.heard)}</p>` : ''}</details>`;
   if (R?.err && !me) h += `<p class="small" role="alert">${esc(R.err)}</p>`;
   return h + `<button type="button" class="btn mic${me && live.phase === 'rec' ? ' on' : ''}" data-rec="${esc(id)}"${me && live.phase !== 'rec' ? ' disabled' : ''}>${esc(me && live.phase === 'rec' ? L.stop : R?.s ? L.again : L.go)}</button></div>`;
 }
+
+// REC-28: a word not heard (u) is judged by no one: while one is left there is no grade, and the card says why
+const lost = s => { const k = s.split('u').length - 1; return k ? SREC.lost(n(k)) : undefined; };
+
+// REC-28: after a try with a part not heard no grade button shows pressed (the stored grade stays) until one is pressed
+export const mine = (R, g) => (R?.err && R.s?.includes('u') ? '' : g);
+/** A tap on the grade button `v` while `g` is stored → the grade to set (null: taken back). */
+export const pick = (h, g, v) => { const R = h.get(), w = mine(R, g); if (w !== g) h.set({ ...R, err: 0 }); return w === v ? null : v; };
 
 /** A tap: record, or stop and check. host: { get, set, grade, render, max? (ms), gradeOf? } */
 export async function tap(id, ws, host, auto) {
@@ -57,15 +65,23 @@ export async function tap(id, ws, host, auto) {
     clearTimeout(me.t);
     if (!me.R) { live = null; host.render(); return; } // the microphone is still opening: the tap gives it up (REC-10)
     me.phase = 'check'; host.render();
-    try {
-      const r = await me.R.stop(); if (live !== me) return;
-      const marks = r.words.map(x => x.state[0]).join(''); live = null; folded.delete(id);
+    // the marks of a finished recitation; little of it heard (a weak microphone, a noise), or a part not heard: no grade
+    const done = (s, heard) => {
+      live = null; folded.delete(id);
       // REC-09: a tap meant for «انتهيت» that lands just after the recitation ended by itself starts nothing
       if (auto) hold = Date.now() + 1500;
-      // heard little of it (a weak microphone, a noise): the marks are shown, no grade is set
-      if (marks.length >= 4 && [...marks].filter(c => c === 'm').length >= 0.6 * marks.length) { host.set({ s: marks, heard: r.heard, err: E.unclear }); host.render(); }
-      else { host.set({ s: marks, heard: r.heard }); host.grade((host.gradeOf || rec.gradeOf)(marks)); }
-    } catch (e) { if (live !== me) return; if (auto) hold = Date.now() + 1500; fail(e?.message === 'silence' ? E.noSound : e?.message === 'quiet' ? E.quiet(n(Math.round(100 * e.level))) : E.failed + (e?.message ? ` (${String(e.message).slice(0, 60)})` : '')); }
+      const err = lost(s) || (s.length >= 4 && s.split('m').length - 1 >= 0.6 * s.length ? E.unclear : undefined);
+      host.set({ s, heard, err }); if (err) host.render(); else host.grade((host.gradeOf || rec.gradeOf)(s));
+    };
+    try {
+      const r = await me.R.stop(); if (live !== me) return;
+      done(r.words.map(x => x.state[0]).join(''), r.heard);
+    } catch (e) {
+      if (live !== me) return;
+      // REC-28: the end failed after marks had come: they stay, the rest was not heard (silence and quiet give no marks)
+      if (me.s && e?.message !== 'quiet') done(me.s.padEnd(ws.length, 'u'), '');
+      else { if (auto) hold = Date.now() + 1500; fail(e?.message === 'silence' ? E.noSound : e?.message === 'quiet' ? E.quiet(n(Math.round(100 * e.level))) : E.failed + (e?.message ? ` (${String(e.message).slice(0, 60)})` : '')); }
+    }
     ui.$(`[data-rec="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return;
   }
   if (Date.now() < hold) return;
@@ -83,7 +99,7 @@ export async function tap(id, ws, host, auto) {
     // REC-12: the page follows the recitation: the last words marked and «انتهيت» under them stay in view — unless
     // the reader had scrolled the button away on purpose
     if (was) m.scrollIntoView({ block: 'nearest', behavior: ui.glide() });
-    if (s.length >= ws.length && !/[wm]/.test(s.slice(-2)) && me.R && me.phase === 'rec') tap(id, ws, host, 1);
+    if (s.length >= ws.length && !/[wmu]/.test(s.slice(-2)) && me.R && me.phase === 'rec') tap(id, ws, host, 1);
   }); host.render();
   let R; try { R = await pending; } catch (e) { fail(e?.message === 'mic' ? E.micSlow : e?.name === 'NotAllowedError' ? E.noMic + ' ' + micHow() + rec.why(e) : E.micFail + rec.why(e)); return; } // REC-13: what the browser said, for the reader to pass on
   if (live !== me) { R.cancel(); return; }
@@ -96,8 +112,8 @@ export async function tap(id, ws, host, auto) {
 /** A tap on a word of the result: its mark moves on, and the grade is set again from the marks. */
 export function retag(id, i, host) {
   const R = host.get(); if (!R?.s || i >= R.s.length) return;
-  folded.delete(id); const next = { o: 'n', n: 'w', w: 'm', m: 'o' }[R.s[i]]; const s = R.s.slice(0, i) + next + R.s.slice(i + 1);
-  host.set({ ...R, s, fixed: true, err: undefined }); host.grade((host.gradeOf || rec.gradeOf)(s));
+  folded.delete(id); const next = { o: 'n', n: 'w', w: 'm', m: 'o', u: 'o' }[R.s[i]]; const s = R.s.slice(0, i) + next + R.s.slice(i + 1);
+  const err = lost(s); host.set({ ...R, s, fixed: true, err }); if (err) host.render(); else host.grade((host.gradeOf || rec.gradeOf)(s));
   ui.$(`[data-rw="${i}"][data-for="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
 

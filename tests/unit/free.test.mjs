@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { loadTanzil, ROOT } from '../lib/tanzil.mjs';
-import { makeIndex, locate, session, verses, gradeOf, GAP, AWAY } from '../../site/assets/js/core/free-logic.js';
+import { makeIndex, locate, session, verses, gradeOf, GAP, AWAY, LOSTW } from '../../site/assets/js/core/free-logic.js';
 import { compare } from '../../site/assets/js/core/recite-check.js';
 
 const find = JSON.parse(readFileSync(join(ROOT, 'site/data/quran/find.json'), 'utf8'));
@@ -446,4 +446,147 @@ test('recite-check compare(…, true, true) (tight): two unrelated surplus words
   // the old behaviour is not asserted for surplus words; observed only
   const loose = compare(E, good.concat(extra).join(' '), true);
   console.log('compare, 2 surplus words: non-tight done=' + loose.done + ' [' + loose.words.slice(8, 11).map(x => x.state) + '], tight done=' + tight.done);
+});
+
+// ---- REC-28 / FRE-09 (TST-152): a piece that could not be heard (`lost()`)
+
+test('REC-28: a verse lost between two pieces is «u» and has no grade; the verses around keep theirs; without lost() it is «m»', () => {
+  const run = lose => { const s = session(idx); assert.ok(s.feed(ISTIADHA + ' ' + words(2, 255))); if (lose) s.lost(); assert.ok(s.feed(words(2, 257))); return s; };
+  const s = run(true);
+  assert.equal(mk(s.marks, 2, 256), 'u'.repeat(n0(2, 256)));
+  const v = verses(idx, s.marks);
+  assert.deepEqual(v.map(x => [x.a, x.grade, !!x.unheard]), [[255, 'ok', false], [256, undefined, true], [257, 'ok', false]]);
+  assert.ok(!v[1].skipped);
+  assert.equal(mk(run(false).marks, 2, 256), 'm'.repeat(n0(2, 256)));
+  // heard later, a «u» is judged like any word
+  s.feed(words(2, 256));
+  assert.equal(mk(s.marks, 2, 256), 'o'.repeat(n0(2, 256)));
+});
+
+test('REC-28: lost() before the place is known marks nothing as not heard or missing', () => {
+  const s = session(idx);
+  s.lost(); assert.ok(s.feed(words(2, 255)));
+ 
+  assert.ok([...s.marks.values()].every(c => c === 'o'), [...s.marks.values()].join(''));
+  // between two pieces kept to be placed together: the gap is «u», not «m»
+  const t = session(idx);
+  const w = wlist(2, 255);
+  assert.equal(t.feed(w.slice(0, 4).join(' ')), null); t.lost();
+  assert.ok(t.feed(w.slice(6, 14).join(' ')), 'the two pieces together give the place');
+  const m = [...t.marks.values()].join('');
+  assert.ok(!m.includes('m') && m.includes('u'), m);
+});
+
+test('REC-28: lost() then close() two words before the end of a verse: «u», not «m», and no grade', () => {
+  const s = session(idx);
+  assert.ok(s.feed(hear(2, 255).join(' '))); assert.ok(s.feed(hear(2, 256).slice(0, n0(2, 256) - 2).join(' ')));
+  s.lost(); s.close();
+  assert.equal(mk(s.marks, 2, 256), 'o'.repeat(n0(2, 256) - 2) + 'uu');
+  assert.equal(verses(idx, s.marks).find(x => x.a === 256).unheard, true);
+  // also with more words left than close() would take without it
+  const t = session(idx);
+  assert.ok(t.feed(hear(2, 255).slice(0, 20).join(' '))); t.lost(); t.close();
+  assert.equal(mk(t.marks, 2, 255), 'o'.repeat(20) + 'u'.repeat(n0(2, 255) - 20));
+});
+
+test('REC-28: a gap longer than GAP (50) after lost() is «u»', () => {
+  const s = session(idx);
+  assert.ok(s.feed(ISTIADHA + ' ' + words(2, 255)));
+  const len = g0(2, 259) - s.pos; assert.ok(len > LOSTW && len <= 2 * LOSTW, 'gap ' + len);
+  s.lost(); s.lost(); assert.ok(s.feed(words(2, 259)));
+  for (const a of [256, 257, 258]) assert.equal(mk(s.marks, 2, a), 'u'.repeat(n0(2, a)), '2:' + a);
+  assert.equal(mk(s.marks, 2, 259), 'o'.repeat(n0(2, 259)));
+});
+
+test('REC-28: the words passed over inside the next piece\'s own reach are «u» too; a far landing after lost() is a slip as ever (FRE-07)', () => {
+  const s = session(idx);
+  assert.ok(s.feed(words(2, 255)));
+  s.lost(); assert.ok(s.feed(words(2, 255).split(' ').slice(-3).join(' ') + ' ' + words(2, 257)));
+  assert.ok(![...s.marks.values()].some(c => c === 'm' || c === 'w'), [...s.marks.values()].join(''));
+  const t = session(idx);
+  assert.ok(t.feed(words(3, 190, 3, 191))); t.lost(); t.feed(words(67, 1, 67, 3));
+  assert.ok(![...t.marks.values()].some(c => c !== 'o') && t.missed, [...t.marks.values()].join(''));
+});
+
+// Tester, 2026-12-28: a repeat after a lost piece; more than REP words lost.
+test('FRE-09: a lost piece followed by a repeat of earlier words: the lost verse is not called «not recited»', () => {
+  const s = session(idx); s.feed(words(2, 255)); s.lost(); s.feed(wlist(2, 255).slice(-8).join(' ')); s.feed(words(2, 257));
+  assert.ok(!mk(s.marks, 2, 256).includes('m'), mk(s.marks, 2, 256));
+});
+
+test('FRE-09: more than REP words lost: what is heard after them is never marked wrong', () => {
+  const s = session(idx); s.feed(words(2, 253)); s.lost(); s.lost(); s.lost();
+  for (let a = 260; a <= 264; a++) s.feed(words(2, a));
+  assert.ok(![...s.marks.values()].includes('w'), verses(idx, s.marks).map(v => `${v.a}:${v.grade}`).join(' '));
+});
+
+test('FRE-09: more than REP words lost: what was passed over is «not heard», nothing of it graded or kept', () => {
+  const s = session(idx); s.feed(words(2, 253)); s.lost(); s.lost(); s.lost();
+  for (let a = 260; a <= 264; a++) s.feed(words(2, a));
+  const v = verses(idx, s.marks);
+  for (const x of v) assert.ok(x.a >= 254 && x.a <= 259 ? x.unheard : x.grade === 'ok', `${x.a}: ${x.marks}`);
+  for (const a of [255, 256]) assert.equal(mk(s.marks, 2, a), 'u'.repeat(n0(2, a)));
+});
+
+test('FRE-09: a repeated refrain after a lost piece does not say where it ended (55): nothing is «not recited»', () => {
+  const s = session(idx); s.feed(words(55, 13, 55, 16)); s.lost(); s.feed(words(55, 23)); s.feed(words(55, 24, 55, 28));
+  assert.ok(![...s.marks.values()].some(c => c === 'm' || c === 'w'), [...s.marks.values()].join(''));
+  for (const a of [19, 20, 22]) assert.equal(mk(s.marks, 55, a), 'u'.repeat(n0(55, a)), '55:' + a);
+  for (const a of [24, 25, 26, 27, 28]) assert.equal(mk(s.marks, 55, a), 'o'.repeat(n0(55, a)), '55:' + a);
+});
+
+test('FRE-09: after a repeat behind the lost piece the loss is still there: the next verse closes it; stopping there marks nothing missing', () => {
+  const tail = wlist(2, 255).slice(-8).join(' '), head = wlist(2, 255).slice(0, 30).join(' ');
+  const s = session(idx); s.feed(words(2, 255)); s.lost(); s.feed(tail); s.feed(words(2, 257));
+  assert.equal(mk(s.marks, 2, 256), 'u'.repeat(n0(2, 256))); assert.equal(mk(s.marks, 2, 257), 'o'.repeat(n0(2, 257)));
+  const t = session(idx); t.feed(head); t.lost(); t.feed(wlist(2, 255).slice(20, 30).join(' ')); t.close();
+  assert.equal(mk(t.marks, 2, 255), 'o'.repeat(30) + 'u'.repeat(n0(2, 255) - 30));
+});
+
+test('FRE-09: the words said again after the lost part are judged, and none is left «not heard»', () => {
+  const s = session(idx); s.feed(words(2, 255)); s.lost(); s.feed(words(2, 257)); s.feed(words(2, 256)); s.feed(words(2, 257));
+  assert.ok(![...s.marks.values()].includes('u'), [...s.marks.values()].join(''));
+});
+
+// FRE-09 / REC-28: where the lost span ends, and how far a lost piece excuses
+test('FRE-09: after a lost verse, the next one recited without its 6th word: that word alone is «not recited»', () => {
+  const s = session(idx); s.feed(words(2, 255)); s.lost(); s.feed(wlist(2, 257).filter((_, i) => i !== 5).join(' '));
+  assert.equal(mk(s.marks, 2, 256), 'u'.repeat(n0(2, 256)));
+  assert.equal(mk(s.marks, 2, 257), 'ooooom' + 'o'.repeat(n0(2, 257) - 6));
+});
+
+test('FRE-07 / FRE-09: a far landing after a lost piece is a slip as ever: the page stays, nothing is marked, it is said', () => {
+  const s = session(idx); for (const a of [203, 204, 205]) s.feed(words(2, a));
+  s.lost(); const r = s.feed(words(67, 1, 67, 3)); s.close();
+  assert.equal(r.moved, false); assert.deepEqual(verses(idx, s.marks).map(v => [v.s, v.a, v.grade]), [[2, 203, 'ok'], [2, 204, 'ok'], [2, 205, 'ok']]);
+  assert.ok(s.missed);
+  // further than one lost piece can hold, though within a page: nothing between is «not heard»
+  const t = session(idx); t.feed(words(2, 255)); t.lost(); assert.ok(g0(2, 261) - t.pos > LOSTW); t.feed(words(2, 261)); t.close();
+  assert.deepEqual(verses(idx, t.marks).map(v => [v.a, v.grade]), [[255, 'ok'], [261, 'ok']]);
+  assert.ok(![...t.marks.values()].some(c => c !== 'o') && t.missed);
+});
+
+test('FRE-09: a loss that leaves no word to call «not heard» is still said, unless the part was recited again', () => {
+  const start = session(idx); start.lost(); start.feed(words(2, 256)); start.close();
+  assert.ok(start.missed); start.feed(words(2, 255)); assert.ok(!start.missed, 'recited again');
+  const end = session(idx); end.feed(words(2, 255)); end.lost(); end.close();
+  assert.ok(end.missed && ![...end.marks.values()].includes('u'), 'the loss at a verse end');
+  const again = session(idx); again.feed(words(2, 255)); again.lost(); again.feed(words(2, 256)); again.close();
+  assert.ok(!again.missed, 'said again at once');
+});
+
+test('FRE-09 (third review, 2026-12-29): pieces held before the place is found, a lost piece, then a piece that opens by saying a word again — no lost word is blamed and the verse read in full is graded', () => {
+  const s = session(idx), g = g0(30, 52);
+  for (const p of ['فإنك لا تسمع الموتى ولا تسمع الصم الدعآء إذا', 'ولوا مدبرين ومآ أنت بهد العمى', 'عن ضللتهم إن تسمع إلا', null, 'إلا الذى خلقكم من ضعف ثم جعل من بعد ضعف قوة ثم جعل من']) p === null ? s.lost() : s.feed(p);
+  s.close();
+  assert.equal(s.marks.get(g), 'o', 'the first word, heard, is not «لم تُسمَع»');
+  const lost = Array.from({ length: n0(30, 53) }, (_, k) => s.marks.get(g0(30, 53) + k)).concat(s.marks.get(g0(30, 54)));
+  assert.ok(lost.every(x => x !== 'w' && x !== 'm'), 'no word of the lost piece is wrong or missing: ' + lost.join(''));
+  assert.deepEqual(verses(idx, s.marks).filter(v => v.s === 30 && v.a === 52).map(v => v.grade), ['ok']);
+});
+
+test('FRE-03 unchanged by FRE-09 (third review): with no lost piece, leading words missing after held pieces are still «لم تُقرأ»', () => {
+  const s = session(idx);
+  s.feed('يخلق كمن كمن لا يخلق'); s.feed('تذكرون وان تعدوا نعمه الله لا ان الله لغفور رحيم والله'); s.close();
+  assert.equal(s.marks.get(34329), 'm');
 });

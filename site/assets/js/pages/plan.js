@@ -56,7 +56,7 @@ async function ensure(pages) {
 }
 
 // ---------- parts ----------
-const gradeRow = (p, src, sec) => `<div class="grade" role="group" aria-label="${esc(H.gradeGroup)}">${['ok', 'mid', 'bad'].map(k => `<button type="button" class="g ${k}" data-g="${p}" data-v="${k}" data-src="${src}" data-sec="${sec}" aria-pressed="${s.day.g[p] === k}">${esc(H.grades[k])}</button>`).join('')}</div>`;
+const gradeRow = (p, src, sec) => `<div class="grade" role="group" aria-label="${esc(H.gradeGroup)}">${['ok', 'mid', 'bad'].map(k => `<button type="button" class="g ${k}" data-g="${p}" data-v="${k}" data-src="${src}" data-sec="${sec}" aria-pressed="${rc.mine(s.day.rec?.[p], s.day.g[p]) === k}">${esc(H.grades[k])}</button>`).join('')}</div>`;
 function mistBlock(p) {
   const open = (pg(p).mis || []).filter(m => !m.done); let h = '';
   if (open.length) h += `<ul class="mlist">${open.map(m => `<li><span>⚠ ${esc(m.text)}</span><button type="button" aria-label="${esc(H.closeMist)}" data-mx="${p}" data-id="${esc(m.id)}">×</button></li>`).join('')}</ul>`;
@@ -69,7 +69,7 @@ const recHost = (p, sec) => ({
 });
 function card(p, { sec, src = 'self', sub = '', hint = '' }) {
   const g = s.day.g[p], o = opening(p), ws = voice ? words(p) : null;
-  let h = `<article class="q hz${g ? ' r-' + g : ''}" id="pc-${p}">`;
+  let h = `<article class="q hz${rc.mine(s.day.rec?.[p], g) ? ' r-' + g : ''}" id="pc-${p}">`;
   if (o) h += `<p class="frag qf">${esc(o)}</p>`;
   h += `<p class="muted small">${esc(H.pg(n(p), label(p) + (sub ? ' – ' + sub : '')))}</p>`;
   if (hint) h += `<p class="muted small">${esc(hint)}</p>`;
@@ -221,7 +221,7 @@ function bind() {
     const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
     if (d.tab) { view = d.tab; render(); scrollTo({ top: 0 }); return; }
     if (t.id === 'hzBarB') { const el = bar.dataset.to && document.getElementById(bar.dataset.to); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-    if (d.g) { const p = +d.g; stay('pc-' + p, () => { L.grade(s, p, d.v, d.src, d.sec, T); save(); }); ui.$(`[data-g="${p}"][data-v="${d.v}"]`)?.focus({ preventScroll: true }); return; }
+    if (d.g) { const p = +d.g, g = rc.pick(recHost(p), s.day.g[p], d.v); stay('pc-' + p, () => { if (g !== s.day.g[p]) { L.grade(s, p, d.v, d.src, d.sec, T); save(); } }); ui.$(`[data-g="${p}"][data-v="${d.v}"]`)?.focus({ preventScroll: true }); return; }
     if (d.rec) { const p = +d.rec.slice(2); const sec = s.day.k[p] || ui.$(`[data-g="${p}"]`)?.dataset.sec || 'other'; await rc.tap(d.rec, words(p), recHost(p, sec)); return; }
     if (d.rw != null) { const p = +d.for.slice(2); rc.retag(d.for, +d.rw, recHost(p, s.day.k[p] || 'other')); return; }
     if (d.mopen) { mistOpen[d.mopen] = 1; render(); ui.$('#mi-' + d.mopen)?.focus(); return; }

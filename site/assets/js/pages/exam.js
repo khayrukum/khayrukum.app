@@ -104,7 +104,7 @@ function pageStartItems([a, b]) {
 
 function questionHtml(q, i) {
   const t = getType(q.type);
-  const g = st.grades[q.id] || '';
+  const g = rc.mine(st.rec?.[q.id], st.grades[q.id] || '');
   const open = !!st.open[q.id];
   const ctx = { corpus, exam: ex };
   let h = `<article class="q${g ? ' r-' + g : ''}" id="${qDom(q.id)}">${DV}qtop">${SP}qn">${esc(E.q(n(i + 1)))}</span>${q.ask ? `${SP}ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>`;
@@ -399,7 +399,7 @@ function bind() {
     }
     if (d.g) {
       const q = ex.byId.get(d.g);
-      setGrade(q, st.grades[d.g] === d.v ? null : d.v);
+      setGrade(q, rc.pick(recHost(q), st.grades[d.g], d.v));
       ui.$(`[data-g="${CSS.escape(d.g)}"][data-v="${d.v}"]`)?.focus();
       return;
     }

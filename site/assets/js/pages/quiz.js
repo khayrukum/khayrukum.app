@@ -243,7 +243,7 @@ const grades3 = (a, i, g) => `${DV}grade" role="group" aria-label="${esc(QZ.grad
 // VIS-06: the grade given, as a badge under the question («صحيح» with the test icon), on both kinds of card
 const tag = g => (g ? `${SP}gradetag ${g}">${g === 'ok' ? ui.icon('i-test') : ''}${esc(S.grades[g])}</span>` : '');
 function writtenCard(q, i) {
-  const t = getType(q.type), g = states[q.src].grades[q.id] || '', open = !!wopen[q.id], ctx = { corpus, exam: loaded[q.src] };
+  const t = getType(q.type), g = rc.mine(states[q.src].rec?.[q.id], states[q.src].grades[q.id] || ''), open = !!wopen[q.id], ctx = { corpus, exam: loaded[q.src] };
   let h = `<article class="q${g ? ' r-' + g : ''}" id="w-${i}">${DV}qtop">${SP}qn">${esc(QZ.q(n(i + 1)))}</span>${q.ask ? `${SP}ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>${t.render(q, ctx)}${tag(g)}`;
   if (open) h += `${DV}ans">${DV}ans-h">${esc(E.answerH)}</div>${t.answerView(q, ctx)}${aa.button(q) ? `<div>${aa.button(q)}</div>` : ''}</div>`;
   const words = asr && rc.words(q, corpus); if (words) h += rc.html(q.id, words, states[q.src].rec?.[q.id]);
@@ -362,11 +362,11 @@ const recHost = q => (q.src ? {
   grade: g => { deck('next').open[q.i] = true; setVerse(q.i, g); }, render: paint
 });
 function nextCard(i, k) {
-  const v = list[i], nx = nextOf(v), g = grades[vk(v)], open = deck('next').open[i] || g;
+  const v = list[i], nx = nextOf(v), q = asked(i), open = deck('next').open[i] || grades[vk(v)], g = rc.mine(st.rec?.[q.id], grades[vk(v)]);
   let h = `<article class="q${g ? ' r-' + g : ''}" id="q-${i}">${DV}qtop">${SP}qn">${esc(QZ.q(n(k + 1)))}</span>${SP}ask">${esc(name(v[0]))} – ${esc(QZ.after)}</span></div>
 ${promptHtml(promptRefs(v).map((ref, j) => (j ? { ref } : { ref, dots: 'before' })), corpus)}${tag(g)}`;
   // QZ-13: the answer recited and checked by voice (REC-01…08), and heard in the reciter's voice, as in the exams
-  const q = asked(i), rec = asr ? rc.html(q.id, rc.words(q, corpus), st.rec?.[q.id]) : '';
+  const rec = asr ? rc.html(q.id, rc.words(q, corpus), st.rec?.[q.id]) : '';
   if (!open) return h + rec + `${BT}btn show" data-open="${i}">${esc(QZ.show)}${BE}</article>`;
   h += `${DV}ans">${nx[1] === 1 ? `${SP}muted small">${esc(QZ.newSura(name(nx[0])))}</span> ` : ''}${refHtml(vk(nx), corpus)}${aa.button(q) ? `<div>${aa.button(q)}</div>` : ''}</div>${rec}
 ${grades3('g', i, g)}</article>`;
@@ -450,7 +450,7 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
     }
     if (b.getAttribute('role') === 'tab' || d.go) { rc.drop(); audio.stop(); st.round = d.go || b.id.slice(4); save(); tabs(); paint(); if (d.go) $('#rounds').scrollIntoView({ block: 'start' }); $('#tab-' + st.round)?.focus(PS); return; }
     if (d.wopen) { const q = ofType(st.round)[d.wopen]; wopen[q.id] = !wopen[q.id]; paint(); $(`[data-wopen="${d.wopen}"]`)?.focus(PS); return; }
-    if (d.wg) { const q = ofType(st.round)[d.wg]; setWritten(q, states[q.src].grades[q.id] === d.v ? null : d.v); $(`[data-wg="${d.wg}"][data-v="${d.v}"]`)?.focus(PS); return; }
+    if (d.wg) { const q = ofType(st.round)[d.wg]; setWritten(q, rc.pick(recHost(q), states[q.src].grades[q.id], d.v)); $(`[data-wg="${d.wg}"][data-v="${d.v}"]`)?.focus(PS); return; }
     // QZ-13: the voice check and the answer in the reciter's voice
     if (d.rw != null) { const q = byId(d.for); rc.retag(q.id, +d.rw, recHost(q)); return; }
     if (d.ans) { aa.toggle(byId(d.ans)); aa.sync(); return; }
@@ -478,7 +478,7 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
     }
     const dk = deck(st.round);
     if (d.open) { dk.open[d.open] = true; save(); paint(); $(`#q-${d.open} .g`)?.focus(PS); return; }
-    if (d.g) { setVerse(+d.g, grades[vk(list[+d.g])] === d.v ? null : d.v); $(`#q-${d.g} [data-v="${d.v}"]`)?.focus(PS); return; }
+    if (d.g) { setVerse(+d.g, rc.pick(recHost(asked(+d.g)), grades[vk(list[+d.g])], d.v)); $(`#q-${d.g} [data-v="${d.v}"]`)?.focus(PS); return; }
     if (d.act === 'more' || d.act === 'back') { dk.at = Math.max(0, dk.at + (d.act === 'more' ? 1 : -1) * BATCH[st.round]); }
     else if (d.act === 'again') { st.decks[st.round] = null; }
     else if (d.act === 'all') st.all = !st.all;

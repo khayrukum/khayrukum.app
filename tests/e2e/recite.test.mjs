@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createServer } from '../../tools/serve.mjs';
+import { SREC } from '../../site/assets/js/core/strings.rec.ar.js';
+import { n } from '../../site/assets/js/core/fmt.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -372,3 +374,150 @@ test('REC-11 (owner 2026-12-09, «التصحيح بيفضل مفتوح»): the r
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// ---- REC-28 (TST-153): a part of the recitation that could not be heard: its words «لم تُسمَع», no grade
+/** A stand-in that hears every word but the run it loses; `at`: source of n → the indexes lost. */
+const lostWorker = at => `self.onmessage = ({ data: m }) => {
+  if (m.type === 'load') self.postMessage({ type: 'ready' });
+  if (m.type === 'start') self.W = m.words;
+  if (m.type === 'end') { const plain = w => w.replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]/g, '').replace(/ٱ/g, 'ا'); const lost = (${at})(self.W.length);
+    self.postMessage({ type: 'heard', id: m.id, text: self.W.filter((_, i) => !lost.includes(i)).map(plain).join(' '), lost, holes: [self.W.map((_, i) => i).filter(i => i < lost[0]).length], ms: 5 }); }
+};`;
+const withWorker = async (src, fn) => { const W = path.join(REC, 'assets/js/rec/worker.js'), keep = fs.readFileSync(W, 'utf8'); fs.writeFileSync(W, src); try { await fn(); } finally { fs.writeFileSync(W, keep); } };
+const open = async url => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] });
+  const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
+  await p.goto(BASER + url); await p.waitForLoadState('networkidle'); return { ctx, p, errors };
+};
+const speak = async (p, card) => { await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor(); await p.waitForTimeout(1200); await card.locator('[data-rec]').click(); await card.locator('.rec-w button.rw').first().waitFor({ timeout: 10000 }); };
+const marksOf = card => card.locator('.rec-w .rw').evaluateAll(x => x.map(e => e.className.split(' ')[1]).join(''));
+const events = p => p.evaluate(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('events').objectStore('events').getAll(); g.onsuccess = () => { q.result.close(); res(g.result.length); }; }; }));
+
+for (const [name, at] of [['the middle', 'n => [2, 3]'], ['the start', 'n => [0, 1]'], ['the end', 'n => [n - 2, n - 1]'], ['beside a word said twice', 'n => [4, 5, 6, 7]']]) test(`REC-28: a part not heard at ${name}: «لم تُسمَع», never «لم تُقرأ»; no grade and nothing in the history, also after a reload; heard by hand, the grade comes`, () => withWorker(lostWorker(at), async () => {
+  const { ctx, p, errors } = await open('exam/?id=baqarah-1');
+  await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
+  await speak(p, card);
+  const marks = await marksOf(card), k = marks.split('u').length - 1;
+  const gone = at.includes('[4') ? 4 : 2; assert.equal(k, gone, marks); assert.match(marks, /^[ou]+$/);
+  assert.equal(marks.indexOf('u'), at.includes('n - 2') ? marks.length - 2 : at.includes('[0') ? 0 : at.includes('[4') ? 4 : 2);
+  assert.match(await card.locator('.rec-w .rw.u').first().getAttribute('aria-label'), /: لم تُسمَع$/);
+  assert.equal(await card.locator('.rec-key .rw').count(), 5); assert.equal(await card.locator('.rec-key .rw.u').textContent(), SREC.legend[4]);
+  const line = SREC.lost(n(k));
+  assert.equal(await card.locator('[role="alert"]').textContent(), line);
+  assert.equal(await card.locator('[data-v][aria-pressed="true"]').count(), 0, 'no grade');
+  const mic = await card.locator('[data-rec]').boundingBox(); assert.ok(mic.y >= 0 && mic.y + mic.height <= 844, '«سمّع مرة أخرى» is in view');
+  assert.equal(await events(p), 0, 'nothing in the history');
+  await p.waitForTimeout(500); await p.reload(); await p.waitForLoadState('networkidle');
+  const c2 = p.locator('#q-baqarah-1_next_01'); await c2.locator('.rec-w .rw').first().waitFor();
+  assert.equal(await marksOf(c2), marks, 'kept'); assert.equal(await c2.locator('[role="alert"]').textContent(), line);
+  // tapped by the reader: right; the grade and the end of the line come with the last one
+  const u = [...marks].flatMap((c, i) => (c === 'u' ? [i] : []));
+  await c2.locator(`[data-rw="${u[0]}"]`).click();
+  assert.equal(await c2.locator('[role="alert"]').textContent(), SREC.lost(n(gone - 1))); assert.equal(await c2.locator('[data-v][aria-pressed="true"]').count(), 0);
+  for (const i of u.slice(1)) await c2.locator(`[data-rw="${i}"]`).click();
+  await c2.locator('[data-v="ok"][aria-pressed="true"]').waitFor();
+  assert.equal(await c2.locator('[role="alert"]').count(), 0); assert.equal(await marksOf(c2), 'o'.repeat(marks.length));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+}));
+
+test('REC-28: the end fails after marks had come: they stay, the rest is «لم تُسمَع», no grade; nothing jumps', () => withWorker(`let k = 0; self.onmessage = ({ data: m }) => {
+    if (m.type === 'load') self.postMessage({ type: 'ready' });
+    if (m.type === 'start') self.W = m.words;
+    if (m.type === 'pcm' && ++k === 3) self.postMessage({ type: 'part', id: m.id, marks: 'ooo', known: [null, null, null] });
+    if (m.type === 'end') self.postMessage({ type: 'error', id: m.id, message: 'boom' });
+  };`, async () => {
+  const { ctx, p, errors } = await open('exam/?id=baqarah-1');
+  await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
+  await card.locator('[data-rec]').click(); await card.locator('#recLive .rw').first().waitFor({ timeout: 5000 });
+  const y = (await card.boundingBox()).y;
+  await card.locator('[data-rec]').click(); await card.locator('.rec-w button.rw').first().waitFor({ timeout: 10000 });
+  const marks = await marksOf(card);
+  assert.equal(marks, 'ooo' + 'u'.repeat(marks.length - 3));
+  assert.equal(await card.locator('[role="alert"]').textContent(), SREC.lost(n(marks.length - 3)));
+  assert.equal(await card.locator('[data-v][aria-pressed="true"]').count(), 0);
+  assert.ok(Math.abs((await card.boundingBox()).y - y) < 2, 'the card does not jump');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+}));
+
+test('REC-28: an earlier grade is not shown as this try\'s when a part was not heard; it stays kept; a tap grades as ever', () => withWorker(`let k = 0; self.onmessage = ({ data: m }) => {
+    if (m.type === 'load') self.postMessage({ type: 'ready' });
+    if (m.type === 'start') self.W = m.words;
+    if (m.type === 'end') { const lost = k++ ? [1, 2] : []; const plain = w => w.replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]/g, '').replace(/ٱ/g, 'ا');
+      self.postMessage({ type: 'heard', id: m.id, text: self.W.filter((_, i) => !lost.includes(i)).map(plain).join(' '), lost, holes: lost.length ? [1] : [], ms: 5 }); }
+  };`, async () => {
+  const { ctx, p, errors } = await open('exam/?id=baqarah-1');
+  await p.click('#tab-next'); const id = '#q-baqarah-1_next_01', card = p.locator(id), pressed = card.locator('[data-v][aria-pressed="true"]');
+  await speak(p, card); await card.locator('[data-v="ok"][aria-pressed="true"]').waitFor();
+  await speak(p, card); await card.locator('.rw.u').first().waitFor();
+  assert.equal(await pressed.count(), 0, 'no grade pressed for this try');
+  assert.doesNotMatch(await card.getAttribute('class'), /\br-/, 'no colour of the earlier grade'); assert.equal(await card.locator('.gradetag').count(), 0, 'nor its tag');
+  await p.waitForTimeout(400); const n1 = await events(p);
+  await p.reload(); await p.waitForLoadState('networkidle'); await card.locator('.rw.u').first().waitFor();
+  assert.equal(await pressed.count(), 0, 'also after a reload'); assert.equal(await events(p), n1);
+  // the stored grade was the same as the one tapped: it is given, not taken back
+  await card.locator('[data-v="ok"]').click(); await card.locator('[data-v="ok"][aria-pressed="true"]').waitFor();
+  assert.match(await card.getAttribute('class'), /\br-ok\b/); assert.equal(await card.locator('.gradetag').count(), 1);
+  assert.equal(await card.locator('[role="alert"]').count(), 0);
+  await card.locator('[data-v="ok"]').click(); await p.waitForTimeout(200); assert.equal(await pressed.count(), 0, 'a second tap takes it back, as ever');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+}));
+
+test('REC-28: the last check fails after every word was marked: the grade from the marks, and no failure text beside it; no empty «سمعتُ:»', () => withWorker(`let k = 0; self.onmessage = ({ data: m }) => {
+    if (m.type === 'load') self.postMessage({ type: 'ready' });
+    if (m.type === 'start') self.W = m.words;
+    if (m.type === 'pcm' && ++k === 3) self.postMessage({ type: 'part', id: m.id, marks: 'o'.repeat(self.W.length - 1) + 'w', known: [] });
+    if (m.type === 'end') self.postMessage({ type: 'error', id: m.id, message: 'boom' });
+  };`, async () => {
+  const { ctx, p, errors } = await open('exam/?id=baqarah-1');
+  await p.click('#tab-next'); const card = p.locator('#q-baqarah-1_next_01');
+  await card.locator('[data-rec]').click(); await card.locator('#recLive .rw').first().waitFor({ timeout: 5000 });
+  await card.locator('[data-rec]').click(); await card.locator('.rec-w button.rw').first().waitFor({ timeout: 10000 });
+  assert.equal(await card.locator('[role="alert"]').count(), 0, 'no failure text beside a set grade');
+  assert.equal(await card.locator('[data-v][aria-pressed="true"]').count(), 1, 'graded');
+  assert.ok(!(await card.locator('.rec-d').textContent()).includes(SREC.heard));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+}));
+
+test('REC-28 / PLN-21: a page of the plan with a part not heard is not reviewed; its grade buttons still work', () => withWorker(lostWorker('n => Array.from({ length: 8 }, (_, i) => 10 + i)'), async () => {
+  const { ctx, p, errors } = await open('plan/');
+  await p.click('[data-quick="s2"]'); await p.click('[data-act="begin"]'); await p.waitForSelector('.q.hz [data-rec]');
+  const card = p.locator('.q.hz:has([data-sec="far"])').first(), id = await card.getAttribute('id'), c = p.locator('#' + id);
+  const state = () => p.evaluate(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('plan:hifz'); g.onsuccess = () => { q.result.close(); res(g.result); }; }; }));
+  await p.waitForTimeout(300); const before = (await state()).log?.length || 0;
+  await speak(p, c);
+  assert.equal((await marksOf(c)).split('u').length - 1, 8);
+  assert.equal(await c.locator('[role="alert"]').textContent(), SREC.lost(n(8)));
+  assert.equal(await c.locator('.g[aria-pressed="true"]').count(), 0);
+  await p.waitForTimeout(400); assert.equal((await state()).log?.length || 0, before, 'no review recorded');
+  await c.locator('.g.ok').click(); await p.locator(`#${id} .g.ok[aria-pressed="true"]`).waitFor();
+  assert.deepEqual(errors, []);
+  await ctx.close();
+}));
+
+// After a try with a part not heard no grade button shows pressed, but today's grade is still kept.
+// A press on that same grade must keep it (as on the exams and the quiz), not take the page's review back.
+test('REC-28 / PLN-21: after a failed piece, pressing the grade already kept for the page keeps its review', () => withWorker(`let k = 0; self.onmessage = ({ data: m }) => {
+  if (m.type === 'load') self.postMessage({ type: 'ready' });
+  if (m.type === 'start') self.W = m.words;
+  if (m.type === 'end') { const plain = w => w.replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]/g, '').replace(/ٱ/g, 'ا'); const lost = k++ ? Array.from({ length: 8 }, (_, i) => 10 + i) : [];
+    self.postMessage({ type: 'heard', id: m.id, text: self.W.filter((_, i) => !lost.includes(i)).map(plain).join(' '), lost, holes: lost.length ? [10] : [], ms: 5 }); }
+};`, async () => {
+  const { ctx, p, errors } = await open('plan/');
+  await p.click('[data-quick="s2"]'); await p.click('[data-act="begin"]'); await p.waitForSelector('.q.hz [data-rec]');
+  const id = await p.locator('.q.hz:has([data-sec="far"])').first().getAttribute('id'), c = p.locator('#' + id);
+  const state = () => p.evaluate(() => new Promise(res => { const q = indexedDB.open('khayrukum'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('plan:hifz'); g.onsuccess = () => { q.result.close(); res(g.result); }; }; }));
+  await speak(p, c); await p.locator(`#${id} .g.ok[aria-pressed="true"]`).waitFor(); await p.waitForTimeout(1700);
+  const kept = await state();
+  await speak(p, c); assert.equal(await c.locator('.g[aria-pressed="true"]').count(), 0);
+  assert.doesNotMatch(await c.getAttribute('class'), /\br-/);
+  await c.locator('.g.ok').click(); await p.waitForTimeout(500);
+  const now = await state();
+  assert.deepEqual(now.day.g, kept.day.g); assert.equal(now.log.length, kept.log.length, 'the review stays');
+  assert.equal(await c.locator('.g.ok').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+}));

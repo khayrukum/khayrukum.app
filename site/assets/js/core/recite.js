@@ -108,7 +108,8 @@ export const why = e => (e?.name ? ` (${e.name}${e.message ? ': ' + String(e.mes
 /**
  * Starts recording; the sound goes to the worker as it comes and is heard there piece by piece (REC-08, rec/live.js).
  * onPart(marks): the marks of the words recited so far, while the recitation goes on.
- * onText(text): each piece as it was heard (FRE-02: a recitation whose text is not known beforehand).
+ * onText(text, lost): each piece as it was heard (FRE-02: a recitation whose text is not known beforehand); lost: it could not be.
+ * REC-28: a word not heard has the state «unheard» (mark u).
  * → { level() 0…1, cancel(), stop() → Promise<{ words: [{ w, state, heard }], extra, score, heard }> (the grade: gradeOf) }
  * Rejects when the microphone is refused.
  */
@@ -128,7 +129,7 @@ export async function record(expected, onPart, onText) {
   src = ac.createMediaStreamSource(stream); proc = ac.createScriptProcessor(4096, 1, 1); const mute = ac.createGain(); mute.gain.value = 0;
   boot(); const id = ++seq, rate = ac.sampleRate; let peak = 0, top = 0, n = 0;
   worker.postMessage({ type: 'start', id, model: info.model, rate, words: expected });
-  waiting.set(id, { part: m => { onPart?.([...m.marks].map((c, i) => soft(c, m.known[i])).join('')); onText?.(m.text || ''); } });
+  waiting.set(id, { part: m => { onPart?.([...m.marks].map((c, i) => soft(c, m.known[i])).join('')); onText?.(m.text || '', m.lost); } });
   proc.onaudioprocess = e => { if (stopped) return; const x = new Float32Array(e.inputBuffer.getChannelData(0)); let m = 0; for (let i = 0; i < x.length; i += 4) m = Math.max(m, Math.abs(x[i])); peak = m; top = Math.max(top, m); n += x.length; worker?.postMessage({ type: 'pcm', id, x }, [x.buffer]); };
   src.connect(proc); proc.connect(mute); mute.connect(ac.destination); t1 = performance.now(); log('rec start', rate);
   const drop = () => { waiting.get(id)?.no?.(new Error('cancelled')); waiting.delete(id); worker?.postMessage({ type: 'drop', id }); };
@@ -146,7 +147,8 @@ export async function record(expected, onPart, onText) {
         const t = setTimeout(() => { no(new Error('timeout')); drop(); }, 18e4 + n / rate * 2e3);
         waiting.set(id, { ...waiting.get(id), ok: x => { clearTimeout(t); ok(x); }, no: e => { clearTimeout(t); no(e); } }); worker.postMessage({ type: 'end', id });
       });
-      const r = compare(expected, m.text);
+      const r = compare(expected, m.text, false, false, new Set(m.holes));
+      for (const i of m.lost || []) r.words[i].state = 'unheard';
       if (m.known) r.words.forEach((x, i) => { const c = soft(x.state[0], m.known[i]); if (c !== x.state[0]) r.words[i] = { ...x, state: 'near', why: 'known' }; });
       return { ...r, heard: m.text };
     }
