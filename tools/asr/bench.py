@@ -91,12 +91,12 @@ def derive_cases(items, align, rng, nrng):
         base, x = it['base'], it['audio']
         if it['case'] != 'ok':  # a mistake the reader really made: measured as recorded
             cases.append(dict(base, case=it['case'], k=it['k'], origin='recorded', audio=x)); continue
-        cases.append(dict(base, case='ok', k=None, origin='recorded', audio=x))
+        cases.append(dict(base, case='ok', k=None, origin='recorded', audio=x)); ok = cases[-1]
         cases.append(dict(base, case='phone', k=None, origin='derived', audio=phone(x, nrng)))
         if align and len(base['expected']) >= 3:
             al = align(x, base['expected'])
             if al and min(w['gop'] for w in al) >= FA_TRUST:
-                timed.append((base, x, [w['start'] for w in al] + [al[-1]['end']]))
+                timed.append((base, x, [w['start'] for w in al] + [al[-1]['end']])); ok['at'] = [round(s, 2) for s in timed[-1][2]]  # REC-26: where its words start
             else:
                 untrusted += 1
     for base, x, t in timed:
@@ -283,7 +283,7 @@ def tuhfa_cases(folder, rng, nrng):
     for key, ws, pairs, start, end, ci in pool:
         W = waves[ci]; clip = lambda t0, t1, W=W: W[int(t0 * SR):int(t1 * SR)]
         full = clip(start, end); k = rng.randrange(1, len(ws) - 1); tk, tk1 = pairs[k][0], pairs[k + 1][0]
-        cases.append(dict(part='tuhfa', key=key, case='ok', k=None, expected=ws, audio=full))
+        cases.append(dict(part='tuhfa', key=key, case='ok', k=None, expected=ws, audio=full, at=[round(t - start, 2) for t, _ in pairs] + [round(end - start, 2)]))
         cases.append(dict(part='tuhfa', key=key, case='phone', k=None, expected=ws, audio=phone(full, nrng)))
         cases.append(dict(part='tuhfa', key=key, case='del', k=k, expected=ws, audio=np.concatenate([clip(start, tk), clip(tk1, end)])))
         dk, dp, dci, dw = rng.choice([d for d in donors if d[0] != key]); j = other_word(dw[:-1], rng.randrange(0, len(dp) - 1), ws[k]); D = waves[dci]
@@ -394,7 +394,7 @@ def main():
             full = clip(start, end)
             k = rng.randrange(1, len(ws) - 1)  # a middle word (0-based index): never the first or the last
             tk, tk1 = pairs[k][0], pairs[k + 1][0]
-            cases.append(dict(part=pid, key=key, case='ok', k=None, expected=ws, audio=full))
+            cases.append(dict(part=pid, key=key, case='ok', k=None, expected=ws, audio=full, at=[round(t - start, 2) for t, _ in pairs] + [round(end - start, 2)]))
             cases.append(dict(part=pid, key=key, case='phone', k=None, expected=ws, audio=phone(full, nrng)))
             cases.append(dict(part=pid, key=key, case='del', k=k, expected=ws, audio=np.concatenate([clip(start, tk), clip(tk1, end)])))
             dk, dp, dw = rng.choice([d for d in donors if d[0] != key])

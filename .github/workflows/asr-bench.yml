@@ -227,7 +227,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: asr-bench-engines, path: 'e-*.json', retention-days: 7 }
   # REC-18: .github/asr-bench-tajweed — a tajweed-aware model (tajweed-v2) and a smaller word model (khatma) beside the
-  # page's Whisper (REC-25: and Tasmee Engine, and Tilawa v6 on the Quran), on the same clips: the Quran parts of the reference recitation, the Tuhfa, and the Tuhfa by two other reciters (REC-24:
+  # page's Whisper (REC-25: and Tasmee Engine, and Tilawa v6 on the Quran; REC-26: khatma word by word), on the same clips: the Quran parts of the reference recitation, the Tuhfa, and the Tuhfa by two other reciters (REC-24:
   # public recordings, fetched here from their source, measured and dropped; tools/asr/tuhfa-readers.py), side by side
   tajweed:
     runs-on: ubuntu-latest
