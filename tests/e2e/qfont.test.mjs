@@ -203,7 +203,16 @@ test('TST-142 (f): a selection copied by hand is the source text, widened to who
   const src = [...tz.verses].find(([k, v]) => k.startsWith('2:') && toHafs(joinPauses(v)) === all.drawn);
   assert.ok(src, 'a verse of the sura'); assert.equal(all.out, joinPauses(src[1]));
   // one character into the first word and one before the end of the last: whole words come
-  assert.equal((await copy('#qs article.q .ans .qf', 1, 1)).out, joinPauses(src[1]));
+  // (inside the first word of two characters or more: a start on a space takes no word before it — 2:75 opens with «۞»)
+  const lead = all.drawn.search(/\S\S/), skip1 = all.drawn.slice(0, lead).split(' ').length - 1;
+  assert.equal((await copy('#qs article.q .ans .qf', lead + 1, 1)).out, joinPauses(src[1]).split(' ').slice(skip1).join(' '));
+  // a selection that ends on the space after a word, or starts on the space before one, takes no neighbour (reviewer, tester 2026-12-28)
+  const w = all.drawn.split(' '), srcW = joinPauses(src[1]).split(' ');
+  if (w.length > 3) {
+    const twoAndSpace = w[0].length + 1 + w[1].length + 1;
+    assert.equal((await copy('#qs article.q .ans .qf', 0, all.drawn.length - twoAndSpace)).out.trim(), srcW.slice(0, 2).join(' '), 'two words and the space after them');
+    assert.equal((await copy('#qs article.q .ans .qf', w[0].length, all.drawn.length - twoAndSpace + 1)).out.trim(), srcW[1], 'from the space before the second word to its end');
+  }
   const ours = await copy('h1', 1, 1); assert.equal(ours.taken, false, 'our own text is the browser\'s to copy');
   await ctx.close();
 });

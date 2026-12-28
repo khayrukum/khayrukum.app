@@ -27,7 +27,8 @@ Standing requirements from the owner — they apply to every change:
    font draws correctly and leaves out the tatweel under a dagger alef, as the Complex's own text does; its exact
    inverse is tested over all 6,236 verses. Stored text, references, word indexes, timings, what a recitation is
    compared with, search and copy stay Tanzil's characters. The mapped characters are never shown in another font,
-   nor Tanzil's own in this one (`core/qfont.js`).
+   nor Tanzil's own in this one (`core/qfont.js`): where the font file fails or is late, the page view keeps «Amiri
+   Quran» with Tanzil's characters. A phone's own «مشاركة» / «بحث» on a selection gets the drawn characters (NFR-A11Y-11).
 5. **No audio is committed or published** before the reciter's written permission (الشيخ أحمد مهدي).
    The owner's own trial address (`trial.khayrukum.pages.dev`, DEP-11) may carry it; production and Git may not
    (owner decision, 2026-11-30).

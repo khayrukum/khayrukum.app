@@ -9,7 +9,9 @@
 import { joinPauses, toHafs, fromHafs } from './refs.js';
 
 const doc=globalThis.document;
-if(doc)globalThis.khQf=()=>Promise.race([doc.fonts.load('1em "KFGQPC Hafs"','\u0628'),new Promise(r=>setTimeout(r,1500,[]))])
+// (with it comes «Amiri», which draws the verse number and what the Hafs font lacks: a view that sizes its text
+// before that face is in would be sized too large and cut — STG-04, the tester 2026-12-28)
+if(doc)globalThis.khQf=()=>Promise.race([Promise.all([doc.fonts.load('1em "KFGQPC Hafs"','\u0628'),doc.fonts.load('1em Amiri','\uFD3F\u0665').catch(()=>0)]).then(x=>x[0]),new Promise(r=>setTimeout(r,1500,[]))])
   .catch(()=>[]).then(x=>{doc.documentElement.dataset.qf=x.length?'h':'a';});
 export const qdraw=text=>(doc?.documentElement.dataset.qf==='h'?toHafs(joinPauses(text)):joinPauses(text));
 
@@ -17,15 +19,15 @@ export const qdraw=text=>(doc?.documentElement.dataset.qf==='h'?toHafs(joinPause
 // Tanzil's characters put back in those parts only (on our own text a sukun would become the round zero)
 const hf=t=>t.nodeType===3&&getComputedStyle(t.parentNode).fontFamily.startsWith('"KF');
 doc?.addEventListener('copy',e=>{
-  const s=getSelection();if(s.isCollapsed)return;
+  const s=getSelection();if(doc.documentElement.dataset.qf!=='h'||s.isCollapsed)return;
   const r=s.getRangeAt(0).cloneRange(),{startContainer:a,startOffset:i,endContainer:b,endOffset:j}=r;
-  if(hf(a))r.setStart(a,a.data.slice(0,i).search(/\S*$/));
-  if(hf(b))r.setEnd(b,j+b.data.slice(j).search(/\s|$/));
+  if(hf(a)&&/\S/.test(a.data[i]||''))r.setStart(a,a.data.slice(0,i).search(/\S*$/));   // only an edge inside a word is widened
+  if(hf(b)&&/\S/.test(b.data[j-1]||''))r.setEnd(b,j+b.data.slice(j).search(/\s|$/));
   s.removeAllRanges();s.addRange(r);
   const w=document.createTreeWalker(r.commonAncestorContainer.parentNode,4);
   let out=''+s,at=0,hit;
   for(let t;(t=w.nextNode());){
-    if(!r.intersectsNode(t)||!hf(t))continue;
+    if(!r.intersectsNode(t)||!hf(t)||getComputedStyle(t.parentNode).userSelect==='none')continue;
     const p=t.data.slice(t===r.startContainer?r.startOffset:0,t===r.endContainer?r.endOffset:t.length).trim(),k=out.indexOf(p,at),q=fromHafs(p);
     if(k>=0){out=out.slice(0,k)+q+out.slice(k+p.length);at=k+q.length;hit=1;}
   }
