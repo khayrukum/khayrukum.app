@@ -18,9 +18,16 @@ Standing requirements from the owner — they apply to every change:
 3. **All user-facing text is Modern Standard Arabic (فصحى)**, never dialect.
 4. **Quran text only from Tanzil** (`data/source/`), referenced by `[[q:sura:aya:words]]`, never typed by hand.
    Content written by us (titles, tips, summaries) is marked as ours until reviewed.
-   One exception (owner decision, 2026-12-06: «خط المجمع في المصحف بس»): the page «المصحف» draws each page in the
-   King Fahd Complex page fonts, and every word of it is checked by `tools/mushaf/import_site.py` to stand for a
-   Tanzil word. Every other page keeps the Tanzil text.
+   Two exceptions, both the King Fahd Complex's fonts:
+   (a) (owner decision, 2026-12-06: «خط المجمع في المصحف بس») the page «المصحف» draws each page in the Complex's page
+   fonts, and every word of it is checked by `tools/mushaf/import_site.py` to stand for a Tanzil word.
+   (b) (owner decision, 2026-12-27, after «مش عايز اضبط حاجة مانيوال .. عايز خط جاهز متراجع»: «أ») every other page
+   draws the Tanzil text in the Complex's «KFGQPC HAFS Uthmanic Script» font, on the trial until he says «انشر». At
+   display time only, one function (`toHafs`, `core/refs.js`, DATA-69) shows some of Tanzil's signs by the code that
+   font draws correctly and leaves out the tatweel under a dagger alef, as the Complex's own text does; its exact
+   inverse is tested over all 6,236 verses. Stored text, references, word indexes, timings, what a recitation is
+   compared with, search and copy stay Tanzil's characters. The mapped characters are never shown in another font,
+   nor Tanzil's own in this one (`core/qfont.js`).
 5. **No audio is committed or published** before the reciter's written permission (الشيخ أحمد مهدي).
    The owner's own trial address (`trial.khayrukum.pages.dev`, DEP-11) may carry it; production and Git may not
    (owner decision, 2026-11-30).

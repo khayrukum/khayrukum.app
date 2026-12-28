@@ -207,7 +207,8 @@ over a phone / cut word caught / replaced word caught:
   only, and it writes other sounds than those recited. The table is not the cause: the same code gives its published table, sound for sound, on 300 verses.
 - **Beside khatma it leaves fewer correct abyat clean than tajweed-v2 does**, on the three voices and over a phone, though it lets fewer changed
   words through, above all on `r1`. So Tasmee does not join the two pairs to be compared on the trial page:
-  khatma + tajweed-v2, ahead on the reference recitation and on `r1` over a phone, and whisper-base + khatma, ahead on `r2`.
+  khatma + tajweed-v2, ahead when clear on the reference recitation and over a phone on `r1`, and whisper-base + khatma, ahead on `r2`
+  and over a phone on the reference recitation.
 - **On the Quran neither is ahead of the page's Whisper.** Tilawa v6 gives no false mark in 248 clips, but misses nearly half of the replaced words
   (v3 caught 65–66 % of the cut and 50–53 % of the replaced). Tasmee catches more, but over a phone only 90 % of the correct verses stay
   without a false mark.
