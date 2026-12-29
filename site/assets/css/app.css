@@ -70,7 +70,6 @@ p { margin: 0; }
 .small { font-size: 0.9rem; }
 .intro { display: flex; flex-direction: column; gap: 0.25rem; }
 .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
-.row.end { justify-content: flex-end; }
 .grow { flex: 1 1 auto; min-inline-size: 0; }
 .stack { display: flex; flex-direction: column; gap: 0.6rem; }
 
@@ -83,14 +82,13 @@ p { margin: 0; }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .btn.show { background: var(--gold-soft); color: var(--ink); border-color: transparent; }
 .btn.danger { border-color: var(--bad); color: var(--bad); }
-.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .btn.quiet { border-color: transparent; background: none; color: var(--accent); }
 .btn.small { min-block-size: 2.25rem; padding: 0.25rem 0.7rem; font-size: 0.9rem; }
 .chip {
   border: var(--l1); background: var(--surface); border-radius: 100rem;
   padding: 0.35rem 0.9rem; min-block-size: 2.75rem; display: inline-flex; align-items: center; gap: 0.35rem;
 }
-a.chip { color: inherit; text-decoration: none; }
 .chip[aria-pressed=true], #echoBtn[data-on] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .chip .sub { font-size: 0.8rem; opacity: 0.85; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -256,7 +254,7 @@ details[open].sum { padding-block-end: 1rem; }
 .hz-cell { aspect-ratio: 1; border-radius: 0.35rem; border: var(--l1); background: var(--surface); color: var(--muted); font: inherit; font-size: 0.66rem; padding: 0; font-variant-numeric: tabular-nums; }
 .hz-strong { background: var(--ok); border-color: var(--ok); color: var(--accent-ink); }
 .hz-mid { background: var(--mid); border-color: var(--mid); color: var(--surface); }
-.hz-weak, .chip.bad[aria-pressed=true] { background: var(--bad); border-color: var(--bad); color: var(--surface); }
+.hz-weak { background: var(--bad); border-color: var(--bad); color: var(--surface); }
 .hz-near { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .hz-new { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
 .hz-bar { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 6; background: var(--surface); border-block-start: var(--l1); padding: 0.6rem max(1rem, var(--sr)) calc(0.6rem + var(--sb)) max(1rem, var(--sl)); }
@@ -269,7 +267,6 @@ body:has(.hz-bar:not([hidden])) .wrap { padding-block-end: 5rem; }
 .task input:checked::after { content: ""; inline-size: 0.65rem; block-size: 0.35rem; border: 0.16rem solid var(--accent-ink); border-block-start: 0; border-inline-end: 0; transform: rotate(-45deg) translate(-0.05rem, -0.05rem); }
 .task .t { min-inline-size: 0; display: flex; flex-direction: column; }
 .task.checked .main { color: var(--muted); text-decoration: line-through; }
-.task .main.qf { font-family: var(--f-quran); font-size: 1.375rem; line-height: var(--lh-q); }
 .legend { display: flex; gap: 0.9rem; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); }
 /* MSH-10: the strength mark of the map's legend and of a page of «المصحف»: full, half, low (near: an outline) — read
    without its colour; the edge is the level's own (hz-*) */
@@ -282,7 +279,6 @@ input[type=text], input[type=search], input[type=number], select, textarea { col
 textarea { inline-size: 100%; min-block-size: 6rem; font-family: ui-monospace, monospace; font-size: 0.85rem; direction: ltr; text-align: start; }
 .mlist { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
 .mlist li { display: flex; align-items: center; gap: 0.25rem; background: var(--warn-soft); color: var(--warn); border-radius: 0.5rem; padding-block: 0.1rem; padding-inline: 0.6rem 0.1rem; overflow-wrap: anywhere; }
-.mlist li.empty { background: none; color: var(--muted); padding: 0; }
 .mlist button { border: 0; background: transparent; color: inherit; font-size: 1.1rem; min-inline-size: 2.5rem; min-block-size: 2.5rem; }
 details.panel > summary { cursor: pointer; font-family: var(--f-display); font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; min-block-size: 2.75rem; align-items: center; }
 #play { scroll-margin-block-start: 0.5rem; }
@@ -349,7 +345,6 @@ details[open].panel > summary::after { content: "－"; }
 /* Seek knob: the one place physical offsets are allowed (NFR-TYP-04). RTL: start = right edge. VIS-07: the star in gold
    leaf, on its own layer — a masked knob repainted on every tick slowed «وضع العرض» opening while playing (TST-101) */
 .track .knob { position: absolute; top: calc(50% - 0.75rem); right: calc(var(--p, 0%) - 0.75rem); inline-size: 1.5rem; block-size: 1.5rem; background: var(--leaf); mask: var(--star) center / contain no-repeat; will-change: transform; }
-.track[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 .times { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* RNG-46: the lists of the speed and of «الترديد» lie over the player above their chips — nothing moves, the pinned player keeps its height */
 .mn { position: relative; container-type: inline-size; }
@@ -439,9 +434,7 @@ button.ord-i { min-block-size: 3rem; }
 .st-tools { position: absolute; inset-block-start: max(0.25rem, var(--st)); inset-inline-end: 3.9rem; z-index: 2; display: flex; gap: 0.4rem; }
 .st-memo { min-block-size: 3rem; min-inline-size: 3rem; padding-inline: 0.8rem; border-radius: 1.5rem; border: var(--l1); background: var(--surface); font-size: 0.9rem; }
 .st-memo[aria-pressed=true] { border-color: var(--accent); color: var(--accent-ink); background: var(--accent); }
-.st-memo[hidden] { display: none; }
 .st-taf { flex: none; max-block-size: 36vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; inline-size: 100%; max-inline-size: 46rem; margin: 0.25rem auto 0.5rem; padding: 0.5rem 0.25rem 0; border-block-start: var(--l1); font: 400 clamp(0.95rem, 2.7vw, 1.1rem) / 1.8 var(--f-body); text-align: center; color: var(--ink); }
-.st-taf[hidden] { display: none; }
 .st-taf small { display: block; color: var(--muted); font-size: 0.72rem; line-height: 1.4; }
 .st-taf p{margin:.25rem 0}.st-ex{list-style:none;margin:0;padding:0}.st-ex li{margin:.5rem 0}.st-ex .qf{display:block;font:400 1.6rem/var(--lh-q) var(--f-quran)}
 @media (max-height: 30rem) { .st-taf { max-block-size: 32vh; line-height: 1.6; } }
@@ -534,7 +527,7 @@ button.ord-i { min-block-size: 3rem; }
 .mu-free .mu-l .w{color:transparent;cursor:default}.mu-free .mu-b,.mu-free:not(.mu-at) .mu-h,.mu-free:not(.mu-at) .ph{visibility:hidden}
 .mu-free .mu-l .fo{color:var(--qi)}.mu-free .mu-l .fn{color:var(--mid)}.mu-free .mu-l .fw{color:var(--bad);text-decoration:underline wavy}.mu-free .mu-l .fm{color:var(--muted);text-decoration:line-through}.mu-free .mu-l .fb{color:var(--qi);opacity:.5}
 .mu-free #muPlay,.mu-free #muInfo{display:none}.mu-frv .skip{color:var(--muted)}.mu-frv{display:flex;flex-wrap:wrap;gap:.4rem}.mu-frv .ok{border-color:var(--ok);color:var(--ok)}.mu-frv .mid{border-color:var(--mid);color:var(--mid)}.mu-frv .bad{border-color:var(--bad);color:var(--bad)}
-.mu-taf{overscroll-behavior:contain;position:fixed;inset-inline:0;inset-block-end:0;z-index:42;block-size:40vh;overflow-y:auto;background:var(--surface);border-block-start:var(--l1);padding:.6rem max(.9rem,var(--sl)) calc(.6rem + var(--sb));display:flex;flex-direction:column;gap:.4rem}.mu-taf[hidden]{display:none}.mu-taf .row{justify-content:space-between;flex-wrap:nowrap}.mu-taf p{margin:0;line-height:1.9}
+.mu-taf{overscroll-behavior:contain;position:fixed;inset-inline:0;inset-block-end:0;z-index:42;block-size:40vh;overflow-y:auto;background:var(--surface);border-block-start:var(--l1);padding:.6rem max(.9rem,var(--sl)) calc(.6rem + var(--sb));display:flex;flex-direction:column;gap:.4rem}.mu-taf .row{justify-content:space-between;flex-wrap:nowrap}.mu-taf p{margin:0;line-height:1.9}
 .mu-open #app{padding-block-end:42vh}.mu-open .w,.mu-open .mt-b{scroll-margin-block-end:44vh}.mt-imm .mu-taf{inset-block-end:var(--bb);padding-block-end:.6rem}.mu-open.mt-imm .w,.mu-open.mt-imm .mt-b{scroll-margin-block-end:calc(46vh + 5rem + var(--sb))}
 .mu-b{font-family:qpcB,serif}
 .mu-h{display:flex;align-items:center;justify-content:space-between;block-size:calc(var(--qf)*1.85);border:.06rem solid var(--fr);outline:.12rem solid var(--f2);outline-offset:.06rem;background:linear-gradient(to right,var(--bd),var(--pa) 30%,var(--pa) 70%,var(--bd));padding-inline:.5em;font-size:calc(var(--qf)*.42);color:var(--accent);white-space:nowrap}

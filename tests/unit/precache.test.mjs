@@ -120,3 +120,23 @@ test('OFF-05b: a sharh marked `sharhPrecache: false` is not in the precache and 
   assert.match(sw, /sharh\\\.json\$\/\.test\(url\.pathname\) && !PRECACHED\.has\(/, 'the worker keeps any poem\'s sharh that is not precached — by the list, not by a poem\'s name'); assert.ok(!/jazariyya/.test(sw));
   assert.deepEqual(json('schemas/poems.schema.json').properties.poems.items.properties.sharhPrecache.type, 'boolean');
 });
+
+test('OFF-05g: the build ships no tooling-only data — no exam carries a field only the tools read, rub-openings.json is neither in the build nor in the list, the pages have no line breaks in <body>, and no module of the site names what was dropped', () => {
+  const out = path.join(TMP, 'off'), TOP = ['plainQuotes', 'ported', 'retired'], ANY = 'outOfRange', walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  const without = x => (Array.isArray(x) ? x.map(without) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== ANY).map(([k, v]) => [k, without(v)])) : x);
+  const exams = fs.readdirSync(path.join(ROOT, 'site/data/exams')).filter(f => f.endsWith('.json') && f !== 'index.json'); assert.ok(exams.length >= 12);
+  let dropped = 0;
+  for (const f of exams) {
+    const src = json('site/data/exams/' + f), got = JSON.parse(fs.readFileSync(path.join(out, 'data/exams', f), 'utf8'));
+    for (const k of TOP) { dropped += k in src; delete src[k]; }
+    assert.deepEqual(got, without(src), f + ': those four keys gone, every other value as in the source');
+  }
+  assert.ok(dropped > 20);
+  const idx = 'data/exams/index.json'; assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, idx), 'utf8')), json('site/' + idx));
+  const ROP = 'data/quran/rub-openings.json';
+  assert.ok(fs.existsSync(path.join(ROOT, 'site', ROP)), 'it stays in Git'); assert.equal(fs.existsSync(path.join(out, ROP)), false); assert.ok(!OFF.some(e => e.url === ROP));
+  // nothing the site runs names one of them: a page that starts to read one fails here
+  const code = walk(path.join(ROOT, 'site')).filter(f => /\.(js|html)$/.test(f) && !f.includes(path.join('assets', 'asr'))).map(f => [path.relative(ROOT, f), fs.readFileSync(f, 'utf8')]);
+  for (const name of [...TOP, ANY, 'rub-openings']) assert.deepEqual(code.filter(([, t]) => new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(t)).map(x => x[0]), [], name);
+  for (const f of walk(out).filter(f => f.endsWith('.html'))) { const h = fs.readFileSync(f, 'utf8'), body = h.slice(h.indexOf('<body')); assert.ok(!/>\n</.test(body), path.relative(out, f)); assert.equal(body.replace(/>\s*</g, '><'), body, 'no white space left between tags'); }
+});

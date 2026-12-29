@@ -124,7 +124,7 @@ export async function initPage(opts = {}) {
 /** Banners live before #main so page renders never wipe them. */
 function place(el) { const m = $('#main'); if (m) m.before(el); else document.body.prepend(el); }
 
-/** Throttled refresh on visibility and cross-tab changes (DATA-54). */
+/** Throttled refresh on visibility and cross-tab changes (DATA-71). */
 export function onRefresh(fn) {
   let t = null; const run = () => { clearTimeout(t); t = setTimeout(fn, 50); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { store.invalidate(); run(); } });

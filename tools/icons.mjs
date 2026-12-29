@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Derive the PWA icons from the group icon (OFF-01). The 1024 px original is not shipped.
 // usage: node tools/icons.mjs <group-icon.png>   (needs `sharp`)
+// A manual tool, run only when the group's icon changes: `sharp` is not in package.json (`npm i --no-save sharp` first),
+// and no build or test runs this.
 import sharp from 'sharp';
 const src = process.argv[2];
 if (!src) { console.error('usage: icons.mjs <group-icon.png>'); process.exit(2); }

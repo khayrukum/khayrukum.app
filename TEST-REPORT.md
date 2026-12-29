@@ -1,3 +1,5 @@
+> History: the report of 2026-11-09 on commit `69792bc`. It does not describe the site as it is now.
+
 # TEST-REPORT — khayrukum.app, branch `v1` (commit 69792bc)
 
 Independent test pass against REQUIREMENTS v2.1. Date: 2026-11-09. Tester did not write the application.

@@ -58,7 +58,7 @@ test('NFR-TYP-07/08: Quran text keeps the font\'s line and its one weight, also 
 });
 
 test('TST-143 (NFR-TYP-07, NFR-TYP-09): every Quran rule keeps its size and the Quran line height; the Hafs switch changes the family only', () => {
-  const sizes = { '.frag.qf': '1.375rem', '.hz-run .qf': '1.1rem', '.st-ex .qf': '1.6rem', '.task .main.qf': '1.375rem', '.fls': '1.7rem', '.ord-i': '1.2rem', '.rec-w': '1.3rem' };
+  const sizes = { '.frag.qf': '1.375rem', '.hz-run .qf': '1.1rem', '.st-ex .qf': '1.6rem', '.fls': '1.7rem', '.ord-i': '1.2rem', '.rec-w': '1.3rem' };
   for (const [s, z] of Object.entries(sizes)) { const r = rule(s); assert.ok(r.includes(z) && r.includes('var(--lh-q)') && r.includes('var(--f-quran)'), s); }
   assert.match(css, /--lh-q: 2\.45;/);
   assert.match(css, /\[data-qf=h\]\{--f-quran:"KFGQPC Hafs",Amiri,serif\}/);

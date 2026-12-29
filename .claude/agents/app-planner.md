@@ -14,9 +14,10 @@ Write the plan to `docs/plans/<yyyy-mm-dd>-<topic>.md` (English; user-facing Ara
 2. What exists today (files, requirement IDs) and what is missing — measured or read, not assumed.
 3. Steps, small enough for one developer pass each; for each: files, new requirement IDs (next free number of the
    right family — grep REQUIREMENTS.md), the acceptance tests the tester will write (unit or Playwright, at 390 px),
-   budgets touched (JS 150 KB per page, CSS 45 KB (raised 2026-12-26) — nearly full), offline behaviour, NFR-FEEL (§7.0) and the map
+   budgets touched (JS 150 KB per page, CSS 46,080 B, the precache of the full build), offline behaviour, NFR-FEEL (§7.0) and the map
    (NFR-FEEL-09).
 4. Risks, and what cannot be tested here (real iPhone, real microphone, lock screen) — for the owner to try.
 5. Owner decisions needed — anything that costs money, publishes audio, changes a store/account, or is a real product
    choice — as short multiple-choice questions. Do not decide them.
 Keep it concrete and short. Report the plan's path and its open questions.
+Budgets (NFR-PERF-08): state the cost in bytes for each budget touched and what it leaves free, from the build's table; a floor or limit is lowered only by a dated decision with its reason, in the test that holds it.
