@@ -20,6 +20,7 @@ A Quran-memorization and Tuhfat al-Atfal PWA. Two places carry it:
 2. **Repo**: requirement IDs for every behaviour (add to REQUIREMENTS.md with the owner's words and date), a test for it, then `npm test` (lint, validate, build, unit, e2e). Look at a screenshot at phone width for anything visual.
 3. Known traps:
    - JS budget 150 KB per page graph (raised from 120 by the owner, 2026-12-10), CSS budget 45 KB (raised by the owner 2026-12-23 to 44 and 2026-12-26 to 45; nearly full: compact new rules); no dynamic `import()` (ARCH-07); strings are split per page (`strings.*.ar.js`).
+   - Budgets (NFR-PERF-08): state the cost in bytes for each budget touched and what it leaves free, from the build's table; a floor or limit is lowered only by a dated decision with its reason, in the test that holds it.
    - Write Arabic letter ranges in regexes as `\\u` escapes from Python/sed, not via a file-writing tool that may turn them into literal characters.
    - The vendored Transformers.js build exports only `pipeline` and `env` — take classes (e.g. Tensor) from returned objects; a unit test guards the worker's imports.
    - The service worker has four caches: versioned app, `khayr-audio-v1`, `khayr-asr-v1`, `khayr-data-v1` (read-once files that must survive deploys).

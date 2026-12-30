@@ -15,6 +15,7 @@ import { ROOT, SITE, readJson, tryJson, sha256, walk, ok, warn, fail } from './l
 import { guard } from './lib/precache.mjs';
 import { fontsCss, FACES, HAFS } from './fonts.mjs';
 import { packJs } from './lib/pack-js.mjs';
+import * as acorn from 'acorn';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
@@ -63,7 +64,7 @@ if (excluded.length) {
 }
 
 // ---------- copy ----------
-// Shipped JS: comments, blank lines, indentation and the spaces next to punctuation go (tools/lib/pack-js.mjs).
+// Shipped JS: comments go, and the white space between two tokens but its line break (tools/lib/pack-js.mjs).
 // Shipped CSS (v2.9, the stylesheet reached its budget): comments go, runs of white space become one space, and the
 // space around `{ } ; ,` and after `:` goes. Selectors, values and their order stay as written.
 const packCss = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/ ?([{};,]) ?/g, '$1').replace(/: /g, ':').replace(/;}/g, '}').replace(/ > /g, '>').replace(/([ :(,])0\.(\d)/g, '$1.$2').trim() + '\n';
@@ -72,7 +73,36 @@ const packCss = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ')
 // which it only fetches when the Hafs file fails
 const packHtml = src => (quranFont === 'hafs' ? src.replace(AMIRI_QURAN, 'assets/fonts/' + HAFS[2]) : src)
   .replace(/>\n(?=<(?:meta|title|link|script|\/head))/g, '>');
-const SKIP = rel => rel === 'sw.template.js' || rel === 'config.local.json' || rel.startsWith('audio/') || (!audioOn && rel.startsWith('data/audio/'))
+// OFF-05g: the line breaks between the tags of <body> go too — only between tags that start on their own line anyway
+// (between inline ones a line break is a space the reader sees), so any other tag there stops the build
+const BLOCK = /^(?:html|body|div|header|main|nav|footer|section|article|aside|h[1-6]|p|ul|ol|li)$/;
+const packBody = (html, rel) => {
+  const at = html.indexOf('<body'); if (at < 0) return html;
+  return html.slice(0, at) + html.slice(at).replace(/>\n(?=<)/g, (m, i, body) => {
+    const before = /<\/?([a-z][a-z0-9-]*)[^<>]*$/i.exec(body.slice(0, i))?.[1], after = /^<\/?([a-z][a-z0-9-]*)/i.exec(body.slice(i + 2))?.[1];
+    if (!BLOCK.test(before) || !BLOCK.test(after)) { fail(`${rel}: a line break between <${before}> and <${after}> in <body> may be a space the reader sees (tools/build.mjs, OFF-05g)`); process.exit(1); }
+    return '>';
+  });
+};
+// OFF-05g: what only the tools read in the source is not shipped. A field goes on this list only when no module under
+// site/assets/js/ names it (tests/unit/precache.test.mjs fails as soon as one does). By the files it is taken from:
+const TOOLS_ONLY = [{
+  files: /^data\/exams\/(?!index\.json$)[^/]+\.json$/,
+  top: ['plainQuotes',   // tools/content-lint.mjs
+    'ported',            // tools/validate-data.mjs, tools/release-check.mjs, this file (from site/)
+    'retired'],          // tools/validate-data.mjs, tools/import-poem-exam.mjs
+  anywhere: ['outOfRange'], // tools/validate-data.mjs, tools/port/align.mjs
+}];
+const withoutToolsOnly = (rel, j) => {
+  for (const d of TOOLS_ONLY.filter(x => x.files.test(rel))) {
+    for (const k of d.top) delete j[k];
+    (function walkIn(x) { if (x && typeof x === 'object') { for (const k of d.anywhere) delete x[k]; Object.values(x).forEach(walkIn); } })(j);
+  }
+  return j;
+};
+// OFF-05g: a file that only the tools read is left out of the build: data/quran/rub-openings.json (the old plan's;
+// written by tools/import-tanzil.mjs, checked by tools/validate-data.mjs)
+const SKIP = rel => rel === 'data/quran/rub-openings.json' || rel === 'sw.template.js' || rel === 'config.local.json' || rel.startsWith('audio/') || (!audioOn && rel.startsWith('data/audio/'))
   || rel === 'assets/css/fonts.css' || rel.endsWith('.DS_Store') || (quranFont !== 'hafs' && (rel === 'assets/fonts/' + HAFS[2] || rel === HAFS_LICENCE));
 for (const rel of walk(SITE)) {
   if (SKIP(rel)) continue;
@@ -80,7 +110,7 @@ for (const rel of walk(SITE)) {
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   if (rel.startsWith('assets/js/') && rel.endsWith('.js')) fs.writeFileSync(dst, packJs(fs.readFileSync(path.join(SITE, rel), 'utf8')));
   else if (rel.startsWith('assets/css/') && rel.endsWith('.css')) fs.writeFileSync(dst, packCss(fs.readFileSync(path.join(SITE, rel), 'utf8')));
-  else if (rel.endsWith('.html')) fs.writeFileSync(dst, packHtml(fs.readFileSync(path.join(SITE, rel), 'utf8')));
+  else if (rel.endsWith('.html')) fs.writeFileSync(dst, packBody(packHtml(fs.readFileSync(path.join(SITE, rel), 'utf8')), rel));
   else fs.copyFileSync(path.join(SITE, rel), dst);
 }
 // OFF-05 (2026-12-26, the precache was 0.5 KB from its limit): the icon file is shipped without what every line
@@ -205,7 +235,7 @@ const KEPT = [];
   for (const rel of walk(OUT)) {
     if (!rel.endsWith('.json')) continue;
     const f = path.join(OUT, rel), s0 = fs.readFileSync(f, 'utf8'); let s1;
-    try { const j = JSON.parse(s0); s1 = JSON.stringify(j); if (j?.precache === false && rel.startsWith('data/')) KEPT.push(rel.split(path.sep).join('/')); } catch (e) { fail(`${rel}: not valid JSON (${e.message})`); process.exit(1); }
+    try { const j = withoutToolsOnly(rel.split(path.sep).join('/'), JSON.parse(s0)); s1 = JSON.stringify(j); if (j?.precache === false && rel.startsWith('data/')) KEPT.push(rel.split(path.sep).join('/')); } catch (e) { fail(`${rel}: not valid JSON (${e.message})`); process.exit(1); }
     if (s1.length < s0.length) { fs.writeFileSync(f, s1); saved += Buffer.byteLength(s0) - Buffer.byteLength(s1); }
   }
   // (the web manifest is JSON under another name: the same, 2026-12-26)
@@ -259,12 +289,14 @@ fs.writeFileSync(path.join(OUT, 'sw.js'), sw);
 const importsOf = (file, seen = new Set()) => {
   if (seen.has(file)) return seen; seen.add(file);
   const src = fs.readFileSync(file, 'utf8');
-  for (const m of src.matchAll(/^\s*import\s+(?:[^'"]*?from\s+)?['"](\.[^'"]+)['"]/gm)) importsOf(path.resolve(path.dirname(file), m[1]), seen);
+  // read from the parsed program, not by a pattern: a pattern once counted a page's own file alone and passed (2026-12-29)
+  for (const n of acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module' }).body) if (typeof n.source?.value === 'string' && n.source.value.startsWith('.')) importsOf(path.resolve(path.dirname(file), n.source.value), seen);
   return seen;
 };
 for (const page of walk(path.join(OUT, 'assets/js/pages'))) {
   const set = importsOf(path.join(OUT, 'assets/js/pages', page));
   const bytes = [...set].reduce((a, f) => a + fs.statSync(f).size, 0);
+  if (set.size < 2) { fail(`${page}: its graph has one module — the imports were not followed`); problems++; }
   if (bytes > 150 * 1024) { fail(`${page}: first-party JS ${(bytes / 1024).toFixed(0)} KB > 150 KB`); problems++; }
 }
 const cssBytes = walk(path.join(OUT, 'assets/css')).reduce((a, f) => a + fs.statSync(path.join(OUT, 'assets/css', f)).size, 0);
@@ -281,5 +313,20 @@ for (const { id } of readJson(path.join(SITE, 'data/poems.json')).poems) {
   if (pending.length) warn(`${id}: abyat under review (shown «قيد المراجعة», DATA-17/LIC-11): ${pending.length === Object.keys(ab.abyat).length ? 'every bayt' : pending.join(', ')}`);
 }
 if (!cfg.analytics?.cloudflareToken) warn('config.json analytics.cloudflareToken is empty: analytics stays off (DEP-07, token pending)');
+
+// ---------- the budget table (NFR-PERF-08) ----------
+// Printing only: what a plan or a pull request quotes. The checks are where they were; the precache's floor is held by
+// tests/unit/hafs-font.test.mjs (TST-156).
+{
+  const row = (name, used, limit) => console.log('  ' + name.padEnd(36) + [used, limit, limit - used].map(n => String(n).padStart(9)).join(''));
+  console.log('\n  ' + 'budgets (bytes)'.padEnd(36) + ['used', 'limit', 'free'].map(h => h.padStart(9)).join(''));
+  row('CSS (assets/css)', cssBytes, 45 * 1024);
+  walk(path.join(OUT, 'assets/js/pages'))
+    .map(page => [page, [...importsOf(path.join(OUT, 'assets/js/pages', page))].reduce((a, f) => a + fs.statSync(f).size, 0)])
+    .sort((a, b) => b[1] - a[1]).forEach(([page, bytes]) => row('JS ' + page, bytes, 150 * 1024));
+  row('precache, this build', total, 2 * MB);
+  row('precache, full build (computed)', guard(entries).full, 2 * MB);
+  console.log('');
+}
 if (problems) process.exit(1);
 ok(`built ${path.relative(ROOT, OUT)}/ — version ${version}, hash ${BUILD_HASH}`);

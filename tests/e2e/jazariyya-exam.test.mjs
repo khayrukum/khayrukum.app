@@ -217,7 +217,8 @@ test('EX-43: the Tuhfa\'s exam beside it — its 86 questions, its saved progres
   // the build writes JSON without spaces: the same values as the site's files — and those are the last commit's, byte
   // for byte (no pinned hash: a later correction of the Tuhfa passes; a change made by this work does not)
   for (const f of ['data/exams/tuhfa.json', 'data/tuhfa/abyat.json', 'data/tuhfa/sharh.json']) {
-    assert.equal(fs.readFileSync(path.join(DIST, f), 'utf8'), JSON.stringify(json('site/' + f)), f + ': the built file is the site\'s');
+    const want = json('site/' + f); if (f.startsWith('data/exams/')) for (const k of ['plainQuotes', 'ported', 'retired']) delete want[k]; // OFF-05g: what only the tools read is not shipped
+    assert.equal(fs.readFileSync(path.join(DIST, f), 'utf8'), JSON.stringify(want), f + ': the built file is the site\'s');
     const h = head('site/' + f); if (h) assert.ok(h.equals(fs.readFileSync(path.join(ROOT, 'site', f))), f + ' differs from the last commit');
   }
   assert.equal(TX.questions.length, 86);

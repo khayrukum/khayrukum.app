@@ -137,7 +137,7 @@ export function setTheme(t) {
   broadcast({ type: 'theme', theme: t });
 }
 
-// ---------- cross-tab notifications (DATA-54) ----------
+// ---------- cross-tab notifications (DATA-71) ----------
 let bc = null;
 try { bc = new BroadcastChannel('khayrukum'); bc.unref?.(); } catch { bc = null; }
 const listeners = new Set();

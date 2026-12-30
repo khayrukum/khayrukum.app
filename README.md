@@ -78,11 +78,15 @@ random       «الاختبار العشوائي» (2026-12-25, RND-14…18): th
 quiz order   «اختبار أي مدى»: every round comes shuffled; the chips «عشوائي / بالترتيب» on the written rounds, «أوائل
              الحروف» and «الإخفاء التدريجي» put them back in the exams' / the mushaf's order (QZ-22)
 budget       every build prints and checks the precache the full build would have (every recitation + the speech model),
-             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 82.8 KB are free (1,965.2 KB
-             used, 2026-12-26: it had reached 2,047.5 KB with the signs of «المصحف», MSH-22; given back — the maskable
+             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 69.1 KB are free on the trial
+             build and 113.1 KB on the release build (2026-12-29; the floor is 50 KB, NFR-PERF-08). Every build ends with
+             a table of the three budgets: the stylesheet (484 B free of 46,080 on the trial), each page's JS (the
+             fullest, quiz, 13.5 thousand bytes free of 153,600) and the precache; a plan or a pull request quotes what
+             it costs there. Given back 2026-12-29: JS packed on tokens, dead code, data only the tools read (OFF-05g).
+             Earlier (2026-12-26) it had reached 2,047.5 KB with the signs of «المصحف», MSH-22; given back — the maskable
              512 px icon is shipped but not precached, the system fetches a manifest's icons itself at install
              (OFF-02); the icon file is shipped without its repeated attributes, said once by ui.icon() (VIS-03); the
-             manifest without spaces; the retired data/plan/baqarah.json outside the list (DATA-30)); a data file that says "precache": false is kept
+             manifest without spaces; the retired data/plan/baqarah.json outside the list (DATA-30). A data file that says "precache": false is kept
              once read instead (OFF-05d: the owner's review list), the first page ever keeps what it read once the
              worker has it — a read still on its way too (OFF-05e) — and such a file, like a kept sharh, is asked of
              the network first, the kept copy answering offline (OFF-05f)

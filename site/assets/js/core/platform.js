@@ -29,8 +29,6 @@ export async function saveFile(name, text, type = 'application/json') {
 /** Read a picked file as text. */
 export const readFile = file => file.text();
 
-export async function share(data) { if (navigator.share) { try { await navigator.share(data); return true; } catch { return false; } } return false; }
-
 // ----- install (HUB-07) -----
 let deferred = null; const waiters = new Set();
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; waiters.forEach(f => f()); });

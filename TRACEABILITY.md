@@ -183,7 +183,7 @@ LIS-01…13 were merged into the one listening page; the table in REQUIREMENTS 3
 | DATA-44 | `core/backup.js mergeKv/mergeEvents` | unit/logic | done |
 | DATA-50…52 | `core/store.js` | e2e namespace, lint | done |
 | DATA-53 | `ui.initPage` → `platform.persist()` | — | done |
-| DATA-54 | BroadcastChannel + `visibilitychange` | — | done |
+| DATA-71 (was DATA-54) | BroadcastChannel + `visibilitychange` | — | done |
 | DATA-54 with REC-20 (2026-12-23) | `core/diag.js` (no flush after `pagehide` until `pageshow`) | `e2e/lock-tester` (DATA-54 case), `unit/diag` | done |
 | DATA-60/61 | `core/backup.js`, `schemas/backup.schema.json` | unit, e2e | done |
 
@@ -201,9 +201,9 @@ LIS-01…13 were merged into the one listening page; the table in REQUIREMENTS 3
 | AUD-16 | — | — | deferred — needs a real iPhone; limitation stated on «عن الموقع» and README |
 | AUD-30 (§5.3) | `tools/check-audio.mjs` (rules 1–8, cross-correlation) | run on provided files: pass | partial — TST-35 synthetic bad files not written |
 | AUD-31 (§5.3) | `check-audio.mjs --waveforms` | — | done |
-| AUD-30 (§5.x) | `data/audio/index.json` collections + reciters, `audio-cache.collection/collectionsOfType` | — | partial — fixture `quran`/`lesson` collections test not written |
-| AUD-31 (§5.x) | `audio-cache.quranItem(sura, aya)` | — | partial — hook exists; no Quran button yet (none shown without a collection, as required) |
-| AUD-32 | — | — | deferred (later phase) |
+| AUD-32 (§5.x; was a second AUD-30) | `data/audio/index.json` collections + reciters, `audio-cache.collection/collectionsOfType` | — | partial — fixture `quran`/`lesson` collections test not written |
+| AUD-55 (§5.x; was AUD-33) | `audio-cache.quranItem(sura, aya)` | — | partial — hook exists; no Quran button yet (none shown without a collection, as required) |
+| AUD-54 (was AUD-32) | — | — | deferred (later phase) |
 | AUD-33 | per-collection permission, `release-check.mjs` | — | done |
 | AUD-34 | `data/audio/minshawi.json`, `tools/audio/import-recitation.mjs`, `schemas/recitation-segments.schema.json`, `validate-data.mjs` | unit/range, TST-10 | done |
 | AUD-35 | clips in `core/audio.js` | e2e range (TST-71) | done; real AAC playback and background timers need real devices |
@@ -347,6 +347,11 @@ LIS-01…13 were merged into the one listening page; the table in REQUIREMENTS 3
 | REC-27 | `rec/worker.js` (`hear`), `tools/asr/node-check.mjs` (`CAP`) | `unit/asr-limit` (TST-151) | done 2026-12-28; tried with the real model on a laptop, not on a phone |
 | REC-28 (2026-12-28) | `rec/live.js`, `core/recite-check.js` (`hole`, `j`, `matched`, `before`, `again`), `core/free-logic.js` (`lost()`, `hit`, `LOSTW`, `missed`), `core/recite.js`, `core/rec-card.js` (`mine`, `pick`), `pages/{exam,random,quiz,plan}.js` (grade buttons), `core/strings.rec.ar.js` | `unit/live`, `unit/free`, `unit/lost-random` (TST-152); `e2e/recite`, `e2e/quiz-voice` (TST-153) | done |
 | FRE-09 (2026-12-28) | `pages/mushaf.js` (`piece`, `finish`, `keep`, `result`, `fmark`/`fcls`), `core/strings.mushaf.ar.js`, `core/strings.rec.ar.js` (`SREC.part`, `legend[4]`) | `e2e/free` (TST-154) | done; not tried on a phone (the fault was never reproduced) |
+| TST-155 (2026-12-29, clean-up step 0) | `tests/unit/dead-css.test.mjs`, `tests/lib/style-snap.mjs` | `unit/dead-css` (TST-155) | green since step 2 of `docs/plans/2026-12-29-cleanup.md` |
+| NFR-PERF-03 amended: JS packed on tokens (clean-up step 1, 2026-12-29) | `tools/lib/pack-js.mjs`, `tools/build.mjs` (`importsOf` reads the packed `import`) | `unit/pack-js` | done; no behaviour change meant |
+| Clean-up step 2 (2026-12-29): dead and repeated CSS, `share`, two unused imports | `app.css`, `core/platform.js`, `pages/exam.js`, `pages/privacy.js` | `unit/dead-css` (TST-155), `tests/lib/style-snap.mjs` | done |
+| OFF-05g (2026-12-29, clean-up step 4) | `tools/build.mjs` (`TOOLS_ONLY`, `SKIP`, `packBody`) | `unit/precache` (OFF-05g) | done |
+| NFR-PERF-08, TST-156 (2026-12-29, clean-up step 5); ids AUD-54, AUD-55, DATA-71 (step 7) | `tools/build.mjs` (the budget table), `tests/unit/hafs-font.test.mjs` (the 50 KB floor) | `unit/hafs-font` (TST-156) | done; step 3 of the plan put off |
 | AUD-53, RNG-45; AUD-03 amended | `core/audio.js` (`keep`, `unlock`, `still`, `setKeep`, `holdAt`, `release`, `pause`, `skip`), `core/audio-session.js` (`wav`, `playing` during a turn), `pages/range.js` (`ui:hold`, turn by voice when hidden, `lost`), `pages/admin.js` «تجربة الشاشة المقفلة», `core/strings.admin.ar.js` | `unit/hold`, `e2e/lock`, `e2e/lock-tester` (TST-108); `e2e/range` TST-102/104 | done here; trial on the owner's locked iPhone pending (plan list A) |
 | VIS-01…07; NFR-PERF-03 (CSS 44 KB), NFR-TYP-01, NFR-THM-02 amended; HUB-07, HUB-12 restyled | `app.css` (tokens, plate, `.ic`, `.lift`, `.sec > h2`, player, reading frame, grades, `.mu` text colours), `assets/icons/ui.svg`, `assets/icons/girih.svg`, `core/ui.js` (`icon()`, footer), `pages/hub.js`, `pages/range.js` (player markup, `#pp` icon), `strings.hub.ar.js`, `strings.range.ar.js`, `index.html` (plate, preloads, `theme-color`), every page's `theme-color`, `manifest.webmanifest`, `assets/fonts/amiri-{400,700}.woff2` (subset), `tools/fonts/subset-amiri.py`, `tools/build.mjs` | `e2e/visual` (TST-110), `unit/contrast`, `unit/fonts-subset`, `unit/icons`; `e2e/range`, `e2e/a11y` | done (WebKit render check pending: `render-check` workflow) |
 | Review 2026-12-23 on mobile step 1/2 and VIS-*: AUD-53, REC-20/DATA-54, SET-04, VIS-06, HUB-07, NFR-THM-02 amended | `core/audio.js` (a system pause of the silence ends the turn — `pause` listener, `kStop`, `mk`; `KEEP_MAX` 3 min `keep cap`), `core/diag.js` (`flush`: the page-left check before the read and the write, lines back to the queue), `core/backup.js` (`KV_SCALAR`), `app.css` (plain `content` for `.g.*::before`), `manifest.webmanifest` (`theme_color` `#0f3f37`), `core/ui.js` (doc comment back on `initPage`) | `e2e/lock` (TST-108: system pause, both ways), `unit/diag` (TST-107), `unit/logic` (SET-04 round trip), `e2e/visual` (TST-110: iPhone install steps, grade signs) | done; the 3-minute cap has no test of its own (it would wait 3 minutes) |

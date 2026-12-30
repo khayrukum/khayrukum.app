@@ -11,7 +11,7 @@ import { loadIndex, loadMeta, loadPoems } from '../core/load.js';
 import { loadExam, loadCorpus, poemOf, answerNumbers, answerRefs, suraRubs } from '../core/content.js';
 import { baytRef, joinPauses } from '../core/refs.js';
 import { getType, isGradable } from '../core/registry.js';
-import { inlineHtml, inlineText, itemHtml, itemText, refHtml, refText, baytNumbers, promptHtml } from '../core/render.js';
+import { inlineHtml, inlineText, itemHtml, itemText, refHtml, refText, baytNumbers } from '../core/render.js';
 import { grade as writeGrade, newSession, makeSnap } from '../core/grading.js';
 import { attemptTally } from '../core/stats.js';
 import { numberChoices, shuffle } from '../core/choices.js';

@@ -16,3 +16,4 @@ in `TRACEABILITY.md`; write or extend its tests. Run only the unit tests and the
 scratch directory, never into `dist/` while someone may be running tests. Do NOT commit, push or deploy, and do not
 touch files another agent was told it owns. Report: files changed, requirement IDs, tests and their result, budgets,
 anything left undone.
+Budgets (NFR-PERF-08): state the cost in bytes for each budget touched and what it leaves free, from the build's table; a floor or limit is lowered only by a dated decision with its reason, in the test that holds it.
