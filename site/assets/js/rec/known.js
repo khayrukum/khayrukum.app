@@ -24,3 +24,19 @@ export async function knownScores(asr, audio, words) {
   }
   return spans.map(([a, b]) => { const s = tl.slice(a - 1, b - 1); return s.length ? [Math.min(...s), s.reduce((x, y) => x + y, 0) / s.length] : [0, 0]; });
 }
+
+/**
+ * REC-27: one piece of sound → its text; asked without the language where the model does not take one. At most LIMIT tokens:
+ * with those it starts from (4 at most), under the decoder's 448 places. A piece on which the model had to be stopped is
+ * refused: it was repeating itself, and its words say nothing about the reader (rec/live.js then holds it for not heard,
+ * REC-28). Told by counting: Transformers.js calls `put` once for the tokens it starts from and once a token, then `end`
+ * (once a window, where `more` cuts a long sound into windows). Refused after both attempts, or the second would run too.
+ */
+export const LIMIT = 440;
+export async function hear(asr, audio, more) {
+  let n, full;
+  const o = () => { n = full = 0; return { ...more, max_new_tokens: LIMIT, streamer: { put() { if (++n > LIMIT) full = 1; }, end() { n = 0; } } }; };
+  const { text } = await asr(audio, { ...o(), language: 'arabic', task: 'transcribe' }).catch(() => asr(audio, o()));
+  if (full) throw new Error('limit');
+  return text;
+}
