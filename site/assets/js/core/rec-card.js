@@ -80,7 +80,7 @@ export async function tap(id, ws, host, auto) {
       if (live !== me) return;
       // REC-28: the end failed after marks had come: they stay, the rest was not heard (silence and quiet give no marks)
       if (me.s && e?.message !== 'quiet') done(me.s.padEnd(ws.length, 'u'), '');
-      else { if (auto) hold = Date.now() + 1500; fail(e?.message === 'silence' ? E.noSound : e?.message === 'quiet' ? E.quiet(n(Math.round(100 * e.level))) : E.failed + (e?.message ? ` (${String(e.message).slice(0, 60)})` : '')); }
+      else { if (auto) hold = Date.now() + 1500; fail(e?.message === 'silence' ? E.noSound : e?.message === 'quiet' ? E.quiet(n(Math.round(100 * e.level))) : E.failed + (e?.message && e.message !== 'limit' ? ` (${String(e.message).slice(0, 60)})` : '')); }
     }
     ui.$(`[data-rec="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return;
   }

@@ -521,3 +521,24 @@ test('REC-28 / PLN-21: after a failed piece, pressing the grade already kept for
   assert.deepEqual(errors, []);
   await ctx.close();
 }));
+
+test('REC-27 (review of PR #21, 2027-01-01): a piece stopped by the limit, the only one, says «تعذّر التصحيح. أعد المحاولة.» and nothing else — no English word after it', async () => {
+  const W = path.join(REC, 'assets/js/rec/worker.js'), keep = fs.readFileSync(W, 'utf8');
+  fs.writeFileSync(W, `self.onmessage = ({ data: m }) => {
+    if (m.type === 'load') self.postMessage({ type: 'ready' });
+    if (m.type === 'end') self.postMessage({ type: 'error', id: m.id, message: 'limit' });
+  };`);
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, permissions: ['microphone'] });
+    const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.goto(BASER + 'exam/?id=baqarah-1'); await p.waitForLoadState('networkidle');
+    await p.click('#tab-pages'); const card = p.locator('[id^="q-"]').first();
+    await card.locator('[data-rec]').click(); await card.locator('[data-rec].on').waitFor(); await p.waitForTimeout(1200);
+    await card.locator('[data-rec]').click();
+    await card.locator('[role="alert"]').waitFor({ timeout: 10000 });
+    const said = (await card.locator('[role="alert"]').textContent()).trim();
+    assert.equal(said, 'تعذّر التصحيح. أعد المحاولة.');
+    assert.doesNotMatch(said, /[A-Za-z(]/);
+    assert.deepEqual(errors, []); await ctx.close();
+  } finally { fs.writeFileSync(W, keep); }
+});
