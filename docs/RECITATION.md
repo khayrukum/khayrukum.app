@@ -259,9 +259,11 @@ after it (6 to 8 s at the slow setting). The marks, correct with no false mark /
   the word times or forced alignment, with the pause after a word counted in it.
 
 **A fault found on the way, in the way the page calls Whisper.** On one clip of 228 (`r1`, bayt 52 with a word cut out, on a laptop; not on the runner) Whisper
-repeated the same words until it passed the 448 places of its decoder, and the call failed. The page makes the same call without a limit
-(`rec/worker.js`; the exported model's `max_length` is 1024), so by its code a reader would get an error instead of the marks of that recitation. It has not
-been seen on the page itself. With `max_new_tokens: 440` the same clip is heard to its end. Not changed here: the owner's decision.
+repeated the same words until it passed the 448 places of its decoder, and the call failed. The page made the same call without a limit
+(`rec/worker.js`; the exported model's `max_length` is 1024), so by its code a reader would have got an error instead of the marks of that recitation. It has not
+been seen on the page itself. With `max_new_tokens: 440` the same clip is heard to its end, but what is heard is mostly
+the repeated words: judged, they gave 4 false mistakes in 9 words, against 3 in 9 on the same reader's correct recitation of that bayt. So the page has the limit since
+2026-12-30, and a piece stopped by it counts as not heard (REC-27).
 
 **Tajweed mistakes really made** — [obadx/qdat_bench](https://huggingface.co/datasets/obadx/qdat_bench) (Apache-2.0), 159
 learners, the end of 5:109, labelled by hand (`tajweed-qdat.py`). The model's author measured the model on this set and
