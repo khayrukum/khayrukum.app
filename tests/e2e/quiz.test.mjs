@@ -249,7 +249,7 @@ test('QZ-09 spans across suras: juz 30, and the last verse of sura 1', async () 
   const cards = await ids(s1.p); assert.ok(cards.includes('q-' + i), 'in the first batch: ' + cards);
   await s1.p.click(`#q-${i} [data-open]`); await s1.p.waitForTimeout(200);
   const ans = await s1.p.locator(`#q-${i} .ans`).textContent();
-  assert.ok(ans.includes(QZ.newSura(name(2))), 'new sura label');
+  assert.ok(ans.includes(S.exam.newSura(name(2))), 'new sura label');
   assert.ok(squash(src(ans)).includes(squash(suraText(2)[0])), 'answer is verse 2:1');
   assert.deepEqual(s1.p.errors, []);
   await ctx.close(); await s1.ctx.close();

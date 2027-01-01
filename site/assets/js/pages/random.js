@@ -27,6 +27,7 @@ const BT = '<button type="button" class="';   // (said fourteen times below)
 const R = SRND, OFF = QZ.offline.replace(...SRND.word);   // one word on this page: «نطاق»
 const main = ui.$('#main');
 let exams = [], corpus, prefs, cur, meta = null, revealed = false, resumedNote = false, asr = null; // asr: the build's speech model (REC)
+const stood = {}; // EX-44: a card's place on the screen when «اكشف» opened it, until «أخفِ» uses it
 // «وِرد اليوم»: the same page, fed by the questions that are due for review (srs.js) instead of a random draw.
 const DUE = new URLSearchParams(location.search).has('due');
 const CUR_KEY = DUE ? 'review:current' : 'random:current';
@@ -213,7 +214,7 @@ function questionView() {
     h += `<div class="choices" role="group" aria-label="${esc(R.choose)}">${numberChoices(q.number, a, b, cur.session + q.id).map(c => `${BT}choice${pick != null && c === q.number ? ' right' : ''}${pick === c && c !== q.number ? ' wrong' : ''}" data-pick="${c}"${pick != null ? ' disabled' : ''} aria-pressed="${pick === c}">${n(c)}</button>`).join('')}</div>`;
     if (pick != null) h += `<p class="banner ${pick === q.number ? 'good' : 'warn'}" role="status">${esc(pick === q.number ? R.pickRight : R.pickWrong(n(q.number)))}</p>`;
   } else {
-  if (revealed) { const b = q.kind === 'quran' ? aa.button(q) : ''; h += `<div class="ans"><div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, { corpus })}${b ? `<div>${b}</div>` : ''}</div>`; }
+  if (revealed) { const b = q.kind === 'quran' ? aa.button(q) : ''; h += `<div class="ans">${t.asked?.(q, { corpus }) || ''}<div class="ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, { corpus, meta })}${b ? `<div>${b}</div>` : ''}</div>`; }
   const ws = asr && q.kind === 'quran' && rc.words(q, corpus); // REC: recite the answer, as in the exam
   if (ws) h += rc.html(q.id, ws, cur.rec?.[q.id]);
   h += `<div class="row">${BT}btn${revealed ? '' : ' show'}" id="reveal" aria-expanded="${revealed}">${esc(revealed ? S.exam.hide : S.exam.reveal)}</button><div class="grade" role="group" aria-label="${esc(S.exam.gradeGroup)}">${['ok', 'mid', 'bad'].map(k => `${BT}g ${k}" data-g="${k}" aria-pressed="${g === k}">${esc(S.grades[k])}</button>`).join('')}</div></div></article>`;
@@ -234,7 +235,7 @@ async function setGrade(q, g) {
 // the random exam's side of a recitation: the result is kept with the set; its grade opens the answer
 const recHost = q => ({
   get: () => cur.rec?.[q.id], set: R => { cur.rec = { ...(cur.rec || {}), [q.id]: R }; saveCur(); },
-  grade: g => { revealed = true; setGrade(q, g); }, render: () => render()
+  grade: g => { if (!revealed) delete stood[q.id]; revealed = true; setGrade(q, g); }, render: () => render()
 });
 
 function results() {
@@ -268,10 +269,16 @@ function bind() {
     else if (d.quick) { prefs.ranges[d.quick] = [+d.a, +d.b]; }
     else if (d.size) { prefs.n = +d.size; }
     else if (b.id === 'newSet' || b.id === 'newSet2') { await newSet(); return; }
-    else if (b.id === 'reveal') { revealed = !revealed; render(); ui.$('#reveal')?.focus(); return; }
+    else if (b.id === 'reveal') { // EX-44: no jump
+      revealed = !revealed; const k = cur.set[cur.idx], top = () => ui.$('#rq').getBoundingClientRect().top, y = revealed ? (stood[k] = top()) : stood[k];
+      const back = () => scrollBy(0, top() - y);
+      // (again a frame later on «أخفِ»: a reveal still scrolling lands a few frames after it is stopped)
+      render(); if (y != null) { back(); if (!revealed) requestAnimationFrame(back); } if (!revealed) delete stood[k];
+      ui.$('#reveal')?.focus({ preventScroll: y != null }); if (revealed) rc.showAnswer(ui.$('#rq')); return;
+    }
     else if (d.g) {
       const q = Q(); const g = rc.pick(recHost(q), cur.grades[cur.idx], d.g);
-      await setGrade(q, g); ui.$(`[data-g="${d.g}"]`)?.focus();
+      await setGrade(q, g); ui.$(`[data-g="${d.g}"]`)?.focus({ preventScroll: true });
       return;
     }
     else if (d.rw != null) { const q = Q(); rc.retag(q.id, +d.rw, recHost(q)); return; }

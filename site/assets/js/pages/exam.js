@@ -30,6 +30,7 @@ const E = S.exam;
 let ex, entry, corpus, st, key, session, col = null, meta = null, confirmReset = false, gradable = [], all = null;
 // REC: the build's speech model (null: no microphone)
 let asr = null;
+const stood = {}; // EX-44: a card's place on the screen when «اكشف» opened it, until «أخفِ» uses it
 
 const rt = () => { renderRound(); tabs(); };
 const seq = ([a, z] = entry.range, d = []) => { while (a <= z) d.push(a++); return d; };
@@ -106,12 +107,12 @@ function questionHtml(q, i) {
   const t = getType(q.type);
   const g = rc.mine(st.rec?.[q.id], st.grades[q.id] || '');
   const open = !!st.open[q.id];
-  const ctx = { corpus, exam: ex };
+  const ctx = { corpus, meta, exam: ex };
   let h = `<article class="q${g ? ' r-' + g : ''}" id="${qDom(q.id)}">${DV}qtop">${SP}qn">${esc(E.q(n(i + 1)))}</span>${q.ask ? `${SP}ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>`;
   // VIS-06 (owner 2026-12-23, «اعملهم»): the grade given, as a badge under the question (as drawn: «صحيح» with the test icon)
   h += t.render(q, ctx) + (g ? `${SP}gradetag ${g}">${g === 'ok' ? ui.icon('i-test') : ''}${esc(S.grades[g])}</span>` : '');
   if (open) {
-    h += `${DV}ans">${DV}ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}`;
+    h += `${DV}ans">${t.asked?.(q, ctx) || ''}${DV}ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}`;
     // EX-11: first bayt reference
     if (TU()) { const b = baytNumbers(q.answer)[0]; if (b) h += `<div>${playBtn('bayt:' + b, E.listenBayt)}</div>`; }
     else { const b = aa.button(q); if (b) h += `<div>${b}</div>`; } // the answer in the reciter's voice
@@ -364,7 +365,7 @@ function centerTab() {
 // the exam's side of a recitation: where its result is kept, and the grade it sets (the answer is opened too)
 const recHost = q => ({
   get: () => st.rec?.[q.id], set: R => { (st.rec = st.rec || {})[q.id] = R; save(); },
-  grade: g => { st.open[q.id] = true; setGrade(q, g); }, render: () => renderRound()
+  grade: g => { if (!st.open[q.id]) delete stood[q.id]; st.open[q.id] = true; setGrade(q, g); }, render: () => renderRound()
 });
 function setGrade(q, g) {
   if (g) st.grades[q.id] = g; else delete st.grades[q.id];
@@ -393,14 +394,18 @@ function bind() {
       return;
     }
     if (d.open) {
-      st.open[d.open] = !st.open[d.open]; if (!st.open[d.open]) delete st.open[d.open];
-      if (st.open[d.open] && TU()) { const b0 = baytNumbers(ex.byId.get(d.open).answer)[0]; if (b0) ui.setTuhfaContext(b0); }
-      save(); renderRound(); ui.$(`[data-open="${CSS.escape(d.open)}"]`)?.focus(); return;
+      const open = !st.open[d.open]; if (open) st.open[d.open] = true; else delete st.open[d.open];
+      if (open && TU()) { const b0 = baytNumbers(ex.byId.get(d.open).answer)[0]; if (b0) ui.setTuhfaContext(b0); }
+      const el = () => ui.$('#' + qDom(d.open)), top = () => el().getBoundingClientRect().top, y = open ? (stood[d.open] = top()) : stood[d.open];
+      const back = () => scrollBy(0, top() - y);
+      // (again a frame later on «أخفِ»: a reveal still scrolling lands a few frames after it is stopped)
+      save(); renderRound(); if (y != null) { back(); if (!open) requestAnimationFrame(back); } if (!open) delete stood[d.open];
+      ui.$(`[data-open="${CSS.escape(d.open)}"]`)?.focus({ preventScroll: y != null }); if (open) rc.showAnswer(el()); return;
     }
     if (d.g) {
       const q = ex.byId.get(d.g);
       setGrade(q, rc.pick(recHost(q), st.grades[d.g], d.v));
-      ui.$(`[data-g="${CSS.escape(d.g)}"][data-v="${d.v}"]`)?.focus();
+      ui.$(`[data-g="${CSS.escape(d.g)}"][data-v="${d.v}"]`)?.focus({ preventScroll: true });
       return;
     }
     if (d.rec) { const q = ex.byId.get(d.rec); await rc.tap(q.id, rc.words(q, corpus), recHost(q)); return; }

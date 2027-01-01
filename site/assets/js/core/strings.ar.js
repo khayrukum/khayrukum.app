@@ -51,7 +51,7 @@ export const S = {
     score: (ok, mid, bad, t) => `نتيجتك: ✓ ${ok} – متردد ${mid} – ✗ ${bad} – من ${count(t, ['سؤال واحد', 'سؤالين', 'أسئلة', 'سؤالًا', 'سؤال'])}`,
     roundsLabel: 'جولات الاختبار',
     q: i => `سؤال ${i}`,
-    reveal: 'اكشف الإجابة', hide: 'أخفِ', answerH: 'الإجابة',
+    reveal: 'اكشف الإجابة', hide: 'أخفِ', answerH: 'الإجابة', askedH: 'الآية كاملة', newSura: name => `أول سورة ${name}`,
     // REC: reciting the answer by voice
     gradeGroup: 'قيّم إجابتك',
     start: 'ابدأ الاختبار ←', openAll: 'افتح الكل', closeAll: 'اطوِ الكل', // QZ-20

@@ -38,7 +38,7 @@ two agents never edit the same file at once, and reports to the owner.
 ## Shipping
 - The GitHub account was suspended three times for spam: **batch, one commit set, one push per piece of work**. After each push: `git fetch -q origin '+refs/heads/v1:refs/remotes/origin/v1'`.
 - Trial deploy = `git push origin v1 v1:trial` (once). Watch the run with `gh run watch <id> --repo khayrukum/khayrukum.app`; its smoke steps test the live site (incl. the real speech model). If a step fails, read the job log, fix, push once more.
-- Two-day batch: a scheduled task ports pending SYNC-QUEUE items every two days; when the owner says «على السايت كمان», deploy now and move the item to Done.
+- The two-day batch ended on 2027-01-01 (owner: «الغي التاسك خلاص ملهاش لزمة»): nothing is ported on a schedule; when the owner says «على السايت كمان», deploy now and move the item to Done.
 - PRs Claude opens are reviewed by a separate review agent before Claude merges; never ask the owner to merge. Releases, publishing audio and anything that costs money are the owner's decisions.
 
 ## Independent review

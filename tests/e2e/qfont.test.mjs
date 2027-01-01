@@ -172,7 +172,7 @@ test('TST-142 (a): every page of a build that draws Quran text', { skip }, async
   assert.deepEqual(p.errors, []); await ctx.close();
 });
 
-test('TST-142 (b, d, e, g): words keep their numbers; order cards differ; what is saved is Tanzil\'s; the verse number is not the font\'s', { skip }, async () => {
+test('TST-142 (b, d, e, g): words keep their numbers; order cards differ; what is saved is Tanzil\'s', { skip }, async () => {
   const { ctx, p } = await at390();
   await p.go('quiz/?by=sura&from=2&to=2'); await p.waitForSelector('#qs article.q');
   await p.click('#tab-order'); await startDrill(p); await p.waitForSelector('#qs .ord-i');
@@ -182,9 +182,6 @@ test('TST-142 (b, d, e, g): words keep their numbers; order cards differ; what i
   await p.waitForTimeout(400);
   const snaps = await p.evaluate(() => new Promise(res => { const r = indexedDB.open('khayrukum'); r.onsuccess = () => { const g = r.result.transaction('events').objectStore('events').getAll(); g.onsuccess = () => { r.result.close(); res(g.result.map(e => e.snap).filter(Boolean)); }; }; }));
   assert.ok(snaps.length && !/\u06E1/.test(JSON.stringify(snaps)), 'a saved snapshot holds Tanzil\'s characters');
-  // the verse number: «﴿N﴾» in «Amiri», not the font's medallion (D2); the brackets are drawn
-  const vn = await p.$$eval('#qs .ans .vnum', e => e.map(x => [x.textContent, getComputedStyle(x).fontFamily, x.getBoundingClientRect().width]));
-  assert.ok(vn.length && vn.every(([t, f, w]) => /^\uFD3F[\u0660-\u0669]+\uFD3E$/.test(t) && f.startsWith('Amiri') && w > 10), JSON.stringify(vn));
   await ctx.close();
 });
 
@@ -218,7 +215,7 @@ test('TST-142 (f): a selection copied by hand is the source text, widened to who
   await ctx.close();
 });
 
-test('TST-142 (a, c): «وضع العرض», «أوائل الحروف» opened and the sharh in the view', { skip }, async () => {
+test('TST-142 (a, c, e): «وضع العرض», «أوائل الحروف» opened and the sharh in the view; the verse number is not the font\'s', { skip }, async () => {
   const site = makeSite(), s2 = createServer(site.dir); await new Promise(r => s2.listen(0, r));
   const base = `http://localhost:${s2.address().port}/`;
   try {
@@ -230,6 +227,10 @@ test('TST-142 (a, c): «وضع العرض», «أوائل الحروف» opened 
     const [ws, nums] = await p.$$eval('#stText .w[data-w]:not(.vnum)', w => [w.map(x => x.textContent.replace(/\u00A0/g, '')), w.map(x => +x.dataset.w)]);
     const num = await p.textContent('#stNum'), a = +num.match(/[\u0660-\u0669]+/)[0].replace(/./g, d => d.charCodeAt(0) - 0x660);
     assert.deepEqual(ws, split(toHafs(joinPauses(verse('2:' + a))))); assert.deepEqual(nums, ws.map((_, i) => i + 1));
+    // the verse number: «﴿N﴾» in «Amiri», not the font's medallion (D2); the brackets are drawn. Read here, in the view:
+    // since EX-44 a revealed answer carries its number in a chip, so «اختبار أي مدى» draws no «﴿N﴾»
+    const vn = await p.$$eval('#stText .vnum', e => e.map(x => [x.textContent, getComputedStyle(x).fontFamily, x.getBoundingClientRect().width]));
+    assert.ok(vn.length && vn.every(([t, f, w]) => /^\uFD3F[\u0660-\u0669]+\uFD3E$/.test(t) && f.startsWith('Amiri') && w > 10), JSON.stringify(vn));
     await p.keyboard.press('Escape');
     await p.go('range/?m=tuhfa'); await p.click('#stageBtn'); await p.waitForSelector('#stText.in'); await p.click('[data-st="taf"]').catch(() => {});
     await p.waitForTimeout(400); await census(p, 'the poem in the view');

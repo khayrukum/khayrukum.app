@@ -15,7 +15,7 @@ import * as aa from '../core/answer-audio.js';
 import * as store from '../core/store.js';
 import * as ui from '../core/ui.js';
 import { grade as writeGrade, newSession, makeSnap } from '../core/grading.js';
-import { refHtml, refText, promptHtml, inlineHtml, inlineText, itemText } from '../core/render.js';
+import { refHtml, refText, inlineHtml, inlineText, itemText } from '../core/render.js';
 import { parseRef } from '../core/refs.js';
 import { nextOf as nextIn, promptRefs as promptIn } from '../core/next-prompt.js';
 import { plan as planToday, rollDay, today } from '../core/hifz-plan.js';
@@ -362,13 +362,15 @@ const recHost = q => (q.src ? {
   grade: g => { deck('next').open[q.i] = true; setVerse(q.i, g); }, render: paint
 });
 function nextCard(i, k) {
-  const v = list[i], nx = nextOf(v), q = asked(i), open = deck('next').open[i] || grades[vk(v)], g = rc.mine(st.rec?.[q.id], grades[vk(v)]);
+  const v = list[i], q = { ...asked(i), prompt: promptRefs(v).map((ref, j) => (j ? { ref } : { ref, dots: 'before' })) }, open = deck('next').open[i] || grades[vk(v)], g = rc.mine(st.rec?.[q.id], grades[vk(v)]);
+  // QZ-23, EX-44: the type draws the clause and, on reveal, the asked verse — as on every card that asks this
+  const t = getType('next'), ctx = { corpus, meta };
   let h = `<article class="q${g ? ' r-' + g : ''}" id="q-${i}">${DV}qtop">${SP}qn">${esc(QZ.q(n(k + 1)))}</span>${SP}ask">${esc(name(v[0]))} – ${esc(QZ.after)}</span></div>
-${promptHtml(promptRefs(v).map((ref, j) => (j ? { ref } : { ref, dots: 'before' })), corpus)}${tag(g)}`;
+${t.render(q, ctx)}${tag(g)}`;
   // QZ-13: the answer recited and checked by voice (REC-01…08), and heard in the reciter's voice, as in the exams
   const rec = asr ? rc.html(q.id, rc.words(q, corpus), st.rec?.[q.id]) : '';
   if (!open) return h + rec + `${BT}btn show" data-open="${i}">${esc(QZ.show)}${BE}</article>`;
-  h += `${DV}ans">${nx[1] === 1 ? `${SP}muted small">${esc(QZ.newSura(name(nx[0])))}</span> ` : ''}${refHtml(vk(nx), corpus)}${aa.button(q) ? `<div>${aa.button(q)}</div>` : ''}</div>${rec}
+  h += `${DV}ans">${t.asked(q, ctx)}${DV}ans-h">${esc(E.answerH)}</div>${t.answerView(q, ctx)}${aa.button(q) ? `<div>${aa.button(q)}</div>` : ''}</div>${rec}
 ${grades3('g', i, g)}</article>`;
   return h;
 }
@@ -477,7 +479,7 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
       return;
     }
     const dk = deck(st.round);
-    if (d.open) { dk.open[d.open] = true; save(); paint(); $(`#q-${d.open} .g`)?.focus(PS); return; }
+    if (d.open) { dk.open[d.open] = true; save(); paint(); $(`#q-${d.open} .g`)?.focus(PS); rc.showAnswer($('#q-' + d.open)); return; }
     if (d.g) { setVerse(+d.g, rc.pick(recHost(asked(+d.g)), grades[vk(list[+d.g])], d.v)); $(`#q-${d.g} [data-v="${d.v}"]`)?.focus(PS); return; }
     if (d.act === 'more' || d.act === 'back') { dk.at = Math.max(0, dk.at + (d.act === 'more' ? 1 : -1) * BATCH[st.round]); }
     else if (d.act === 'again') { st.decks[st.round] = null; }

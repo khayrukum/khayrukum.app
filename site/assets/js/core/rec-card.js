@@ -22,6 +22,17 @@ document.addEventListener('click', e => {
   if (a) scrollBy(0, bot(a) - y);
 }, true); // before the page's own handler draws the card again
 
+const near = e => e?.scrollIntoView({ block: 'nearest', behavior: ui.glide() }); // only as far as needed
+const seen = e => { const r = e?.getBoundingClientRect(); return r && r.bottom > 0 && r.top < innerHeight; };
+
+// EX-44 (owner 2027-01-01, «ا تمام»): after a tap on «اكشف الإجابة», when a long asked verse has pushed the answer off
+// the screen, the page goes down until «الإجابة» is a third from the top. Only «أكمل بعد الآية» has that second label
+export function showAnswer(card) {
+  const h = card.querySelectorAll('.ans-h')[1]; if (!h) return;
+  const y = h.getBoundingClientRect().top, line = (card.querySelectorAll('.al .frag')[1] || h).getClientRects()[0];
+  if (y < 0 || line.bottom > innerHeight - (ui.$('.toasts')?.offsetHeight || 0)) scrollBy({ top: y - innerHeight / 3, behavior: ui.glide() });
+}
+
 /** The words a Quran question's answer is recited with (Tanzil text, no pause signs), or null when it is not text. */
 export function words(q, corpus) {
   if (!q?.answer?.length) return null;
@@ -59,7 +70,7 @@ export const pick = (h, g, v) => { const R = h.get(), w = mine(R, g); if (w !== 
 
 /** A tap: record, or stop and check. host: { get, set, grade, render, max? (ms), gradeOf? } */
 export async function tap(id, ws, host, auto) {
-  const E = SREC; let me = live; const fail = err => { if (live !== me) return; live = null; host.set({ ...(host.get() || {}), err }); host.render(); };
+  const E = SREC, mic = () => ui.$(`[data-rec="${CSS.escape(id)}"]`); let me = live; const fail = err => { if (live !== me) return; live = null; host.set({ ...(host.get() || {}), err }); host.render(); };
   if (me?.id === id && me.phase === 'check') return;
   if (me?.id === id) {
     clearTimeout(me.t);
@@ -67,11 +78,14 @@ export async function tap(id, ws, host, auto) {
     me.phase = 'check'; host.render();
     // the marks of a finished recitation; little of it heard (a weak microphone, a noise), or a part not heard: no grade
     const done = (s, heard) => {
+      const here = seen(mic()); // a reader who went on while it was checked is not pulled back
       live = null; folded.delete(id);
       // REC-09: a tap meant for «انتهيت» that lands just after the recitation ended by itself starts nothing
       if (auto) hold = Date.now() + 1500;
       const err = lost(s) || (s.length >= 4 && s.split('m').length - 1 >= 0.6 * s.length ? E.unclear : undefined);
       host.set({ s, heard, err }); if (err) host.render(); else host.grade((host.gradeOf || rec.gradeOf)(s));
+      // EX-44: the answer opens above the marks — when the last marked word is off the screen it is brought into view
+      if (here) near(ui.$(`[data-for="${CSS.escape(id)}"]:last-child`));
     };
     try {
       const r = await me.R.stop(); if (live !== me) return;
@@ -82,7 +96,7 @@ export async function tap(id, ws, host, auto) {
       if (me.s && e?.message !== 'quiet') done(me.s.padEnd(ws.length, 'u'), '');
       else { if (auto) hold = Date.now() + 1500; fail(e?.message === 'silence' ? E.noSound : e?.message === 'quiet' ? E.quiet(n(Math.round(100 * e.level))) : E.failed + (e?.message && e.message !== 'limit' ? ` (${String(e.message).slice(0, 60)})` : '')); }
     }
-    ui.$(`[data-rec="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return;
+    mic()?.focus({ preventScroll: true }); return;
   }
   if (Date.now() < hold) return;
   if (me) { clearTimeout(me.t); me.R?.cancel(); }
@@ -94,11 +108,11 @@ export async function tap(id, ws, host, auto) {
   // REC-08: the marks of what was recited so far come as it goes on. REC-09: when they reach the last word, and the
   // last two words were heard (a stumble that only looks like the end is not it), it ends by itself
   const pending = rec.record(ws, s => {
-    if (live !== me) return; me.s = s; const el = ui.$('#recLive'), m = ui.$('.mic.on'), r = m?.getBoundingClientRect(), was = r && r.bottom > 0 && r.top < innerHeight;
+    if (live !== me) return; me.s = s; const el = ui.$('#recLive'), m = ui.$('.mic.on'), was = seen(m);
     if (el) el.innerHTML = part(ws, s);
     // REC-12: the page follows the recitation: the last words marked and «انتهيت» under them stay in view — unless
     // the reader had scrolled the button away on purpose
-    if (was) m.scrollIntoView({ block: 'nearest', behavior: ui.glide() });
+    if (was) near(m);
     if (s.length >= ws.length && !/[wmu]/.test(s.slice(-2)) && me.R && me.phase === 'rec') tap(id, ws, host, 1);
   }); host.render();
   let R; try { R = await pending; } catch (e) { fail(e?.message === 'mic' ? E.micSlow : e?.name === 'NotAllowedError' ? E.noMic + ' ' + micHow() + rec.why(e) : E.micFail + rec.why(e)); return; } // REC-13: what the browser said, for the reader to pass on

@@ -1,7 +1,8 @@
 # Sync queue: Claude pages → website
 
 The group uses the Claude pages every day («خيركم من تعلّمه», artifact `GUyktQgr4bAu91SCZ2dvhb`), and the owner
-tries new ideas there first. Owner decision (2026-11-24): changes made on the Claude pages are **collected here
+tries new ideas there first. **The two-day batch ended on 2027-01-01** (owner: «الغي التاسك خلاص ملهاش لزمة»): nothing
+is ported on a schedule; what follows is how it was done until then. Owner decision (2026-11-24): changes made on the Claude pages are **collected here
 and ported to the site in one batch every two days** (one push, one trial deploy: see CLAUDE.md rule 7).
 
 How a batch is done: port every item under *Pending*, give it requirement IDs in `REQUIREMENTS.md`, add or update
