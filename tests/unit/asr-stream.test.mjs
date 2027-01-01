@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { follower, play, places } from '../../tools/asr/stream.mjs';
-import { ends } from '../../tools/asr/stream-check.mjs';
+import { ends } from '../../tools/asr/delays.mjs';
 import { compare } from '../../site/assets/js/core/recite-check.js';
 
 const words = ['باب', 'واسع', 'كرسي', 'نافذة', 'طريق', 'مدرسة', 'سفينة', 'قمر'];

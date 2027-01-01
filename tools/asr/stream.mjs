@@ -69,12 +69,29 @@ export function follower(words, opt = {}) {
  * hear(a, b) → { heard, times, end } of the sound between two moments. → [[word, mark, when it appears]]
  */
 export async function play(f, secs, hear, cost, hop = LIVE.hop) {
-  const out = []; let t = hop, passes = 0, busy = 0;
+  const out = []; let t = hop, free = 0, passes = 0, busy = 0;
   for (;;) {
     const now = Math.min(t, secs), over = now >= secs, from = f.from, r = await hear(from, now), c = cost(now - from);
-    passes++; busy += c;
-    for (const [w, m] of f.pass(r, now, over)) out.push([w, m, now + c]);
+    free = Math.max(now, free) + c; passes++; busy += c; // the last pass too waits for the one before it
+    for (const [w, m] of f.pass(r, now, over)) out.push([w, m, free]);
     if (over) return { marks: out, passes, busy };
-    t = Math.max(t + hop, now + c);
+    t = Math.max(t + hop, free);
+  }
+}
+
+/**
+ * REC-29: the same, live: the clock is the real one and the sound is still coming. now() → the second of the recitation;
+ * until(t) → when it is t, or the recitation has ended; secs() → its length, Infinity while it goes on; hear as in `play`.
+ * onMarks([[word, mark, …]], the moment they are known). → the passes: [{ from, to, start, end }]
+ */
+export async function follow(f, { now, until, secs, hear, hop = LIVE.hop, onMarks }) {
+  const passes = []; let t = hop;
+  for (;;) {
+    await until(Math.min(t, secs()));
+    const start = now(), to = Math.min(start, secs()), over = to >= secs(), from = f.from, r = await hear(from, to), end = now();
+    passes.push({ from, to, start, end });
+    const m = f.pass(r, to, over); if (m.length) onMarks?.(m, end);
+    if (over) return passes;
+    t = Math.max(t + hop, end);
   }
 }

@@ -1,8 +1,8 @@
 // TST-117 (REC-18): what a tajweed-aware CTC model wrote, read from its frames (tools/asr/tajweed-check.mjs)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bestPath, LEAD } from '../../tools/asr/tajweed-check.mjs';
-import { wordsOfFrames } from '../../tools/asr/khatma-check.mjs';
+import { bestPath, LEAD } from '../../tools/asr/ctc.mjs';
+import { wordsOfFrames } from '../../tools/asr/ctc.mjs';
 import { marked, agree, table } from '../../tools/asr/agree.mjs';
 import { realScore } from '../../tools/asr/real-score.mjs';
 

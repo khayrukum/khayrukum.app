@@ -7,16 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-
-/** CTC best path over a word-piece vocabulary («▁» starts a word) → { heard, times: seconds at which each word starts } */
-export function wordsOfFrames(ids, vocab, blank, step) {
-  let text = '', prev = blank; const times = [];
-  ids.forEach((i, t) => {
-    if (i !== prev && i !== blank) { const p = vocab[i] ?? ''; if (p.startsWith('▁') || !text) times.push(+(t * step).toFixed(2)); text += p; }
-    prev = i;
-  });
-  return { heard: text.replaceAll('▁', ' ').replace(/\s+/g, ' ').trim(), times };
-}
+import { likeliest, wordsOfFrames } from './ctc.mjs';
 
 async function main() {
   const args = process.argv.slice(2), opt = n => args.includes(n) ? args[args.indexOf(n) + 1] : null;
@@ -32,8 +23,7 @@ async function main() {
   for (const c of JSON.parse(fs.readFileSync(path.join(clips, 'cases.json'), 'utf8')).filter((_, i) => i % sn === si)) {
     const x = read(path.join(clips, c.wav)), t = performance.now();
     const { log_probs: lp } = await s.run({ audio_signal: new ort.Tensor('float32', x, [1, x.length]), length: new ort.Tensor('int64', new BigInt64Array([BigInt(x.length)]), [1]) });
-    const took = +((performance.now() - t) / 1000).toFixed(3), [, frames, size] = lp.dims, ids = [];
-    for (let f = 0; f < frames; f++) { let b = 0; for (let i = 1; i < size; i++) if (lp.data[f * size + i] > lp.data[f * size + b]) b = i; ids.push(b); }
+    const took = +((performance.now() - t) / 1000).toFixed(3), [, frames, size] = lp.dims, ids = likeliest(lp.data, frames, size);
     out.push({ ...c, model: 'js/' + path.basename(model, '.onnx'), took, ...wordsOfFrames(ids, vocab, blank, x.length / 16000 / frames) });
   }
   process.stdout.write(JSON.stringify(out));
