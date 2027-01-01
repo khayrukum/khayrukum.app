@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Speech trial</title>
+<style>
+body{font:17px/1.5 system-ui;margin:16px;max-width:640px}button{font:inherit;padding:14px;width:100%;margin:6px 0}
+#words{direction:rtl;font-size:24px;line-height:1.9}#words span{padding:2px 4px;border-radius:6px}
+.right{background:#c9f0d2}.wait{background:#eee;outline:1px dashed #888}.bad{background:#ffd0d0}#state{font-weight:600}pre{white-space:pre-wrap;font-size:14px}
+</style>
+<h1>Speech trial</h1><div id="menu">
+<p>Keep the screen on, the cable in, and this page in front.</p>
+<button data-go="khatma,whisper,tajweed">Measure the three (about 7 minutes)</button>
+<button data-go="khatma:2,khatma:4,whisper:4,tajweed:4">Measure on 2 and 4 cores (about 9 minutes)</button>
+<button data-go="khatma:4,tajweed:4,khatma:4,tajweed:4,tajweed:4:long">Repeats and heat run on 4 cores (about 18 minutes)</button>
+<button data-mic="khatma" data-cores="4">Microphone: khatma on 4 cores</button><button data-mic="whisper" data-cores="4">Microphone: Whisper + khatma on 4 cores</button></div>
+<p id="state"></p><button id="stop" hidden>Stop</button><p id="words"></p><pre id="out"></pre>
+<script type="module" src="page.js"></script></html>

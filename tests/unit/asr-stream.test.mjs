@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { follower, play, places } from '../../tools/asr/stream.mjs';
-import { ends } from '../../tools/asr/stream-check.mjs';
+import { ends, busyTable, appearing } from '../../tools/asr/delays.mjs';
 import { compare } from '../../site/assets/js/core/recite-check.js';
 
 const words = ['باب', 'واسع', 'كرسي', 'نافذة', 'طريق', 'مدرسة', 'سفينة', 'قمر'];
@@ -84,4 +84,20 @@ test('TST-150: where the words of a changed clip end is reckoned from the clip i
   assert.deepEqual(ends({ case: 'del', k: 1, secs: 2 }, ok), [1, 1, 2]);
   assert.deepEqual(ends({ case: 'sub', k: 1, secs: 3.5 }, ok), [1, 2.5, 3.5]);
   assert.equal(ends({ k: null, secs: 3 }, { secs: 3 }), null);
+});
+
+test('TST-150: how busy the machine is — the cost measured, and the share of the time from the start until the last pass is done', async () => {
+  const row = (o = {}) => ({ case: 'ok', secs: 10, sound: 40, took: 6, busy: 4, done: 10.5, shown: [], ...o });
+  const t = busyTable([row(), row({ secs: 20, sound: 60, took: 4, busy: 6, done: 21 }), row({ case: 'sub', busy: 12, done: 12 })]).split('\n');
+  assert.equal(t[2], '| ok | 3.3 s | 0.10 s | 32 % |'); assert.equal(t[3], '| sub | 4.0 s | 0.15 s | 100 % |'); // 100 s heard of 30 recited; 10 s for them; 10 of 31.5 s
+  assert.equal(busyTable([{ case: 'ok', secs: 3, shown: [] }]), ''); // the page's Whisper: no passes
+  const f = follower(words), r = await play(f, words.length, said(words), n => n); // as slow as the sound itself: one pass after the other
+  assert.ok(r.done >= words.length); assert.ok(r.busy <= r.done); assert.equal(r.done, r.marks.at(-1)[2]);
+});
+
+test('TST-150: when a mark of the page is first shown, and again only when it changes — a mistake the known text excuses is «near»', () => {
+  const s = appearing(0.5);
+  s.show('ow', [null, [0, 0.2]], 8); s.show('own', [null, [0, 0.7]], 16); s.show('ownm', [null, [0, 0.7], null, [0, 0.5]], 24); s.show('uo', undefined, 30);
+  assert.deepEqual(s.shown, [[0, 'right', 8], [1, 'wrong', 8], [1, 'near', 16], [2, 'near', 16], [3, 'near', 24], [0, 'unheard', 30], [1, 'right', 30]]);
+  s.show(['m'], undefined, 31); assert.deepEqual(s.shown.at(-1), [0, 'missing', 31]);
 });

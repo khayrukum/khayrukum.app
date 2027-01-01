@@ -226,19 +226,31 @@ version is not the page's. A difference of a few points between two Whisper rows
 page hears a recitation in pieces of at least 8 seconds, so the marks of a whole verse appear together, after a pause. khatma was asked
 instead about every second, about the last 5 to 8 seconds. From the end of a word to its mark, half of the words / nine in ten, in seconds:
 
-| correct recitation | khatma, 0.1 s of work per second of sound | khatma, 0.4 s (a guess at a phone) | the page's Whisper: the wait for its piece alone |
+| correct recitation | khatma, 0.1 s of work per second of sound | khatma, 0.4 s (a machine four times slower) | the page's Whisper: the wait for its piece alone |
 |---|---|---|---|
-| the Quran, clear | 1.1 / 2.2 | 3.5 / 6.6 | 5.4 / 13.0 |
+| the Quran, clear (settings chosen on five of its verses) | 1.1 / 2.2 | 3.5 / 6.6 | 5.4 / 13.0 |
 | the Quran, over a phone | 1.3 / 2.2 | 3.7 / 6.4 | 5.3 / 13.0 |
 | the Tuhfa, reference recitation, clear | 1.1 / 2.3 | 3.1 / 5.8 | 5.2 / 8.9 |
 | the same, over a phone | 1.7 / 4.9 | 4.5 / 8.0 | 5.2 / 8.9 |
-| `r1`, clear | 1.5 / 4.3 | 4.7 / 9.7 | 5.6 / 10.5 |
-| `r1`, over a phone | 3.3 / 6.4 | 7.5 / 12.6 | 5.6 / 10.5 |
+| `r1`, clear (counted again) | 1.5 / 4.3 | 4.7 / 12.3 | 5.6 / 10.5 |
+| `r1`, over a phone (counted again) | 3.3 / 6.8 | 8.8 / 14.3 | 5.6 / 10.5 |
 | `r2`, clear (settings chosen on a quarter of it) | 1.2 / 2.0 | 3.1 / 5.3 | 4.5 / 7.7 |
 | `r2`, over a phone | 1.4 / 3.4 | 3.5 / 6.2 | 4.5 / 7.7 |
 
-Whisper then needs time to hear the piece, about 2 s on a laptop, not counted here. A mistake is marked later than a right word: 3 to 5 s
-after it (6 to 8 s at the slow setting). The marks, correct with no false mark / over a phone / cut word caught / replaced word caught:
+**A fault in the bench's clock, found and corrected on 2027-01-01 (TST-160):** the last pass of a clip was counted as if it began before the one before it was done. The marks
+do not change. Only `r1` was counted again; the other rows are still those of the run, and at the slow setting they are too short: on `r1` by up to 2 s for half of the
+words and 2.6 s for nine in ten. At 0.1 the difference is 0.4 s at most.
+
+Whisper then needs time to hear the piece, not counted here: about 2 s on a laptop in Node on several cores, but about 7 s in a browser on one core, as the page
+runs it, and 4 to 5 s more where the second opinion is asked. A mistake is marked later than a right word: 3 to 5 s
+after it (6 to 8 s at the slow setting by the old clock; on `r1`, counted again, 10.2 s for a cut word and 9.6 s for a replaced one); these are medians: nine in ten of the words cut from
+the Quran take up to 13.5 s at the slow setting, by the old clock.
+
+**What these delays leave out:** the last word of every clip is not timed; each clip is one verse or bayt, and its end settles the marks still waiting, so
+no continuous page was measured (REC-29 joins abyat, and the delays are longer); only mistakes that did get a mark are timed; the time to take in the
+sound and to draw the mark is not counted.
+
+The marks, correct with no false mark / over a phone / cut word caught / replaced word caught:
 
 | judge | the Quran | the Tuhfa, reference | `r1` | `r2` |
 |---|---|---|---|---|
@@ -249,13 +261,16 @@ after it (6 to 8 s at the slow setting). The marks, correct with no false mark /
 | khatma word by word + tajweed-v2 on the whole clip | 100 % / 100 % / 81 % / 77 % | 92 % / 77 % / 90 % / 85 % | 69 % / 38 % / 72 % / 72 % | 97 % / 92 % / 86 % / 76 % |
 
 - **On the Tuhfa word by word is no worse than hearing the whole clip, and better over a phone**: fewer false marks, about as many mistakes
-  caught. A word gets several chances to be heard right, which is part of the reason. It is ahead of the page's Whisper there in both speed and false marks.
+  caught. A word gets several chances to be heard right, which is part of the reason. It makes fewer false marks
+  there than the page's Whisper, but that is not yet good enough: on `r1` it still marks 56 % of the correct abyat, and 87 % over a phone. It is faster at the runner's speed
+  only: at the slow setting `r1` over a phone waits longer than with Whisper (8.8 / 14.3 s against 5.6 / 10.5 s), though Whisper's figure has no computing time in it.
 - **On the Quran the page's Whisper still catches more** (92 % and 97 % against 84 % and 90 %): khatma knows the text and sometimes writes a word
   that was cut out. The rule of two passes lowers this; it does not end it.
 - **Alone it still marks too many correct abyat** (28 % on the reference recitation). As a pair it would show its marks at once and have tajweed-v2 confirm
-  them at the end of the bayt; how to show that is for the trial page.
-- **It keeps a machine busy**: about half of the time at 0.1, and all of it at 0.4, where passes come less often. A phone's battery and heat are not measured.
-- Cautions: the phone's speed is a guess until one is tried; the settings were chosen on five Quran verses and 16 abyat of `r2`; the ends of words come from
+  them at the end of the bayt; the phone page (REC-29) shows such a word as waiting until then.
+- **It keeps a machine busy**: each second of recitation is heard five to six times at 0.1 and three times at 0.4, where passes come less often. Counted again on the laptop:
+  46–56 % of the time at 0.1 (`r1`, `r2`) and 90–93 % at 0.4 (`r1`); measured there, a pass costs 0.10–0.15 s per second of sound. `--delay` prints both.
+- Cautions: for the speed on a real phone see REC-29 below; the settings were chosen on five Quran verses and 16 abyat of `r2`; the ends of words come from
   the word times or forced alignment, with the pause after a word counted in it.
 
 **A fault found on the way, in the way the page calls Whisper.** On one clip of 228 (`r1`, bayt 52 with a word cut out, on a laptop; not on the runner) Whisper
@@ -264,6 +279,47 @@ repeated the same words until it passed the 448 places of its decoder, and the c
 been seen on the page itself. With `max_new_tokens: 440` the same clip is heard to its end, but what is heard is mostly
 the repeated words: judged, they gave 4 false mistakes in 9 words, against 3 in 9 on the same reader's correct recitation of that bayt. So the page has the limit since
 2026-12-30, and a piece stopped by it counts as not heard (REC-27).
+
+**On a real phone (REC-29, 2027-01-01).** A Samsung Galaxy A36 (SM-A366B, 8 cores, about 8 GB, Android 17), Chrome 159.0.8154.112, on its cable and so on USB power.
+The page (`tools/asr/phone.mjs`) runs the same runtime as the site's and, for Whisper, the site's own `rec/worker.js`. It plays seven abyat of `r1` one after another at the speed
+they were said (90 s, three words cut out or replaced) and notes when each mark is drawn. In seconds, half / nine in ten / the slowest:
+
+| what marks | cores | khatma's work per second of sound | a word said right → its mark | the end of a bayt → its last mark | a changed word → its mark | memory of the page's process, at the most |
+|---|---|---|---|---|---|---|
+| khatma alone | 1 | 0.27 | 22.0 / 34.8 / 38.9 | 25.8 / 38.9 / 38.9 | 24.7 / 35.7 / 35.7 | 534 MB |
+| khatma alone | 2 | 0.14 | 7.4 / 21.8 / 27.1 | 12.1 / 19.6 / 19.6 | 5.7 / 15.4 / 15.4 | 503 MB |
+| khatma alone, three runs | 4 | 0.08 | 2.9 / 9.5 / 11.4, 1.9 / 5.4 / 10.2, 4.0 / 11.6 / 16.9 | 4.4, 5.1, 8.4 / 12.4 / 12.4 | 4.7, 3.8, 4.6 / 4.9–5.4 | 503–510 MB |
+| khatma + tajweed-v2 | 1 | 0.27 | 11.5 / 26.8 / 33.3 | 19.5 / 38.3 / 38.3 | 24.5 / 41.6 / 41.6 | 692 MB |
+| khatma + tajweed-v2, two runs | 4 | 0.09 | 2.8 / 13.3 / 18.7, 3.4 / 8.3 / 14.2 | 7.4 / 15.0, 8.6 / 12.9 | 17.3 / 18.4, 16.3 / 17.8 | 672–675 MB |
+| the same, the slow run | 4 | 0.23 | 9.2 / 24.2 / 31.4 | 16.9 / 36.2 / 36.2 | 25.3 / 39.5 / 39.5 | 1,485 MB |
+| whisper-base + khatma | 1 | 0.28 | 35.0 / 52.0 / 71.7 | 56.2 / 93.6 / 93.6 | 45.8 / 82.6 / 82.6 | 1,041 MB |
+| whisper-base + khatma | 4 | 0.22 | 46.2 / 59.2 / 60.9 | 50.9 / 62.8 / 62.8 | 52.2 / 62.7 / 62.7 | 1,115 MB |
+
+Starting, apart from copying the files: khatma 3.5–4.4 s, tajweed-v2 0.6 s, Whisper 1.0 s (4.3 s on 4 cores). The files: 133 MB unpacked (89 MB packed), 26 MB, 118 MB.
+With tajweed-v2, khatma's doubts wait for it; its judge is Python and not in the page, so every doubt counts as confirmed and **the judge's time is missing from that
+pair: its row is about speed, not about which marks are right.**
+
+- **khatma keeps up with a reciter only on 4 cores.** On one core it is asked about a long stretch, takes as long as the recitation itself, and the marks fall 20 to 40 s behind.
+  The site uses one core today (REC-16). Here 2 and 4 cores ran without hanging; that does not explain the hang on the trial site (REC-16).
+- **khatma + tajweed-v2 is the pair that can be live**: on 4 cores right words are marked about as soon as with khatma alone, and tajweed-v2 takes 2 s for a bayt (3 s on one core).
+- **whisper-base + khatma cannot**, on this phone: a piece takes Whisper 12 s on one core and its second opinion about 9 s more, 180 % of the time of the recitation; on 4 cores the two
+  fight for the same cores and it is no sooner. Whisper's first call for each piece fails, as with the copy noted in PR #21, which costs 0.2–0.3 s here. The two do fit in memory.
+- **Joined abyat wait longer than single clips** (the owner's point on PR #20): the same reader's single clips give 1.5 / 4.3 s in the bench at 0.1, the seven abyat joined 4.2 / 10.5 s. The words
+  after a doubtful one wait for it, and the stretch heard again grows, up to 31 s. A limit on it is not tried.
+- **Heat**: 23 abyat, 282 s, khatma + tajweed-v2 on 4 cores: the work per second of sound stayed 0.09–0.10 in every minute, at most 34 °C and 693 MB. Right words 2.2 / 7.2 / 11.0 s; 7 of 8 changed words marked.
+- **One run of seven on 4 cores without Whisper was slow**, for a cause not found: about 22 s into the recitation the work tripled for a minute, while the memory went from 590 to 1,485 MB and back.
+- **The marks**: all three changed words were marked in every short run; khatma alone also marked 7 to 11 of the 57 words said right, as in the bench on this reader.
+- **With the microphone** (one person reciting four abyat, khatma alone on 4 cores; a single try, the ends of the words estimated): a word to its mark 2.9 / 5.0 / 5.4 s. The word changed on purpose
+  was marked; a change of harakat was not, since the comparison drops them. Two of 32 words said right were probably marked wrongly, by the reciter's memory: the first of bayt 5 and the seventh of bayt 8.
+  **The first was marked before the recitation had begun**: khatma writes a word of a letter or two for silence and for noise of any loudness (20 sounds tried on a laptop), and two passes agreed on it.
+  Since then, with a microphone, nothing is heard before a voice is, and no mistake is marked before a word of the text has been heard right.
+  Tried on the laptop only, with the real model and 8 s of noise before two abyat: in 6 tries on `r1` the first word was marked wrongly in 3 without the two rules and in none with them, and in none of 12 more on `r1` and `r2`.
+  In a loud room only the second rule helps: noise at 0.015 was itself taken for a voice.
+  Leaving out the silence saves a third of the work; of 220 words said right 19 were marked wrongly with it and 15 without, too close to tell apart.
+- Cautions: one phone, on USB power; one reader, the hardest of the three; the Quran not measured on the phone; a browser in front with the screen kept on. The browser's own count of
+  memory gives no answer with several cores, so the memory is the process's, read over the cable.
+
+Repeat: `tools/asr/phone.mjs` (its head says how). The recordings are not in the repository, and no sound leaves the page (LIC-35).
 
 **Tajweed mistakes really made** — [obadx/qdat_bench](https://huggingface.co/datasets/obadx/qdat_bench) (Apache-2.0), 159
 learners, the end of 5:109, labelled by hand (`tajweed-qdat.py`). The model's author measured the model on this set and
