@@ -2,7 +2,7 @@
 // together, the delays (tools/asr/stream.mjs, tools/asr/delays.mjs). No model, no browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { follower, play, follow } from '../../tools/asr/stream.mjs';
+import { follower, play, follow, listener } from '../../tools/asr/stream.mjs';
 import { summary, pick } from '../../tools/asr/phone.mjs';
 import { ends, delays, chain, timed, pair, work } from '../../tools/asr/delays.mjs';
 
@@ -32,6 +32,38 @@ test('TST-160: followed live, a timer that comes late loses no sound, and a reci
   let secs = Infinity; const d = clock(() => 0.1), g = follower(words, { hop: 0.7 });
   const q = await follow(g, { now: d.now, until: async x => { await d.until(x); if (x > 4) secs = 4.2; }, secs: () => secs, hear: d.hear(h), hop: 0.7 });
   assert.equal(q.at(-1).to, 4.2); assert.ok(!g.marks.includes(null));
+});
+
+// khatma writes a word of a letter or two for silence and for noise of any loudness (tried 2027-01-01 with the real model)
+const LEADIN = 6, noisy = async (a, b) => { const r = await said(words)(Math.max(0, a - LEADIN), b - LEADIN), o = Math.max(0, LEADIN - a); return a < LEADIN - 1 ? { heard: ('ب ' + r.heard).trim(), times: [0, ...r.times.map(t => t + o)], end: r.heard ? r.end + o : 0.3 } : { ...r, times: r.times.map(t => t + o), end: r.end + o }; };
+const listen = async (opt, more = {}) => {
+  const c = clock(() => 0.1), f = follower(words, { hop: 0.7, ...opt }), got = [], from = [], h = c.hear(noisy), secs = LEADIN + words.length;
+  const passes = await follow(f, { now: c.now, until: c.until, secs: () => secs, hear: (a, b) => { from.push(a); return h(a, b); }, hop: 0.7, onMarks: (m, t) => got.push(...m.map(([w, x]) => [w, x, t])), ...more(c) }); return { f, got, from, passes };
+};
+
+test('TST-160: a word the model writes for the noise before a recitation is no mistake of the reader', async () => {
+  const bare = await listen({}, () => ({})); assert.equal(bare.got[0][1], 'wrong'); assert.ok(bare.got[0][2] < LEADIN); // the fault, as on the phone
+  const held = await listen({ start: 1 }, () => ({})); assert.ok(held.f.marks.every(m => m === 'right' || m === 'near'), String(held.f.marks)); assert.ok(held.got[0][2] > LEADIN);
+  // a first word really said wrong is still marked, before the end, once a word after it is heard right
+  const list = words.map((w, i) => (i ? w : 'خبز')), c = clock(() => 0.1), f = follower(words, { hop: 0.7, start: 1 }), got = [];
+  await follow(f, { now: c.now, until: c.until, secs: () => list.length, hear: c.hear(said(list)), hop: 0.7, onMarks: (m, t) => got.push(...m.map(([w, x]) => [w, x, t])) });
+  assert.deepEqual(got[0].slice(0, 2), [0, 'wrong']); assert.ok(got[0][2] < 5); assert.deepEqual(f.marks.slice(1), words.slice(1).map(() => 'right'));
+  // nothing of the text said at all: judged at the end
+  const g = follower(words, { start: 1 }); assert.deepEqual(g.pass({ heard: 'خبز', times: [0], end: 1 }, 3), []); assert.deepEqual(g.pass({ heard: 'خبز', times: [0], end: 1 }, 4), []); g.pass({ heard: 'خبز', times: [0], end: 1 }, 5, true); assert.ok(!g.marks.includes(null));
+});
+
+test('TST-160: nothing is heard before a voice is, and the silence before it is not heard again; with no voice found, the whole at the end', async () => {
+  const r = await listen({ start: 1 }, c => ({ voice: () => (c.now() > LEADIN + 0.3 ? LEADIN : null) }));
+  assert.deepEqual(r.f.marks, words.map(() => 'right')); assert.ok(r.passes[0].start > LEADIN); assert.equal(r.from[0], LEADIN - 0.3); // CUT.keep
+  const q = await listen({ start: 1 }, () => ({ voice: () => null })); assert.equal(q.passes.length, 1); assert.deepEqual([q.passes[0].from, q.passes[0].to], [0, LEADIN + words.length]); assert.ok(!q.f.marks.includes(null));
+});
+
+test('TST-160: a voice is a quarter of a second of sound above the page\'s level (CUT), not a click; where it began is kept', () => {
+  const tone = (secs, r) => Array.from({ length: Math.round(secs * 16000 / 1365) }, () => new Float32Array(1365).fill(r)), run = (...b) => { const l = listener(16000); b.flat().forEach(x => l.push(x)); return l.at(); };
+  assert.equal(run(tone(3, 0.002)), null); assert.equal(run(tone(1, 0.002), tone(0.1, 0.3), tone(1, 0.002)), null);
+  const at = run(tone(2, 0.002), tone(1, 0.1)); assert.ok(Math.abs(at - 2) < 0.1, String(at));
+  assert.ok(Math.abs(run(tone(1, 0.002), tone(0.1, 0.05), tone(1, 0.002), tone(1, 0.1)) - 2.1) < 0.2); // a click before it does not move it
+  assert.equal(run(tone(1, 0.1)), 0);
 });
 
 const ok = (key, n, at, secs) => ({ part: 'p', key, case: 'ok', k: null, expected: words.slice(0, n), at, secs });

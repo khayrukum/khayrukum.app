@@ -3,7 +3,7 @@
 // what each pass costs, how long the models take to start, how much memory they hold. Served by tools/asr/phone.mjs.
 // The sound stays in this page's memory: what is sent to the laptop is times, marks and sizes.
 import { clock } from './heap.js';
-import { follower, follow, places } from '../stream.mjs';
+import { follower, follow, listener, places } from '../stream.mjs';
 import { chain } from '../delays.mjs';
 import { compare } from '/site/assets/js/core/recite-check.js';
 import { KNOWN_TH } from '/site/assets/js/core/recite.js';
@@ -56,10 +56,11 @@ function source(sound) {
     have() { return Math.min(sound.length, Math.floor(this.now() * RATE)); },
     async until(t) { const ms = (t - this.now()) * 1000; if (ms > 0) await sleep(ms); }, get t0() { return t0; }
   };
-  let all = new Float32Array(RATE * 130);
+  let all = new Float32Array(RATE * 130); const ear = listener(RATE);
   return {
+    voice: ear.at,
     start() { t0 = clock(); }, now: () => (t0 ? (clock() - t0) / 1000 : 0), secs: () => (over ? n / RATE : Infinity), slice: (a, b) => all.slice(Math.floor(a * RATE), Math.min(n, Math.floor(b * RATE))),
-    push(x) { if (n + x.length <= all.length) { all.set(x, n); n += x.length; } }, have: () => n,
+    push(x) { if (n + x.length <= all.length) { all.set(x, n); n += x.length; ear.push(x); } }, have: () => n,
     stop() { over = true; wake?.(); }, until(t) { return new Promise(f => { const ms = (t - this.now()) * 1000; if (ms <= 0 || over) return f(); wake = f; setTimeout(f, ms); }); }, get t0() { return t0; },
     clear() { all = null; }
   };
@@ -123,17 +124,17 @@ async function run(kind, threads, set, mic) {
   };
 
   await sleep(1500);
-  const f = follower(c.words), asked = new Set(); let close = null;
+  const f = follower(c.words, { start: mic ? 1 : 0 }), asked = new Set(); let close = null;
   if (mic) {
     close = await record(src, x => { if (kind === 'whisper') second.post({ type: 'pcm', id: 1, x }, [x.buffer]); });
     $('#stop').hidden = false; $('#stop').onclick = () => src.stop(); setTimeout(() => src.stop(), 120000); await step(`${kind}: recite now, then press Stop`);
   } else { src.start(); await step(`${kind}: measuring, ${Math.round(c.secs)} s`); }
-  out.passes = await follow(f, { now: src.now, until: t => src.until(t), secs: src.secs, onMarks: m => {
+  out.passes = await follow(f, { now: src.now, until: t => src.until(t), secs: src.secs, voice: src.voice, onMarks: m => {
     mark1(m); if (kind === 'tajweed') for (const v of c.verses) if (!asked.has(v) && f.marks.slice(v.from, v.to).every(Boolean)) { asked.add(v); verse(v); }
   }, hear: async (a, b) => { const m = await first.hear(src.slice(a, b)); out.heaps.khatma = Math.max(out.heaps.khatma, m.heap); return m.r; } });
   clearInterval(feed); $('#stop').hidden = true; await close?.();
   if (kind === 'whisper') { if (!mic && sent < sound.length) { const x = sound.slice(sent); second.post({ type: 'pcm', id: 1, x }, [x.buffer]); } second.post({ type: 'end', id: 1 }); }
-  await late(done, 900, 'the second model'); await sleep(300); out.battery.push(await bat()); out.secs = src.secs();
+  await late(done, 900, 'the second model'); await sleep(300); out.battery.push(await bat()); out.secs = src.secs(); if (mic) out.voice = src.voice();
   if (mic) { // where the words ended, as khatma hears the whole at the end: an estimate
     await step('looking for the ends of the words'); const r = (await first.hear(src.slice(0, out.secs))).r; src.clear();
     const heard = r.heard.split(' ').filter(Boolean), at = places(compare(c.words, r.heard).words, heard); out.ends = at.map(k => (k < 0 ? null : r.times[k + 1] ?? r.end));
