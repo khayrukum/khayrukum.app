@@ -24,6 +24,24 @@ export function delays(rows) {
     ...[...g].map(([c, x]) => `| ${c} | ${x.n} | ${x.d.length} | ${f(q(x.d, 0.5))} | ${f(q(x.d, 0.9))} | ${f(q(x.d, 1))} |`)].join('\n');
 }
 
+/** What the passes cost: of the rows of stream-check.mjs, by case. → a table, or '' when nothing was heard in passes. */
+export function busyTable(rows) {
+  const g = new Map();
+  for (const r of rows) if (r.sound) { const x = g.get(r.case) || { secs: 0, sound: 0, took: 0, busy: 0, done: 0 }; g.set(r.case, x); for (const k in x) x[k] += r[k]; }
+  if (!g.size) return '';
+  return ['| case | sound heard per second of recitation | measured: work per second of sound | busy, from the start until the last pass is done |', '|---|---|---|---|',
+    ...[...g].map(([c, x]) => `| ${c} | ${(x.sound / x.secs).toFixed(1)} s | ${(x.took / x.sound).toFixed(2)} s | ${Math.round(100 * x.busy / x.done)} % |`)].join('\n');
+}
+
+const NAME = { o: 'right', n: 'near', w: 'wrong', m: 'missing', u: 'unheard' };
+/**
+ * The marks of the page's Whisper as they are shown: show(marks (o n w m u), the second opinion per word, the moment).
+ * th: as recite.js lets a word off that the known text finds likely enough. → shown: [[word, mark, when]], a mark once until it changes
+ */
+export function appearing(th) {
+  const shown = [], last = [];
+  return { shown, show: (marks, known, now) => [...marks].forEach((m, i) => { const v = NAME[(m === 'w' || m === 'm') && known?.[i]?.[1] >= th ? 'n' : m]; if (last[i] !== v) { last[i] = v; shown.push([i, v, now]); } }) };
+}
 
 const mistake = m => m === 'wrong' || m === 'missing';
 

@@ -11,6 +11,7 @@ import { compare } from '../../site/assets/js/core/recite-check.js';
 import { hear, knownScores, plain } from '../../site/assets/js/rec/known.js';
 import { session } from '../../site/assets/js/rec/live.js';
 import { KNOWN_TH } from '../../site/assets/js/core/recite.js';
+import { appearing } from './delays.mjs';
 
 const [dir, clips] = process.argv.slice(2).filter(a => !a.startsWith('--')); const KNOWN = process.argv.includes('--known'), LIVE = process.argv.includes('--live');
 env.allowRemoteModels = false; env.localModelPath = path.dirname(path.resolve(dir));
@@ -24,9 +25,8 @@ for (const c of cases) {
     let broke = null; // live.js keeps an error for end(): the wait below must see it
     const listen = async a => { try { return await hear(asr, a); } catch (e) { broke = e; throw e; } };
     // REC-26: `shown` — each mark and the second of the recitation it appears at, were a piece heard in no time
-    const NAME = { o: 'right', n: 'near', w: 'wrong', m: 'missing' }, shown = [], last = []; let now = 0, parts = 0;
-    const show = (l, kn) => l.forEach((m, i) => { const v = NAME[(m === 'w' || m === 'm') && kn?.[i]?.[1] >= KNOWN_TH ? 'n' : m]; if (last[i] !== v) { last[i] = v; shown.push([i, v, now]); } });
-    const x = read(path.join(clips, c.wav)), s = session({ rate: 16000, words: c.expected, hear: listen, known: (a, w) => knownScores(asr, a, w), onPart: p => { parts++; show([...p.marks], p.known); } });
+    const { shown, show } = appearing(KNOWN_TH); let now = 0, parts = 0;
+    const x = read(path.join(clips, c.wav)), s = session({ rate: 16000, words: c.expected, hear: listen, known: (a, w) => knownScores(asr, a, w), onPart: p => { parts++; show(p.marks, p.known, now); } });
     for (let i = 0; i < x.length; i += 4096) {
       s.push(x.slice(i, i + 4096)); now = Math.min(x.length, i + 4096) / 16000;
       for (const t1 = Date.now(); parts < s.pieces.length && !broke;) { if (Date.now() - t1 > 120000) throw new Error(`${c.key} ${c.case}: a piece not heard in two minutes`); await new Promise(r => setTimeout(r, 2)); }
@@ -35,7 +35,7 @@ for (const c of cases) {
     // whole clip counts as not heard
     const r = await s.end().catch(e => { broke ||= e; });
     if (broke) { process.stderr.write(`${c.key} ${c.case}: not heard: ${String(broke.message).slice(0, 80)}\n`); out.push({ ...c, model: 'js/' + path.basename(dir) + '+live', took: (Date.now() - t) / 1000, heard: '', shown, pieces: [], unheard: true }); continue; }
-    show(compare(c.expected, r.text).words.map(w => w.state[0]), r.known);
+    show(compare(c.expected, r.text).words.map(w => w.state[0]), r.known, now);
     out.push({ ...c, model: 'js/' + path.basename(dir) + '+live', took: (Date.now() - t) / 1000, heard: r.text, shown, pieces: s.pieces.map(p => +(p.audio.length / 16000).toFixed(1)), ...(r.known ? { known: { diac: r.known } } : {}) });
     continue;
   }

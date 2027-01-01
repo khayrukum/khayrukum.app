@@ -5,7 +5,8 @@ import { compare, skeleton } from '../../site/assets/js/core/recite-check.js';
 
 // seconds. hop: the least time between two passes; window: a longer stretch is cut at a word already marked, `back`
 // marked words before the first one that is not; quiet: silence after the last word heard that settles it too;
-// confirm: passes in a row that must find the same mistake before it is marked. A word heard right is marked at once,
+// confirm: passes in a row that must find the same mistake before it is marked; in a row: of the passes that judged that word
+//   (one that did not reach it does not count, for or against). The last pass, when the recitation has ended, marks at once. A word heard right is marked at once,
 //   unless there is a doubt about it: an earlier pass heard words beyond its place that did not fit without it. The
 //   model knows the text, and in one pass of many it may write a word that was not said.
 export const LIVE = { hop: 1, window: 8, back: 2, quiet: 0.6, confirm: 2 };
@@ -66,7 +67,8 @@ export function follower(words, opt = {}) {
 /**
  * The recitation played against a clock: a pass begins when the last one is done and `hop` has gone by, hears the sound
  * from `f.from` to that moment, and its marks appear when it is done. cost(seconds heard) → seconds it takes.
- * hear(a, b) → { heard, times, end } of the sound between two moments. → [[word, mark, when it appears]]
+ * hear(a, b) → { heard, times, end } of the sound between two moments. → { marks: [[word, mark, when it appears]], passes,
+ * busy: the time the passes take, done: when the last one is }
  */
 export async function play(f, secs, hear, cost, hop = LIVE.hop) {
   const out = []; let t = hop, free = 0, passes = 0, busy = 0;
@@ -74,7 +76,7 @@ export async function play(f, secs, hear, cost, hop = LIVE.hop) {
     const now = Math.min(t, secs), over = now >= secs, from = f.from, r = await hear(from, now), c = cost(now - from);
     free = Math.max(now, free) + c; passes++; busy += c; // the last pass too waits for the one before it
     for (const [w, m] of f.pass(r, now, over)) out.push([w, m, free]);
-    if (over) return { marks: out, passes, busy };
+    if (over) return { marks: out, passes, busy, done: free };
     t = Math.max(t + hop, free);
   }
 }

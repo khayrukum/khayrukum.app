@@ -228,7 +228,7 @@ instead about every second, about the last 5 to 8 seconds. From the end of a wor
 
 | correct recitation | khatma, 0.1 s of work per second of sound | khatma, 0.4 s (a guess at a phone) | the page's Whisper: the wait for its piece alone |
 |---|---|---|---|
-| the Quran, clear | 1.1 / 2.2 | 3.5 / 6.6 | 5.4 / 13.0 |
+| the Quran, clear (settings chosen on five of its verses) | 1.1 / 2.2 | 3.5 / 6.6 | 5.4 / 13.0 |
 | the Quran, over a phone | 1.3 / 2.2 | 3.7 / 6.4 | 5.3 / 13.0 |
 | the Tuhfa, reference recitation, clear | 1.1 / 2.3 | 3.1 / 5.8 | 5.2 / 8.9 |
 | the same, over a phone | 1.7 / 4.9 | 4.5 / 8.0 | 5.2 / 8.9 |
@@ -238,7 +238,13 @@ instead about every second, about the last 5 to 8 seconds. From the end of a wor
 | `r2`, over a phone | 1.4 / 3.4 | 3.5 / 6.2 | 4.5 / 7.7 |
 
 Whisper then needs time to hear the piece, about 2 s on a laptop, not counted here. A mistake is marked later than a right word: 3 to 5 s
-after it (6 to 8 s at the slow setting). The marks, correct with no false mark / over a phone / cut word caught / replaced word caught:
+after it (6 to 8 s at the slow setting); these are medians, and nine in ten of the words cut from the Quran take up to 13.5 s at the slow setting.
+
+**What these delays leave out:** the last word of every clip is not timed; each clip is one verse or bayt, and its end settles the marks still waiting, so
+no continuous page was measured (they would be longer); only mistakes that did get a mark are timed; the time to take in the
+sound and to draw the mark is not counted.
+
+The marks, correct with no false mark / over a phone / cut word caught / replaced word caught:
 
 | judge | the Quran | the Tuhfa, reference | `r1` | `r2` |
 |---|---|---|---|---|
@@ -249,12 +255,15 @@ after it (6 to 8 s at the slow setting). The marks, correct with no false mark /
 | khatma word by word + tajweed-v2 on the whole clip | 100 % / 100 % / 81 % / 77 % | 92 % / 77 % / 90 % / 85 % | 69 % / 38 % / 72 % / 72 % | 97 % / 92 % / 86 % / 76 % |
 
 - **On the Tuhfa word by word is no worse than hearing the whole clip, and better over a phone**: fewer false marks, about as many mistakes
-  caught. A word gets several chances to be heard right, which is part of the reason. It is ahead of the page's Whisper there in both speed and false marks.
+  caught. A word gets several chances to be heard right, which is part of the reason. It makes fewer false marks
+  there than the page's Whisper, but that is not yet good enough: on `r1` it still marks 56 % of the correct abyat, and 87 % over a phone. It is faster at the runner's speed
+  only: at the slow setting `r1` over a phone waits as long as with Whisper, or longer, and Whisper's figure has no computing time in it.
 - **On the Quran the page's Whisper still catches more** (92 % and 97 % against 84 % and 90 %): khatma knows the text and sometimes writes a word
   that was cut out. The rule of two passes lowers this; it does not end it.
 - **Alone it still marks too many correct abyat** (28 % on the reference recitation). As a pair it would show its marks at once and have tajweed-v2 confirm
   them at the end of the bayt; how to show that is for the trial page.
-- **It keeps a machine busy**: about half of the time at 0.1, and all of it at 0.4, where passes come less often. A phone's battery and heat are not measured.
+- **It keeps a machine busy**: each second of recitation is heard five to six times at 0.1 and three times at 0.4, where passes come less often. Counted again on the laptop:
+  46–56 % of the time at 0.1 (`r1`, `r2`) and 90–93 % at 0.4 (`r1`); measured there, a pass costs 0.10–0.15 s per second of sound. `--delay` prints both.
 - Cautions: the phone's speed is a guess until one is tried; the settings were chosen on five Quran verses and 16 abyat of `r2`; the ends of words come from
   the word times or forced alignment, with the pause after a word counted in it.
 
