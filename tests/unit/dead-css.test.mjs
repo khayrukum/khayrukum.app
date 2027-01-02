@@ -32,7 +32,7 @@ const BUILT = [
   [['.gl.ok', '.gl.mid', '.gl.bad'], 'assets/js/pages/history.js', 'class="gl ${e.g}"'],
   [['.rw.o', '.rw.n', '.rw.w', '.rw.m'], 'assets/js/core/rec-card.js', 'class="rw ${c}"'],
   [['.g.ok', '.g.mid', '.g.bad'], 'assets/js/pages/plan.js', 'class="g ${k}"'],
-  [['.gradetag.mid', '.gradetag.bad'], 'assets/js/pages/random.js', 'class="gradetag ${g}"'],
+  [['.gradetag.mid', '.gradetag.bad'], 'assets/js/core/rec-card.js', 'class="gradetag ${g}"'],
 ];
 const KNOWN = new Set(BUILT.flatMap(d => d[0]));
 

@@ -107,6 +107,7 @@ test('EX-43: at 320 px — one question of every round answered and graded; noth
     } }
   // the chain shown: the first word of every bayt of its group, the edition's marks off, «قيد المراجعة» once
   { await round(p, 'chain'); const q = X.questions.find(x => x.type === 'chain'), art = p.locator('article.q', { has: p.locator(`[data-open="${q.id}"]`) });
+    await art.locator('[data-up]').click(); // EX-46: graded above, so drawn folded
     assert.equal(await art.locator('.ans .frag.t').count(), q.answer[0].chain.length); assert.ok(await art.locator('.ans .review').count() <= 1);
     for (const t of await art.locator('.ans .frag.t').allInnerTexts()) assert.ok(!/[،؛:]$/.test(t.trim()), `«${t}»`); }
   // the Quran example is drawn in the Quran font from the Tanzil text, with where it is
@@ -162,7 +163,7 @@ test('EX-43: at 320 px — one question of every round answered and graded; noth
   // after a reload: the grades and the place are there
   const check = async () => {
     await p.goto(BASE + 'exam/?id=jazariyya'); await p.waitForSelector('#rounds .rt');
-    for (const [id, r, g] of graded.filter(x => G[x[1]])) { await round(p, r); assert.equal(await p.getAttribute(`[data-g="${id}"][data-v="${g}"]`, 'aria-pressed'), 'true', id); }
+    for (const [id, r, g] of graded.filter(x => G[x[1]])) { await round(p, r); await p.click(`[data-up][data-open="${id}"]`); /* EX-46: drawn folded */ assert.equal(await p.getAttribute(`[data-g="${id}"][data-v="${g}"]`, 'aria-pressed'), 'true', id); }
     assert.equal(await p.textContent('.rt[data-round="chain"] .c'), `${n(1)}/${n(7)}`);
     assert.equal(await p.textContent('.rt[data-round="first-letters"] .c'), `${n(1)}/${n(N)}`);
   };
@@ -235,6 +236,7 @@ test('EX-43: the Tuhfa\'s exam beside it — its 86 questions, its saved progres
   assert.deepEqual((await kv(p, 'exam:jazariyya')).grades, {});
   const after = await kv(p, 'exam:tuhfa'); assert.deepEqual(after.grades, before.grades); assert.deepEqual(after.letters, before.letters); assert.equal(after.updatedAt, before.updatedAt, 'the Tuhfa\'s state was not written');
   await p.goto(BASE + 'exam/?id=tuhfa'); await p.waitForSelector('#rounds .rt'); await round(p, 'next-bayt');
+  await p.click('[data-up][data-open="tuhfa/next-bayt/01"]'); // EX-46
   assert.equal(await p.getAttribute('[data-g="tuhfa/next-bayt/01"][data-v="mid"]', 'aria-pressed'), 'true'); assert.deepEqual(baytsIn(await p.textContent('#qs'), T.abyat), [], 'nothing of the Jazariyya in the Tuhfa\'s exam');
   // «سجلي»: two sources now, each under its own name
   await p.goto(BASE + 'history/'); await p.waitForSelector('.chips .chip'); assert.deepEqual((await p.locator('.chips .chip').allInnerTexts()).slice(1).sort(), ['تحفة الأطفال', NAME].sort());

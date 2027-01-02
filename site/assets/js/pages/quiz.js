@@ -31,14 +31,14 @@ import { fold, items, aims, withAll, watch } from '../core/fold.js';
 
 const KEY = 'quiz', GKEY = 'quiz:g', BATCH = { next: 8, letters: 5, hide: 5 };
 // markup the page repeats, written once (NFR-PERF-03: the page's bytes)
-const BT = '<button type="button" class="', DV = '<div class="', RW = DV + 'row">', SP = '<span class="', BE = '</button>', MS = 'class="muted small"', BA = BT + 'btn" data-act="', PS = { preventScroll: true }, $ = ui.$;
+const BT = '<button type="button" class="', DV = '<div class="', RW = DV + 'row">', SP = '<span class="', BE = '</button>', MS = 'class="muted small"', BA = BT + 'btn" data-act="', PS = { preventScroll: true }, $ = ui.$, foc = s => $(s)?.focus(PS), toTabs = () => $('#rounds').scrollIntoView({ block: 'start' });
 // QZ-11: the written rounds of the exams (§3.3), shown when the span holds their verses, in the exams' own order
 const WRITTEN = ['pages', 'topic-end', 'repeated-word', 'lookalikes', 'mid-verse', 'chain'];
 // QZ-12: the exams' drills over any span — one question at a time, ten to a batch, a miss comes back in the same batch
 const DRILLS = { which: 'which-number', order: 'order-verses', pmap: 'page-map' }, DSIZE = { which: 10, order: 5, pmap: 10 };
 const main = $('#main'), session = newSession();
 let meta, K, st, grades, list = [], texts = {}, peek = {}, extra = {}, exams = [], written = [], sums = [], ROUNDS = [], asr = false;
-const name = s => meta.suras[s - 1].name, vk = v => v[0] + ':' + v[1], vname = v => QZ.verse(name(v[0]), n(v[1])), put = h => { $('#qs').innerHTML = h; };
+const name = s => meta.suras[s - 1].name, vk = v => v[0] + ':' + v[1], vname = v => QZ.verse(name(v[0]), n(v[1])), put = h => { const q = $('#qs'); q.innerHTML = h; rc.tidy(q); };
 const corpus = { verse: (s, a) => texts[s]?.[a - 1] ?? extra[s + ':' + a], bayt: () => undefined, review: () => undefined, chapters: [] };
 // stamped, so that a backup brought back from another device replaces this one's only when newer (DATA-44, reviewer 2026-12-23)
 const save = () => { st.updatedAt = Date.now(); return store.set(KEY, st); };
@@ -78,10 +78,12 @@ const todayHtml = () => (todays.length ? `<b>${esc(QZ.today)}</b>${DV}chips">${t
 // in every deck, to go back to where it was left
 const spanKey = x => x.kind + x.a + '-' + x.b;
 const worked = d => d && (d.at > 0 || Object.keys(d.open || {}).length || Object.keys(d.first || {}).length);
+// the spans left lately, but for the one keyed `k`
+const others = k => (st.recent || []).filter(x => spanKey(x) !== k);
 function remember() {
   // only the decks something was done in are kept (a juz' deals hundreds of verses into every round)
   const k = spanKey(st), decks = {}; for (const [r, d] of Object.entries(st.decks || {})) if (d && d.of === k && worked(d)) decks[r] = d;
-  const rest = (st.recent || []).filter(x => spanKey(x) !== k);
+  const rest = others(k);
   st.recent = Object.keys(decks).length ? [{ kind: st.kind, a: st.a, b: st.b, round: st.round, t: title(st.round), decks }, ...rest].slice(0, 4) : rest;
 }
 function setSpan(kind, a, b, from) {
@@ -89,7 +91,7 @@ function setSpan(kind, a, b, from) {
   from ||= (st.recent || []).find(x => spanKey(x) === spanKey({ kind, a, b }));
   remember(); st.kind = kind; st.a = a; st.b = b;
   if (from) { st.round = from.round; st.decks = { ...st.decks, ...from.decks }; }
-  st.recent = (st.recent || []).filter(x => spanKey(x) !== spanKey(st));
+  st.recent = others(spanKey(st));
 }
 const recents = () => (st.recent || []).filter(x => unit(meta, x.kind, x.a) && unit(meta, x.kind, x.b));
 // folded under the picker, above the rounds: it grows as spans are left, and nothing may move the «من» the reader is using
@@ -166,7 +168,7 @@ async function loadWritten(c, g) {
     // its summary (reviewer 2026-12-24, NFR-FEEL: nothing the reader did is lost)
     const xs = U.filter(x => x.sura === s && !x.aim), k = xs.length === 1 && xs[0].rub && !xs[0].one && s + ':' + xs[0].from, d = k && $(`#qs>[data-fold="s${s}"]`), f = d && d.contains(document.activeElement);
     if (d?.open && !F0['s' + s]) { st.fold[k] = 1; delete st.fold['s' + s]; save(); }
-    held(paint, s); if (f) $(`[data-fold="${k}"]>summary`)?.focus(PS);
+    held(paint, s); if (f) foc(`[data-fold="${k}"]>summary`);
   };
   // `pend`: the files still coming; the row of «افتح الكل» is kept while more than one is (one rub' has no flash of it)
   const left = () => { if (g === gen) pend--; };
@@ -240,14 +242,17 @@ function summaryHtml() {
 }
 // the three grade buttons of a card (`a`: the data attribute that names the card)
 const grades3 = (a, i, g) => `${DV}grade" role="group" aria-label="${esc(QZ.gradeGroup)}">${['ok', 'mid', 'bad'].map(x => `${BT}g ${x}" data-${a}="${i}" data-v="${x}" aria-pressed="${g === x}">${esc(S.grades[x])}${BE}`).join('')}</div>`;
-// VIS-06: the grade given, as a badge under the question («صحيح» with the test icon), on both kinds of card
-const tag = g => (g ? `${SP}gradetag ${g}">${g === 'ok' ? ui.icon('i-test') : ''}${esc(S.grades[g])}</span>` : '');
+// the answer under its heading, and in the reciter's voice
+const answer = (t, q, ctx) => { const b = aa.button(q); return `${DV}ans-h">${esc(E.answerH)}</div>${t.answerView(q, ctx)}${b ? `<div>${b}</div>` : ''}</div>`; };
+// a card's heading (`ask` is HTML), and its button «اكشف الإجابة / أخفِ» (`a` names the card)
+const art = (g, id, q, k, ask) => `<article class="q${g ? ' r-' + g : ''}" id="${id}" data-q="${esc(q)}">${DV}qtop">${SP}qn">${esc(QZ.q(n(k)))}</span>${ask ? `${SP}ask">${ask}</span>` : ''}</div>`;
+const tog = (a, i, open) => `${BT}btn${open ? '' : ' show'}" data-${a}="${i}" aria-expanded="${open}">${esc(open ? E.hide : E.reveal)}${BE}`;
 function writtenCard(q, i) {
   const t = getType(q.type), g = rc.mine(states[q.src].rec?.[q.id], states[q.src].grades[q.id] || ''), open = !!wopen[q.id], ctx = { corpus, exam: loaded[q.src] };
-  let h = `<article class="q${g ? ' r-' + g : ''}" id="w-${i}">${DV}qtop">${SP}qn">${esc(QZ.q(n(i + 1)))}</span>${q.ask ? `${SP}ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>${t.render(q, ctx)}${tag(g)}`;
-  if (open) h += `${DV}ans">${DV}ans-h">${esc(E.answerH)}</div>${t.answerView(q, ctx)}${aa.button(q) ? `<div>${aa.button(q)}</div>` : ''}</div>`;
+  let h = `${art(g, 'w-' + i, q.id, i + 1, q.ask && inlineHtml(q.ask, corpus))}${t.render(q, ctx)}${rc.tag(g)}`;
+  if (open) h += `${DV}ans">${answer(t, q, ctx)}`;
   const words = asr && rc.words(q, corpus); if (words) h += rc.html(q.id, words, states[q.src].rec?.[q.id]);
-  return h + `${RW}${BT}btn${open ? '' : ' show'}" data-wopen="${i}" aria-expanded="${open}">${esc(open ? E.hide : E.reveal)}${BE}
+  return h + `${RW}${tog('wopen', i, open)}
 ${grades3('wg', i, g)}</div></article>`;
 }
 
@@ -264,6 +269,8 @@ function verdict(r, d, i) {
   if (r === 'order') return d.picked.every((x, k) => x === i + k) ? 'ok' : 'bad';
   const { page, pos } = pageOf(meta, ...list[i]), hit = (d.pp === page) + (d.ppos === pos); return hit === 2 ? 'ok' : hit ? 'mid' : 'bad';
 }
+const said = (g, t) => `<p class="banner ${g === 'ok' ? 'good' : 'warn'}" role="status">${esc(t)}</p>`;
+const main1 = (a, t) => `${RW}${BT}btn primary" data-act="${a}">${esc(t)}${BE}</div>`;
 function drillHtml(r) {
   const d = drill(r), N = d.ids.length, or = r === 'order', ok = xs => xs.filter(x => d.first[x] === 'ok').length;
   if (!d.queue.length) {
@@ -272,13 +279,13 @@ function drillHtml(r) {
     if (d.at >= N) {
       const missed = d.ids.filter(x => d.first[x] && d.first[x] !== 'ok').sort((x, y) => x - y);
       h += `<h3>${esc((or ? E.orAll : E.drillAll)(n(ok(d.ids)), n(N)))}</h3>${missed.length ? `<p class="muted">${esc(or ? E.orMissed : E.drillMissed)} ${missed.map(x => esc(label(x))).join('، ')}</p>` : ''}
-${RW}${BT}btn primary" data-act="again">${esc(E.drillAgain)}${BE}</div>`;
-    } else h += `<p class="muted">${esc((or ? E.orLeft : E.drillLeft)(n(N - d.at), n(N)))}</p>${RW}${BT}btn primary" data-act="dmore">${esc(d.at ? E.drillMore(n(Math.min(DSIZE[r], N - d.at))) : E.drillStart(n(Math.min(DSIZE[r], N))))}${BE}</div>`;
+${main1('again', E.drillAgain)}`;
+    } else h += `<p class="muted">${esc((or ? E.orLeft : E.drillLeft)(n(N - d.at), n(N)))}</p>${main1('dmore', d.at ? E.drillMore(n(Math.min(DSIZE[r], N - d.at))) : E.drillStart(n(Math.min(DSIZE[r], N))))}`;
     return h + '</div>';
   }
   const i = d.queue[0], v = list[i], done = judged(r, d, i), dis = done ? ' disabled' : '', g = done ? verdict(r, d, i) : '', seed = d.seed + ':' + i + ':' + ((d.tries[i] || 0) - (done ? 1 : 0));
   let h = `<article class="q drill${g ? ' r-' + g : ''}">${DV}qtags">${SP}qtag">${esc(or ? QZ.group(label(i), label(i + SPAN - 1)) : name(v[0]))}</span>${SP}qn">${esc(E.drillInBatch(n(d.queue.length)))}</span></div>`;
-  const next = `${RW}${BT}btn primary" data-act="dnext">${esc(E.drillNext)}${BE}</div>`;
+  const next = main1('dnext', E.drillNext);
   if (r === 'which') {
     // the numbers to choose from are those of the verse's sura inside the span
     const same = list.filter(x => x[0] === v[0]), lo = same[0][1], hi = same.at(-1)[1];
@@ -289,14 +296,14 @@ ${DV}choices" role="group" aria-label="${esc(E.drillChoose)}">${numberChoices(v[
     const k = openWords(oc, 'quran', i);
     h += `${DV}ask">${esc(E.orAsk)}</div>${DV}ord">${shownOrder(i, d.seed + (d.tries[i] || 0) - (done ? 1 : 0)).map(x => { const at = d.picked.indexOf(x);
       return `${BT}ord-i${at < 0 ? '' : done ? (x === i + at ? ' right' : ' wrong') : ' on'}" data-ord="${x}"${at >= 0 ? ' aria-pressed="true"' : ''}${dis}>${SP}ord-n">${at >= 0 ? n(at + 1) : ''}</span>${SP}ord-t">${card(oc, 'quran', x, k)}</span>${done ? `<b class="ord-r">${n(list[x][1])}</b>` : ''}${BE}`; }).join('')}</div>`;
-    if (done) h += `<p class="banner ${g === 'ok' ? 'good' : 'warn'}" role="status">${esc(g === 'ok' ? E.orRight : E.orWrong)}</p>` + next;
+    if (done) h += said(g, g === 'ok' ? E.orRight : E.orWrong) + next;
     else if (d.picked.length) h += `${RW}${BA}dundo">${esc(E.orUndo)}${BE}</div>`;
   } else {
     const { page, pos } = pageOf(meta, ...v), cls = (sel, x, right) => (done ? (x === right ? ' right' : sel === x ? ' wrong' : '') : sel === x ? ' on' : '');
     h += `${DV}ask">${esc(E.pmAsk)}</div>${DV}prompt">${refHtml(vk(v), corpus, { verseNums: false })}</div>
 ${DV}muted small">${esc(E.pmPage)}</div>${DV}choices">${numberChoices(page, Math.max(1, page - 3), Math.min(604, page + 3), seed).map(c => `${BT}choice${cls(d.pp, c, page)}" data-pp="${c}"${dis} aria-pressed="${d.pp === c}">${n(c)}${BE}`).join('')}</div>
 ${DV}muted small">${esc(E.pmPos)}</div>${DV}choices pos">${['first', 'mid', 'last'].map(x => `${BT}choice${cls(d.ppos, x, pos)}" data-ppos="${x}"${dis} aria-pressed="${d.ppos === x}">${esc(E.pmPosL[x])}${BE}`).join('')}</div>`;
-    if (done) h += `<p class="banner ${g === 'ok' ? 'good' : 'warn'}" role="status">${esc(E.pmAns(n(v[1]), n(page), E.pmPosL[pos]))}</p>` + next;
+    if (done) h += said(g, E.pmAns(n(v[1]), n(page), E.pmPosL[pos])) + next;
   }
   return h + '</article>';
 }
@@ -359,19 +366,19 @@ const recHost = q => (q.src ? {
   grade: g => setWritten(q, g), render: paint
 } : {
   get: () => st.rec?.[q.id], set: R => { (st.rec ||= {})[q.id] = R; save(); },
-  grade: g => { deck('next').open[q.i] = true; setVerse(q.i, g); }, render: paint
+  grade: g => { const o = deck('next').open; if (!o[q.i]) delete rc.stood[q.id]; o[q.i] = true; setVerse(q.i, g); }, render: paint
 });
 function nextCard(i, k) {
-  const v = list[i], q = { ...asked(i), prompt: promptRefs(v).map((ref, j) => (j ? { ref } : { ref, dots: 'before' })) }, open = deck('next').open[i] || grades[vk(v)], g = rc.mine(st.rec?.[q.id], grades[vk(v)]);
+  const v = list[i], q = { ...asked(i), prompt: promptRefs(v).map((ref, j) => (j ? { ref } : { ref, dots: 'before' })) }, open = deck('next').open[i], g = rc.mine(st.rec?.[q.id], grades[vk(v)]);
   // QZ-23, EX-44: the type draws the clause and, on reveal, the asked verse — as on every card that asks this
   const t = getType('next'), ctx = { corpus, meta };
-  let h = `<article class="q${g ? ' r-' + g : ''}" id="q-${i}">${DV}qtop">${SP}qn">${esc(QZ.q(n(k + 1)))}</span>${SP}ask">${esc(name(v[0]))} – ${esc(QZ.after)}</span></div>
-${t.render(q, ctx)}${tag(g)}`;
+  let h = `${art(g, 'q-' + i, q.id, k + 1, `${esc(name(v[0]))} – ${esc(QZ.after)}`)}
+${t.render(q, ctx)}${rc.tag(g)}`;
   // QZ-13: the answer recited and checked by voice (REC-01…08), and heard in the reciter's voice, as in the exams
   const rec = asr ? rc.html(q.id, rc.words(q, corpus), st.rec?.[q.id]) : '';
-  if (!open) return h + rec + `${BT}btn show" data-open="${i}">${esc(QZ.show)}${BE}</article>`;
-  h += `${DV}ans">${t.asked(q, ctx)}${DV}ans-h">${esc(E.answerH)}</div>${t.answerView(q, ctx)}${aa.button(q) ? `<div>${aa.button(q)}</div>` : ''}</div>${rec}
-${grades3('g', i, g)}</article>`;
+  if (!open) return h + rec + `${tog('open', i, false)}</article>`;
+  h += `${DV}ans">${t.asked(q, ctx)}${answer(t, q, ctx)}${rec}
+${RW}${tog('open', i, true)}${grades3('g', i, g)}</div></article>`;
   return h;
 }
 function readCard(r, i) {
@@ -448,11 +455,11 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
     if (d.today != null || d.recent != null) {
       const x = d.today != null ? { kind: 'page', ...todays[+d.today] } : recents()[+d.recent];
       if (x && spanKey(x) !== spanKey(st)) { setSpan(x.kind, x.a, x.b, d.recent != null ? x : null); save(); await draw(); }
-      $('#rounds')?.scrollIntoView({ block: 'start', behavior: ui.glide() }); $('#tab-' + st.round)?.focus(PS); return;
+      $('#rounds')?.scrollIntoView({ block: 'start', behavior: ui.glide() }); foc('#tab-' + st.round); return;
     }
-    if (b.getAttribute('role') === 'tab' || d.go) { rc.drop(); audio.stop(); st.round = d.go || b.id.slice(4); save(); tabs(); paint(); if (d.go) $('#rounds').scrollIntoView({ block: 'start' }); $('#tab-' + st.round)?.focus(PS); return; }
-    if (d.wopen) { const q = ofType(st.round)[d.wopen]; wopen[q.id] = !wopen[q.id]; paint(); $(`[data-wopen="${d.wopen}"]`)?.focus(PS); return; }
-    if (d.wg) { const q = ofType(st.round)[d.wg]; setWritten(q, rc.pick(recHost(q), states[q.src].grades[q.id], d.v)); $(`[data-wg="${d.wg}"][data-v="${d.v}"]`)?.focus(PS); return; }
+    if (b.getAttribute('role') === 'tab' || d.go) { rc.drop(); audio.stop(); st.round = d.go || b.id.slice(4); save(); tabs(); paint(); if (d.go) toTabs(); foc('#tab-' + st.round); return; }
+    if (d.wopen) { const q = ofType(st.round)[d.wopen], open = wopen[q.id] = 'up' in d || !wopen[q.id]; rc.toggle(q.id, open, () => $('#w-' + d.wopen), paint, b); return; }
+    if (d.wg) { const q = ofType(st.round)[d.wg]; setWritten(q, rc.pick(recHost(q), states[q.src].grades[q.id], d.v)); foc(`[data-wg="${d.wg}"][data-v="${d.v}"]`); return; }
     // QZ-13: the voice check and the answer in the reciter's voice
     if (d.rw != null) { const q = byId(d.for); rc.retag(q.id, +d.rw, recHost(q)); return; }
     if (d.ans) { aa.toggle(byId(d.ans)); aa.sync(); return; }
@@ -463,7 +470,7 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
       if (b.getAttribute('aria-pressed') === 'true') return;   // the order already shown: nothing moves
       st.ord = +d.sort;
       if (WRITTEN.includes(st.round)) { for (const t of WRITTEN) st.decks[t] = null; dealW(); } else if (!deck(st.round).r === !st.ord) st.decks[st.round] = null;
-      save(); paint(); $(`[data-sort="${d.sort}"]`)?.focus(PS); return;
+      save(); paint(); foc(`[data-sort="${d.sort}"]`); return;
     }
     if (DRILLS[st.round] || st.round === 'rand') {
       const r = st.round, dr = DRILLS[r] ? drill(r) : null;
@@ -479,8 +486,12 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
       return;
     }
     const dk = deck(st.round);
-    if (d.open) { dk.open[d.open] = true; save(); paint(); $(`#q-${d.open} .g`)?.focus(PS); rc.showAnswer($('#q-' + d.open)); return; }
-    if (d.g) { setVerse(+d.g, rc.pick(recHost(asked(+d.g)), grades[vk(list[+d.g])], d.v)); $(`#q-${d.g} [data-v="${d.v}"]`)?.focus(PS); return; }
+    // QZ-24: the same button shows and hides, as on every card
+    if (d.open) {
+      const open = 'up' in d || !dk.open[d.open]; if (open) dk.open[d.open] = true; else delete dk.open[d.open];
+      rc.toggle(asked(+d.open).id, open, () => $('#q-' + d.open), () => { save(); paint(); }, b); return;
+    }
+    if (d.g) { setVerse(+d.g, rc.pick(recHost(asked(+d.g)), grades[vk(list[+d.g])], d.v)); foc(`#q-${d.g} [data-v="${d.v}"]`); return; }
     if (d.act === 'more' || d.act === 'back') { dk.at = Math.max(0, dk.at + (d.act === 'more' ? 1 : -1) * BATCH[st.round]); }
     else if (d.act === 'again') { st.decks[st.round] = null; }
     else if (d.act === 'all') st.all = !st.all;
@@ -488,7 +499,7 @@ function draw() { main.innerHTML = pickerHtml(); return load(); }
     else if (d.flw != null || d.hw != null) { const id = b.closest('[data-card]').dataset.card; (peek[id] = peek[id] || {})[d.flw ?? d.hw] = true; paint(); return; }
     else return;
     save(); paint();
-    if (d.act === 'more' || d.act === 'back' || d.act === 'again') $('#rounds').scrollIntoView({ block: 'start' }); else $(`[data-act="${d.act}"]:not([disabled]), [data-act]`)?.focus(PS);
+    if (d.act === 'more' || d.act === 'back' || d.act === 'again') toTabs(); else foc(`[data-act="${d.act}"]:not([disabled]), [data-act]`);
   });
   // the arrow keys move between the rounds (tablist)
   main.addEventListener('keydown', e => {

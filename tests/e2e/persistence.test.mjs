@@ -66,11 +66,15 @@ test('exam, random exam, plan and history survive a reload and a browser restart
   const check = async label => {
     await p.goto(BASE + 'exam/?id=baqarah-1'); await settle(p); await p.waitForTimeout(400);
     assert.equal(await p.$eval('.rt[aria-selected="true"]', e => e.dataset.round), 'next', label + ': round restored');
-    assert.deepEqual(await p.$$eval('button.g[aria-pressed="true"]', b => b.map(x => x.dataset.g + ':' + x.dataset.v)), ['baqarah-1/next/01:ok', 'baqarah-1/next/02:mid'], label + ': grades restored');
+    assert.deepEqual(await p.$$eval('#qs .q.shut', c => c.map(x => x.dataset.q + ':' + x.querySelector('.gradetag').classList[1])), ['baqarah-1/next/01:ok', 'baqarah-1/next/02:mid'], label + ': grades restored, the graded cards folded (EX-46)');
     assert.equal(await p.locator('.ans').count(), 1, label + ': revealed answer restored (EX-09)');
     assert.match(await p.locator('#rintro').innerText(), /تابعتَ من حيث توقفت: ٢ من ١٣ مُقيَّمة في هذه الجولة\./, label + ': resume note');
     const vis = await p.$eval('#q-baqarah-1_next_03', a => { const r = a.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; });
     assert.ok(vis, label + ': the first ungraded question (3) is scrolled into view (EX-14)');
+    for (const [id, g] of [['baqarah-1/next/01', 'ok'], ['baqarah-1/next/02', 'mid']]) {
+      await p.click(`[data-q="${id}"] [data-up]`);
+      assert.equal(await p.getAttribute(`[data-g="${id}"][data-v="${g}"]`, 'aria-pressed'), 'true', label + ': the grade pressed when opened');
+    }
     await p.goto(BASE + 'exam/?id=tuhfa'); await settle(p);
     assert.equal(await p.$eval('.rt[aria-selected="true"]', e => e.dataset.round), 'random-number'); assert.equal(await p.locator('.bignum').innerText(), rolled, label + ': random number restored');
     await p.goto(BASE + 'random/'); await settle(p);
@@ -155,7 +159,7 @@ test('offline after the first visit: every page, reloads and URL variants work; 
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${u}: no horizontal scroll`);
   }
   // grading offline
-  await p.goto(BASE + 'exam/?id=tuhfa'); await p.waitForSelector('.rt'); await p.click('.rt[data-round="codes"]'); await p.locator('button.g.ok').first().click(); await p.waitForTimeout(300); /* m13: let the write commit */ await p.reload(); await p.waitForSelector('button.g.ok[aria-pressed="true"]');
+  await p.goto(BASE + 'exam/?id=tuhfa'); await p.waitForSelector('.rt'); await p.click('.rt[data-round="codes"]'); await p.locator('button.g.ok').first().click(); await p.waitForTimeout(300); /* m13: let the write commit */ await p.reload(); await p.waitForSelector('#qs .q.shut .gradetag.ok');
   await ctx.setOffline(false);
   // «خطة الحفظ» asks for the text of the suras its next pages are in; one never opened is not on the device yet (only the
   // core suras are precached, PLN-20a), so offline that request fails, the page goes on without it, and the browser

@@ -56,6 +56,7 @@ test('REC-04…06: recite an answer: the words are marked, the grade is set from
   await p.waitForTimeout(500);
   await p.reload(); await p.waitForLoadState('networkidle');
   const card2 = p.locator('#q-baqarah-1_next_01');
+  await card2.locator('[data-up]').click(); // EX-46: a graded card is drawn folded
   assert.equal(await card2.locator('.rec-w .rw.m').count(), 1); assert.equal(await card2.locator('[data-v="ok"]').getAttribute('aria-pressed'), 'true');
   assert.match(await card2.locator('[data-rec]').textContent(), /مرة أخرى/);
   // the word the model got wrong is set right by a tap (missing → right): the grade follows, and is kept
@@ -63,6 +64,7 @@ test('REC-04…06: recite an answer: the words are marked, the grade is set from
   assert.equal(await card2.locator('.rec-w .rw.m').count(), 0, 'one tap moves «missing» on to «right»');
   await p.waitForTimeout(400); await p.reload(); await p.waitForLoadState('networkidle');
   const card3 = p.locator('#q-baqarah-1_next_01');
+  await card3.locator('[data-up]').click();
   assert.equal(await card3.locator('.rec-w .rw.m').count(), 0); assert.equal(await card3.locator('.rec-w .rw').count(), verse.length);
   assert.equal(await card3.locator('[data-v="ok"]').getAttribute('aria-pressed'), 'true', 'all right after the correction: صحيح');
   assert.deepEqual(errors, []);
@@ -352,6 +354,7 @@ test('REC-11 (owner 2026-12-09, «التصحيح بيفضل مفتوح»): the r
   // 2. a tap inside its own card leaves it open
   await card.locator('[data-v="ok"]').click();
   assert.equal(await det.getAttribute('open') !== null, true, 'a grade tap in its own card leaves the result open');
+  await card.locator('[data-v="ok"]').click(); // taken back: a graded card would fold whole (EX-46, TST-160 h); here only the result folds
   // 3. a tap in the next question folds it, in place
   const target = second.locator('[data-open]').first(); await target.scrollIntoViewIfNeeded();
   const top = (await second.boundingBox()).y; await second.click({ position: { x: 6, y: 6 } }); // on the card itself: «أظهر الإجابة» moves the page by its own focus
@@ -369,7 +372,7 @@ test('REC-11 (owner 2026-12-09, «التصحيح بيفضل مفتوح»): the r
   await card.locator('[data-v="ok"]').click();
   assert.equal(await det.getAttribute('open'), null, 'stays folded after a re-render of the card');
   // 5. after a reload a stored result is open
-  await p.waitForTimeout(500); await p.reload(); await p.waitForLoadState('networkidle'); await p.locator('#q-baqarah-1_next_01 details.rec-d').waitFor(); // the round is kept (EX-17); a tap on a tab would fold it
+  await p.waitForTimeout(500); await p.reload(); await p.waitForLoadState('networkidle'); await p.locator('#q-baqarah-1_next_01 [data-up]').click(); await p.locator('#q-baqarah-1_next_01 details.rec-d').waitFor(); // the round is kept (EX-17); a tap on a tab would fold it
   assert.notEqual(await p.locator('#q-baqarah-1_next_01 details.rec-d').getAttribute('open'), null, 'open again after a reload');
   assert.deepEqual(errors, []);
   await ctx.close();

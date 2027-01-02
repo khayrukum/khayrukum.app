@@ -30,7 +30,6 @@ const E = S.exam;
 let ex, entry, corpus, st, key, session, col = null, meta = null, confirmReset = false, gradable = [], all = null;
 // REC: the build's speech model (null: no microphone)
 let asr = null;
-const stood = {}; // EX-44: a card's place on the screen when «اكشف» opened it, until «أخفِ» uses it
 
 const rt = () => { renderRound(); tabs(); };
 const seq = ([a, z] = entry.range, d = []) => { while (a <= z) d.push(a++); return d; };
@@ -108,9 +107,9 @@ function questionHtml(q, i) {
   const g = rc.mine(st.rec?.[q.id], st.grades[q.id] || '');
   const open = !!st.open[q.id];
   const ctx = { corpus, meta, exam: ex };
-  let h = `<article class="q${g ? ' r-' + g : ''}" id="${qDom(q.id)}">${DV}qtop">${SP}qn">${esc(E.q(n(i + 1)))}</span>${q.ask ? `${SP}ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>`;
+  let h = `<article class="q${g ? ' r-' + g : ''}" id="${qDom(q.id)}" data-q="${esc(q.id)}">${DV}qtop">${SP}qn">${esc(E.q(n(i + 1)))}</span>${q.ask ? `${SP}ask">${inlineHtml(q.ask, corpus)}</span>` : ''}</div>`;
   // VIS-06 (owner 2026-12-23, «اعملهم»): the grade given, as a badge under the question (as drawn: «صحيح» with the test icon)
-  h += t.render(q, ctx) + (g ? `${SP}gradetag ${g}">${g === 'ok' ? ui.icon('i-test') : ''}${esc(S.grades[g])}</span>` : '');
+  h += t.render(q, ctx) + rc.tag(g);
   if (open) {
     h += `${DV}ans">${t.asked?.(q, ctx) || ''}${DV}ans-h">${esc(S.exam.answerH)}</div>${t.answerView(q, ctx)}`;
     // EX-11: first bayt reference
@@ -315,7 +314,7 @@ function renderRound() {
   else h = roundQs(r.id).map(questionHtml).join('');
   const i = ex.rounds.indexOf(r), pv = ex.rounds[i - 1], nx = ex.rounds[i + 1];
   h += `${DV}roundnav">${pv ? `${BT}btn" data-round="${pv.id}" data-top="1">${esc(E.prev(pv.title))}${BE}` : '<span></span>'}${nx && r.id !== 'summary' ? `${BT}btn show" data-round="${nx.id}" data-top="1">${esc(E.next(nx.title))}${BE}` : ''}</div>`;
-  ui.$('#qs').innerHTML = h;
+  ui.$('#qs').innerHTML = h; rc.tidy(ui.$('#qs'));
   ui.$('#qs').setAttribute('aria-labelledby', 'tab-' + r.id);
 }
 
@@ -340,7 +339,7 @@ function slips() {
 function render() { scoreLine(); tabs(); renderRound(); slips(); }
 
 async function resetAttempt() {
-  st.grades = {}; st.open = {}; st.rand = null; confirmReset = false;
+  rc.drop(); st.grades = {}; st.open = {}; st.rand = null; confirmReset = false;
   // DATA-41: reset starts a new session
   session = newSession(); st.session = session; st.startedAt = Date.now();
   await save(); render();
@@ -365,7 +364,7 @@ function centerTab() {
 // the exam's side of a recitation: where its result is kept, and the grade it sets (the answer is opened too)
 const recHost = q => ({
   get: () => st.rec?.[q.id], set: R => { (st.rec = st.rec || {})[q.id] = R; save(); },
-  grade: g => { if (!st.open[q.id]) delete stood[q.id]; st.open[q.id] = true; setGrade(q, g); }, render: () => renderRound()
+  grade: g => { if (!st.open[q.id]) delete rc.stood[q.id]; st.open[q.id] = true; setGrade(q, g); }, render: () => renderRound()
 });
 function setGrade(q, g) {
   if (g) st.grades[q.id] = g; else delete st.grades[q.id];
@@ -389,18 +388,14 @@ function bind() {
       syncPlayButtons(); return;
     }
     if (d.round) {
-      st.round = d.round; save(); render(); centerTab();
+      rc.drop(); st.round = d.round; save(); render(); centerTab(); // EX-46: a fresh draw folds every graded card
       if (d.top) scrollToIntro(); else ui.$('#rintro').scrollIntoView({ block: 'start' });
       return;
     }
     if (d.open) {
-      const open = !st.open[d.open]; if (open) st.open[d.open] = true; else delete st.open[d.open];
+      const open = 'up' in d || !st.open[d.open]; if (open) st.open[d.open] = true; else delete st.open[d.open];
       if (open && TU()) { const b0 = baytNumbers(ex.byId.get(d.open).answer)[0]; if (b0) ui.setTuhfaContext(b0); }
-      const el = () => ui.$('#' + qDom(d.open)), top = () => el().getBoundingClientRect().top, y = open ? (stood[d.open] = top()) : stood[d.open];
-      const back = () => scrollBy(0, top() - y);
-      // (again a frame later on «أخفِ»: a reveal still scrolling lands a few frames after it is stopped)
-      save(); renderRound(); if (y != null) { back(); if (!open) requestAnimationFrame(back); } if (!open) delete stood[d.open];
-      ui.$(`[data-open="${CSS.escape(d.open)}"]`)?.focus({ preventScroll: y != null }); if (open) rc.showAnswer(el()); return;
+      rc.toggle(d.open, open, () => ui.$('#' + qDom(d.open)), () => { save(); renderRound(); }, b); return;
     }
     if (d.g) {
       const q = ex.byId.get(d.g);
@@ -435,7 +430,7 @@ function bind() {
     const k = { ArrowLeft: 1, ArrowRight: -1, Home: -999, End: 999 }[e.key]; if (k == null) return;
     e.preventDefault(); const i = ex.rounds.findIndex(r => r.id === st.round);
     const j = Math.max(0, Math.min(ex.rounds.length - 1, Math.abs(k) === 999 ? (k < 0 ? 0 : ex.rounds.length - 1) : i + k));
-    st.round = ex.rounds[j].id; save(); render(); centerTab(); ui.$('#tab-' + st.round).focus();
+    rc.drop(); st.round = ex.rounds[j].id; save(); render(); centerTab(); ui.$('#tab-' + st.round).focus();
   });
 }
 
@@ -480,7 +475,7 @@ function notFound(msg) {
   main.innerHTML = `${DV}score" id="score"></div>
     <nav class="rounds" role="tablist" id="rounds" aria-label="${esc(E.roundsLabel)}"></nav>
     ${DV}rintro" id="rintro"></div>
-    <section class="qs" id="qs" role="tabpanel"></section>
+    <section class="stack" id="qs" role="tabpanel"></section>
     <section class="panel">${DV}panel-head"><h2>${esc(E.slipsTitle)}</h2><span ${MS} id="slipCount"></span></div>
       <ul class="slips" id="slips"></ul>
       ${RW}<a class="btn" href="${href('history/')}">${esc(E.historyLink)}</a><button class="btn" type="button" id="copyBtn">${esc(E.copyList)}${BE}<button class="btn" type="button" id="resetBtn">${esc(E.restart)}${BE}</div>

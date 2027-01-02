@@ -29,6 +29,7 @@
 - **القرآن الكريم**: المصحف، والاستماع والتكرار، واختبار أي مدى. وكل واحد منها يوصل إلى الآخرَين على الموضع نفسه.
   وسؤال «أكمل بعد الآية» يعرض الجملة الأخيرة من الآية من آخر علامة وقف، وعند كشف الإجابة تظهر الآية كاملة ثم الآية
   التالية، في «اختبار أي مدى» والاختبار العشوائي ومراجعة الأخطاء واختبارات البقرة.
+  وفي كل بطاقة «أخفِ»، والبطاقة التي قيّمتها تُطوى، حين تنتقل إلى غيرها، إلى سطر فيه رقم السؤال وتقييمه، وتُفتح بنقرة.
   ومن كل واحد منها تُفتح صفحة «عن السورة»: نوعها وعدد آياتها وترتيبها في النزول، ومقاصدها، وملخص موضوعاتها.
   وفي «المصحف»: إذا أُمسك الهاتف بالعرض ظهر الوجهان كاملين على الشاشة كلها دائمًا (هيئة «ملء الشاشة»)، وتختفي
   الأزرار بعد لحظات وتعود بنقرة على الصفحة، والسحب يقلّب الصفحة ولا يُظهرها؛ وإذا أُعيد الهاتف قائمًا عادت الصفحة كما
@@ -83,10 +84,10 @@ prompts      «أكمل بعد الآية» shows a whole clause: from the verse
              before, or the verse's start), never fewer than the least end that occurs once, at most 30 (QZ-23); the
              reveal shows the asked verse whole, then the next (EX-44) — quiz, exams, random exam and review alike
 budget       every build prints and checks the precache the full build would have (every recitation + the speech model),
-             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 67.1 KB are free on the trial
-             build and 111.1 KB on the release build (2027-01-01; the floor is 50 KB, NFR-PERF-08). Every build ends with
-             a table of the three budgets: the stylesheet (484 B free of 46,080 on the trial), each page's JS (the
-             fullest, quiz, 11.7 thousand bytes free of 153,600) and the precache; a plan or a pull request quotes what
+             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 64.6 KB are free on the trial
+             build and 108.6 KB on the release build (2027-01-01; the floor is 50 KB, NFR-PERF-08). Every build ends with
+             a table of the three budgets: the stylesheet (318 B free of 46,080 on the trial), each page's JS (the
+             fullest, quiz, 9.5 thousand bytes free of 153,600) and the precache; a plan or a pull request quotes what
              it costs there. Given back 2026-12-29: JS packed on tokens, dead code, data only the tools read (OFF-05g).
              Earlier (2026-12-26) it had reached 2,047.5 KB with the signs of «المصحف», MSH-22; given back — the maskable
              512 px icon is shipped but not precached, the system fetches a manifest's icons itself at install

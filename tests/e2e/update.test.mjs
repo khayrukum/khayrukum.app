@@ -88,9 +88,9 @@ test('TST-24: build A → build B: toast in both tabs, «حدّث الآن», ea
   assert.equal(await versionSeen(t1), '9.0.2'); assert.equal(await versionSeen(t2), '9.0.2');
   assert.deepEqual((await swState(t1)).caches.filter(k => k !== 'khayr-data-v1'), ['khayr-app-' + hashOf(DIRS.b)], 'the old app cache is deleted on activate (OFF-11)');
   // the second tab works after the reload and kept its attempt
-  await t2.waitForSelector('button.g.ok[aria-pressed="true"]', { timeout: 5000 });
-  assert.equal(await t2.locator('button.g[aria-pressed="true"]').count(), 1);
-  await t2.locator('button.g.mid').nth(1).click();
+  await t2.waitForSelector('#qs .q.shut .gradetag.ok', { timeout: 5000 });   // EX-46: the graded card is drawn folded
+  assert.equal(await t2.locator('#qs .gradetag').count(), 1);
+  await t2.locator('button.g.mid').first().click();   // the second question
   await t2.waitForFunction(() => /✓ ١ – متردد ١/.test(document.querySelector('#score')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
   assert.match(await t2.textContent('#score'), /✓ ١ – متردد ١/);
   await t2.waitForTimeout(300);  // let the write commit before the reload (m13: writes are not flushed on unload)

@@ -92,7 +92,7 @@ test('unified history: one grade in each exam + one in the random exam = 4 event
   const { ctx, p } = await page();
   for (const id of ['baqarah-1', 'baqarah-2', 'tuhfa']) {
     await p.goto(BASE + `exam/?id=${id}`); await settle(p);
-    await p.click('.rintro + .qs .btn.show, .qs [data-round]').catch(() => {});
+    await p.click('#qs .btn.show, #qs [data-round]').catch(() => {});
     await p.locator('.rt').nth(1).click(); await p.locator('button.g.ok').first().click(); await p.waitForTimeout(300);
   }
   await p.goto(BASE + 'random/'); await settle(p);

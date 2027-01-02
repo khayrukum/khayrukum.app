@@ -211,3 +211,24 @@ for (const [W, H, more] of [[390, 844, UPRIGHT], [844, 390, SIDEWAYS]]) for (con
     assert.deepEqual([a.errors, b.errors], [[], []]);
   });
 }
+
+// TST-160 c (QZ-24, NFR-FEEL-11; owner 2027-01-01): the four cards that ask «أكمل بعد الآية» show and hide the answer by
+// the same button: «اكشف الإجابة» / «أخفِ», with the same aria-expanded.
+test('TST-160 c: «اختبار أي مدى», the exam, the random exam and the review have the same «اكشف الإجابة / أخفِ»', async () => {
+  const set = { set: ['q/2:2/next'], idx: 0, grades: [null], session: 's-test', startedAt: Date.now(), done: false, updatedAt: Date.now() };
+  const t = Date.now() - 5 * 864e5, ev = { id: 'old-1', t, updatedAt: t, dev: 'd', session: 's-old', tool: 'exam', src: 'quran', type: 'next', qid: 'q/2:2/next', g: 'bad', deleted: false, snap: { ask: 'a', prompt: 'p', answerRefs: ['2:3'], answer: 'x', unit: '' } };
+  const got = {};
+  for (const [what, url, card] of [['quiz', 'quiz/?by=page&from=2&to=2', '#qs > article.q'], ['exam', 'exam/?id=baqarah-1', '#qs > article.q'], ['random', 'random/', '#rq'], ['review', 'random/?due=1', '#rq']]) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }); open.add(ctx);
+    const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.goto(BASE + 'about/'); await p.waitForLoadState('networkidle');
+    await p.evaluate(async ([set, ev, what]) => { const st = await import('/assets/js/core/store.js'); if (what === 'random') await st.set('random:current', set); if (what === 'review') await st.putEvents([ev]); }, [set, ev, what]);
+    await p.goto(BASE + url); await p.waitForLoadState('networkidle'); if (what === 'exam') await p.click('#tab-next');
+    const c = p.locator(card).first(), b = c.locator('[data-open], #reveal'); await b.waitFor();
+    const look = async () => [(await b.textContent()).trim(), await b.getAttribute('aria-expanded')];
+    const seen = [await look()]; await b.click(); await c.locator('.ans').waitFor(); seen.push(await look()); await b.click(); await c.locator('.ans').waitFor({ state: 'detached' }); seen.push(await look());
+    got[what] = seen; assert.deepEqual(errors, [], what);
+  }
+  const want = [['اكشف الإجابة', 'false'], ['أخفِ', 'true'], ['اكشف الإجابة', 'false']];
+  assert.deepEqual(got, { quiz: want, exam: want, random: want, review: want });
+});

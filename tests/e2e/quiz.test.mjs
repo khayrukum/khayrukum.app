@@ -144,6 +144,7 @@ test('QZ-05 grading, per-verse storage, shared across spans, restored after relo
   assert.equal(await p.inputValue('#qzA'), '1'); assert.equal(await p.getAttribute('#tab-next', 'aria-selected'), 'true');
   assert.equal((await ids(p))[0], id, 'same first card after reload');
   assert.match(await p.getAttribute('#' + id, 'class'), /\br-ok\b/);
+  await p.click(`#${id} [data-up]`); // EX-46: a graded card is drawn folded
   assert.equal(await p.getAttribute(`#${id} [data-v="ok"]`, 'aria-pressed'), 'true');
   assert.equal((await p.textContent('#qzTally')).trim(), QZ.tally(n(1), n(t), n(1), n(0), n(0)));
   // clicking the same grade again clears it, and again sets it back
@@ -294,7 +295,7 @@ test('NFR-FEEL (owner 2026-12-08): a page whose data never arrives says so after
 // ---- TST-129 / QZ-22 (owner 2026-12-25: «الاسئلة بالترتيب ورا بعض في كذا باب .. المفروض تبقى عشوائية؟») ----
 const seedQuiz = async (p, st) => { await p.goto(BASE + 'about/'); await settle(p); await p.evaluate(async st => { const s = await import('/assets/js/core/store.js'); await s.set('quiz', st); }, st); };
 const sortOf = p => p.$$eval('[data-sort]', b => b.map(x => x.textContent.trim() + ':' + x.getAttribute('aria-pressed')));
-const cards = p => p.$$eval('#qs article.q', a => a.map(x => x.querySelector('.ask, .qn + *')?.textContent + '|' + (x.querySelector('.prompt, .pr')?.textContent || x.textContent).replace(/\s+/g, '').slice(0, 60)));
+const cards = p => p.$$eval('#qs article.q', a => a.map(x => x.querySelector('.ask')?.textContent + '|' + (x.querySelector('.prompt, .pr')?.textContent || x.textContent).replace(/\s+/g, '').slice(0, 60)));
 
 test('TST-129 a / QZ-22: a written round comes shuffled — the same after a redraw, a grade and a reload; «بالترتيب» gives the exams\' own order, and the choice is remembered', async () => {
   const seen = []; let inOrder;

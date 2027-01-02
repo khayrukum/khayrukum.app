@@ -27,7 +27,6 @@ const BT = '<button type="button" class="';   // (said fourteen times below)
 const R = SRND, OFF = QZ.offline.replace(...SRND.word);   // one word on this page: «نطاق»
 const main = ui.$('#main');
 let exams = [], corpus, prefs, cur, meta = null, revealed = false, resumedNote = false, asr = null; // asr: the build's speech model (REC)
-const stood = {}; // EX-44: a card's place on the screen when «اكشف» opened it, until «أخفِ» uses it
 // «وِرد اليوم»: the same page, fed by the questions that are due for review (srs.js) instead of a random draw.
 const DUE = new URLSearchParams(location.search).has('due');
 const CUR_KEY = DUE ? 'review:current' : 'random:current';
@@ -192,7 +191,7 @@ function snapOf(q) {
   return makeSnap({ ask: q.ask ? inlineText(q.ask, corpus) : '', prompt: q.type === 'random-number' ? n(q.number) : (q.prompt || []).map(it => itemText(it, corpus)).join(' '), answerRefs: answerRefs(q), answer: (q.answer || []).map(it => itemText(it, corpus)).join(' – '), unit });
 }
 
-const retryBtn = q => `${BT}btn" data-act="retry"${q ? ' data-q="1"' : ''}>${esc(QZ.retry)}</button>`;
+const retryBtn = q => `${BT}btn" data-act="retry"${q ? ' data-one="1"' : ''}>${esc(QZ.retry)}</button>`;
 function questionView() {
   const N = cur.set.length; const i = cur.idx; const q = resolveQ(cur.set[i]);
   const e = q && exams.find(x => x.entry.id === q.src); const t = q && getType(q.type);
@@ -204,9 +203,9 @@ function questionView() {
   // RND-17: a question whose sura cannot be read now says so and can be passed — «السابق» and «التالي» are always there
   if (!q) h += `<div class="banner" role="alert"><span class="qn">${esc(R.qOf(n(i + 1), n(N)))}</span> ${esc(R.offQ)} ${retryBtn(1)}</div>`;
   else {
-  h += `<article class="q${g ? ' r-' + g : ''}" id="rq"><div class="qtags"><span class="qtag">${esc(e ? `${e.entry.short} – ${e.entry.sub}` : q.sura ? R.sura(sname(q.sura)) : q.src)}</span><span class="qtag alt">${esc(round?.title || q.title || (t.choice ? (q.kind === 'tuhfa' ? R.whichTitleT : R.whichTitleQ) : q.type))}</span><span class="qn">${esc(R.qOf(n(i + 1), n(N)))}</span></div>`;
+  h += `<article class="q${g ? ' r-' + g : ''}" id="rq" data-q="${esc(cur.set[i])}"><div class="qtags"><span class="qtag">${esc(e ? `${e.entry.short} – ${e.entry.sub}` : q.sura ? R.sura(sname(q.sura)) : q.src)}</span><span class="qtag alt">${esc(round?.title || q.title || (t.choice ? (q.kind === 'tuhfa' ? R.whichTitleT : R.whichTitleQ) : q.type))}</span><span class="qn">${esc(R.qOf(n(i + 1), n(N)))}</span></div>`;
   h += `<div class="ask">${q.ask ? inlineHtml(q.ask, corpus) : esc(round?.intro || '')}</div>`;
-  h += t.render(q, { corpus }) + (g ? `<span class="gradetag ${g}">${g === 'ok' ? ui.icon('i-test') : ''}${esc(S.grades[g])}</span>` : '');
+  h += t.render(q, { corpus }) + rc.tag(g);
   if (t.choice) {
     // multiple choice: a tap answers and grades the question; the choice is kept with the set
     const pick = cur.picks?.[i]; const fam2 = e ? fam(e) : ''; const lo = Math.max(q.range[0], prefs.ranges[fam2]?.[0] ?? q.range[0]), hi = Math.min(q.range[1], prefs.ranges[fam2]?.[1] ?? q.range[1]);
@@ -235,7 +234,7 @@ async function setGrade(q, g) {
 // the random exam's side of a recitation: the result is kept with the set; its grade opens the answer
 const recHost = q => ({
   get: () => cur.rec?.[q.id], set: R => { cur.rec = { ...(cur.rec || {}), [q.id]: R }; saveCur(); },
-  grade: g => { if (!revealed) delete stood[q.id]; revealed = true; setGrade(q, g); }, render: () => render()
+  grade: g => { if (!revealed) delete rc.stood[q.id]; revealed = true; setGrade(q, g); }, render: () => render()
 });
 
 function results() {
@@ -265,16 +264,12 @@ function bind() {
     if (d.src) { prefs.src = prefs.src.includes(d.src) ? prefs.src.filter(x => x !== d.src) : [...prefs.src, d.src]; }
     // QZ-02: a change of kind keeps the place — the unit of the new kind that holds the span's first verse
     else if (d.kind) { const u = unitOf(meta, d.kind, ...C().from); prefs.span = { kind: d.kind, a: u, b: u }; }
-    else if (d.act === 'retry') { await (d.q ? reread() : newSet()); return; }
+    else if (d.act === 'retry') { await (d.one ? reread() : newSet()); return; }
     else if (d.quick) { prefs.ranges[d.quick] = [+d.a, +d.b]; }
     else if (d.size) { prefs.n = +d.size; }
     else if (b.id === 'newSet' || b.id === 'newSet2') { await newSet(); return; }
     else if (b.id === 'reveal') { // EX-44: no jump
-      revealed = !revealed; const k = cur.set[cur.idx], top = () => ui.$('#rq').getBoundingClientRect().top, y = revealed ? (stood[k] = top()) : stood[k];
-      const back = () => scrollBy(0, top() - y);
-      // (again a frame later on «أخفِ»: a reveal still scrolling lands a few frames after it is stopped)
-      render(); if (y != null) { back(); if (!revealed) requestAnimationFrame(back); } if (!revealed) delete stood[k];
-      ui.$('#reveal')?.focus({ preventScroll: y != null }); if (revealed) rc.showAnswer(ui.$('#rq')); return;
+      revealed = !revealed; rc.toggle(cur.set[cur.idx], revealed, () => ui.$('#rq'), render, b); return;
     }
     else if (d.g) {
       const q = Q(); const g = rc.pick(recHost(q), cur.grades[cur.idx], d.g);

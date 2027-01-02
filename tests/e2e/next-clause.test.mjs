@@ -114,6 +114,8 @@ test('TST-158 b, c / QZ-23: the exam, the random exam and the review show the sa
 /** EX-44: reveal on a card; the asked verse whole under «الآية كاملة», then «الإجابة»; nothing above moves. */
 async function checkReveal(p, c, asked, next, what, moves = false) {
   const btn = reveal(c); await btn.scrollIntoViewIfNeeded();
+  // (the answer must fit under the button where the page is not to scroll; VIS-08 put the cards further apart)
+  if (!moves) await c.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - 200));
   const tops = () => c.evaluate(el => [el, el.querySelector('.qtop, .qtags'), el.querySelector('.prompt')].map(x => Math.round(x.getBoundingClientRect().top + scrollY)));
   const was = await tops(), at = await btn.evaluate(b => b.getBoundingClientRect().top + scrollY);
   const y = await p.evaluate(() => scrollY);
@@ -165,8 +167,11 @@ test('TST-158 f / QZ-23: ids, grades and «سجلي» are as before', async () =
   await seed(o, { 'quiz:g': { '2:187': 'mid' }, 'exam:baqarah-1': { grades: { 'baqarah-1/next/02': 'bad' }, open: { 'baqarah-1/next/02': true }, round: 'next', updatedAt: t } },
     [{ id: 'old-2', t, updatedAt: t, dev: 'd', session: 's-old', tool: 'exam', src: 'quran', type: 'next', qid: 'q/2:187/next', g: 'mid', deleted: false, snap: { ask: 'سؤال', prompt: 'OLD-PROMPT', answerRefs: ['2:188'], answer: 'OLD-ANSWER', unit: '' } }]);
   const card = await quizCard(o, 29, '2:187');
+  await card.locator('[data-up]').click(); // EX-46: a graded card is drawn folded
   assert.equal(await card.locator('[data-v="mid"]').getAttribute('aria-pressed'), 'true');
   const e = await examCard(o, 'baqarah-1/next/02');
+  assert.equal(await e.locator('.ans').count(), 0, 'EX-46: folded');
+  await e.locator('[data-up]').click();
   assert.equal(await e.locator('[data-v="bad"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await e.locator('.ans > .ans-h').count(), 2, 'the card left open is open, with both verses');
   await go(o, 'history/');
@@ -188,7 +193,7 @@ test('TST-158 / NFR-A11Y-01: axe on a revealed card, light and dark', { skip: !a
 test('TST-158 e / EX-44: «أخفِ» restores the card and its place, after a reveal that moved the page and one that did not', async () => {
   for (const [what, open, moves] of [['random', p => rnd(p, ['q/2:187/next']), true], ['review', p => due(p, 'q/2:187/next'), true], ['exam', p => examCard(p, 'baqarah-1/next/02'), false]]) {
     const p = await page(), c = await open(p);
-    await reveal(c).scrollIntoViewIfNeeded(); await p.waitForTimeout(400);
+    await reveal(c).scrollIntoViewIfNeeded(); if (!moves) await c.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - 200)); await p.waitForTimeout(400);
     const was = await c.innerHTML(), y = await p.evaluate(() => scrollY);
     await reveal(c).click(); await c.locator('.ans').waitFor(); await still(p);
     assert.equal(await p.evaluate(() => scrollY) > y, moves, what + ': the page moves only for a long verse');
@@ -243,9 +248,10 @@ test('TST-158 / EX-44: «أخفِ» while the page is still going to the answer 
 });
 
 test('TST-158 / EX-44: a card found open at load does not scroll', async () => {
-  const q = await page(); await seed(q, { 'quiz:g': { '2:282': 'ok' } });
-  const a = await quizCard(q, 48, '2:282'); await still(q);
-  assert.equal(await a.locator('.ans').count(), 1); assert.equal(await q.evaluate(() => scrollY), 0, 'quiz');
+  // (QZ-24, EX-46: a graded card is folded at load; a revealed one not yet graded is found open)
+  const q = await page(); const c = await quizCard(q, 48, '2:282'); await reveal(c).click(); await c.locator('.ans').waitFor(); await q.waitForTimeout(400);
+  await q.evaluate(() => scrollTo(0, 0)); await q.reload(); await settle(q); await q.locator('#qs article.q .ans').waitFor(); await still(q);
+  assert.equal(await q.evaluate(() => scrollY), 0, 'quiz');
   const e = await page(); await seed(e, { 'exam:baqarah-1': { grades: {}, open: { 'baqarah-1/next/07': true }, round: 'next', updatedAt: Date.now() } });
   await go(e, 'exam/?id=baqarah-1'); await e.locator('#q-baqarah-1_next_07 .ans').waitFor(); await still(e);
   assert.equal(await e.evaluate(() => scrollY), 0, 'exam');

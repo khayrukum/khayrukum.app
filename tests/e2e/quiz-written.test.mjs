@@ -199,9 +199,11 @@ test('QZ-11 d: a grade in the quiz is the exam\'s grade (store key, history even
   const sc = nums(await p.textContent('#score'));
   assert.deepEqual(sc, [1, 0, 0, exOf(q.src).ex.questions.filter(x => gradableExam(x.type)).length], 'exam score line');
   await p.click('#tab-' + type); await p.waitForTimeout(200);
+  await p.click(`[data-q="${q.id}"] [data-up]`); // EX-46: a graded card is drawn folded
   assert.equal(await p.getAttribute(`[data-g="${q.id}"][data-v="ok"]`, 'aria-pressed'), 'true');
   // back in the quiz: re-grade, then clear by tapping the same grade
   await openSpan(p, ['rub', 1, 2]); await goTab(p, type);
+  await p.click(`#w-${i} [data-up]`);
   assert.equal(await p.getAttribute(`#w-${i} [data-v="ok"]`, 'aria-pressed'), 'true', 'restored after reload');
   await p.click(`#w-${i} [data-v="bad"]`); await p.waitForTimeout(400);
   assert.equal(await p.getAttribute(`#w-${i} [data-v="bad"]`, 'aria-pressed'), 'true');
@@ -225,12 +227,14 @@ test('QZ-11 d: a grade given on the exam page appears in the right round and onl
   assert.ok(q && !m1.by[type].includes(q), 'a lookalikes question that belongs to rub 2 only');
   await examGrade(p, q.src, q.id, type, 'mid');
   await openSpan(p, ['rub', 2, 2]); await goTab(p, type);
+  await p.click(`#w-${i2} [data-up]`); // EX-46
   assert.equal(await p.getAttribute(`#w-${i2} [data-v="mid"]`, 'aria-pressed'), 'true');
   assert.match(await p.getAttribute('#w-' + i2, 'class'), /\br-mid\b/);
   assert.equal(await p.locator('#qs .g[aria-pressed="true"]').count(), 1, 'exactly one pressed grade');
   assert.equal((await p.textContent(`#tab-${type} .c`)).trim(), `${n(1)}/${n(m2.by[type].length)}`);
   await openSpan(p, ['rub', 1, 2]); await goTab(p, type);
   const i12 = model('rub', 1, 2).by[type].indexOf(q);
+  await p.click(`#w-${i12} [data-up]`);
   assert.equal(await p.getAttribute(`#w-${i12} [data-v="mid"]`, 'aria-pressed'), 'true', 'also in the wider span');
   if (m1.by[type].length) {
     await openSpan(p, ['rub', 1, 1]);
@@ -241,6 +245,7 @@ test('QZ-11 d: a grade given on the exam page appears in the right round and onl
     const qq = model('rub', 1, 2).by[t][0];
     await examGrade(p, qq.src, qq.id, t, 'bad');
     await openSpan(p, ['rub', 1, 2]); await goTab(p, t);
+    await p.click('#w-0 [data-up]');
     assert.equal(await p.getAttribute('#w-0 [data-v="bad"]', 'aria-pressed'), 'true', t + ': graded on the exam page');
   }
   assert.deepEqual(p.errors, []); await ctx.close();

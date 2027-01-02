@@ -161,6 +161,7 @@ test('QZ-13 b: reciting the next verse right marks every word right, shows the a
   assert.equal((await kvWait(p, 'quiz', s => s.rec?.[id]?.s)).rec[id].s, 'o'.repeat(words.length), 'the marks are kept in the page state');
   await p.reload(); await settle(p);
   const c2 = p.locator('#q-' + i);
+  await c2.locator('[data-up]').click(); // EX-46: a graded card is drawn folded
   assert.equal(await marksOf(c2), 'o'.repeat(words.length), 'the marks survive a reload');
   assert.equal(await c2.locator('[data-v="ok"]').getAttribute('aria-pressed'), 'true');
   assert.match(await c2.locator('[data-rec]').textContent(), new RegExp(SREC.again));
@@ -246,6 +247,7 @@ test('QZ-13 d: a written question whose answer is text has the microphone; a rig
   // the exam page shows the same question graded, with its marks
   await p.goto(BASER + 'exam/?id=' + q.exam); await settle(p); await p.click('#tab-topic-end'); await inOrder(p);
   const e = p.locator('#q-' + exId(q.id));
+  await e.locator('[data-up]').click(); // EX-46: folded, being graded
   assert.equal(await e.locator('[data-v="ok"]').getAttribute('aria-pressed'), 'true', 'graded on the exam page');
   assert.equal(await marksOf(e), 'o'.repeat(words.length), 'its marks on the exam page');
   assert.deepEqual(p.errors, []);
