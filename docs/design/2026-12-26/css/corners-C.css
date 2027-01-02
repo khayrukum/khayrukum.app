@@ -1,0 +1,12 @@
+/* C — round floating buttons with icons at the corners of a sideways phone, and a chip for the page. (needs 2 new icons; drops the written labels) */
+@media (min-aspect-ratio:8/5) and (max-height:31.24em){
+.mt-imm .mu~.mt-nav{inset-block:0 auto;block-size:0;padding:0;border:0}
+.mt-imm .mu~.mt-nav>*{position:fixed;inset-inline-start:max(.75rem,var(--sr))}
+.mt-imm .mu~.mt-nav .btn{inline-size:2.75rem;padding:0;border-radius:50%;border-color:var(--line-strong);background:var(--surface);color:var(--accent);box-shadow:0 .06rem .25rem rgb(0 0 0/.18)}
+.mt-imm .mu~.mt-nav #muNext{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#muFree,#muPlay,#muNext{inset-inline:auto max(.75rem,var(--sl))}
+#muFull,#muFree{top:max(.75rem,var(--st))}
+#muPrev,#muNext{top:calc(50% - 1.375rem)}
+#muPlay,#muInfo{bottom:max(.75rem,var(--sb))}
+.mt-imm .mu~.mt-nav #muInfo{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:100rem;padding:.3rem .8rem;font-size:.8rem}
+}

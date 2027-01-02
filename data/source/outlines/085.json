@@ -1,0 +1,10 @@
+{
+ "schema": "outlines-source",
+ "version": "1.0.0",
+ "note": "Outlines of sura 85 for «قبل أن تبدأ» (CNT-03): the division and the wording are ours, written on 2026-12-24 from «التفسير الميسر» (site/data/tafsir/muyassar/085.json, read passage by passage, never copied: LIC-24) — wave 5, batch 21 of docs/plans/2026-12-23-outlines.md step 5. Ours, not reviewed (CNT-01). The file holds no aim (since 2026-12-24): the sura's aims ship in site/data/sura-info.json (tools/import-sura-info.mjs, DATA-65; al-Biqa'i's sentence from aims-biqai.json, CNT-04).",
+ "sura": 85,
+ "basis": "muyassar",
+ "sections": [
+  [1,22,"",[[1,3,"القسم بالسماء صاحبة المنازل، وبيوم القيامة الموعود، وبكل شاهد ومشهود عليه"],[4,7,"لعن أصحاب الأخدود موقدي النار، القاعدين عليه يشهدون تعذيب المؤمنين"],[8,9,"ما عاقب أصحابُ الأخدود المؤمنين إلا على إيمانهم بربهم العزيز الحميد، مالك السماوات والأرض، المطّلع على الأشياء كلها"],[10,11,"عذاب جهنم والحريق لمن فتنوا المؤمنين عن دينهم ولم يتوبوا، والجنات لأهل الإيمان والعمل الصالح، وهي الفوز الكبير"],[12,16,"شدة بطش الله، وبدؤه الخلق وإعادته، ومغفرته ومودته، وأنه صاحب العرش، المجيد، يفعل ما يشاء"],[17,20,"نبأ جموع الكفر، فرعون وثمود، ودوام الكافرين على التكذيب، وإحاطة الله بهم"],[21,22,"مجد القرآن، وأن محلّه اللوح المحفوظ"]]]
+ ]
+}

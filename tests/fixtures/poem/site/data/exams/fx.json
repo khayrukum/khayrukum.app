@@ -1,0 +1,63 @@
+{
+  "schema": "exam",
+  "version": "1.0.0",
+  "id": "fx",
+  "by": "ours",
+  "review": "unreviewed",
+  "rounds": [
+    "next-bayt",
+    "complete-hemistich",
+    "random-number",
+    "which-number",
+    "first-letters",
+    "progressive-hide",
+    "order-verses"
+  ],
+  "questions": [
+    {
+      "id": "fx/next-bayt/01",
+      "type": "next-bayt",
+      "prompt": [
+        {
+          "ref": "m:fx:1"
+        }
+      ],
+      "answer": [
+        {
+          "ref": "m:fx:2"
+        }
+      ]
+    },
+    {
+      "id": "fx/next-bayt/02",
+      "type": "next-bayt",
+      "prompt": [
+        {
+          "ref": "m:fx:4"
+        }
+      ],
+      "answer": [
+        {
+          "ref": "m:fx:5"
+        }
+      ]
+    },
+    {
+      "id": "fx/complete-hemistich/01",
+      "type": "complete-hemistich",
+      "prompt": [
+        {
+          "ref": "m:fx:3:1",
+          "dots": "after"
+        }
+      ],
+      "answer": [
+        {
+          "ref": "m:fx:3"
+        }
+      ],
+      "tip": "يليه «[[m:fx:3:2:1-2]]»"
+    }
+  ],
+  "retired": []
+}

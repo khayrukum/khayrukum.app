@@ -1,0 +1,708 @@
+{
+ "work": "المختصر في تفسير القرآن الكريم",
+ "publisher": "مركز تفسير للدراسات القرآنية",
+ "source": "QuranEnc.com",
+ "version": "V1.0.0",
+ "updated": "15/02/2017",
+ "collected": "2026-12-24",
+ "how": "Each page https://quranenc.com/ar/browse/arabic_mokhtasar/<sura> was downloaded directly (curl) and the text of <p class=\"srd__aims-text\"> under «من مقاصد السورة» was cut by script, byte for byte; page_sha256 is the sha256 of the downloaded page.",
+ "terms": {
+  "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/1",
+  "read": "2026-12-24",
+  "text": [
+   "يتاح تنزيل محتوى الترجمات وإعادة نشره، بالشروط والضوابط التالية:",
+   "عدم التعديل أو الإضافة أو الحذف على المحتوى.",
+   "الإشارة بوضوح للناشر وللمصدر (QuranEnc.com).",
+   "ذكر رقم الإصدار عند إعادة نشر الترجمة.",
+   "إفادة المصدر (QuranEnc.com) بأي ملاحظة على الترجمة.",
+   "تطوير الترجمات وفق النسخ الجديدة الصادرة من المصدر (QuranEnc.com).",
+   "عدم تضمين إعلانات لا تليق بترجمات معاني القرآن الكريم عند العرض."
+  ]
+ },
+ "aims": [
+  {
+   "sura": 1,
+   "text": "تحقيق العبودية الخالصة لله تعالى.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/1",
+   "page_sha256": "2c040da7fea8aaf203ee9ad688427bed6ae523ddc315ed59045544be2054acf9"
+  },
+  {
+   "sura": 2,
+   "text": "الأمر بتحقيق الخلافة في الأرض بإقامة الإسلام، والاستسلام لله، والتحذير من حال بني إسرائيل.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/2",
+   "page_sha256": "92a04f76941fb8f626bdd4b0813179f34cb974bef990361c461ca5c09e6d1c0c"
+  },
+  {
+   "sura": 3,
+   "text": "إثبات أن دين الإسلام هو الحق ردًّا على شبهات أهل الكتاب، وتثبيتا للمؤمنين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/3",
+   "page_sha256": "9a64e70f635371d43308cae570c2ee86d27ade0e82b454b37be4a4c3b954290b"
+  },
+  {
+   "sura": 4,
+   "text": "تنظيم المجتمع المسلم وبناء علاقاته، وحفظ الحقوق، والحث على الجهاد، وإبطال دعوى قتل المسيح.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/4",
+   "page_sha256": "45426cc93ad1574be8fc2a4fe33090e3e421fed18972c71edf84888fd1cd7c18"
+  },
+  {
+   "sura": 5,
+   "text": "الأمر بالوفاء بالعقود، والتحذير من مشابهة أهل الكتاب في نقضها.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/5",
+   "page_sha256": "ea6fda430957dd578409caadaaffde8bf36906640ea7e6ecd31e29463b3092d4"
+  },
+  {
+   "sura": 6,
+   "text": "تقرير عقيدة التوحيد والرد على ضلالات المشركين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/6",
+   "page_sha256": "9ad10f087f43cab58371a8cf34ee0dfbcb97c67ebb7401443e65ac966f31fd77"
+  },
+  {
+   "sura": 7,
+   "text": "انتصار الحق في صراعه مع الباطل، وبيان عاقبة المستكبرين في الدنيا والآخرة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/7",
+   "page_sha256": "24016443652218ffa14953dc9fff110ef048ea2f32360232c927591aaf7d218a"
+  },
+  {
+   "sura": 8,
+   "text": "الامتنان على المؤمنين بنصر الله لهم في بدر، وبيان سنن النصر والهزيمة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/8",
+   "page_sha256": "b1452edea36d9aca9416f42e887cacf2758c25278f43d14eb2efdc953bf22bf9"
+  },
+  {
+   "sura": 9,
+   "text": "البراءة من المشركين والمنافقين وجهادهم، وفتح باب التوبة للتائبين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/9",
+   "page_sha256": "80305f4d219ac01ef90ede6a63ef16eaa417c9ff9e2a16d33f322b9bdfa787f4"
+  },
+  {
+   "sura": 10,
+   "text": "تقرير النبوة بالأدلة، ودعوة المكذبين للإيمان مع تهديدهم بالعذاب.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/10",
+   "page_sha256": "5192aecff0350855a2dc9e86abc97611247acbdf29bb99ba51525812b702c30a"
+  },
+  {
+   "sura": 11,
+   "text": "تثبيت النبي والمؤمنين بقصص الأنبياء السابقين، وتشديد الوعيد للمكذبين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/11",
+   "page_sha256": "223d853639f6acb67b7d9cbc2c5bf10a5f2dfc6e277d3aa46f92278eed6329c1"
+  },
+  {
+   "sura": 12,
+   "text": "الاعتبار بلطف تدبير الله لأوليائه وتمكينهم، وحسن عاقبتهم.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/12",
+   "page_sha256": "e158271c33fdbcb0fef8c01c0e58e923b5be534c87072f83def8b5406d7945f4"
+  },
+  {
+   "sura": 13,
+   "text": "الرد على منكري الوحي والنبوة ببيان مظاهر عظمة الله.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/13",
+   "page_sha256": "3a406e1234f896df97c0fef99e192a21b3e2dce78157c24dd1cac0dc9e34ac4d"
+  },
+  {
+   "sura": 14,
+   "text": "إثبات قيام الرسل بالبيان والبلاغ، وتهديد المعرضين عن اتباعهم بالعذاب.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/14",
+   "page_sha256": "d31f8a2d788fa072f4a44df51fb7fbf60ac76c00a63098819714aa9486f925d2"
+  },
+  {
+   "sura": 15,
+   "text": "توعد المستهزئين بالقرآن، والوعد بحفظه تأييدًا للنبي وتثبيتًا له.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/15",
+   "page_sha256": "c60efd27347369b8d88a7af73743fdd406d5c04e81f85c8b9d7d64c1ca00e69c"
+  },
+  {
+   "sura": 16,
+   "text": "التذكير بالنعم الدالة على المنعم سبحانه وتعالى.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/16",
+   "page_sha256": "2d479b0ca1b355033e2dd2acbb707d1ab3ba3b9f99450110a432fb432f74d61a"
+  },
+  {
+   "sura": 17,
+   "text": "تثبيت الله لرسوله صلى الله عليه وسلم وتأييده بالآيات البينات، وبشارته بالنصر والثبات.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/17",
+   "page_sha256": "c679f976a0c3161870d6fe8857060bb4d85c533e9e889e4976483b56fea5a74c"
+  },
+  {
+   "sura": 18,
+   "text": "بيان منهج التعامل مع الفتن.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/18",
+   "page_sha256": "cf444611e8d0b6982caf2bc2c25811ebffa1cf0b96eb65fcfcc0926bfcf878d9"
+  },
+  {
+   "sura": 19,
+   "text": "إبطال عقيدة نسبة الولد لله من المشركين والنصارى، وبيان سعة رحمة الله بعباده.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/19",
+   "page_sha256": "cbd186b6e8505f74784a7277bd96e37c9c6f4366c2511d2ffc83496134d7bd47"
+  },
+  {
+   "sura": 20,
+   "text": "السعادة باتباع هدى القرآن وحمل رسالته، والشقاء بمخالفته.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/20",
+   "page_sha256": "89a58d1bb9f17e92c6afff35081541b95110552045eafae34ebd8fa88def10fb"
+  },
+  {
+   "sura": 21,
+   "text": "إثبات الرسالة وبيان وحدة غاية الأنبياء وعناية الله بهم.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/21",
+   "page_sha256": "1b7563ffc20e66c55ff6e4842e28e924d9c95063cd5c86503837d8ffe405acff"
+  },
+  {
+   "sura": 22,
+   "text": "تعظيم الله سبحانه وتعالى وشعائره والتسليم لأمره.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/22",
+   "page_sha256": "58e1215b87f0e2bcbad178e292688c1a4231a1b6927200a4f8db703993e42f76"
+  },
+  {
+   "sura": 23,
+   "text": "بيان فلاح المؤمنين وخسران الكافرين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/23",
+   "page_sha256": "52535624857efcbb027583306a34a58c5d8c90231d12e774dc230354e36b3043"
+  },
+  {
+   "sura": 24,
+   "text": "الدعوة إلى العفاف وحماية الأعراض.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/24",
+   "page_sha256": "b5706b4ede4485c63ae5b4215d6a0cacc4147dd3f5ac0513695780a3cfb5a8eb"
+  },
+  {
+   "sura": 25,
+   "text": "الانتصار للرسول صلى الله عليه وسلم وللقرآن ودفع شبه المشركين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/25",
+   "page_sha256": "bd52ef4d9cdb5cc53304b7d6267bfb6afede833b875b03e579f3c804da30e249"
+  },
+  {
+   "sura": 26,
+   "text": "بيان آيات الله في تأييد المرسلين وإهلاك المكذبين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/26",
+   "page_sha256": "ca06ad5689d7369663e85d5b1dbcbbf4b3ce1b306cc651349f5f801b316dc37b"
+  },
+  {
+   "sura": 27,
+   "text": "الامتنان على النبي صلى الله عليه وسلم بنعمة القرآن وشكرها والصبر على تبليغه.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/27",
+   "page_sha256": "8e7b27c5614ab604dd5356825e8f6b42e060827b6c545c3ddba6c1c2c8fe5fc3"
+  },
+  {
+   "sura": 28,
+   "text": "سنة الله في تمكين المؤمنين المستضعفين وإهلاك الطغاة المستكبرين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/28",
+   "page_sha256": "dabe75a517d24573882327393ecf7538b91d27aafd77fac7f0cc45f601e453e2"
+  },
+  {
+   "sura": 29,
+   "text": "الأمر بالصبر والثبات عند الابتلاء والفتن، وبيان حسن عاقبته.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/29",
+   "page_sha256": "dbda38e9fad4d63c9e91266470e6987fa6236292ab6bddaf75bd3c274e075434"
+  },
+  {
+   "sura": 30,
+   "text": "تأكيد تفرّد الله سبحانه بتصريف الأمور، وبيان سنن الله في خلقه.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/30",
+   "page_sha256": "086a3daefde96862942ce4ed299464256bb9e06fb2b4f229c5e4f2a9cc68d952"
+  },
+  {
+   "sura": 31,
+   "text": "الأمر باتباع الحكمة التي تضمّنها القرآن، والتحذير من الإعراض عنها.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/31",
+   "page_sha256": "9e2c0360a0d819d9398aebe249a5f042daf90c60a6a6eefdd38f075dd1afafc9"
+  },
+  {
+   "sura": 32,
+   "text": "بيان حقيقة الخلق وأحوال الإنسان في الدنيا والآخرة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/32",
+   "page_sha256": "51e64aed2fee60986375b441def7d625b9b2ed66b069fa9675bea8a2682c8944"
+  },
+  {
+   "sura": 33,
+   "text": "بيان عناية الله بنبيه صلى الله عليه وسلم، وحماية جنابه وأهل بيته.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/33",
+   "page_sha256": "6c23e3a3583cb06c9854f868439c745907cf8fa72973fd3e2d0f234a319971be"
+  },
+  {
+   "sura": 34,
+   "text": "بيان أحوال الناس مع النعم، وسنة الله في تغييرها.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/34",
+   "page_sha256": "c3f814b473246202d49a1123fc934b8288b756b6deffa55b864f7ffc79441674"
+  },
+  {
+   "sura": 35,
+   "text": "بيان فقر العباد المطلق إلى فاطر السماوات والأرض، وكمال غناه عنهم.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/35",
+   "page_sha256": "e82baa212eed5148802f6fb2ac9ba99eda5a42a6d908c81ce9facd4d084f5f50"
+  },
+  {
+   "sura": 36,
+   "text": "إثبات الرسالة والبعث ودلائلهما.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/36",
+   "page_sha256": "137a25a86000b398452d1717b28352608823917e6849b52ef327c17722ae93ca"
+  },
+  {
+   "sura": 37,
+   "text": "تنزيه الله عما نسبه إليه المشركون، وإبطال مزاعمهم في الملائكة والجن.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/37",
+   "page_sha256": "d43da9127076f9a819f14ff397a14b1d7d6a6b25475a16de88bb133107b9c99b"
+  },
+  {
+   "sura": 38,
+   "text": "ذكر المخاصمة بالباطل وعاقبتها.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/38",
+   "page_sha256": "2ae4191a1e708df4a8c7ff86438e1aaae6496e894a02762aab8ba2faba8941f1"
+  },
+  {
+   "sura": 39,
+   "text": "الدعوة للتوحيد والإخلاص، ونبذ الشرك.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/39",
+   "page_sha256": "5906fe0d7a66800584b5ca267b940dd0fa57a3a8243a61cb78b3f4edf194259f"
+  },
+  {
+   "sura": 40,
+   "text": "بيان حال المجادلين في آيات الله، والرد عليهم.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/40",
+   "page_sha256": "66181c2de251cca8b87729e1811d7241e1f4e7ddd288512ddf18c901f39e1f15"
+  },
+  {
+   "sura": 41,
+   "text": "بيان حال المعرضين عن الله، وذكر عاقبتهم.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/41",
+   "page_sha256": "9eb8054b8284de30c2c9ebb71393d851f3ddbf2a327fa411a6861ca4e3718d62"
+  },
+  {
+   "sura": 42,
+   "text": "بيان كمال تشريع الله، ووجوب متابعته، والتحذير من مخالفته.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/42",
+   "page_sha256": "6dd6b6274dd479c02ea1a15101de2c90fcdc3cfe3940c272fd8aa8aa3a690319"
+  },
+  {
+   "sura": 43,
+   "text": "التحذير من الافتتان بزخرف الحياة الدنيا؛ لئلا يكون وسيلة للشرك.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/43",
+   "page_sha256": "a837b2e1ce430068f9e628c55b9fd81675a637d78cd734e105be9b0446ec640f"
+  },
+  {
+   "sura": 44,
+   "text": "تهديد المشركين ببيان ما ينتظرهم من العقوبة العاجلة والآجلة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/44",
+   "page_sha256": "8d7508e486cae3543aa57507f9cd41ad36396fb0d92ecffb8c9546852d676d55"
+  },
+  {
+   "sura": 45,
+   "text": "بيان أحوال الخلق من الآيات الشرعية والكونية، ونقض حجج منكري البعث المتكبرين وترهيبهم.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/45",
+   "page_sha256": "6584dfebedd2dafce4d2797b9d5b10daf83e6682fd34aad47a28e4ed5e0e9a68"
+  },
+  {
+   "sura": 46,
+   "text": "بيان حاجة البشريّة للرسالة وإنذار المعرضين عنها.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/46",
+   "page_sha256": "df44c55e307c8f60f0e5dafa25e1d6f33084157b03eb153e10903b0db3467168"
+  },
+  {
+   "sura": 47,
+   "text": "تحريض المؤمنين على القتال، تقويةً لهم وتوهينًا للكافرين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/47",
+   "page_sha256": "a9a1776cd4489a7e366d09f33765c602b105e22ae330654e2732ea84630ed6cf"
+  },
+  {
+   "sura": 48,
+   "text": "تبشير النبي والمؤمنين بالفتح والتمكين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/48",
+   "page_sha256": "66a9c605752ad13c567f8c88f03d5e2d7182e7ed79342c3ffd2b3b56679381db"
+  },
+  {
+   "sura": 49,
+   "text": "معالجة اللسان وبيان أثره على إيمان الفرد وأخلاق المجتمع.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/49",
+   "page_sha256": "d1485e9c6a92cd11272bb8a2af77a4fb38f89a858f86e26dbb8aeec02f7c0f4b"
+  },
+  {
+   "sura": 50,
+   "text": "وعظ القلوب بالموت والبعث.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/50",
+   "page_sha256": "f5ad0c38941b6f2ab6c44f250375263dfbc03740dbb10fa9319ad2ce18b4413c"
+  },
+  {
+   "sura": 51,
+   "text": "تعريف الجن والإنس بأن مصدر رزقهم من الله وحده؛ ليخلصوا له العبادة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/51",
+   "page_sha256": "b9b859391ca0b5b2f1c5155629defd112f11c08a64860a8d08e29c977ee78a4a"
+  },
+  {
+   "sura": 52,
+   "text": "الحجج والبراهين لرد شبهات المكذبين للنبي صلى الله عليه وسلم.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/52",
+   "page_sha256": "2c4f390fa21e8a9f0bc889bd0b63c3bd057a64bd7287e011d01ab1ece67721e0"
+  },
+  {
+   "sura": 53,
+   "text": "إثبات صدق الوحي وأنه من عند الله.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/53",
+   "page_sha256": "c11c1666192ee7bf92ea96945813d07fb9f51c351bd1e1dc9b746229890bc70c"
+  },
+  {
+   "sura": 54,
+   "text": "التذكير بنعمة تيسير القرآن، وما فيه من الآيات والنذر.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/54",
+   "page_sha256": "3219b586c8ac9ec7172f2ed077284e3e931e008e07e60a887329863c14e5fb7e"
+  },
+  {
+   "sura": 55,
+   "text": "تذكير الجن والإنس بنعم الله الباطنة والظاهرة، وآثار رحمته في الدنيا والآخرة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/55",
+   "page_sha256": "d7b0617bda0f43d1fd6f4a4c3a93f976bf907ce1845e831a228d3d3509ef91b4"
+  },
+  {
+   "sura": 56,
+   "text": "بيان أحوال العباد يوم المعاد.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/56",
+   "page_sha256": "07304624f1574babb118ccc843592234fca13621af46824b726ec42f3c365d0b"
+  },
+  {
+   "sura": 57,
+   "text": "الترقي بالنفوس للإيمان والإنفاق في سبيل الله.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/57",
+   "page_sha256": "76053bffa7e40d88810355ed290f37e321b11d2bcb3dccf2074d5be19dbdc642"
+  },
+  {
+   "sura": 58,
+   "text": "إظهار علم الله الشامل وإحاطته البالغة، تربيةً لمراقبته، وتحذيرًا من مخالفته.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/58",
+   "page_sha256": "c2cf852cdb9fa28098b351cb89486494151b0360114953a341a613910f2a31fd"
+  },
+  {
+   "sura": 59,
+   "text": "إظهار قوة الله وعزته في توهين اليهود والمنافقين، وإظهار تفرقهم، في مقابل إظهار تآلف المؤمنين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/59",
+   "page_sha256": "0d81497f25530d1fa9229f59cad190e185dfcab7a84aac27f0487999557a76cc"
+  },
+  {
+   "sura": 60,
+   "text": "تحذير المؤمنين من تولي الكافرين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/60",
+   "page_sha256": "a574275a719f8ff3d78a8a6d459ca3dc55b72f0b240f90c21f0948aea5bb7231"
+  },
+  {
+   "sura": 61,
+   "text": "حثّ المؤمنين لنصرة الدين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/61",
+   "page_sha256": "e363e443f688dcefe365e4ffb319da0da3145a5adf8f2ab4589ad059c1a4a93b"
+  },
+  {
+   "sura": 62,
+   "text": "الامتنان على الأمة وتفضيلها برسولها، وبيان فضل يوم الجمعة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/62",
+   "page_sha256": "e265c94bccf78ad20bf376856b090542ecb9618b34a9511526c16b739b5f48ad"
+  },
+  {
+   "sura": 63,
+   "text": "بيان حقيقة المنافقين والتحذير منهم.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/63",
+   "page_sha256": "61e227ed0d221f7cbac1913e7cbb973b4440fc676d59890038400671dc55d9c7"
+  },
+  {
+   "sura": 64,
+   "text": "التحذير مما تحصل به الندامة والغبن يوم القيامة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/64",
+   "page_sha256": "53e762129ac806f07a520e86cd63511384cd604658e56242458511d2b5dd310d"
+  },
+  {
+   "sura": 65,
+   "text": "بيان أحكام الطلاق وتعظيم حدوده وثمرات التقوى.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/65",
+   "page_sha256": "c79142a20db891fcbe29816768edc3ece67c94f47892032acb986ff2d3de68bd"
+  },
+  {
+   "sura": 66,
+   "text": "الدعوة إلى إقامة البيوت على تعظيم حدود الله وتقديم مرضاته وحده.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/66",
+   "page_sha256": "c2a5a94c3cc4ae127c0f5f643b8b1bbc304fb98b271b6b04da9489db7cd8f174"
+  },
+  {
+   "sura": 67,
+   "text": "إظهار كمال ملك الله وقدرته؛ بعثًا على خشيته، وتحذيرًا من عقابه.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/67",
+   "page_sha256": "1e72e8370b18f3564a39f63a87575fa76b6a4089e525d43137307a44484096af"
+  },
+  {
+   "sura": 68,
+   "text": "شهادة الله للنبي بحسن الخُلق، والدفاع عنه وتثبيته.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/68",
+   "page_sha256": "3d670e8a98295992d602db5e2af029445179d19db0d0d3209bcae52d1b441a23"
+  },
+  {
+   "sura": 69,
+   "text": "إثبات أن وقوع القيامة والجزاء فيها حقٌّ لا ريب فيه.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/69",
+   "page_sha256": "e1f92bc295454025deb93a72a9b07614b169060f9f6a4659fae52e58f7ff5150"
+  },
+  {
+   "sura": 70,
+   "text": "بيان حال وجزاء الخلق يوم القيامة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/70",
+   "page_sha256": "25262c13dcd937e1f7f663b96693f0f6bd864f6c7fb42577567ae518ef21c852"
+  },
+  {
+   "sura": 71,
+   "text": "بيان منهج الدعوة للدعاة، من خلال قصة نوح.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/71",
+   "page_sha256": "c8d13d5708c60c5d1a45647d4e8329547d943e63a590dffae8288e529e995661"
+  },
+  {
+   "sura": 72,
+   "text": "إبطال دين المشركين، ببيان حال الجنّ وإيمانهم بعد سماع القرآن.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/72",
+   "page_sha256": "cb16fbc723bdfec4793b8fdccfc2725606df882eb60965616280e4825771756d"
+  },
+  {
+   "sura": 73,
+   "text": "بيان الأسباب المعينة على القيام بأعباء الدعوة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/73",
+   "page_sha256": "47a280c26f0b1158fb5e606650811d80cdd5dc4085eb73f9efee3231798706ec"
+  },
+  {
+   "sura": 74,
+   "text": "الأمر بالاجتهاد في دعوة المكذبين، وإنذارهم بالآخرة والقرآن.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/74",
+   "page_sha256": "0b702ec30cd718995b40ac6d4f539917f3761fee97cffada7b5476777c78ff8a"
+  },
+  {
+   "sura": 75,
+   "text": "إظهار قدرة الله على بعث الخلق وجمعهم يوم القيامة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/75",
+   "page_sha256": "3e3e07e9fa92e0a877bd042fd744064eba5bf0ffbc395e278491d6ecb21eae0a"
+  },
+  {
+   "sura": 76,
+   "text": "تذكير الإنسان بأصل خلقه، ومصيره، وبيان ما أعد الله في الجنة لأوليائه.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/76",
+   "page_sha256": "6f2789cc9569a84f00e4e1a2afd242802f232dd3689126e1333ccac1c56b9eb3"
+  },
+  {
+   "sura": 77,
+   "text": "الوعيد للمكذبين بالويل يوم القيامة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/77",
+   "page_sha256": "add1e0d160f7a162c7f3482b9f81cf08f5e9ee82efaf496fa33748a381403d8e"
+  },
+  {
+   "sura": 78,
+   "text": "بيان أدلة القدرة على البعث والتخويف من العاقبة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/78",
+   "page_sha256": "b8db0efefa459e1e799e7b21c51ca277a04cb71dd9de1bb1c7728aa4a00f9eb8"
+  },
+  {
+   "sura": 79,
+   "text": "التذكير بالله واليوم الآخر.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/79",
+   "page_sha256": "d220ba1c452733c2b40c75ed018a36844e67b16acd4946abb84235e1c84bbcae"
+  },
+  {
+   "sura": 80,
+   "text": "تذكير الكافرين المستغنين عن ربهم ببراهين البعث.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/80",
+   "page_sha256": "edd10b92ee2eb7bb9ce391fc1496ab288a4e4b7cad243d6d843e81bbd0e5360a"
+  },
+  {
+   "sura": 81,
+   "text": "كمال القرآن في تذكير الأنفس باختلال الكون عند البعث.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/81",
+   "page_sha256": "aa5ea87dfa45d479695a90b36c2defb7057c9bd4afee20abf45378fcd6eb94d9"
+  },
+  {
+   "sura": 82,
+   "text": "تحذير الإنسان من الاغترار ونسيان يوم القيامة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/82",
+   "page_sha256": "2798540d544fc2f3a130ea33d0ca648592397ee8725d0fa3bba01a0581f796e8"
+  },
+  {
+   "sura": 83,
+   "text": "تحذير المكذبين الظالمين من يوم القيامة وبشارة المؤمنين به.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/83",
+   "page_sha256": "a28dfc117ab7ecb81a8b9d2fe3cd65a0760997f5cb9470cadef075772901ac1b"
+  },
+  {
+   "sura": 84,
+   "text": "تذكير الإنسان برجوعه لربه، وبيان ضعفه، وتقلّب الأحوال به.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/84",
+   "page_sha256": "c8be0f0d4903f9f4e072e1e392e694e86012c0dd229f2fef8eac2b26a165aeee"
+  },
+  {
+   "sura": 85,
+   "text": "بيان قوة الله وإحاطته الشاملة، ونصرته لأوليائه، والبطش بأعدائه.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/85",
+   "page_sha256": "7a59d72ab45b70afdab6a7b191fb3a7fef24aa75eb2ade059270f07eead6320a"
+  },
+  {
+   "sura": 86,
+   "text": "بيان قدرة الله وإحاطته في خلق الإنسان وإعادته.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/86",
+   "page_sha256": "528b2a08cb24ec558f11a20a709524647653a6d5b28367fca0b74f2b7bc7b75a"
+  },
+  {
+   "sura": 87,
+   "text": "تذكير النفس بالحياة الأخروية، وتخليصها من التعلقات الدنيوية.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/87",
+   "page_sha256": "5700d46c9a3a00401b3ce601c3edbbba3e7dd6a0f629875782f062110489144a"
+  },
+  {
+   "sura": 88,
+   "text": "التذكير بالآخرة وما فيها من الثواب والعقاب، والنظر في براهين قدرة الله.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/88",
+   "page_sha256": "d407f691ec7d28faeb70521af7790b4195e722bee015dd5fec18c6f1ef9873c7"
+  },
+  {
+   "sura": 89,
+   "text": "بيان عاقبة الطغاة، والحكمة من الابتلاء، والتذكير بالآخرة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/89",
+   "page_sha256": "3310296f362cb58335f352e8eb07a4e5e1e7fb788b993253dda5766a195560ea"
+  },
+  {
+   "sura": 90,
+   "text": "بيان افتقار الإنسان وكبده وسبل نجاته.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/90",
+   "page_sha256": "6df629a2e43fab74771d757a9086e6ebc8e6d31862bca49c671575774f943334"
+  },
+  {
+   "sura": 91,
+   "text": "التأكيد بأطول قسم في القرآن، على تعظيم تزكية النفس بالطاعات، وخسارة دسّها بالمعاصي.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/91",
+   "page_sha256": "e6ec217177fadbe629b3d695eb2acdf11bf83bfce713dab9fbbbd88cb034aefb"
+  },
+  {
+   "sura": 92,
+   "text": "بيان أحوال الخلق في الإيمان والإنفاق وحال كل فريق.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/92",
+   "page_sha256": "0aa2c52cdb4abc71fcc4747bcbf32e679781bc1a83266750e50b48c40a171bab"
+  },
+  {
+   "sura": 93,
+   "text": "بيان عناية الله بنبيه في أول أمره وآخره.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/93",
+   "page_sha256": "76810724936907ab4b8ae53e986cdb123b5d2f8dc17a01a1ad4eddd263c8f09e"
+  },
+  {
+   "sura": 94,
+   "text": "المنة على النبي صلى الله عليه وسلم بتمام النعم المعنوية عليه.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/94",
+   "page_sha256": "662969440e8f8b43b9abfc1a9b78d569c14d72fe81294952951782736e2b379d"
+  },
+  {
+   "sura": 95,
+   "text": "امتنان الله على الإنسان باستقامة فطرته وخلقته، وكمال الرسالة الخاتمة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/95",
+   "page_sha256": "7f8cbcb6c03b76757d795b253b9b36e1534a3c8417354666f1798f723909e4ea"
+  },
+  {
+   "sura": 96,
+   "text": "الإنسان بين هدايته بالوحي وضلاله بالاستكبار والجهل.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/96",
+   "page_sha256": "d2f0903deb8a05e51a4c37421e1197ae381faae0bf30547241a79139480b3860"
+  },
+  {
+   "sura": 97,
+   "text": "بيان فضل ليلة القدر.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/97",
+   "page_sha256": "83ac1be4d83708e4d8286f4e0819344322c9a14c375b098e5d7e6355493fb6f3"
+  },
+  {
+   "sura": 98,
+   "text": "بيان كمال الرسالة المحمدية ووضوحها.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/98",
+   "page_sha256": "079c146f950ed2779177a35067c7d74fb27beae6f3dec11b721d07815196baf3"
+  },
+  {
+   "sura": 99,
+   "text": "التذكير بأهوال القيامة ودقّة الحساب فيها.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/99",
+   "page_sha256": "7f470a456df74b9470d2e92fd72f3d9b4572a4cfe3644c9476e2ddd17584ebd4"
+  },
+  {
+   "sura": 100,
+   "text": "تحذير الإنسان من الجحود والطمع بتذكيره بالآخرة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/100",
+   "page_sha256": "cfaf7f02a45346cd8b3656469eb686e78b7322cd46f2e3216ba9e53c77979ae2"
+  },
+  {
+   "sura": 101,
+   "text": "قرع القلوب لاستحضار هول القيامة وأحوال الناس في موازينها.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/101",
+   "page_sha256": "c71b677f7330ca6e9754ccbbbc2353c8a56b42051184faa31ff72000939d95fb"
+  },
+  {
+   "sura": 102,
+   "text": "تذكير المتكاثرين واللاهين بالدنيا بالقبور والحساب.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/102",
+   "page_sha256": "3afd7ccad2351c1b12338036572b1dc460fb14683c18640751e3d0f1711427c6"
+  },
+  {
+   "sura": 103,
+   "text": "أسباب النجاة من الخسارة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/103",
+   "page_sha256": "0e784987d27787b9ee6c7bab5e5ca1421e0dc1dc15518f1d10ab085c3332f74e"
+  },
+  {
+   "sura": 104,
+   "text": "التحذير من الاستهزاء بالمؤمنين اغترارًا بكثرة المال.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/104",
+   "page_sha256": "b8a149eb55060f63f07d06cfcfdc023206bd395dc230a7e85939103e3490d6d2"
+  },
+  {
+   "sura": 105,
+   "text": "بيان قدرة الله وبطشه بالكائدين لبيته المحرّم.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/105",
+   "page_sha256": "d6fb33cec0b44d74207d4a13321b12dafd695f00e9c4143d9bda50ef6ba1c0d4"
+  },
+  {
+   "sura": 106,
+   "text": "بيان نعمة الله على قريش وحق الله عليهم.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/106",
+   "page_sha256": "138944eec3634066e07902e023cab83d541addbee0cacb67d72e7cfb6fc0440f"
+  },
+  {
+   "sura": 107,
+   "text": "بيان صفات المكذبين بالدين.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/107",
+   "page_sha256": "c938b7462cfeef63c6d7b7ff654f4a45b59326c11b1e6d327fa6a2a68dda25d6"
+  },
+  {
+   "sura": 108,
+   "text": "بيان منّة الله على نبيه صلى الله عليه وسلم بالخير الكثير؛ والدفاع عنه.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/108",
+   "page_sha256": "0820a903ef8e0d6a68ca4ae6274a5a679363f9818d640e61d3dffc54b9648f39"
+  },
+  {
+   "sura": 109,
+   "text": "البراءة من الكفر وأهله.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/109",
+   "page_sha256": "2754de93d7c08190b114ec56b2436cbc2cdec19a01ab07f97fc9f064f093e6cb"
+  },
+  {
+   "sura": 110,
+   "text": "بشارة النبي صلى الله عليه وسلم بالنصر وختام الرسالة.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/110",
+   "page_sha256": "8acff85517ac968ea600f88729efd663ded2b38b9888368ca0dd75ee6f0b1611"
+  },
+  {
+   "sura": 111,
+   "text": "بيان خسران أبي لهب وزوجه.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/111",
+   "page_sha256": "2b10dd87857868bb81387d9f0463f6aa30f8721a6faadea071c6c58481c32037"
+  },
+  {
+   "sura": 112,
+   "text": "تفرد الله بالألوهية والكمال وتنزهه عن الولد والوالد والنظير.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/112",
+   "page_sha256": "4fda92584424c9877b323d3dfd3bf93993fbc8da786ddbf0ac5d099dfa4e83ab"
+  },
+  {
+   "sura": 113,
+   "text": "الحث على الاعتصام بالله من الشرور.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/113",
+   "page_sha256": "ab124e76d71706df1866aa0542f51984d04b0d48c1ad9075b888223b8824a1f2"
+  },
+  {
+   "sura": 114,
+   "text": "الحث على الاستعاذة بالله من شر الشيطان ووسوسته.",
+   "url": "https://quranenc.com/ar/browse/arabic_mokhtasar/114",
+   "page_sha256": "7c76d50a4f589d132f90529f8b56862466f5ccb2fb08ad6b110570bcc220951f"
+  }
+ ]
+}

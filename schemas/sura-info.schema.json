@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "sura-info",
+  "description": "DATA-65: per sura, the line «من مقاصد السورة» of «المختصر في تفسير القرآن الكريم» as QuranEnc.com publishes it (CNT-05: byte for byte, never edited) and al-Biqa'i's sentence (CNT-04), with the sura's type and order of revelation from Tanzil's metadata (DATA-66). Written by tools/import-sura-info.mjs; not ours.",
+  "type": "object",
+  "required": ["schema", "version", "mokhtasar", "suras"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "sura-info" },
+    "version": { "type": "string" },
+    "mokhtasar": {
+      "description": "LIC-33: what the credit must name — the work, its publisher, QuranEnc.com and the version number; `url` + the sura's number is the sura's page.",
+      "type": "object",
+      "required": ["work", "publisher", "source", "version", "updated", "url"],
+      "additionalProperties": false,
+      "properties": {
+        "work": { "type": "string", "minLength": 1 },
+        "publisher": { "type": "string", "minLength": 1 },
+        "source": { "const": "QuranEnc.com" },
+        "version": { "type": "string", "minLength": 1 },
+        "updated": { "type": "string", "minLength": 1 },
+        "url": { "const": "https://quranenc.com/ar/browse/arabic_mokhtasar/" }
+      }
+    },
+    "suras": {
+      "type": "array",
+      "minItems": 114,
+      "maxItems": 114,
+      "items": {
+        "type": "object",
+        "required": ["sura", "type", "order", "aim"],
+        "additionalProperties": false,
+        "properties": {
+          "sura": { "type": "integer", "minimum": 1, "maximum": 114 },
+          "type": { "description": "DATA-66: Meccan or Medinan, as Tanzil's metadata (data/source/quran-data.js) gives it.", "enum": ["meccan", "medinan"] },
+          "order": { "description": "DATA-66: the sura's place in the order of revelation, as Tanzil's metadata gives it (one of the traditional lists).", "type": "integer", "minimum": 1, "maximum": 114 },
+          "aim": { "type": "string", "minLength": 1 },
+          "biqai": {
+            "type": "object",
+            "required": ["text", "book", "src"],
+            "additionalProperties": false,
+            "properties": {
+              "text": { "type": "string", "minLength": 1 },
+              "book": { "enum": ["masaid", "basair"] },
+              "src": { "type": "string", "pattern": "^https://shamela\\.ws/book/(1404|9856)/\\d+$" },
+              "ayat": { "type": "object", "minProperties": 1, "propertyNames": { "pattern": "^\\d{1,3}:\\d{1,3}$" }, "additionalProperties": { "type": "string", "minLength": 1 } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

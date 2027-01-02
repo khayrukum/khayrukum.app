@@ -1,0 +1,11 @@
+{
+ "schema": "outlines-source",
+ "version": "1.0.0",
+ "note": "Outlines of sura 100 for «قبل أن تبدأ» (CNT-03): the division and the wording are ours, written on 2026-12-24 from «التفسير الميسر» (site/data/tafsir/muyassar/100.json, read passage by passage, never copied: LIC-24) — wave 5, batch 21 of docs/plans/2026-12-23-outlines.md step 5. Ours, not reviewed (CNT-01). The file holds no aim (since 2026-12-24): the sura's aims ship in site/data/sura-info.json (tools/import-sura-info.mjs, DATA-65; al-Biqa'i's sentence from aims-biqai.json, CNT-04).",
+ "sura": 100,
+ "basis": "muyassar",
+ "sections": [
+  [1,8,"القسم بالخيل، وجحود الإنسان",[[1,5,"القسم بالخيل الجارية نحو العدو، القادحة النار بحوافرها، المغيرة عند الصبح، المهيِّجة للغبار، المتوسطة جموع الأعداء"],[6,8,"جحود الإنسان لربه وشهادته على ذلك، وشدة حبه للمال"]]],
+  [9,11,"بعثرة القبور وكشف الصدور",[[9,10,"تنبيه الإنسان على إخراج أهل القبور وإظهار خفايا الصدور"],[11,11,"خبرة الله بالناس في ذلك اليوم"]]]
+ ]
+}

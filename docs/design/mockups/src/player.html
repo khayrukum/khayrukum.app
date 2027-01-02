@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>نموذج: الاستماع والتكرار</title>
+<style>
+<!--CSS-->
+.wrap { max-inline-size: 45rem; margin-inline: auto; padding: 0.4rem 1rem 2.5rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.pick { display: flex; align-items: center; gap: 0.6rem; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 0.45rem 0.45rem 0.45rem 0.9rem; padding-inline: 0.9rem 0.45rem; }
+.pick .t { flex: 1; display: flex; flex-direction: column; line-height: 1.4; }
+.pick .t span { font-size: 0.85rem; color: var(--muted); }
+.reciter { display: flex; gap: 0.5rem; overflow-x: auto; }
+.q { font-size: 1.45rem; }
+.tools { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+@media (min-width: 64em) { html { font-size: 112.5%; } .wrap { max-inline-size: 62rem; display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.25rem; align-items: start; } .wrap > .head, .wrap > .pick { grid-column: 1 / -1; } }
+</style>
+<script>if (location.hash === '#dark') document.documentElement.className = 'dark';</script>
+</head>
+<body>
+<!--ICONS-->
+<main class="wrap">
+  <div class="head">
+    <nav class="top"><a href="#"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg>خيركم من تعلّمه</a></nav>
+    <h1 class="ph1">الاستماع والتكرار</h1>
+    <p class="sub">تلاوة الشيخ محمد صديق المنشاوي – المصحف المرتّل</p>
+  </div>
+
+  <div class="pick">
+    <span class="t"><b>البقرة ١–٥</b><span>الصفحة ٢ – الجزء ١</span></span>
+    <button class="btn">غيّر المدى</button>
+  </div>
+
+  <div class="paper"><div class="frame">
+    <p class="cartouche">سورة البقرة</p>
+    <p class="q">{{v:2:1}} {{v:2:2}} <span class="v on">{{v:2:3}}</span> {{v:2:4}} {{v:2:5}}</p>
+  </div></div>
+
+  <section class="player" aria-label="المشغّل">
+    <div class="now"><b>الآية ٣ من ٥</b><span>المرة ٢ من ٣</span></div>
+    <div>
+      <div class="seek" style="--p:42%"><div class="track"></div><span class="knob"></span></div>
+      <div class="times"><span>٠:٣٤</span><span>١:٢١</span></div>
+    </div>
+    <div class="controls">
+      <button class="round" aria-label="الآية السابقة"><svg class="i"><use href="#i-prev"/></svg></button>
+      <button class="play" aria-label="أوقف"><svg class="i"><use href="#i-pause"/></svg></button>
+      <button class="round" aria-label="الآية التالية"><svg class="i"><use href="#i-next"/></svg></button>
+    </div>
+    <div class="opts">
+      <button class="chip" aria-pressed="true"><svg class="i"><use href="#i-repeat"/></svg>كرّر ٣</button>
+      <button class="chip">السرعة ١×</button>
+      <button class="chip">الترديد: بلا توقف</button>
+    </div>
+    <div class="tools">
+      <a class="btn" href="#"><svg class="i"><use href="#i-mushaf"/></svg>تابِع في المصحف</a>
+      <a class="btn" href="#"><svg class="i"><use href="#i-test"/></svg>اختبرني</a>
+    </div>
+  </section>
+</main>
+</body>
+</html>

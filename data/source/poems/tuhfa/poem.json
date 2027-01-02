@@ -1,0 +1,22 @@
+{
+  "id": "tuhfa",
+  "group": "tajweed",
+  "title": "تحفة الأطفال",
+  "short": "التحفة",
+  "author": "سليمان الجمزوري",
+  "by": "للشيخ سليمان الجمزوري",
+  "note": "The Tuhfa was the first poem: its text and its sharh stay where they were (data/source/tuhfa-tashkeel.json, data/source/tuhfa-sharh.json — tools/lib/poems.mjs LEGACY) and site/data/tuhfa/abyat.json keeps its first shape (schema tuhfa-abyat), so `edition` is not written into it. DATA-17: `review` here is the one source of the review state (abyat 26, 28 and 57 were corrected and verified by the owner, commit f80f91e). DATA-16: chapter names defined once here — `name` on the listening page and the matn, `short` in the exams.",
+  "chapters": [
+    {"n": 1, "name": "المقدمة", "short": "المقدمة", "from": 1, "to": 5},
+    {"n": 2, "name": "أحكام النون الساكنة والتنوين", "short": "النون الساكنة والتنوين", "from": 6, "to": 16},
+    {"n": 3, "name": "النون والميم المشددتان", "short": "المشددتان", "from": 17, "to": 17},
+    {"n": 4, "name": "أحكام الميم الساكنة", "short": "الميم الساكنة", "from": 18, "to": 23},
+    {"n": 5, "name": "لام التعريف ولام الفعل", "short": "اللامات", "from": 24, "to": 29},
+    {"n": 6, "name": "المتماثلان والمتقاربان والمتجانسان", "short": "المثلان", "from": 30, "to": 34},
+    {"n": 7, "name": "أقسام المد", "short": "أقسام المد", "from": 35, "to": 41},
+    {"n": 8, "name": "أحكام المد", "short": "أحكام المد", "from": 42, "to": 47},
+    {"n": 9, "name": "أقسام المد اللازم", "short": "المد اللازم", "from": 48, "to": 57},
+    {"n": 10, "name": "الخاتمة", "short": "الخاتمة", "from": 58, "to": 61}
+  ],
+  "review": {"26": "verified", "28": "verified", "57": "verified"}
+}

@@ -1,0 +1,10 @@
+{
+ "schema": "outlines-source",
+ "version": "1.0.0",
+ "note": "Outlines of sura 91 for «قبل أن تبدأ» (CNT-03): the division and the wording are ours, written on 2026-12-24 from «التفسير الميسر» (site/data/tafsir/muyassar/091.json, read passage by passage, never copied: LIC-24) — wave 5, batch 21 of docs/plans/2026-12-23-outlines.md step 5. Ours, not reviewed (CNT-01). The file holds no aim (since 2026-12-24): the sura's aims ship in site/data/sura-info.json (tools/import-sura-info.mjs, DATA-65; al-Biqa'i's sentence from aims-biqai.json, CNT-04).",
+ "sura": 91,
+ "basis": "muyassar",
+ "sections": [
+  [1,15,"",[[1,4,"القسم بالشمس وضوئها، وبالقمر التابع لها، وبالنهار الكاشف للظلمة، وبالليل المغطّي للأرض"],[5,8,"القسم بالسماء وبنائها، والأرض وبسطها، والنفس وتسويتها، وتعريفها طريق الشر والخير"],[9,10,"فلاح مَن طهّر نفسه، وخيبة مَن أخفاها في المعاصي"],[11,13,"تكذيب ثمود نبيها بسبب طغيانها، ونهوض أشقاها لعقر الناقة، وتحذير صالح إياهم من المساس بها وبشربها"],[14,15,"تكذيب ثمود رسولهم وعقرهم الناقة، وإهلاك ربهم لهم جميعًا بذنبهم، وأنه لا يخاف عاقبة ذلك"]]]
+ ]
+}

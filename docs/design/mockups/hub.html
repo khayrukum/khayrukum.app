@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>نموذج: الصفحة الرئيسية</title>
+<style>
+/* Visual direction «ورق المصحف» (2026-12-23) — the proposal as CSS. Mockup only: the site's app.css is not changed.
+   Fonts are the ones the site already ships (SIL OFL), read from site/assets/fonts so nothing new is downloaded. */
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 400; font-display: swap; src: url(../../../site/assets/fonts/ibm-plex-sans-arabic-400.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 500; font-display: swap; src: url(../../../site/assets/fonts/ibm-plex-sans-arabic-500.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 600; font-display: swap; src: url(../../../site/assets/fonts/ibm-plex-sans-arabic-600.woff2) format("woff2"); }
+@font-face { font-family: "Amiri"; font-weight: 400; font-display: swap; src: url(../../../site/assets/fonts/amiri-400.woff2) format("woff2"); }
+@font-face { font-family: "Amiri"; font-weight: 700; font-display: swap; src: url(../../../site/assets/fonts/amiri-700.woff2) format("woff2"); }
+@font-face { font-family: "Amiri Quran"; font-weight: 400; font-display: swap; src: url(../../../site/assets/fonts/amiri-quran-400.woff2) format("woff2"); }
+
+/* ---------- tokens (replace the values in app.css :root; names kept, three added: --leaf, --line-strong, --band) ---------- */
+:root {
+  --bg: #f7f3ea; --surface: #fffdf8; --ink: #1b2622; --muted: #5b6159; --line: #ddd3bd; --line-soft: #ebe3d1;
+  --line-strong: #8f8670;            /* field and control edges: ≥ 3:1 on --surface (WCAG 1.4.11) */
+  --accent: #16594c; --accent-ink: #fff; --accent-soft: #e3eee7;
+  --gold: #7f6119; --gold-soft: #f3e9cf;
+  --leaf: #b8924a;                   /* gold leaf: ornament only, never text or meaning (2.6:1) */
+  --band: #0f3f37;                   /* the hub's header plate; the icon's own green */
+  --ok: #16594c; --ok-soft: #e3eee7; --mid: #7a5f0c; --mid-soft: #f6efcf; --bad: #9a4b1f; --bad-soft: #f7e6dc;
+  --f-body: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --f-title: "Amiri", "Traditional Arabic", serif;   /* new role: the hub title, page titles (h1), section names */
+  --f-quran: "Amiri Quran", "Amiri", serif; --lh-q: 2.45;
+  --radius: 0.9rem;
+  --girih: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2048%22%20fill%3D%22none%22%20stroke%3D%22%23e4c06c%22%20stroke-opacity%3D%22.16%22%20stroke-width%3D%22.8%22%3E%3Cpath%20d%3D%22M24%2011l3.8%203.8h5.4v5.4L37%2024l-3.8%203.8v5.4h-5.4L24%2037l-3.8-3.8h-5.4v-5.4L11%2024l3.8-3.8v-5.4h5.4z%22%2F%3E%3Cpath%20d%3D%22M24%2011V0M24%2037v11M11%2024H0M37%2024h11M14.8%2014.8%200%200M33.2%2014.8%2048%200M14.8%2033.2%200%2048M33.2%2033.2%2048%2048%22%2F%3E%3C%2Fsvg%3E");
+  --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l3.1 3.1h4.3v4.3l3.1 3.1-3.1 3.1v4.3h-4.3L12 22.5l-3.1-3.1H4.6v-4.3L1.5 12l3.1-3.1V4.6h4.3z'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+.dark {
+  --bg: #0d1513; --surface: #15201d; --ink: #ece6d6; --muted: #a7b0a6; --line: #34443e; --line-soft: #22302b;
+  --line-strong: #6f7d76; --accent: #6cbfa9; --accent-ink: #08130f; --accent-soft: #18302a;
+  --gold: #dcb867; --gold-soft: #2b2616; --leaf: #b8924a; --band: #0a2621;
+  --ok: #6cbfa9; --ok-soft: #18302a; --mid: #e2c46a; --mid-soft: #332d17; --bad: #e9a07a; --bad-soft: #3a2519;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); line-height: 1.7; }
+p, h1, h2, h3 { margin: 0; }
+svg.i { inline-size: 1.35rem; block-size: 1.35rem; flex: none; }
+
+/* ---------- motif: the eight-pointed star, in three places only (section marks, the header plate, the player knob) ---------- */
+.sec-h { display: flex; align-items: center; gap: 0.5rem; font: 700 1.25rem/1.4 var(--f-title); color: var(--accent); padding-block-start: 0.5rem; }
+.sec-h::before { content: ""; inline-size: 0.8rem; block-size: 0.8rem; background: var(--leaf); mask: var(--star) center / contain no-repeat; }
+.sec-h::after { content: ""; flex: 1; block-size: 1px; background: linear-gradient(to left, var(--leaf), transparent); opacity: 0.6; }
+
+/* ---------- hub header plate ---------- */
+.plate {
+  position: relative; background: var(--band); color: #f4ecd9; text-align: center;
+  padding: calc(1.5rem + var(--st, 0px)) 1rem 3.4rem; border-end-start-radius: 1.6rem; border-end-end-radius: 1.6rem;
+  background-image: var(--girih); background-size: 3.5rem;   /* a 4 % gold star lattice, one tile of 0.6 KB */
+  display: flex; flex-direction: column; align-items: center; gap: 0.35rem;
+}
+.plate img, .plate .logo { inline-size: 4rem; block-size: 4rem; border-radius: 50%; box-shadow: 0 0 0 0.2rem rgb(228 192 108 / 0.35); }
+.plate h1 { font: 700 2.1rem/1.3 var(--f-title); color: #fbf5e6; }
+.plate .hadith { font: 400 1.15rem/1.6 var(--f-title); color: #e4c06c; }
+.plate .hadith small { font-family: var(--f-body); font-size: 0.75rem; color: #cbbf9f; margin-inline-start: 0.4rem; }
+.plate .tagline { font-size: 0.9rem; color: #cfd8d2; max-inline-size: 22rem; }
+
+/* ---------- cards ---------- */
+.list { display: flex; flex-direction: column; gap: 0.55rem; }
+a.card {
+  display: flex; align-items: center; gap: 0.8rem; background: var(--surface); color: inherit; text-decoration: none;
+  border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 0.75rem 0.9rem; min-block-size: 4rem;
+  box-shadow: 0 1px 0 rgb(60 50 20 / 0.05);
+}
+.card .ic { inline-size: 2.75rem; block-size: 2.75rem; border-radius: 0.75rem; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent); }
+.card .ic.g { background: var(--gold-soft); color: var(--gold); }
+.card .t { display: flex; flex-direction: column; line-height: 1.45; min-inline-size: 0; flex: 1; }
+.card .t b { font-weight: 600; font-size: 1.05rem; }
+.card .t .s { font-size: 0.88rem; color: var(--muted); }
+.card .chev { color: var(--line-strong); }
+/* the one card that matters most: «تابِع» lifts over the plate */
+.lift { margin-block-start: -2.6rem; position: relative; }
+a.card.hero { border-color: var(--leaf); box-shadow: 0 0.5rem 1.5rem rgb(15 63 55 / 0.14); padding-block: 0.9rem; }
+.hero .ic { background: var(--accent); color: var(--accent-ink); }
+.meter { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--accent); margin-block-start: 0.3rem; }
+.meter i { flex: 1; max-inline-size: 9rem; block-size: 0.3rem; border-radius: 1rem; background: var(--line-soft); overflow: hidden; display: block; }
+.meter i::before { content: ""; display: block; block-size: 100%; inline-size: var(--p); background: var(--accent); border-radius: inherit; }
+
+/* ---------- buttons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-block-size: 2.75rem; padding: 0.4rem 1rem; border-radius: 0.75rem; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; text-decoration: none; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--accent); }
+.chip { display: inline-flex; align-items: center; gap: 0.35rem; min-block-size: 2.75rem; padding: 0.3rem 0.95rem; border-radius: 100rem; border: 1px solid var(--line); background: var(--surface); font: inherit; color: inherit; }
+.chip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+/* ---------- page head (every page but the hub) ---------- */
+.top { display: flex; align-items: center; justify-content: space-between; min-block-size: 2.75rem; }
+.top a { color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; min-block-size: 2.75rem; }
+.ph1 { font: 700 1.9rem/1.35 var(--f-title); }
+.sub { color: var(--muted); font-size: 0.92rem; }
+
+/* ---------- reading frame (as the mushaf's: paper, gold hairline, green rule) ---------- */
+.paper { background: #fbf6e6; border-radius: 0.5rem; padding: 0.55rem; box-shadow: 0 0.4rem 1.2rem rgb(60 50 20 / 0.1); }
+.dark .paper { background: #18201c; }
+.frame { border: 1px solid var(--leaf); outline: 0.18rem solid var(--accent); outline-offset: 0.18rem; margin: 0.4rem; padding: 0.8rem 0.9rem 1rem; }
+.dark .frame { outline-color: #2f7468; }
+.cartouche { display: flex; justify-content: center; align-items: center; gap: 0.6rem; border: 1px solid var(--leaf); border-radius: 100rem; padding: 0.15rem 1rem; margin-block-end: 0.6rem; font: 700 1.1rem/1.6 var(--f-title); color: var(--accent); background: linear-gradient(var(--gold-soft), var(--gold-soft)) padding-box; }
+.cartouche::before, .cartouche::after { content: ""; inline-size: 0.6rem; block-size: 0.6rem; background: var(--leaf); mask: var(--star) center / contain no-repeat; }
+.q { font-family: var(--f-quran); font-size: 1.55rem; line-height: var(--lh-q); color: var(--ink); text-align: center; }
+.q .v { padding-inline: 0.1rem; border-radius: 0.35rem; }
+.q .v.on { background: rgb(241 220 156 / 0.5); box-decoration-break: clone; -webkit-box-decoration-break: clone; color: var(--accent); }
+.dark .q .v.on { background: rgb(61 52 32 / 0.8); color: var(--gold); }
+.q .n { color: var(--accent); font-size: 0.95em; }
+
+/* ---------- player ---------- */
+.player { background: var(--surface); border: 1px solid var(--line-soft); border-radius: 1.1rem; padding: 1rem; display: flex; flex-direction: column; gap: 0.8rem; }
+.now { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.now b { font-weight: 600; }
+.now span { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.seek { position: relative; block-size: 2.75rem; display: flex; align-items: center; }
+.seek .track { flex: 1; block-size: 0.3rem; border-radius: 1rem; background: var(--line-soft); position: relative; }
+.seek .track::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--p); background: var(--accent); border-radius: inherit; }
+.seek .knob { position: absolute; inset-inline-start: calc(var(--p) - 0.75rem); inline-size: 1.5rem; block-size: 1.5rem; background: var(--leaf); mask: var(--star) center / contain no-repeat; }
+.times { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); margin-block-start: -0.5rem; }
+.controls { display: flex; align-items: center; justify-content: center; gap: 1.4rem; }
+.round { inline-size: 3rem; block-size: 3rem; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: grid; place-items: center; }
+.play { inline-size: 4.25rem; block-size: 4.25rem; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; box-shadow: 0 0 0 0.3rem var(--surface), 0 0 0 0.38rem var(--leaf); }
+.play svg { inline-size: 1.9rem; block-size: 1.9rem; }
+.opts { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+
+.wrap { max-inline-size: 45rem; margin-inline: auto; padding: 0 1rem 2.5rem; display: flex; flex-direction: column; gap: 1rem; }
+.cont { background: var(--surface); border: 1px solid var(--leaf); border-radius: 1.1rem; box-shadow: 0 0.6rem 1.6rem rgb(15 63 55 / 0.16); overflow: hidden; }
+.cont .ttl { display: flex; align-items: center; gap: 0.45rem; padding: 0.6rem 0.95rem 0.2rem; font: 700 1.1rem/1.5 var(--f-title); color: var(--gold); }
+.cont .ttl svg { inline-size: 1rem; block-size: 1rem; }
+.cont a.card { border: 0; border-radius: 0; box-shadow: none; background: none; min-block-size: 3.6rem; padding-block: 0.55rem; }
+.cont a.card + a.card { border-block-start: 1px solid var(--line-soft); }
+.cont .ic { inline-size: 2.4rem; block-size: 2.4rem; }
+.install { display: flex; align-items: center; gap: 0.6rem; background: var(--gold-soft); border-radius: var(--radius); padding: 0.5rem 0.5rem 0.5rem 0.9rem; padding-inline: 0.9rem 0.5rem; font-size: 0.92rem; }
+.install p { flex: 1; }
+.foot { border-block-start: 1px solid var(--line-soft); padding-block-start: 0.6rem; display: flex; gap: 1.2rem; font-size: 0.92rem; flex-wrap: wrap; }
+.foot a { color: var(--accent); min-block-size: 2.75rem; display: inline-flex; align-items: center; gap: 0.3rem; }
+.note { font-size: 0.85rem; color: var(--muted); text-align: center; }
+@media (min-width: 64em) {
+  html { font-size: 112.5%; }
+  .plate { padding-block-end: 4rem; }
+  .wrap { max-inline-size: 62rem; display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.25rem; align-items: start; }
+  .wrap > .lift, .wrap > .install, .wrap > .foot, .wrap > .note { grid-column: 1 / -1; }
+  .wrap > section { grid-column: auto; }
+  .lift { max-inline-size: 40rem; margin-inline: auto; inline-size: 100%; }
+}
+</style>
+<script>if (location.hash === '#dark') document.documentElement.className = 'dark';</script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<!-- خيركم من تعلّمه — UI icon set, drawn for this project (visual review 2026-12-23). 24 px grid, 1.6 stroke,
+     currentColor, round joins. One icon per kind of action: read · listen · test; the section says the material. -->
+<symbol id="i-mushaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.8c2.8-1.1 5.8-.9 8.5 1 2.7-1.9 5.7-2.1 8.5-1v6.4c-2.8-1.1-5.8-.9-8.5 1-2.7-1.9-5.7-2.1-8.5-1zM12 7.8v6.4M6.5 20.5 16 14.2M17.5 20.5 8 14.2"/></symbol>
+<symbol id="i-listen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.35-5.65M18 3.2v3.4h-3.4"/><path d="M10 8.8v6.4l5.2-3.2z" fill="currentColor"/></symbol>
+<symbol id="i-test" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l2.7 2.7h3.8v3.8l2.7 2.7-2.7 2.7v3.8h-3.8L12 21.2l-2.7-2.7H5.5v-3.8L2.8 12l2.7-2.7V5.5h3.8z"/><path d="M8.7 12.2l2.2 2.2 4.4-4.6"/></symbol>
+<symbol id="i-plan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.8" y="5.2" width="16.4" height="15" rx="2.2"/><path d="M3.8 9.6h16.4M8 3.2v4M16 3.2v4"/><path d="M14.6 12.6a3.1 3.1 0 1 0 0 4.8 2.5 2.5 0 1 1 0-4.8z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-review" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.35-5.65M6 3.2v3.4h3.4M12 8v4.4l3 1.8"/></symbol>
+<symbol id="i-random" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3.2c4.6 0 6.4 10 11 10H21M3 17h3.2c1.7 0 2.9-1.4 3.9-3.2M13.9 10.2c1-1.8 2.2-3.2 3.9-3.2H21M18.6 4.6 21 7l-2.4 2.4M18.6 14.6 21 17l-2.4 2.4"/></symbol>
+<symbol id="i-matn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.8h11a2 2 0 0 1 2 2v12.4a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V5.8a2 2 0 0 1 2-2zM8.5 8.5h3M13 8.5h2.5M8.5 12h3M13 12h2.5"/><path d="M12 15.4l1 1-1 1-1-1z" fill="currentColor"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.2h17M6.5 16.8v-4.6M10.8 16.8V7.5M15.2 16.8v-6.3M19.5 16.8V4.5"/></symbol>
+<symbol id="i-continue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 3.5h10.4v17L12 16.8l-5.2 3.7z"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-2.2M13.8 7H4M20 17h-8.2M7.8 17H4"/><circle cx="15.8" cy="7" r="2"/><circle cx="9.8" cy="17" r="2"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8.2 5.2v13.6L19 12z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M7.5 5.2h3.2v13.6H7.5zM13.3 5.2h3.2v13.6h-3.2z" fill="currentColor"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M17 6.5v11L9 12zM7 6.5h2v11H7z" fill="currentColor"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M7 6.5v11l8-5.5zM15 6.5h2v11h-2z" fill="currentColor"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.8l2.6 2.6L17 9M19.6 6.4H8.5a4 4 0 0 0-4 4v.6M7 20.2l-2.6-2.6L7 15M4.4 17.6h11.1a4 4 0 0 0 4-4V13"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 1.5l3.1 3.1h4.3v4.3l3.1 3.1-3.1 3.1v4.3h-4.3L12 22.5l-3.1-3.1H4.6v-4.3L1.5 12l3.1-3.1V4.6h4.3z" fill="currentColor"/><circle cx="12" cy="12" r="3.2" fill="var(--star-eye, transparent)"/></symbol>
+</svg>
+
+<header class="plate">
+  <img src="../../../site/assets/icons/icon-192.png" width="64" height="64" alt="شعار التطبيق">
+  <h1>خيركم من تعلّمه</h1>
+  <p class="hadith">«خيركم من تعلّم القرآن وعلّمه»<small>رواه البخاري</small></p>
+</header>
+<main class="wrap">
+  <section class="lift">
+    <div class="cont">
+      <p class="ttl"><svg class="i"><use href="#i-continue"/></svg>تابِع</p>
+      <a class="card" href="#"><span class="ic"><svg class="i"><use href="#i-mushaf"/></svg></span><span class="t"><b>المصحف: الصفحة ١٢</b><span class="s">البقرة ٧٧ – الجزء ١</span></span><svg class="i chev"><use href="#i-chev"/></svg></a>
+      <a class="card" href="#"><span class="ic"><svg class="i"><use href="#i-plan"/></svg></span><span class="t"><b>وِرد اليوم: ص ١٠–١٢</b><span class="meter" style="--p:66%">٢ من ٣ صفحات<i></i></span></span><svg class="i chev"><use href="#i-chev"/></svg></a>
+      <a class="card" href="#"><span class="ic"><svg class="i"><use href="#i-listen"/></svg></span><span class="t"><b>آخر ما استمعت إليه</b><span class="s">البقرة ٦٠–٦١ – يتكرّر ٣ مرات</span></span><svg class="i chev"><use href="#i-chev"/></svg></a>
+    </div>
+  </section>
+
+  <div class="install"><p>أضِف التطبيق إلى شاشتك الرئيسية</p><button class="btn primary">ثبّت التطبيق</button><button class="btn quiet">لاحقًا</button></div>
+
+  <section class="list">
+    <h2 class="sec-h">اليوم</h2>
+    <a class="card" href="#"><span class="ic"><svg class="i"><use href="#i-plan"/></svg></span><span class="t"><b>خطة الحفظ</b><span class="s">الجديد والقريب والبعيد: وِرد كل يوم بحسب قوة كل صفحة</span></span><svg class="i chev"><use href="#i-chev"/></svg></a>
+    <a class="card" href="#"><span class="ic"><svg class="i"><use href="#i-review"/></svg></span><span class="t"><b>مراجعة الأخطاء</b><span class="s">٤ مستحقّة اليوم</span></span><svg class="i chev"><use href="#i-chev"/></svg></a>
+    <a class="card" href="#"><span class="ic"><svg class="i"><use href="#i-random"/></svg></span><span class="t"><b>الاختبار العشوائي</b><span class="s">أسئلة مختلطة من جميع الاختبارات، تتغيّر في كل مرة</span></span><svg class="i chev"><use href="#i-chev"/></svg></a>
+  </section>
+
+  <section class="list">
+    <h2 class="sec-h">القرآن الكريم</h2>
+    <a class="card" href="#"><span class="ic"><svg class="i"><use href="#i-mushaf"/></svg></span><span class="t"><b>المصحف</b><span class="s">مصحف المدينة صفحةً صفحة، في صفحتين متقابلتين</span></span><svg class="i chev"><use href="#i-chev"/></svg></a>
+    <a class="card" href="#"><span class="ic"><svg class="i"><use href="#i-listen"/></svg></span><span class="t"><b>الاستماع والتكرار</b><span class="s">مدى تختاره يُسمَع متتابعًا مع التكرار، والنص أمامك</span></span><svg class="i chev"><use href="#i-chev"/></svg></a>
+    <a class="card" href="#"><span class="ic"><svg class="i"><use href="#i-test"/></svg></span><span class="t"><b>اختبار أي مدى</b><span class="s">أي ربع أو صفحة أو سورة أو جزء من القرآن كله</span></span><svg class="i chev"><use href="#i-chev"/></svg></a>
+  </section>
+
+  <section class="list">
+    <h2 class="sec-h">تحفة الأطفال</h2>
+    <a class="card" href="#"><span class="ic g"><svg class="i"><use href="#i-matn"/></svg></span><span class="t"><b>متن تحفة الأطفال</b><span class="s">المتن كاملًا في صفحات ثابتة، مع شرح كل بيت</span></span><svg class="i chev"><use href="#i-chev"/></svg></a>
+    <a class="card" href="#"><span class="ic g"><svg class="i"><use href="#i-listen"/></svg></span><span class="t"><b>الاستماع إلى التحفة</b><span class="s">أبيات تختارها تُسمَع متتابعةً مع التكرار</span></span><svg class="i chev"><use href="#i-chev"/></svg></a>
+    <a class="card" href="#"><span class="ic g"><svg class="i"><use href="#i-test"/></svg></span><span class="t"><b>اختبار تحفة الأطفال</b><span class="s">المتن كاملًا – ٦١ بيتًا</span></span><svg class="i chev"><use href="#i-chev"/></svg></a>
+  </section>
+
+  <section class="list">
+    <h2 class="sec-h">سجلّك</h2>
+    <a class="card" href="#"><span class="ic"><svg class="i"><use href="#i-history"/></svg></span><span class="t"><b>سجلي</b><span class="s">نقاط قوّتك، وما تحتاج إلى مراجعته، وجميع إجاباتك</span></span><svg class="i chev"><use href="#i-chev"/></svg></a>
+  </section>
+
+  <p class="note">يُحفَظ تقدّمك على هذا الجهاز فقط.</p>
+  <nav class="foot"><a href="#"><svg class="i"><use href="#i-settings"/></svg>الإعدادات</a><a href="#">عن التطبيق</a><a href="#">الخصوصية</a></nav>
+</main>
+</body>
+</html>

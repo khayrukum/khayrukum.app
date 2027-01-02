@@ -1,0 +1,20 @@
+{
+  "schema": "poem-exam-source",
+  "version": "1.0.0",
+  "by": "ours",
+  "review": "unreviewed",
+  "note": "The exam of «المقدمة الجزرية» (EX-43; owner 2026-12-25: «اختبارات زي التحفة، من غير صوت»). tools/import-poem-exam.mjs writes site/data/exams/jazariyya.json from this folder and the poem's text. `rounds`: the rounds in the order of the Tuhfa's exam. `generated`: the rules of the three rounds made from the text — complete-hemistich: in every chapter each third bayt from its second; next-bayt: in every chapter each fourth pair of following abyat from its first; chain: one per group of chapters (about 13–19 abyat each); `added: \"skip\"`: the two abyat that are not in the text of the edition followed (107, 109) are not asked for in the first two rounds and no question crosses them — they stay in the chain and in the drills, numbered as on the matn page. The four written rounds are one file each beside this one (docs/POEM-EXAM-WRITERS.md); each holds one worked example until the writers fill it. `roundText`: where the words of data/round-types.json name the Tuhfa or Al-Baqarah.",
+  "rounds": ["summary", "chapters", "complete-hemistich", "next-bayt", "bayt-topic", "codes", "quran-to-tuhfa", "chain", "random-number", "which-number", "first-letters", "progressive-hide", "order-verses"],
+  "summaryTitle": "أبواب المتن",
+  "roundText": {
+    "summary": {"intro": "أبواب المتن بترتيبها وأرقام أبياتها. اقرأها، ثم ابدأ الجولات."},
+    "quran-to-tuhfa": {"title": "من القرآن إلى الجزرية", "intro": "كلمات من القرآن الكريم: اذكر الحكم، واقرأ البيت الذي يبيّنه."}
+  },
+  "generated": {
+    "complete-hemistich": {"every": 3, "first": 2},
+    "next-bayt": {"every": 4, "first": 1},
+    "chain": {"groups": [[1, 2], [3, 4], [5, 6, 7], [8, 9, 10], [11, 12, 13], [14], [15, 16, 17, 18]]},
+    "added": "skip"
+  },
+  "retired": []
+}

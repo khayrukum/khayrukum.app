@@ -1,0 +1,10 @@
+{
+ "schema": "outlines-source",
+ "version": "1.0.0",
+ "note": "Outlines of sura 98 for «قبل أن تبدأ» (CNT-03): the division and the wording are ours, written on 2026-12-24 from «التفسير الميسر» (site/data/tafsir/muyassar/098.json, read passage by passage, never copied: LIC-24) — wave 5, batch 21 of docs/plans/2026-12-23-outlines.md step 5. Ours, not reviewed (CNT-01). The file holds no aim (since 2026-12-24): the sura's aims ship in site/data/sura-info.json (tools/import-sura-info.mjs, DATA-65; al-Biqa'i's sentence from aims-biqai.json, CNT-04).",
+ "sura": 98,
+ "basis": "muyassar",
+ "sections": [
+  [1,8,"",[[1,1,"بقاء الكفار، كتابيين ومشركين، على كفرهم حتى مجيء البيّنة"],[2,3,"البيّنة هي الرسول محمد، يقرأ عليهم القرآن من صحف طاهرة تحوي الصدق والعدل"],[4,5,"تفرّق أهل الكتاب بعد مجيء البيّنة، وقد أُمروا بإخلاص العبادة لله مائلين عن الشرك، وبالصلاة والزكاة، وهذا دين الاستقامة"],[6,6,"خلود الكفار، كتابيين ومشركين، في جهنم، وأنهم شر الخلق"],[7,8,"المؤمنون العاملون للصالحات خير الخلق، ولهم جنات عدن خالدين، ورضا الله عنهم ورضاهم عنه، وهذا جزاء مَن خاف ربه"]]]
+ ]
+}
