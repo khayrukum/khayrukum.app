@@ -84,7 +84,7 @@ prompts      «أكمل بعد الآية» shows a whole clause: from the verse
              before, or the verse's start), never fewer than the least end that occurs once, at most 30 (QZ-23); the
              reveal shows the asked verse whole, then the next (EX-44) — quiz, exams, random exam and review alike
 budget       every build prints and checks the precache the full build would have (every recitation + the speech model),
-             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 64.6 KB are free on the trial
+             computed from the repo (OFF-05c, tools/lib/precache.mjs): 2,048 KB is the limit, 64.7 KB are free on the trial
              build and 108.6 KB on the release build (2027-01-01; the floor is 50 KB, NFR-PERF-08). Every build ends with
              a table of the three budgets: the stylesheet (318 B free of 46,080 on the trial), each page's JS (the
              fullest, quiz, 9.5 thousand bytes free of 153,600) and the precache; a plan or a pull request quotes what

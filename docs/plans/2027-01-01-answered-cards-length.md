@@ -260,11 +260,11 @@ Answers: Q1 yes, Q2 as proposed («تمام زي ماقلت»), Q3 unchanged, Q4
 | budget (bytes free) | at `9cbbad6` | after | stop line |
 |---|---|---|---|
 | CSS | 484 | **318** | 250 |
-| `quiz.js` | 11,146 | **9,502** | 9,500 |
+| `quiz.js` | 11,146 | **9,578** (9,502 before the title mark was removed, 2027-01-02) | 9,500 |
 | `random.js` | 14,148 | 12,749 | |
 | `exam.js` | 21,288 | 19,814 | |
 | `plan.js` | | 28,639 | |
-| precache, full build | 67,371 | **66,195** | 64,000 |
+| precache, full build | 67,371 | **66,271** (66,195 before) | 64,000 |
 
 Release build (`--strict`): 108.6 KB of the precache budget free. The folded card is made from the drawn card
 (`rec-card.js` `tidy`), not by the pages. «page 29 all graded» is under 1,700 px, not under 1,500: the picker above the

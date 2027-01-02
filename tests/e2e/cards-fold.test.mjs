@@ -257,8 +257,6 @@ const measure = p => p.$$eval('#qs > article.q', a => a.map(card => {
     }
     if (el.matches('.prompt')) { out.lines.push(seen.length ? Math.max(...seen) - Math.min(...seen) : 99); out.last = final; }
   }
-  // «…» stands after a title that is cut, and only there
-  const ask = card.querySelector('.ask'); if (ask) out.dots = (ask.nextSibling?.textContent === '…') === (ask.scrollHeight > ask.clientHeight);
   return out;
 }));
 
@@ -271,7 +269,7 @@ for (const width of [320, 390]) {
     const check = async where => {
       for (const [i, c] of (await measure(p)).entries()) {
         seen++; tall = Math.max(tall, c.h);
-        if (!c.shut || c.h > 160 || c.row > 4 || c.out || c.cut.length || c.lines.some(l => l > 12) || !c.last || c.dots === false || c.target < 44) bad.push(`${where} #${i + 1} ${JSON.stringify(c)}`);
+        if (!c.shut || c.h > 160 || c.row > 4 || c.out || c.cut.length || c.lines.some(l => l > 12) || !c.last || c.target < 44) bad.push(`${where} #${i + 1} ${JSON.stringify(c)}`);
       }
     };
     await seed(p, Object.fromEntries(exams.map(x => ['exam:' + x.id, state(x, x.q[0].type)])));

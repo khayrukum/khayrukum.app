@@ -31,8 +31,6 @@ export function tidy(box, q) {
     b.className = 'btn quiet'; b.dataset.up = ''; b.textContent = S.exam.open; b.setAttribute('aria-expanded', false);
     top.append(one(s, '.gradetag'), b); s.replaceChildren(top, one(s, '.prompt') || ''); s.className += ' shut';
     el.replaceWith(s);
-    // «…» after a title the style has cut (at a word): it has a second line
-    const t = one(top, '.ask'); if (t && t.scrollHeight > t.clientHeight) t.after('…');
     if (q) {
       const back = () => { const d = at(q) - y; if (d) scrollBy(0, d); }; back();
       if (Math.abs(at(q) - y) > 1) { s.replaceWith(el); back(); up.add(k); }
